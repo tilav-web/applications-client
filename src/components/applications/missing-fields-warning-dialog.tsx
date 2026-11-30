@@ -308,7 +308,7 @@ export function MissingFieldsWarningDialog({
         onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
+      <DialogContent className="w-[94vw] max-w-[94vw] sm:w-[88vw] sm:max-w-[88vw] lg:w-[85vw] lg:max-w-[85vw] max-h-[92vh] overflow-y-auto">
         <DialogHeader className="space-y-2 pr-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DialogTitle className="flex items-center gap-2.5 text-base sm:text-lg font-bold text-foreground">
@@ -432,8 +432,11 @@ export function MissingFieldsWarningDialog({
                 )}
               </div>
 
-              {(missingSet.has('gender') || missingSet.has('phone')) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {(missingSet.has('gender') ||
+                missingSet.has('phone') ||
+                missingSet.has('passport') ||
+                missingSet.has('pinfl')) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   {missingSet.has('gender') && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
@@ -493,11 +496,7 @@ export function MissingFieldsWarningDialog({
                       />
                     </div>
                   )}
-                </div>
-              )}
 
-              {(missingSet.has('passport') || missingSet.has('pinfl')) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {missingSet.has('passport') && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
@@ -602,8 +601,10 @@ export function MissingFieldsWarningDialog({
                 </div>
               )}
 
-              {(missingSet.has('citizenDistrict') || missingSet.has('citizenMahalla')) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {(missingSet.has('citizenDistrict') ||
+                missingSet.has('citizenMahalla') ||
+                missingSet.has('citizenAddress')) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
                   {missingSet.has('citizenDistrict') && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
@@ -691,34 +692,34 @@ export function MissingFieldsWarningDialog({
                       />
                     </div>
                   )}
-                </div>
-              )}
 
-              {missingSet.has('citizenAddress') && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="warning-citizen-address-input"
-                      className="text-xs font-semibold text-foreground"
-                    >
-                      Aniq yashash manzili (ko‘cha, uy, xonadon)
-                    </label>
-                    <FieldStatusPill
-                      filled={isRecommendedFieldFilled('citizenAddress', checkInput)}
-                    />
-                  </div>
-                  <Input
-                    id="warning-citizen-address-input"
-                    placeholder="A. Temur ko'chasi, 9-MAVZE, 12-UY, 45-XONADON..."
-                    value={citizenForm.address}
-                    onChange={(e) =>
-                      onCitizenFormChange({
-                        ...citizenForm,
-                        address: e.target.value.toUpperCase(),
-                      })
-                    }
-                    className="h-10 text-xs uppercase bg-background"
-                  />
+                  {missingSet.has('citizenAddress') && (
+                    <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="warning-citizen-address-input"
+                          className="text-xs font-semibold text-foreground truncate"
+                        >
+                          Aniq yashash manzili (ko‘cha, uy, xonadon)
+                        </label>
+                        <FieldStatusPill
+                          filled={isRecommendedFieldFilled('citizenAddress', checkInput)}
+                        />
+                      </div>
+                      <Input
+                        id="warning-citizen-address-input"
+                        placeholder="A. Temur ko'chasi, 9-MAVZE, 12-UY, 45-XONADON..."
+                        value={citizenForm.address}
+                        onChange={(e) =>
+                          onCitizenFormChange({
+                            ...citizenForm,
+                            address: e.target.value.toUpperCase(),
+                          })
+                        }
+                        className="h-10 text-xs uppercase bg-background"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -734,69 +735,65 @@ export function MissingFieldsWarningDialog({
                 </h3>
               </div>
 
-              {(missingSet.has('targetDistrict') || missingSet.has('crime')) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {missingSet.has('targetDistrict') && (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 text-primary" />
-                          Ariza yo‘naltirilgan tuman
-                        </span>
-                        <FieldStatusPill
-                          filled={isRecommendedFieldFilled('targetDistrict', checkInput)}
-                        />
-                      </div>
-                      <DistrictSearchSelect
-                        districts={allDistricts}
-                        value={selectedDistrictId}
-                        onChange={(dId, found) => onTargetDistrictChange(dId, found)}
-                        onlyRegionCode="QASHQADARYO"
-                        inlineDropdown
-                        placeholder="-- TUMANNI TANLANG --"
-                        searchPlaceholder="Qashqadaryo tumanini qidiring..."
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+                {missingSet.has('targetDistrict') && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-primary" />
+                        Ariza yo‘naltirilgan tuman
+                      </span>
+                      <FieldStatusPill
+                        filled={isRecommendedFieldFilled('targetDistrict', checkInput)}
                       />
                     </div>
-                  )}
+                    <DistrictSearchSelect
+                      districts={allDistricts}
+                      value={selectedDistrictId}
+                      onChange={(dId, found) => onTargetDistrictChange(dId, found)}
+                      onlyRegionCode="QASHQADARYO"
+                      inlineDropdown
+                      placeholder="-- TUMANNI TANLANG --"
+                      searchPlaceholder="Qashqadaryo tumanini qidiring..."
+                    />
+                  </div>
+                )}
 
-                  {missingSet.has('crime') && (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="warning-crime-select"
-                          className="text-xs font-semibold text-foreground flex items-center gap-1.5"
-                        >
-                          <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
-                          Jinoyat turi
-                        </label>
-                        <FieldStatusPill filled={isRecommendedFieldFilled('crime', checkInput)} />
-                      </div>
-                      <select
-                        id="warning-crime-select"
-                        value={selectedCrimeId || ''}
-                        onChange={(e) => onCrimeChange(e.target.value || null)}
-                        className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-                      >
-                        <option value="">-- JINOYAT TURINI TANLANG --</option>
-                        {sortedCrimes.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {(c.article || c.title || '').toUpperCase()}
-                          </option>
-                        ))}
-                        {selectedCrimeId && !allCrimes.some((c) => c.id === selectedCrimeId) && (
-                          <option value={selectedCrimeId}>
-                            {crimeArticle.toUpperCase() || 'BIRIKTIRILGAN JINOYAT TURI'}
-                          </option>
-                        )}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {missingSet.has('crimeMethod') && (
-                <div className="space-y-2.5">
+                {missingSet.has('crime') && (
                   <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="warning-crime-select"
+                        className="text-xs font-semibold text-foreground flex items-center gap-1.5"
+                      >
+                        <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
+                        Jinoyat turi
+                      </label>
+                      <FieldStatusPill filled={isRecommendedFieldFilled('crime', checkInput)} />
+                    </div>
+                    <select
+                      id="warning-crime-select"
+                      value={selectedCrimeId || ''}
+                      onChange={(e) => onCrimeChange(e.target.value || null)}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                    >
+                      <option value="">-- JINOYAT TURINI TANLANG --</option>
+                      {sortedCrimes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {(c.article || c.title || '').toUpperCase()}
+                        </option>
+                      ))}
+                      {selectedCrimeId && !allCrimes.some((c) => c.id === selectedCrimeId) && (
+                        <option value={selectedCrimeId}>
+                          {crimeArticle.toUpperCase() || 'BIRIKTIRILGAN JINOYAT TURI'}
+                        </option>
+                      )}
+                    </select>
+                  </div>
+                )}
+
+                {missingSet.has('crimeMethod') && (
+                  <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="warning-crime-method-select"
@@ -831,85 +828,78 @@ export function MissingFieldsWarningDialog({
                       ))}
                     </select>
                   </div>
+                )}
+              </div>
 
-                  {/* Usulga bog'langan dinamik maydonlar (agar shu dialogda usul tanlansa) */}
-                  {activeMethodFields.length > 0 && (
-                    <div className="p-3 rounded-lg border border-primary/25 bg-background/80 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-primary">
-                          Usul bo‘yicha qo‘shimcha ma’lumotlar ({selectedCrimeMethod?.name})
-                        </span>
-                        <Badge variant="outline" className="text-[10px]">
-                          {activeMethodFields.length} ta maydon
-                        </Badge>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {activeMethodFields.map((mf) => {
-                          const fieldKey = mf.key || mf.label;
-                          const val = methodFieldValues[fieldKey] || '';
-                          return (
-                            <div
-                              key={fieldKey}
-                              className={`space-y-1 ${
-                                mf.field_type === 'TEXT' ? 'sm:col-span-2' : ''
-                              }`}
+              {missingSet.has('crimeMethod') && activeMethodFields.length > 0 && (
+                <div className="p-3 rounded-lg border border-primary/25 bg-background/80 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-primary">
+                      Usul bo‘yicha qo‘shimcha ma’lumotlar ({selectedCrimeMethod?.name})
+                    </span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {activeMethodFields.length} ta maydon
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {activeMethodFields.map((mf) => {
+                      const fieldKey = mf.key || mf.label;
+                      const val = methodFieldValues[fieldKey] || '';
+                      return (
+                        <div
+                          key={fieldKey}
+                          className={`space-y-1 ${
+                            mf.field_type === 'TEXT' ? 'sm:col-span-2 lg:col-span-3' : ''
+                          }`}
+                        >
+                          <label className="text-xs font-medium text-foreground">
+                            {mf.label}
+                            {mf.is_required && <span className="text-rose-500 ml-0.5">*</span>}
+                          </label>
+                          {mf.field_type === 'SELECT' &&
+                          Array.isArray(mf.options) &&
+                          mf.options.length > 0 ? (
+                            <select
+                              value={val}
+                              onChange={(e) => onMethodFieldValueChange(fieldKey, e.target.value)}
+                              className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
                             >
-                              <label className="text-xs font-medium text-foreground">
-                                {mf.label}
-                                {mf.is_required && <span className="text-rose-500 ml-0.5">*</span>}
-                              </label>
-                              {mf.field_type === 'SELECT' &&
-                              Array.isArray(mf.options) &&
-                              mf.options.length > 0 ? (
-                                <select
-                                  value={val}
-                                  onChange={(e) =>
-                                    onMethodFieldValueChange(fieldKey, e.target.value)
-                                  }
-                                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
-                                >
-                                  <option value="">-- Tanlang --</option>
-                                  {mf.options.map((opt) => (
-                                    <option key={opt} value={opt}>
-                                      {opt}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : mf.field_type === 'TEXT' ? (
-                                <textarea
-                                  rows={2}
-                                  value={val}
-                                  placeholder={mf.placeholder || ''}
-                                  onChange={(e) =>
-                                    onMethodFieldValueChange(fieldKey, e.target.value)
-                                  }
-                                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
-                                />
-                              ) : (
-                                <Input
-                                  type={
-                                    mf.field_type === 'NUMBER'
-                                      ? 'number'
-                                      : mf.field_type === 'DATE'
-                                        ? 'date'
-                                        : mf.field_type === 'URL'
-                                          ? 'url'
-                                          : 'text'
-                                  }
-                                  value={val}
-                                  placeholder={mf.placeholder || ''}
-                                  onChange={(e) =>
-                                    onMethodFieldValueChange(fieldKey, e.target.value)
-                                  }
-                                  className="h-9 text-xs bg-background"
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+                              <option value="">-- Tanlang --</option>
+                              {mf.options.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : mf.field_type === 'TEXT' ? (
+                            <textarea
+                              rows={2}
+                              value={val}
+                              placeholder={mf.placeholder || ''}
+                              onChange={(e) => onMethodFieldValueChange(fieldKey, e.target.value)}
+                              className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
+                            />
+                          ) : (
+                            <Input
+                              type={
+                                mf.field_type === 'NUMBER'
+                                  ? 'number'
+                                  : mf.field_type === 'DATE'
+                                    ? 'date'
+                                    : mf.field_type === 'URL'
+                                      ? 'url'
+                                      : 'text'
+                              }
+                              value={val}
+                              placeholder={mf.placeholder || ''}
+                              onChange={(e) => onMethodFieldValueChange(fieldKey, e.target.value)}
+                              className="h-9 text-xs bg-background"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>

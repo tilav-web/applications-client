@@ -224,6 +224,10 @@ describe('MissingFieldsWarningDialog component', () => {
       );
     });
 
+    const dialogEl = document.body.querySelector('[data-slot="dialog-content"]');
+    expect(dialogEl?.className).toContain('lg:w-[85vw]');
+    expect(dialogEl?.className).toContain('sm:w-[88vw]');
+
     const bodyText = document.body.textContent || '';
     // Missing fields ARE rendered
     expect(bodyText).toContain('Murojaat manbasi');
