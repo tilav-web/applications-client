@@ -1,4 +1,4 @@
-import { ChevronRight, LogOut, Palette } from 'lucide-react';
+import { ChevronRight, LogOut } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
@@ -97,16 +97,20 @@ export function AppSidebar() {
   return (
     <aside className="w-64 lg:w-72 border-r border-border/80 bg-card/60 backdrop-blur-md flex flex-col h-full shrink-0 select-none">
       {/* 1. TOP HEADER (Fixed, Outside Scroll) */}
-      <div className="h-16 px-5 border-b border-border/60 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/30">
-            <Palette className="h-5 w-5" />
+      <div className="h-16 px-4 border-b border-border/60 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden ring-1 ring-primary/30 shadow-md shadow-primary/20 bg-background">
+            <img
+              src="/photo_2026-11-30_09-54-11.jpg"
+              alt="E-cyber logotipi"
+              className="h-full w-full object-cover scale-[1.03]"
+            />
           </div>
-          <div className="flex flex-col">
-            <span className="font-bold text-sm tracking-tight text-foreground flex items-center gap-1.5">
-              Arizalar bazasi
+          <div className="flex flex-col min-w-0">
+            <span className="font-bold text-base tracking-tight text-foreground truncate">
+              E-cyber
             </span>
-            <span className="text-[10px] text-muted-foreground font-mono">
+            <span className="text-[10px] text-muted-foreground font-mono truncate">
               Yagona Axborot Tizimi
             </span>
           </div>

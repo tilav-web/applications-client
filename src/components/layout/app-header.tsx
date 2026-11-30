@@ -46,7 +46,7 @@ export function AppHeader() {
             {currentItem?.title || 'Boshqaruv Paneli'}
           </h1>
           <span className="text-[11px] text-muted-foreground hidden md:block truncate">
-            {currentItem?.description || 'Arizalar bazasi boshqaruv paneli'}
+            {currentItem?.description || 'E-cyber boshqaruv paneli'}
           </span>
         </div>
       </div>

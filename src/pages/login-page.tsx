@@ -1,4 +1,4 @@
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Moon, Shield, Sun, User } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Moon, Sun, User } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -87,10 +87,15 @@ export function LoginPage() {
 
       <Card className="w-full max-w-sm border-border shadow-xl">
         <CardHeader className="text-center pb-2 pt-6">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-2">
-            <Shield className="h-6 w-6" />
+          <div className="mx-auto h-16 w-16 rounded-full overflow-hidden ring-2 ring-primary/30 shadow-md shadow-primary/20 bg-background mb-2">
+            <img
+              src="/photo_2026-11-30_09-54-11.jpg"
+              alt="E-cyber logotipi"
+              className="h-full w-full object-cover scale-[1.03]"
+            />
           </div>
-          <CardTitle className="text-xl font-bold">Tizimga kirish</CardTitle>
+          <CardTitle className="text-xl font-bold tracking-tight">E-cyber</CardTitle>
+          <p className="text-xs text-muted-foreground">Tizimga kirish</p>
         </CardHeader>
 
         <CardContent className="space-y-4 pt-2 pb-6">
