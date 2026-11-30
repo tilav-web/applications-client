@@ -192,6 +192,7 @@ export function ApplicationCreatePage() {
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isMissingFieldsModalOpen, setIsMissingFieldsModalOpen] = useState(false);
   const [dialogMissingFields, setDialogMissingFields] = useState<MissingRecommendedFieldKey[]>([]);
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
 
   // ==========================================================================
   // 1. ASOSIY ARIZA QAYD REKVIZITLARI
@@ -200,7 +201,6 @@ export function ApplicationCreatePage() {
     () => restoredDraft?.applicationNumber || '',
   );
   const [applicationNumberTouched, setApplicationNumberTouched] = useState(false);
-  const showAppNumberWarning = applicationNumberTouched && !applicationNumber.trim();
   const [description, setDescription] = useState(() => restoredDraft?.description || '');
   const [officerNotes, setOfficerNotes] = useState(() => restoredDraft?.officerNotes || '');
   const [suspectTree, setSuspectTree] = useState<unknown[]>(() =>
@@ -558,6 +558,9 @@ export function ApplicationCreatePage() {
         initialApp.citizen ||
         (initialApp.status && initialApp.status !== 'YANGI')),
     );
+  const showRequiredRed = !isEditMode && attemptedSubmit;
+  const showAppNumberWarning =
+    (applicationNumberTouched || showRequiredRed) && !applicationNumber.trim();
 
   // 500ms (0.5 soniya) kechiktirish (debounce) - yozish to'xtagandan keyin so'rov ketadi
   const debouncedCitizenForm = useDebounce(citizenForm, 500);
@@ -2014,6 +2017,9 @@ export function ApplicationCreatePage() {
   };
 
   const handlePrimarySaveClick = () => {
+    if (!isEditMode) {
+      setAttemptedSubmit(true);
+    }
     if (!validateBeforeSave()) return;
 
     if (!isEditMode) {
@@ -2103,15 +2109,35 @@ export function ApplicationCreatePage() {
 
           <div className="flex flex-wrap items-center gap-3">
             {/* Murojaat manbasi (102, 112, etc.) */}
-            <div className="flex items-center gap-2 bg-background border border-input rounded-lg px-3 py-1.5 shadow-sm">
-              <Radio className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span className="text-[11px] font-semibold text-muted-foreground whitespace-nowrap">
-                Manba:
+            <div
+              className={`flex items-center gap-2 border rounded-lg px-3 py-1.5 shadow-sm transition-colors ${
+                showRequiredRed && !sourceId
+                  ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 ring-1 ring-red-500/30'
+                  : 'bg-background border-input'
+              }`}
+            >
+              <Radio
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  showRequiredRed && !sourceId ? 'text-red-500' : 'text-primary'
+                }`}
+              />
+              <span
+                className={`text-[11px] font-semibold whitespace-nowrap ${
+                  showRequiredRed && !sourceId
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                Manba <span className="text-red-500">*</span>:
               </span>
               <select
                 value={sourceId || ''}
                 onChange={(e) => setSourceId(e.target.value || null)}
-                className="h-7 border-0 p-0 text-xs font-semibold bg-transparent text-foreground focus:outline-none cursor-pointer"
+                className={`h-7 border-0 p-0 text-xs font-semibold bg-transparent focus:outline-none cursor-pointer ${
+                  showRequiredRed && !sourceId
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-foreground'
+                }`}
               >
                 <option value="">-- MANBANI TANLANG --</option>
                 {allApplicationSources.map((src) => (
@@ -2385,9 +2411,16 @@ export function ApplicationCreatePage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>Jinsi</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
+                <label
+                  className={`text-xs font-semibold flex items-center justify-between ${
+                    showRequiredRed && !citizenForm.gender
+                      ? 'text-red-600 dark:text-red-400'
+                      : 'text-foreground'
+                  }`}
+                >
+                  <span>
+                    Jinsi <span className="text-red-500">*</span>
+                  </span>
                 </label>
                 <div className="grid grid-cols-2 gap-2 h-10">
                   <button
@@ -2401,7 +2434,9 @@ export function ApplicationCreatePage() {
                     className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                       citizenForm.gender === 'male'
                         ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                        : 'bg-background hover:bg-muted text-foreground border-input'
+                        : showRequiredRed && !citizenForm.gender
+                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-1 ring-red-500/25 hover:bg-red-100/60'
+                          : 'bg-background hover:bg-muted text-foreground border-input'
                     }`}
                   >
                     <MaleIcon className="h-3.5 w-3.5" /> Erkak
@@ -2417,7 +2452,9 @@ export function ApplicationCreatePage() {
                     className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                       citizenForm.gender === 'female'
                         ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
-                        : 'bg-background hover:bg-muted text-foreground border-input'
+                        : showRequiredRed && !citizenForm.gender
+                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-1 ring-red-500/25 hover:bg-red-100/60'
+                          : 'bg-background hover:bg-muted text-foreground border-input'
                     }`}
                   >
                     <FemaleIcon className="h-3.5 w-3.5" /> Ayol
@@ -2489,9 +2526,21 @@ export function ApplicationCreatePage() {
               {/* Yashash Tumani */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-primary" />
-                    Yashash Tumani
+                  <label
+                    className={`text-xs font-semibold flex items-center gap-1.5 ${
+                      showRequiredRed && !citizenDistrictId
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-foreground'
+                    }`}
+                  >
+                    <MapPin
+                      className={`h-3.5 w-3.5 ${
+                        showRequiredRed && !citizenDistrictId ? 'text-red-500' : 'text-primary'
+                      }`}
+                    />
+                    <span>
+                      Yashash Tumani <span className="text-red-500">*</span>
+                    </span>
                   </label>
                   {citizenDistrictId && (
                     <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
@@ -2508,6 +2557,7 @@ export function ApplicationCreatePage() {
                     setCitizenMahallaId(null);
                   }}
                   groupedByRegion
+                  invalid={showRequiredRed && !citizenDistrictId}
                   onQuickAdd={
                     canWrite
                       ? (q) =>
@@ -2525,9 +2575,21 @@ export function ApplicationCreatePage() {
               {/* Yashash Mahallasi */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Building2 className="h-3.5 w-3.5 text-primary" />
-                    Yashash Mahallasi
+                  <label
+                    className={`text-xs font-semibold flex items-center gap-1.5 ${
+                      showRequiredRed && !citizenMahallaId
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-foreground'
+                    }`}
+                  >
+                    <Building2
+                      className={`h-3.5 w-3.5 ${
+                        showRequiredRed && !citizenMahallaId ? 'text-red-500' : 'text-primary'
+                      }`}
+                    />
+                    <span>
+                      Yashash Mahallasi <span className="text-red-500">*</span>
+                    </span>
                   </label>
                   <div className="flex items-center gap-2">
                     {citizenMahallaId && (
@@ -2560,6 +2622,7 @@ export function ApplicationCreatePage() {
                   value={citizenMahallaId}
                   disabled={!citizenDistrictId}
                   isLoading={isLoadingCitizenMahallas}
+                  invalid={showRequiredRed && !citizenMahallaId}
                   onChange={(mId) => {
                     setCitizenMahallaId(mId);
                   }}
@@ -2733,6 +2796,7 @@ export function ApplicationCreatePage() {
                   setDistrictForm({ name: found?.name || '' });
                 }}
                 onlyRegionCode="QASHQADARYO"
+                invalid={showRequiredRed && !selectedDistrictId && !districtForm.name.trim()}
                 placeholder="-- TUMANNI TANLANG --"
                 searchPlaceholder="Qashqadaryo tumanini qidiring..."
               />

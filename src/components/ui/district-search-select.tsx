@@ -21,6 +21,8 @@ interface DistrictSearchSelectProps {
   size?: 'sm' | 'md';
   /** Modal/Dialog ichida ochilganda kesilib qolmasligi uchun oqim ichida ochish */
   inlineDropdown?: boolean;
+  /** Majburiy maydon to'ldirilmaganda qizil chegara bilan ajratish */
+  invalid?: boolean;
   className?: string;
 }
 
@@ -39,6 +41,7 @@ export function DistrictSearchSelect({
   allowClear = true,
   size = 'md',
   inlineDropdown = false,
+  invalid = false,
   className = '',
 }: DistrictSearchSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -167,10 +170,16 @@ export function DistrictSearchSelect({
             return !prev;
           });
         }}
-        className={`${heightCls} w-full rounded-md border border-input bg-background text-left text-xs font-semibold shadow-sm focus:outline-none focus:ring-2 focus:ring-ring flex items-center justify-between gap-2 transition-colors ${
+        className={`${heightCls} w-full rounded-md border text-left text-xs font-semibold shadow-sm focus:outline-none focus:ring-2 flex items-center justify-between gap-2 transition-colors ${
+          invalid && !selectedDistrict
+            ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 ring-2 ring-red-500/20 focus:ring-red-500'
+            : 'border-input bg-background focus:ring-ring'
+        } ${
           disabled
             ? 'bg-muted/50 cursor-not-allowed opacity-60 text-muted-foreground'
-            : 'cursor-pointer hover:border-primary/50'
+            : invalid && !selectedDistrict
+              ? 'cursor-pointer hover:border-red-600'
+              : 'cursor-pointer hover:border-primary/50'
         }`}
       >
         <span className="truncate flex items-center gap-1.5 min-w-0">
@@ -186,7 +195,13 @@ export function DistrictSearchSelect({
               )}
             </>
           ) : (
-            <span className="uppercase text-muted-foreground">{placeholder}</span>
+            <span
+              className={`uppercase ${
+                invalid ? 'text-red-600 dark:text-red-400 font-bold' : 'text-muted-foreground'
+              }`}
+            >
+              {placeholder}
+            </span>
           )}
         </span>
 

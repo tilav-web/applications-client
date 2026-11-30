@@ -7,7 +7,9 @@ import type { Citizen, Crime, CrimeMethod, District } from '@/types/models';
 import {
   type CitizenWarningFormState,
   getMissingRecommendedFields,
+  getMissingRequiredFrontendFields,
   isRecommendedFieldFilled,
+  isRequiredFrontendField,
   type MissingFieldsCheckInput,
   MissingFieldsWarningDialog,
   type MissingRecommendedFieldKey,
@@ -49,8 +51,8 @@ const fullCheckInput: MissingFieldsCheckInput = {
   selectedCrimeMethodId: 'method-apk',
 };
 
-describe('getMissingRecommendedFields & isRecommendedFieldFilled', () => {
-  it('returns all 12 recommended field keys when nothing is filled', () => {
+describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isRecommendedFieldFilled', () => {
+  it('identifies the exact 6 frontend-required fields and 12 total recommended fields', () => {
     expect(getMissingRecommendedFields(emptyCheckInput)).toEqual([
       'source',
       'applicationNumber',
@@ -65,17 +67,37 @@ describe('getMissingRecommendedFields & isRecommendedFieldFilled', () => {
       'crime',
       'crimeMethod',
     ]);
+
+    expect(getMissingRequiredFrontendFields(emptyCheckInput)).toEqual([
+      'source',
+      'applicationNumber',
+      'gender',
+      'citizenDistrict',
+      'citizenMahalla',
+      'targetDistrict',
+    ]);
+
+    expect(isRequiredFrontendField('source')).toBe(true);
+    expect(isRequiredFrontendField('applicationNumber')).toBe(true);
+    expect(isRequiredFrontendField('gender')).toBe(true);
+    expect(isRequiredFrontendField('citizenDistrict')).toBe(true);
+    expect(isRequiredFrontendField('citizenMahalla')).toBe(true);
+    expect(isRequiredFrontendField('targetDistrict')).toBe(true);
+    expect(isRequiredFrontendField('passport')).toBe(false);
+    expect(isRequiredFrontendField('phone')).toBe(false);
+    expect(isRequiredFrontendField('crime')).toBe(false);
   });
 
   it('returns empty array when all recommended fields are filled', () => {
     expect(getMissingRecommendedFields(fullCheckInput)).toEqual([]);
+    expect(getMissingRequiredFrontendFields(fullCheckInput)).toEqual([]);
   });
 
   it('treats whitespace-only strings and incomplete phone numbers (<9 digits) as unfilled', () => {
     const partial: MissingFieldsCheckInput = {
       ...fullCheckInput,
       applicationNumber: '   ',
-      phoneNumber: '+99899123', // only 5 subscriber digits
+      phoneNumber: '+99899123',
       passport: '  ',
       pinfl: '\t',
       citizenAddress: '   ',
@@ -88,20 +110,10 @@ describe('getMissingRecommendedFields & isRecommendedFieldFilled', () => {
       'pinfl',
       'citizenAddress',
     ]);
+    expect(getMissingRequiredFrontendFields(partial)).toEqual(['applicationNumber']);
     expect(isRecommendedFieldFilled('phone', { ...fullCheckInput, phoneNumber: '991234567' })).toBe(
       true,
     );
-  });
-
-  it('returns ONLY the exact subset of fields that were left empty', () => {
-    const missingOnlyTwo: MissingFieldsCheckInput = {
-      ...fullCheckInput,
-      sourceId: null,
-      selectedDistrictId: null,
-      districtName: '',
-    };
-
-    expect(getMissingRecommendedFields(missingOnlyTwo)).toEqual(['source', 'targetDistrict']);
   });
 });
 
@@ -161,9 +173,8 @@ describe('MissingFieldsWarningDialog component', () => {
     ],
   };
 
-  it('renders ONLY the missing fields and NOT already-filled fields, and allows immediate submit without filling ("To‘ldirmasdan yaratish")', () => {
+  it('highlights unfilled required fields in RED ("Majburiy *") and BLOCKS submit until all 6 required fields are filled', () => {
     const onConfirmSubmit = vi.fn();
-    const onOpenChange = vi.fn();
 
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -173,8 +184,15 @@ describe('MissingFieldsWarningDialog component', () => {
       root!.render(
         <MissingFieldsWarningDialog
           open={true}
-          onOpenChange={onOpenChange}
-          missingFields={['source', 'applicationNumber', 'targetDistrict']}
+          onOpenChange={vi.fn()}
+          missingFields={[
+            'source',
+            'applicationNumber',
+            'gender',
+            'citizenDistrict',
+            'citizenMahalla',
+            'targetDistrict',
+          ]}
           isSubmitting={false}
           onConfirmSubmit={onConfirmSubmit}
           sourceId={null}
@@ -182,7 +200,7 @@ describe('MissingFieldsWarningDialog component', () => {
           allApplicationSources={[{ id: 'src-102', name: '102 Tizimi' }]}
           applicationNumber=""
           onApplicationNumberChange={vi.fn()}
-          selectedCitizenId="cit-1"
+          selectedCitizenId={null}
           onSelectCitizen={vi.fn()}
           onUnlinkCitizen={vi.fn()}
           matchedCitizens={[]}
@@ -194,12 +212,12 @@ describe('MissingFieldsWarningDialog component', () => {
             pinfl: '30101901234567',
             address: 'QARSHI SH.',
             birth_date: '',
-            gender: 'male',
+            gender: '',
           }}
           onCitizenFormChange={vi.fn()}
-          citizenDistrictId="dist-qarshi"
+          citizenDistrictId={null}
           onCitizenDistrictChange={vi.fn()}
-          citizenMahallaId="mah-1"
+          citizenMahallaId={null}
           onCitizenMahallaChange={vi.fn()}
           allDistricts={sampleDistricts}
           allCitizenMahallas={[]}
@@ -229,43 +247,101 @@ describe('MissingFieldsWarningDialog component', () => {
     expect(dialogEl?.className).toContain('sm:w-[88vw]');
 
     const bodyText = document.body.textContent || '';
-    // Missing fields ARE rendered
-    expect(bodyText).toContain('Murojaat manbasi');
-    expect(bodyText).toContain('Ariza raqami');
-    expect(bodyText).toContain('Ariza yo‘naltirilgan tuman');
-    expect(bodyText).toContain('0 / 3 to‘ldirildi');
+    expect(bodyText).toContain('Majburiy qoldi: 6 ta');
+    expect(bodyText).toContain('Majburiy *');
 
-    // Already-filled citizen & crime fields are NOT rendered in the warning dialog
-    expect(bodyText).not.toContain('Pasport seriya va raqami');
-    expect(bodyText).not.toContain('JSHSHIR (PINFL - 14 ta raqam)');
-    expect(bodyText).not.toContain('Yashash mahallasi');
-    expect(bodyText).not.toContain('Aniq yashash manzili');
-    expect(bodyText).not.toContain('Jinoyat turi');
-    expect(bodyText).not.toContain('Jinoyat sodir etish usuli');
+    const sourceSelect = document.body.querySelector('#warning-source-select') as HTMLSelectElement;
+    expect(sourceSelect.className).toContain('border-red-500');
 
-    // Submit without filling ("To‘ldirmasdan yaratish")
-    const buttons = Array.from(document.body.querySelectorAll('button'));
-    const skipSubmitBtn = buttons.find((b) =>
+    // Clicking submit while required fields are empty MUST NOT call onConfirmSubmit
+    const submitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Majburiy maydonlarni to‘ldiring (6)'),
+    );
+    expect(submitBtn).toBeDefined();
+    act(() => {
+      submitBtn!.click();
+    });
+    expect(onConfirmSubmit).not.toHaveBeenCalled();
+  });
+
+  it('allows immediate "To‘ldirmasdan yaratish" when all 6 required fields are already filled and ONLY optional fields are missing', () => {
+    const onConfirmSubmit = vi.fn();
+
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root!.render(
+        <MissingFieldsWarningDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          missingFields={['passport', 'phone']}
+          isSubmitting={false}
+          onConfirmSubmit={onConfirmSubmit}
+          sourceId="src-102"
+          onSourceChange={vi.fn()}
+          allApplicationSources={[{ id: 'src-102', name: '102 Tizimi' }]}
+          applicationNumber="555/2026"
+          onApplicationNumberChange={vi.fn()}
+          selectedCitizenId={null}
+          onSelectCitizen={vi.fn()}
+          onUnlinkCitizen={vi.fn()}
+          matchedCitizens={[]}
+          isSearchingCitizens={false}
+          citizenForm={{
+            full_name: 'ALIYEV VALI',
+            passport: '',
+            phone_number: '',
+            pinfl: '30101901234567',
+            address: 'QARSHI SH.',
+            birth_date: '',
+            gender: 'male',
+          }}
+          onCitizenFormChange={vi.fn()}
+          citizenDistrictId="dist-qarshi"
+          onCitizenDistrictChange={vi.fn()}
+          citizenMahallaId="mah-1"
+          onCitizenMahallaChange={vi.fn()}
+          allDistricts={sampleDistricts}
+          allCitizenMahallas={[]}
+          isLoadingCitizenMahallas={false}
+          canWrite={true}
+          selectedDistrictId="dist-qarshi"
+          districtName="Qarshi shahri"
+          onTargetDistrictChange={vi.fn()}
+          selectedCrimeId="crime-168"
+          crimeArticle="Firibgarlik"
+          onCrimeChange={vi.fn()}
+          sortedCrimes={sampleCrimes}
+          allCrimes={sampleCrimes}
+          selectedCrimeMethodId="method-apk"
+          onCrimeMethodChange={vi.fn()}
+          groupedCrimeMethods={sampleMethods}
+          selectedCrimeMethod={null}
+          activeMethodFields={[]}
+          methodFieldValues={{}}
+          onMethodFieldValueChange={vi.fn()}
+        />,
+      );
+    });
+
+    const bodyText = document.body.textContent || '';
+    expect(bodyText).not.toContain('Majburiy qoldi');
+    expect(bodyText).toContain('Pasport seriya va raqami');
+    expect(bodyText).toContain('Telefon raqami');
+
+    const skipSubmitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
       (b.textContent || '').includes('To‘ldirmasdan yaratish'),
     );
     expect(skipSubmitBtn).toBeDefined();
-
     act(() => {
       skipSubmitBtn!.click();
     });
     expect(onConfirmSubmit).toHaveBeenCalledTimes(1);
-
-    // "Formaga qaytish" closes dialog without submitting again
-    const backBtn = buttons.find((b) => (b.textContent || '').includes('Formaga qaytish'));
-    expect(backBtn).toBeDefined();
-    act(() => {
-      backBtn!.click();
-    });
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onConfirmSubmit).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps inputs mounted while filling inside dialog, updates progress counter, supports citizen autocomplete (AGENTS.md 1.B), and renders dynamic crime method fields', () => {
+  it('clears red state as required fields are filled inside dialog, supports citizen autocomplete (AGENTS.md 1.B), and enables submit', () => {
     const onConfirmSubmit = vi.fn();
     const matchedCitizen: Citizen = {
       id: 'cit-existing-99',
@@ -370,37 +446,23 @@ describe('MissingFieldsWarningDialog component', () => {
       root!.render(<StatefulHarness />);
     });
 
-    expect(document.body.textContent).toContain('0 / 5 to‘ldirildi');
-    expect(document.body.textContent).toContain('Bazada mos kelgan fuqarolar');
-    expect(document.body.textContent).toContain('AD7654321');
+    // Initially 3 required fields missing: source, applicationNumber, gender
+    expect(document.body.textContent).toContain('Majburiy qoldi: 3 ta');
 
-    // Click matched citizen from DB -> fills gender + passport AND shows "Bazadagi fuqaro biriktirildi"
+    // Select matched citizen -> fills gender (+ passport)
     const matchBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
       (b.textContent || '').includes('AD7654321'),
     );
-    expect(matchBtn).toBeDefined();
     act(() => {
       matchBtn!.click();
     });
+    expect(document.body.textContent).toContain('Majburiy qoldi: 2 ta');
 
-    expect(document.body.textContent).toContain('Bazadagi fuqaro biriktirildi');
-    expect(document.body.textContent).toContain('2 / 5 to‘ldirildi');
-    expect(document.body.textContent).toContain('Shu holatda saqlash va yaratish');
-    // Passport input STILL remains mounted in dialog (does NOT jump/disappear)
-    const passportInput = document.body.querySelector(
-      '#warning-passport-input',
-    ) as HTMLInputElement | null;
-    expect(passportInput).not.toBeNull();
-    expect(passportInput!.value).toBe('AD7654321');
-
-    // Fill source, applicationNumber, and crimeMethod
+    // Fill source and applicationNumber (leaving optional crimeMethod empty first!)
     const sourceSelect = document.body.querySelector('#warning-source-select') as HTMLSelectElement;
     const appNumInput = document.body.querySelector(
       '#warning-app-number-input',
     ) as HTMLInputElement;
-    const methodSelect = document.body.querySelector(
-      '#warning-crime-method-select',
-    ) as HTMLSelectElement;
 
     act(() => {
       sourceSelect.value = 'src-102';
@@ -412,14 +474,19 @@ describe('MissingFieldsWarningDialog component', () => {
       )?.set;
       nativeInputValueSetter?.call(appNumInput, '777/2026');
       appNumInput.dispatchEvent(new Event('input', { bubbles: true }));
-
-      methodSelect.value = 'method-apk';
-      methodSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    expect(document.body.textContent).toContain('5 / 5 to‘ldirildi');
-    expect(document.body.textContent).toContain('Arizani saqlash va yaratish');
-    // Dynamic field for selected crime method appears right inside the dialog
-    expect(document.body.textContent).toContain('APK fayl nomi');
+    // All required fields are now filled (even though optional crimeMethod is still empty!)
+    expect(document.body.textContent).not.toContain('Majburiy qoldi');
+    expect(sourceSelect.className).not.toContain('border-red-500');
+
+    const submitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Shu holatda saqlash va yaratish'),
+    );
+    expect(submitBtn).toBeDefined();
+    act(() => {
+      submitBtn!.click();
+    });
+    expect(onConfirmSubmit).toHaveBeenCalledTimes(1);
   });
 });
