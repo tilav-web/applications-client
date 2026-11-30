@@ -122,7 +122,7 @@ export function useApplicationsRealtime(options?: UseApplicationsRealtimeOptions
 
         // Yakka ariza keshini ham (agar ochilgan bo'lsa) sinxronlaymiz
         for (const item of payload.items) {
-          queryClient.setQueryData<Application>(['application', item.id], (old) =>
+          const patchSingle = (old?: Application) =>
             old
               ? {
                   ...old,
@@ -130,8 +130,9 @@ export function useApplicationsRealtime(options?: UseApplicationsRealtimeOptions
                   row_color_by: item.row_color_by,
                   row_color_updated_at: item.row_color_updated_at,
                 }
-              : old,
-          );
+              : old;
+          queryClient.setQueryData<Application>(['application-detail', item.id], patchSingle);
+          queryClient.setQueryData<Application>(['application', item.id], patchSingle);
         }
 
         // Agar foydalanuvchi aynan rang filtri bilan ko'rayotgan bo'lsa ro'yxatni ham yangilab qo'yamiz

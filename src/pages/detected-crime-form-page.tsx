@@ -348,6 +348,8 @@ export function DetectedCrimeFormPage() {
             evidence_type: e.evidence_type,
             title: e.title.trim(),
             identifier_value: e.identifier_value?.trim() || null,
+            seized_from_citizen_id: e.seized_from_citizen_id || null,
+            seized_at: e.seized_at || null,
             file_key: e.file_key || null,
             file_name: e.file_name || null,
             notes: e.notes?.trim() || null,

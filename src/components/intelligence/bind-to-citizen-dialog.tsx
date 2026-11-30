@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Loader2, Search, UserCheck } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +40,13 @@ export function BindToCitizenDialog({
   const [selectedCitizenId, setSelectedCitizenId] = useState<string>('');
   const debouncedSearch = useDebounce(search, 250);
 
+  useEffect(() => {
+    if (open) {
+      setSearch('');
+      setSelectedCitizenId('');
+    }
+  }, [open, entityType, entityId]);
+
   const { data, isLoading } = useQuery({
     queryKey: ['citizens-picker', debouncedSearch],
     queryFn: () => citizensApi.getAll({ page: 1, limit: 20, search: debouncedSearch || undefined }),
@@ -54,7 +61,14 @@ export function BindToCitizenDialog({
         citizen_id: selectedCitizenId,
       }),
     onSuccess: async (res) => {
-      for (const key of invalidateKeys) {
+      const extraKeys: unknown[][] = [
+        ['citizen-dossier'],
+        ['card-dossier'],
+        ['clue-dossier'],
+        ['application-relations'],
+        ['financial-flow-graph'],
+      ];
+      for (const key of [...invalidateKeys, ...extraKeys]) {
         await queryClient.invalidateQueries({ queryKey: key });
       }
       toast.success(res.message || 'Muvaffaqiyatli biriktirildi');

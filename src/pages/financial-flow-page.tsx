@@ -104,6 +104,14 @@ export function FinancialFlowPage() {
     blacklistedCount: 0,
   };
 
+  useEffect(() => {
+    if (!graphData) return;
+    setSelectedNode((prev) => {
+      if (!prev) return null;
+      return graphData.nodes.find((n) => n.id === prev.id) ?? null;
+    });
+  }, [graphData]);
+
   const formatSum = (val: number) => {
     return new Intl.NumberFormat('uz-UZ').format(val || 0) + ' UZS';
   };

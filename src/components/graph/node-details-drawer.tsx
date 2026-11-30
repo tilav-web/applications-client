@@ -47,11 +47,12 @@ const formatDate = (dateStr?: string | null) => {
   }
 };
 
-const formatCardNumber = (val?: string | null) => {
+const formatCardNumber = (val?: string | null, isNonCard = false) => {
   if (!val) return 'Raqam kiritilmagan';
-  const clean = val.replace(/\D/g, '');
-  if (clean.length === 16) {
-    return `${clean.slice(0, 4)} ${clean.slice(4, 8)} ${clean.slice(8, 12)} ${clean.slice(12, 16)}`;
+  if (isNonCard) return val;
+  const stripped = val.replace(/[\s-]+/g, '');
+  if (/^\d{16}$/.test(stripped)) {
+    return `${stripped.slice(0, 4)} ${stripped.slice(4, 8)} ${stripped.slice(8, 12)} ${stripped.slice(12, 16)}`;
   }
   return val;
 };
@@ -75,6 +76,17 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
   const isDropper = node.role === 'MULE_DROPPER' || (node.riskScore && node.riskScore >= 70);
   const isTransit = node.role === 'TRANSIT';
   const isVictim = node.role === 'VICTIM_SOURCE';
+  const isNonCardNode =
+    Boolean(node.destinationType && node.destinationType !== 'CARD') ||
+    node.role === 'CRYPTO_CASHOUT' ||
+    node.role === 'ATM_TERMINAL' ||
+    node.role === 'PLATFORM_CASHOUT' ||
+    node.role === 'BANK_ACCOUNT_OUT';
+  const dossierRoute = node.id.startsWith('ident__')
+    ? `/dossier/identifier/${node.id.replace(/^ident__/, '')}`
+    : !isNonCardNode && /^[0-9a-f-]{36}$/i.test(node.id)
+      ? `/cards/${node.id}`
+      : null;
 
   const linkedApps = node.linkedApplications || [];
 
@@ -118,23 +130,37 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
         {/* Card Number & Badges */}
         <div className="border border-[#d2d6de] bg-[#f8fafc] p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-lg font-extrabold tracking-wider text-gray-900">
-              {formatCardNumber(node.cardNumber)}
+            <span className="font-mono text-lg font-extrabold tracking-wider text-gray-900 break-all">
+              {formatCardNumber(node.cardNumber, isNonCardNode)}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleCopy(node.cardNumber.replace(/\s+/g, ''))}
-              className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
-              title="Nusxa olish"
-            >
-              {copied ? (
-                <Check className="h-3 w-3 text-emerald-600" />
-              ) : (
-                <Copy className="h-3 w-3" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              {dossierRoute && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(dossierRoute)}
+                  className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-white border-[#2874a6]/40 text-[#2874a6] hover:bg-blue-50"
+                  title="360° Dosyeni ochish"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  <span>360° Dosye</span>
+                </Button>
               )}
-              <span>{copied ? 'Nusxalandi' : 'Nusxa'}</span>
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleCopy(node.cardNumber.replace(/\s+/g, ''))}
+                className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                title="Nusxa olish"
+              >
+                {copied ? (
+                  <Check className="h-3 w-3 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                <span>{copied ? 'Nusxalandi' : 'Nusxa'}</span>
+              </Button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

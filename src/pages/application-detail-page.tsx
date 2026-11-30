@@ -352,17 +352,26 @@ export function ApplicationDetailPage() {
     );
   };
 
+  const isAttachmentCustomField = (cf: {
+    key?: string | null;
+    type?: string | null;
+    label?: string | null;
+    value?: unknown;
+  }) =>
+    cf.key === 'evidence_attachments' ||
+    cf.type === 'FILES' ||
+    cf.type === 'IMAGES' ||
+    (Array.isArray(cf.value) &&
+      (cf.label?.toLowerCase().includes('isbot') ||
+        cf.label?.toLowerCase().includes('dalil') ||
+        cf.label?.toLowerCase().includes('hujjat')));
+
   // Dalillar va fayllarni ajratib olish
   const evidenceFiles: UploadedFile[] = useMemo(() => {
     const list: UploadedFile[] = [];
     if (app?.custom_fields) {
       app.custom_fields.forEach((cf) => {
-        if (
-          cf.key === 'evidence_attachments' ||
-          cf.label?.toLowerCase().includes('isbot') ||
-          cf.label?.toLowerCase().includes('dalil') ||
-          cf.label?.toLowerCase().includes('hujjat')
-        ) {
+        if (isAttachmentCustomField(cf)) {
           if (Array.isArray(cf.value)) {
             cf.value.forEach((v) => {
               if (typeof v === 'string') {
@@ -391,13 +400,7 @@ export function ApplicationDetailPage() {
   const otherCustomFields = useMemo(() => {
     if (!app?.custom_fields) return [];
     return app.custom_fields.filter(
-      (cf) =>
-        cf.key !== 'evidence_attachments' &&
-        !cf.label?.toLowerCase().includes('isbot') &&
-        !cf.label?.toLowerCase().includes('dalil') &&
-        !cf.label?.toLowerCase().includes('hujjat') &&
-        cf.type !== 'TRANSFER' &&
-        !cf.transfer,
+      (cf) => !isAttachmentCustomField(cf) && cf.type !== 'TRANSFER' && !cf.transfer,
     );
   }, [app]);
 

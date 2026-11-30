@@ -272,14 +272,30 @@ export function CitizensPage() {
   ]);
 
   // Mutations
-  const preparePayload = (data: Partial<Citizen>) => ({
-    ...data,
-    full_name: data.full_name ? formatUzbekName(data.full_name) : undefined,
-    passport: data.passport ? data.passport.trim().toUpperCase() : undefined,
-  });
+  const preparePayload = (data: Partial<Citizen>, isEdit = false): Partial<Citizen> => {
+    const emptyVal = isEdit ? null : undefined;
+    return {
+      full_name: data.full_name?.trim() ? formatUzbekName(data.full_name) : emptyVal,
+      passport: data.passport?.trim() ? data.passport.trim().toUpperCase() : emptyVal,
+      pinfl: data.pinfl?.trim() ? data.pinfl.trim() : emptyVal,
+      phone_number: data.phone_number?.trim() ? data.phone_number.trim() : emptyVal,
+      birth_date: data.birth_date ? String(data.birth_date).slice(0, 10) : emptyVal,
+      gender: data.gender ? data.gender : emptyVal,
+      address: data.address?.trim() ? data.address.trim() : emptyVal,
+      district_id: data.district_id !== undefined ? data.district_id || null : undefined,
+      neighborhood_id:
+        data.neighborhood_id !== undefined ? data.neighborhood_id || null : undefined,
+      occupation_category_id:
+        data.occupation_category_id !== undefined ? data.occupation_category_id || null : undefined,
+      occupation_id: data.occupation_id !== undefined ? data.occupation_id || null : undefined,
+      workplace_id: data.workplace_id !== undefined ? data.workplace_id || null : undefined,
+      work_position:
+        data.work_position !== undefined ? data.work_position?.trim() || null : undefined,
+    };
+  };
 
   const createMutation = useMutation({
-    mutationFn: () => citizensApi.create(preparePayload(formData)),
+    mutationFn: () => citizensApi.create(preparePayload(formData, false)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['citizens'] });
       queryClient.invalidateQueries({ queryKey: ['citizens-stats'] });
@@ -292,10 +308,11 @@ export function CitizensPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: () => citizensApi.update(targetCitizen!.id, preparePayload(formData)),
+    mutationFn: () => citizensApi.update(targetCitizen!.id, preparePayload(formData, true)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['citizens'] });
       queryClient.invalidateQueries({ queryKey: ['citizens-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['citizen-dossier'] });
       closeModal();
       toast.success('Fuqaro ma‘lumotlari yangilandi');
     },

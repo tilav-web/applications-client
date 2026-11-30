@@ -158,7 +158,7 @@ export function CardDossierPage() {
     return {
       all: list.length,
       in: list.filter((t) => t.direction === 'INCOMING').length,
-      out: list.filter((t) => t.direction !== 'INCOMING').length,
+      out: list.filter((t) => t.direction === 'OUTGOING').length,
     };
   }, [dossier?.transfers]);
 
@@ -574,6 +574,31 @@ export function CardDossierPage() {
                                 </span>
                               )}
                             </button>
+                          ) : tr.destination_label ? (
+                            tr.receiver_identifier_id ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigateWithTrail(
+                                    `/dossier/identifier/${tr.receiver_identifier_id}`,
+                                  )
+                                }
+                                className="text-left text-primary hover:underline cursor-pointer"
+                              >
+                                <span className="font-mono font-semibold block">
+                                  {tr.destination_label}
+                                </span>
+                                {tr.destination_type && tr.destination_type !== 'CARD' && (
+                                  <span className="text-[10px] uppercase text-muted-foreground">
+                                    {tr.destination_type}
+                                  </span>
+                                )}
+                              </button>
+                            ) : (
+                              <span className="font-mono text-xs text-foreground">
+                                {tr.destination_label}
+                              </span>
+                            )
                           ) : (
                             '—'
                           )}

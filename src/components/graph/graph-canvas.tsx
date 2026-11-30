@@ -964,12 +964,19 @@ export const GraphCanvas: React.FC<Props> = ({
           }
         }
 
-        // Card number & bank label below node with clean backdrop
-        const cleanCardDigits = (node.cardNumber || node.maskedCard || '').replace(/\D/g, '');
+        // Card number & bank label below node with clean backdrop (faqat real 16 xonali plastik kartalarni 4x4 formatlaymiz)
+        const isNonCardChannelNode =
+          Boolean(node.destinationType && node.destinationType !== 'CARD') ||
+          node.role === 'CRYPTO_CASHOUT' ||
+          node.role === 'ATM_TERMINAL' ||
+          node.role === 'PLATFORM_CASHOUT' ||
+          node.role === 'BANK_ACCOUNT_OUT';
+        const rawLabelStr = (node.cardNumber || node.maskedCard || '').trim();
+        const strippedCardCandidate = rawLabelStr.replace(/[\s-]+/g, '');
         const fullCardDisplay =
-          cleanCardDigits.length === 16
-            ? `${cleanCardDigits.substring(0, 4)} ${cleanCardDigits.substring(4, 8)} ${cleanCardDigits.substring(8, 12)} ${cleanCardDigits.substring(12, 16)}`
-            : node.cardNumber || node.maskedCard;
+          !isNonCardChannelNode && /^\d{16}$/.test(strippedCardCandidate)
+            ? `${strippedCardCandidate.substring(0, 4)} ${strippedCardCandidate.substring(4, 8)} ${strippedCardCandidate.substring(8, 12)} ${strippedCardCandidate.substring(12, 16)}`
+            : rawLabelStr;
 
         const labelY = node.y + node.radius + 15;
         const cardFont = 'bold 11px monospace';

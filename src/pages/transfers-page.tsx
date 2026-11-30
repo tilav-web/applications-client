@@ -266,11 +266,39 @@ export function TransfersPage() {
   ]);
 
   // Mutations
+  const buildTransferPayload = (
+    raw: Partial<Transfer> & { destination_platform?: string; destination_value?: string },
+  ) => {
+    const parsedAmount =
+      raw.amount !== undefined && raw.amount !== null && String(raw.amount).trim() !== ''
+        ? Number(String(raw.amount).replace(/[\s\u00A0\u202F,]/g, ''))
+        : undefined;
+    return {
+      transaction_id: raw.transaction_id?.trim() || undefined,
+      amount:
+        parsedAmount !== undefined && Number.isFinite(parsedAmount) ? parsedAmount : undefined,
+      currency: raw.currency || 'UZS',
+      status: raw.status || 'KUTILMOQDA',
+      transfer_date: raw.transfer_date || undefined,
+      transfer_time: raw.transfer_time || undefined,
+      payment_provider_id: raw.payment_provider_id || undefined,
+      sender_card_id: raw.sender_card_id || undefined,
+      receiver_card_id:
+        (raw.destination_type || 'CARD') === 'CARD' ? raw.receiver_card_id || undefined : undefined,
+      application_id: raw.application_id || undefined,
+      destination_type: raw.destination_type || 'CARD',
+      destination_platform: raw.destination_platform?.trim() || undefined,
+      destination_value: raw.destination_value?.trim() || undefined,
+      destination_label: raw.destination_label?.trim() || undefined,
+    };
+  };
+
   const createMutation = useMutation({
-    mutationFn: () => transfersApi.create(formData),
+    mutationFn: () => transfersApi.create(buildTransferPayload(formData)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
       queryClient.invalidateQueries({ queryKey: ['transfers-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['financial-flow-graph'] });
       closeModal();
       toast.success('O‘tkazma muvaffaqiyatli saqlandi');
     },
@@ -280,10 +308,11 @@ export function TransfersPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: () => transfersApi.update(targetTransfer!.id, formData),
+    mutationFn: () => transfersApi.update(targetTransfer!.id, buildTransferPayload(formData)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transfers'] });
       queryClient.invalidateQueries({ queryKey: ['transfers-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['financial-flow-graph'] });
       closeModal();
       toast.success('O‘tkazma yangilandi');
     },

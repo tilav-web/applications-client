@@ -800,6 +800,16 @@ export function ApplicationCreatePage() {
           setCitizenMahallaId(
             parentApp.citizen.neighborhood_id || parentApp.citizen.neighborhood?.id || null,
           );
+          setOccupationCategoryId(
+            parentApp.citizen.occupation_category_id ||
+              parentApp.citizen.occupation_category?.id ||
+              null,
+          );
+          setOccupationId(
+            parentApp.citizen.occupation_id || parentApp.citizen.occupation?.id || null,
+          );
+          setSelectedWorkplace(parentApp.workplace || parentApp.citizen.workplace || null);
+          setWorkPosition(parentApp.work_position || parentApp.citizen.work_position || '');
           setCitizenForm({
             full_name: parentApp.citizen.full_name || '',
             passport: parentApp.citizen.passport || '',
@@ -998,11 +1008,14 @@ export function ApplicationCreatePage() {
       );
 
       sortedCustomFields.forEach((cf, idx) => {
-        if (
+        const isEvidenceAttachmentField =
           cf.key === 'evidence_attachments' ||
-          cf.label?.toLowerCase().includes('isbot') ||
-          cf.label?.toLowerCase().includes('hujjat')
-        ) {
+          cf.type === 'FILES' ||
+          cf.type === 'IMAGES' ||
+          (Array.isArray(cf.value) &&
+            (cf.label?.toLowerCase().includes('isbot') ||
+              cf.label?.toLowerCase().includes('hujjat')));
+        if (isEvidenceAttachmentField) {
           if (Array.isArray(cf.value)) {
             cf.value.forEach((v) => {
               if (typeof v === 'string') {
@@ -1346,6 +1359,8 @@ export function ApplicationCreatePage() {
     setSelectedCitizenId(null);
     setOccupationCategoryId(null);
     setOccupationId(null);
+    setSelectedWorkplace(null);
+    setWorkPosition('');
     setCitizenForm({
       full_name: '',
       passport: '',
@@ -1605,6 +1620,8 @@ export function ApplicationCreatePage() {
         // Primary Karta
         if (primary.victimCardId) {
           payload.card_id = primary.victimCardId;
+        } else if (id && !primary.victimCardNumber.replace(/\D/g, '')) {
+          payload.card_id = null;
         }
         if (primary.victimCardNumber || primary.victimCardFullName || primary.victimBankName) {
           payload.card_data = {
@@ -1878,11 +1895,26 @@ export function ApplicationCreatePage() {
         queryClient.invalidateQueries({ queryKey: ['citizens'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['cards'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['transfers'], refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: ['financial-flow-graph'], refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: ['citizen-dossier'], refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: ['card-dossier'], refetchType: 'all' }),
       ];
       if (id) {
         invalidations.push(
           queryClient.invalidateQueries({
             queryKey: ['application-draft', id],
+            refetchType: 'all',
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['application-detail', id],
+            refetchType: 'all',
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['application-relations', id],
+            refetchType: 'all',
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['application-chain', id],
             refetchType: 'all',
           }),
           queryClient.invalidateQueries({
@@ -2112,6 +2144,16 @@ export function ApplicationCreatePage() {
                   setCitizenMahallaId(
                     parentApp.citizen.neighborhood_id || parentApp.citizen.neighborhood?.id || null,
                   );
+                  setOccupationCategoryId(
+                    parentApp.citizen.occupation_category_id ||
+                      parentApp.citizen.occupation_category?.id ||
+                      null,
+                  );
+                  setOccupationId(
+                    parentApp.citizen.occupation_id || parentApp.citizen.occupation?.id || null,
+                  );
+                  setSelectedWorkplace(parentApp.workplace || parentApp.citizen.workplace || null);
+                  setWorkPosition(parentApp.work_position || parentApp.citizen.work_position || '');
                   setCitizenForm({
                     full_name: parentApp.citizen.full_name || '',
                     passport: parentApp.citizen.passport || '',

@@ -188,6 +188,7 @@ export const workplacesApi = {
     data: Partial<{
       name: string;
       district_id?: string | null;
+      neighborhood_id?: string | null;
       mahalla_id?: string | null;
       occupation_category_id?: string | null;
       occupation_ids?: string[];
@@ -196,9 +197,18 @@ export const workplacesApi = {
       is_active?: boolean;
     }>,
   ) => {
+    const { mahalla_id, ...rest } = data;
+    const normalizedPayload = {
+      ...rest,
+      ...(rest.neighborhood_id !== undefined
+        ? { neighborhood_id: rest.neighborhood_id }
+        : mahalla_id !== undefined
+          ? { neighborhood_id: mahalla_id }
+          : {}),
+    };
     const res = await apiClient.patch<import('@/types/models').Workplace>(
       `/workplaces/${id}`,
-      data,
+      normalizedPayload,
     );
     return res.data;
   },
