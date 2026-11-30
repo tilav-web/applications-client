@@ -17,6 +17,8 @@ interface MahallaSearchSelectProps {
   disabled?: boolean;
   allowClear?: boolean;
   size?: 'sm' | 'md';
+  /** Modal/Dialog ichida ochilganda kesilib qolmasligi uchun oqim ichida ochish */
+  inlineDropdown?: boolean;
   className?: string;
 }
 
@@ -32,6 +34,7 @@ export function MahallaSearchSelect({
   disabled = false,
   allowClear = true,
   size = 'md',
+  inlineDropdown = false,
   className = '',
 }: MahallaSearchSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -53,15 +56,16 @@ export function MahallaSearchSelect({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
         setIsOpen(false);
         setSearch('');
       }
     };
     document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [open]);
 
@@ -177,7 +181,13 @@ export function MahallaSearchSelect({
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-border bg-popover text-popover-foreground shadow-xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
+        <div
+          className={`${
+            inlineDropdown
+              ? 'relative mt-1.5 w-full'
+              : 'absolute left-0 right-0 top-full mt-1.5 z-50'
+          } rounded-xl border border-border bg-popover text-popover-foreground shadow-xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100`}
+        >
           {/* SELECT ICHIDAGI QIDIRUV INPUTI */}
           <div className="p-2 border-b border-border/70 bg-muted/20">
             <div className="relative">

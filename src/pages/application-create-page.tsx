@@ -39,6 +39,11 @@ import type {
 import { EmploymentSectionCard } from '@/components/applications/employment-section-card';
 import { EvidenceAndCitizensSection } from '@/components/applications/evidence-and-citizens-section';
 import { FinancialTransfersSection } from '@/components/applications/financial-transfers-section';
+import {
+  getMissingRecommendedFields,
+  MissingFieldsWarningDialog,
+  type MissingRecommendedFieldKey,
+} from '@/components/applications/missing-fields-warning-dialog';
 import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
@@ -185,6 +190,8 @@ export function ApplicationCreatePage() {
   const [canLeave, setCanLeave] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isMissingFieldsModalOpen, setIsMissingFieldsModalOpen] = useState(false);
+  const [dialogMissingFields, setDialogMissingFields] = useState<MissingRecommendedFieldKey[]>([]);
 
   // ==========================================================================
   // 1. ASOSIY ARIZA QAYD REKVIZITLARI
@@ -1884,6 +1891,7 @@ export function ApplicationCreatePage() {
       return applicationsApi.create(payload);
     },
     onSuccess: async () => {
+      setIsMissingFieldsModalOpen(false);
       setCanLeave(true);
       if (!id) {
         draftClearedRef.current = true;
@@ -1950,6 +1958,7 @@ export function ApplicationCreatePage() {
       return applicationsApi.delete(id);
     },
     onSuccess: async () => {
+      setIsMissingFieldsModalOpen(false);
       setCanLeave(true);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
@@ -1968,6 +1977,72 @@ export function ApplicationCreatePage() {
       });
     },
   });
+
+  const validateBeforeSave = (): boolean => {
+    for (const mf of activeMethodFields) {
+      const fieldKey = mf.key || mf.label;
+      const val = (methodFieldValues[fieldKey] || '').trim();
+      if (mf.is_required && !val) {
+        toast.error('Arizani saqlashda xatolik yuz berdi', {
+          description: `"${mf.label}" maydonini to‘ldirish majburiy!`,
+        });
+        return false;
+      }
+    }
+
+    if (hasNonCardDamage) {
+      for (let idx = 0; idx < nonCardDamages.length; idx++) {
+        const entry = nonCardDamages[idx];
+        const numericAmount = Number(String(entry.amount || '').replace(/[^\d.]/g, ''));
+        const hasAnyDetail = Boolean(
+          entry.organizationName.trim() ||
+          entry.contractNumber.trim() ||
+          entry.damageDate ||
+          entry.description.trim() ||
+          entry.recipientInfo?.trim(),
+        );
+        if ((!Number.isFinite(numericAmount) || numericAmount <= 0) && hasAnyDetail) {
+          toast.error('Arizani saqlashda xatolik yuz berdi', {
+            description: `Kartasiz moddiy zarar #${idx + 1} bandida zarar summasi kiritilmagan`,
+          });
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+
+  const handlePrimarySaveClick = () => {
+    if (!validateBeforeSave()) return;
+
+    if (!isEditMode) {
+      const missing = getMissingRecommendedFields({
+        sourceId,
+        applicationNumber,
+        gender: citizenForm.gender,
+        phoneNumber: citizenForm.phone_number,
+        passport: citizenForm.passport,
+        pinfl: citizenForm.pinfl,
+        citizenDistrictId,
+        citizenMahallaId,
+        citizenAddress: citizenForm.address,
+        selectedDistrictId,
+        districtName: districtForm.name,
+        selectedCrimeId,
+        crimeArticle: crimeForm.article,
+        selectedCrimeMethodId,
+      });
+
+      if (missing.length > 0) {
+        setDialogMissingFields(missing);
+        setIsMissingFieldsModalOpen(true);
+        return;
+      }
+    }
+
+    saveMutation.mutate();
+  };
 
   if (isLoading) {
     return (
@@ -3339,7 +3414,7 @@ export function ApplicationCreatePage() {
             <Button
               type="button"
               size="default"
-              onClick={() => saveMutation.mutate()}
+              onClick={handlePrimarySaveClick}
               disabled={saveMutation.isPending || deleteMutation.isPending}
               className="h-10 text-xs font-bold px-6 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/25 hover:shadow-primary/40 transition-all cursor-pointer min-w-[190px]"
             >
@@ -3444,6 +3519,71 @@ export function ApplicationCreatePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* YANGI ARIZADA TO'LDIRILMAGAN KERAKLI MA'LUMOTLAR OGOHLANTIRISH DIALOGI */}
+      <MissingFieldsWarningDialog
+        open={isMissingFieldsModalOpen}
+        onOpenChange={setIsMissingFieldsModalOpen}
+        missingFields={dialogMissingFields}
+        isSubmitting={saveMutation.isPending}
+        onConfirmSubmit={() => {
+          if (!validateBeforeSave()) return;
+          saveMutation.mutate();
+        }}
+        sourceId={sourceId}
+        onSourceChange={setSourceId}
+        allApplicationSources={allApplicationSources}
+        applicationNumber={applicationNumber}
+        onApplicationNumberChange={setApplicationNumber}
+        selectedCitizenId={selectedCitizenId}
+        onSelectCitizen={handleSelectCitizen}
+        onUnlinkCitizen={handleUnlinkCitizen}
+        matchedCitizens={matchedCitizens}
+        isSearchingCitizens={isSearchingCitizens}
+        citizenForm={citizenForm}
+        onCitizenFormChange={setCitizenForm}
+        citizenDistrictId={citizenDistrictId}
+        onCitizenDistrictChange={setCitizenDistrictId}
+        citizenMahallaId={citizenMahallaId}
+        onCitizenMahallaChange={setCitizenMahallaId}
+        allDistricts={allDistricts}
+        allCitizenMahallas={allCitizenMahallas}
+        isLoadingCitizenMahallas={isLoadingCitizenMahallas}
+        canWrite={canWrite}
+        onOpenQuickLocation={(params) =>
+          setQuickLocationState({
+            open: true,
+            ...params,
+          })
+        }
+        selectedDistrictId={selectedDistrictId}
+        districtName={districtForm.name}
+        onTargetDistrictChange={(dId, found) => {
+          setSelectedDistrictId(dId);
+          setDistrictForm({ name: found?.name || '' });
+        }}
+        selectedCrimeId={selectedCrimeId}
+        crimeArticle={crimeForm.article}
+        onCrimeChange={(cId) => {
+          setSelectedCrimeId(cId);
+          const found = allCrimes.find((c) => c.id === cId);
+          setCrimeForm({ article: found?.article || found?.title || '' });
+        }}
+        sortedCrimes={sortedCrimes}
+        allCrimes={allCrimes}
+        selectedCrimeMethodId={selectedCrimeMethodId}
+        onCrimeMethodChange={setSelectedCrimeMethodId}
+        groupedCrimeMethods={groupedCrimeMethods}
+        selectedCrimeMethod={selectedCrimeMethod}
+        activeMethodFields={activeMethodFields}
+        methodFieldValues={methodFieldValues}
+        onMethodFieldValueChange={(fieldKey, val) =>
+          setMethodFieldValues((prev) => ({
+            ...prev,
+            [fieldKey]: val,
+          }))
+        }
+      />
 
       {/* FUQARONI ARIZADAN AJRATISH CONFIRM DIALOGI */}
       <ConfirmDialog
