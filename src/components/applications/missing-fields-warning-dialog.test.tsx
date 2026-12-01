@@ -52,7 +52,7 @@ const fullCheckInput: MissingFieldsCheckInput = {
 };
 
 describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isRecommendedFieldFilled', () => {
-  it('identifies the exact 6 frontend-required fields and 12 total recommended fields', () => {
+  it('identifies the exact 5 frontend-required fields (excluding applicationNumber) and 12 total recommended fields', () => {
     expect(getMissingRecommendedFields(emptyCheckInput)).toEqual([
       'source',
       'applicationNumber',
@@ -70,7 +70,6 @@ describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isReco
 
     expect(getMissingRequiredFrontendFields(emptyCheckInput)).toEqual([
       'source',
-      'applicationNumber',
       'gender',
       'citizenDistrict',
       'citizenMahalla',
@@ -78,7 +77,7 @@ describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isReco
     ]);
 
     expect(isRequiredFrontendField('source')).toBe(true);
-    expect(isRequiredFrontendField('applicationNumber')).toBe(true);
+    expect(isRequiredFrontendField('applicationNumber')).toBe(false);
     expect(isRequiredFrontendField('gender')).toBe(true);
     expect(isRequiredFrontendField('citizenDistrict')).toBe(true);
     expect(isRequiredFrontendField('citizenMahalla')).toBe(true);
@@ -110,7 +109,7 @@ describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isReco
       'pinfl',
       'citizenAddress',
     ]);
-    expect(getMissingRequiredFrontendFields(partial)).toEqual(['applicationNumber']);
+    expect(getMissingRequiredFrontendFields(partial)).toEqual([]);
     expect(isRecommendedFieldFilled('phone', { ...fullCheckInput, phoneNumber: '991234567' })).toBe(
       true,
     );
@@ -247,15 +246,22 @@ describe('MissingFieldsWarningDialog component', () => {
     expect(dialogEl?.className).toContain('sm:w-[88vw]');
 
     const bodyText = document.body.textContent || '';
-    expect(bodyText).toContain('Majburiy qoldi: 6 ta');
+    expect(bodyText).toContain('Majburiy qoldi: 5 ta');
     expect(bodyText).toContain('Majburiy *');
 
     const sourceSelect = document.body.querySelector('#warning-source-select') as HTMLSelectElement;
     expect(sourceSelect.className).toContain('border-red-500');
 
-    // Clicking submit while required fields are empty MUST NOT call onConfirmSubmit
+    // applicationNumber is optional — NOT red!
+    const appNumWrapper = document.body.querySelector(
+      '[data-missing-field="applicationNumber"]',
+    ) as HTMLElement;
+    expect(appNumWrapper.innerHTML).not.toContain('border-red-500');
+    expect(appNumWrapper.textContent).not.toContain('Majburiy *');
+
+    // Clicking submit while 5 required fields are empty MUST NOT call onConfirmSubmit
     const submitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      (b.textContent || '').includes('Majburiy maydonlarni to‘ldiring (6)'),
+      (b.textContent || '').includes('Majburiy maydonlarni to‘ldiring (5)'),
     );
     expect(submitBtn).toBeDefined();
     act(() => {
@@ -446,8 +452,8 @@ describe('MissingFieldsWarningDialog component', () => {
       root!.render(<StatefulHarness />);
     });
 
-    // Initially 3 required fields missing: source, applicationNumber, gender
-    expect(document.body.textContent).toContain('Majburiy qoldi: 3 ta');
+    // Initially 2 required fields missing: source, gender (applicationNumber is optional!)
+    expect(document.body.textContent).toContain('Majburiy qoldi: 2 ta');
 
     // Select matched citizen -> fills gender (+ passport)
     const matchBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
@@ -456,27 +462,17 @@ describe('MissingFieldsWarningDialog component', () => {
     act(() => {
       matchBtn!.click();
     });
-    expect(document.body.textContent).toContain('Majburiy qoldi: 2 ta');
+    expect(document.body.textContent).toContain('Majburiy qoldi: 1 ta');
 
-    // Fill source and applicationNumber (leaving optional crimeMethod empty first!)
+    // Fill source ONLY (leaving optional applicationNumber and crimeMethod empty!)
     const sourceSelect = document.body.querySelector('#warning-source-select') as HTMLSelectElement;
-    const appNumInput = document.body.querySelector(
-      '#warning-app-number-input',
-    ) as HTMLInputElement;
 
     act(() => {
       sourceSelect.value = 'src-102';
       sourceSelect.dispatchEvent(new Event('change', { bubbles: true }));
-
-      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value',
-      )?.set;
-      nativeInputValueSetter?.call(appNumInput, '777/2026');
-      appNumInput.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    // All required fields are now filled (even though optional crimeMethod is still empty!)
+    // All 5 required fields are now filled even with applicationNumber empty!
     expect(document.body.textContent).not.toContain('Majburiy qoldi');
     expect(sourceSelect.className).not.toContain('border-red-500');
 

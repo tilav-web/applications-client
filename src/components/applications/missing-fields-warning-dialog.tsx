@@ -59,12 +59,12 @@ export type MissingRecommendedFieldKey =
   | 'crimeMethod';
 
 /**
- * Faqat frontend darajasida majburiy (required) bo'lgan 6 ta maydon.
+ * Faqat frontend darajasida majburiy (required) bo'lgan 5 ta maydon.
  * Ushbu maydonlar to'ldirilmaguncha yangi ariza saqlanmaydi va qizil rangda ko'rsatiladi.
+ * Ariza raqami ixtiyoriy (tavsiya etiladigan) maydon sifatida qoldirilgan.
  */
 export const REQUIRED_FRONTEND_FIELD_KEYS: ReadonlySet<MissingRecommendedFieldKey> = new Set([
   'source',
-  'applicationNumber',
   'gender',
   'citizenDistrict',
   'citizenMahalla',
@@ -510,45 +510,22 @@ export function MissingFieldsWarningDialog({
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="warning-app-number-input"
-                        className={`text-xs font-semibold ${
-                          !isAppNumFilled ? 'text-red-600 dark:text-red-400' : 'text-foreground'
-                        }`}
+                        className="text-xs font-semibold text-foreground"
                       >
-                        Ariza raqami <span className="text-red-500">*</span>
+                        Ariza raqami
                       </label>
-                      <FieldStatusPill filled={isAppNumFilled} required />
+                      <FieldStatusPill filled={isAppNumFilled} />
                     </div>
-                    <div
-                      className={`flex items-center gap-2 h-10 border rounded-md px-3 shadow-xs transition-colors focus-within:ring-2 ${
-                        !isAppNumFilled
-                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 ring-2 ring-red-500/20 focus-within:ring-red-500'
-                          : 'bg-background border-input focus-within:ring-ring'
-                      }`}
-                    >
-                      <span
-                        className={`text-xs font-bold font-mono ${
-                          !isAppNumFilled ? 'text-red-500' : 'text-primary'
-                        }`}
-                      >
-                        №
-                      </span>
+                    <div className="flex items-center gap-2 h-10 bg-background border border-input rounded-md px-3 shadow-xs transition-colors focus-within:ring-2 focus-within:ring-ring">
+                      <span className="text-xs font-bold font-mono text-primary">№</span>
                       <Input
                         id="warning-app-number-input"
                         value={applicationNumber}
                         onChange={(e) => onApplicationNumberChange(e.target.value.toUpperCase())}
-                        placeholder="ARIZA RAQAMI"
-                        className={`h-8 w-full border-0 p-0 text-xs font-mono font-bold focus-visible:ring-0 bg-transparent uppercase text-foreground ${
-                          !isAppNumFilled
-                            ? 'placeholder:text-red-500/70'
-                            : 'placeholder:text-muted-foreground/60'
-                        }`}
+                        placeholder="ARIZA RAQAMI (IXTIYORIY)"
+                        className="h-8 w-full border-0 p-0 text-xs font-mono font-bold focus-visible:ring-0 bg-transparent uppercase text-foreground placeholder:text-muted-foreground/60"
                       />
                     </div>
-                    {!isAppNumFilled && (
-                      <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
-                        Ariza raqamini kiritish majburiy
-                      </p>
-                    )}
                   </div>
                 )}
               </div>

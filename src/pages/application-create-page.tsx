@@ -200,7 +200,6 @@ export function ApplicationCreatePage() {
   const [applicationNumber, setApplicationNumber] = useState(
     () => restoredDraft?.applicationNumber || '',
   );
-  const [applicationNumberTouched, setApplicationNumberTouched] = useState(false);
   const [description, setDescription] = useState(() => restoredDraft?.description || '');
   const [officerNotes, setOfficerNotes] = useState(() => restoredDraft?.officerNotes || '');
   const [suspectTree, setSuspectTree] = useState<unknown[]>(() =>
@@ -559,8 +558,6 @@ export function ApplicationCreatePage() {
         (initialApp.status && initialApp.status !== 'YANGI')),
     );
   const showRequiredRed = !isEditMode && attemptedSubmit;
-  const showAppNumberWarning =
-    (applicationNumberTouched || showRequiredRed) && !applicationNumber.trim();
 
   // 500ms (0.5 soniya) kechiktirish (debounce) - yozish to'xtagandan keyin so'rov ketadi
   const debouncedCitizenForm = useDebounce(citizenForm, 500);
@@ -2064,20 +2061,7 @@ export function ApplicationCreatePage() {
       {/* ===================================================================== */}
       {/* YAGONA RASMIY ARIZA BAYONNOMASI (DOSSIER CONTAINER) */}
       {/* ===================================================================== */}
-      <div
-        className="bg-card border border-border shadow-xl rounded-2xl overflow-hidden divide-y divide-border/60"
-        onFocusCapture={(e) => {
-          const target = e.target as HTMLElement | null;
-          if (
-            target &&
-            ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) &&
-            target.id !== 'application-number-input' &&
-            !applicationNumber.trim()
-          ) {
-            setApplicationNumberTouched(true);
-          }
-        }}
-      >
+      <div className="bg-card border border-border shadow-xl rounded-2xl overflow-hidden divide-y divide-border/60">
         {/* ================================================================= */}
         {/* BOSHQARUV VA PROTOKOL REKVIZITLARI (TOP HEADER) */}
         {/* ================================================================= */}
@@ -2311,34 +2295,18 @@ export function ApplicationCreatePage() {
                 </h2>
               </div>
 
-              {/* Ariza / Murojaat Raqami (kengaytirilgan va qulay) */}
+              {/* Ariza / Murojaat Raqami (kengaytirilgan va qulay, ixtiyoriy) */}
               <div className="flex flex-col gap-1 min-w-[260px] sm:w-80">
-                <div
-                  className={`flex items-center gap-2 bg-background border rounded-lg px-3 py-1.5 shadow-sm transition-colors ${
-                    showAppNumberWarning ? 'border-red-500 ring-1 ring-red-500/30' : 'border-input'
-                  }`}
-                >
-                  <span
-                    className={`text-xs font-bold font-mono ${
-                      showAppNumberWarning ? 'text-red-500' : 'text-primary'
-                    }`}
-                  >
-                    №
-                  </span>
+                <div className="flex items-center gap-2 bg-background border border-input rounded-lg px-3 py-1.5 shadow-sm transition-colors">
+                  <span className="text-xs font-bold font-mono text-primary">№</span>
                   <Input
                     id="application-number-input"
                     value={applicationNumber}
                     onChange={(e) => setApplicationNumber(e.target.value.toUpperCase())}
-                    onBlur={() => setApplicationNumberTouched(true)}
-                    placeholder="ARIZA RAQAMI"
+                    placeholder="ARIZA RAQAMI (IXTIYORIY)"
                     className="h-7 w-full border-0 p-0 text-xs font-mono font-bold focus-visible:ring-0 bg-transparent uppercase text-foreground placeholder:text-muted-foreground/60"
                   />
                 </div>
-                {showAppNumberWarning && (
-                  <span className="text-[11px] font-medium text-red-500 px-1">
-                    Ariza raqamini kiritish talab etiladi
-                  </span>
-                )}
               </div>
             </div>
 
