@@ -337,6 +337,12 @@ export const detectedCrimesApi = {
     });
     return res.data as Blob;
   },
+  downloadImportTemplate: async () => {
+    const res = await apiClient.get('/detected-crimes/import/template', {
+      responseType: 'blob',
+    });
+    return res.data as Blob;
+  },
   previewImport: async (file: File) => {
     const form = new FormData();
     form.append('file', file);

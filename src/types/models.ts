@@ -371,8 +371,16 @@ export interface DetectedCrimeStatFlags {
 
 export type DetectedCrimeImportAction = 'NEW' | 'UPDATE_JI' | 'UPDATE_META' | 'UNCHANGED' | 'ERROR';
 
+export interface DetectedCrimeImportOrphanError {
+  sheet: string;
+  rowNumber: number;
+  crimeRef: string | null;
+  message: string;
+}
+
 export interface DetectedCrimeImportPreviewRow {
   rowNumber: number;
+  linkCode?: string | null;
   externalStatId: string | null;
   jiNumber: string | null;
   oldJiNumber: string | null;
@@ -389,6 +397,10 @@ export interface DetectedCrimeImportPreviewRow {
   investigatorName: string | null;
   cardStatus: string | null;
   isSolved: boolean | null;
+  suspectsCount?: number;
+  cluesCount?: number;
+  measuresCount?: number;
+  evidencesCount?: number;
   action: DetectedCrimeImportAction;
   changes: string[];
   errors: string[];
@@ -401,8 +413,10 @@ export interface DetectedCrimeImportPreviewResponse {
   updateMetaCount: number;
   unchangedCount: number;
   errorCount: number;
+  orphanErrorsCount?: number;
   detectedHeaderRow: number;
   rows: DetectedCrimeImportPreviewRow[];
+  orphanErrors?: DetectedCrimeImportOrphanError[];
 }
 
 export interface DetectedCrimeImportCommitResponse {
@@ -412,6 +426,10 @@ export interface DetectedCrimeImportCommitResponse {
   updatedMetaCount: number;
   unchangedCount: number;
   failedCount: number;
+  linkedSuspectsCount?: number;
+  linkedCluesCount?: number;
+  linkedMeasuresCount?: number;
+  linkedEvidencesCount?: number;
   jiUpdates: Array<{
     id: string;
     case_number: string | null;

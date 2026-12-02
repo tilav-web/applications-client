@@ -1,11 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Download,
   FileSpreadsheet,
+  Layers,
   Loader2,
   RefreshCw,
+  Table2,
   Upload,
   X,
 } from 'lucide-react';
@@ -74,6 +78,7 @@ export function DetectedCrimesImportDialog({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
   const [preview, setPreview] = useState<DetectedCrimeImportPreviewResponse | null>(null);
@@ -87,6 +92,32 @@ export function DetectedCrimesImportDialog({
     setFilterAction('ALL');
     setIsPreviewing(false);
     setIsCommitting(false);
+  };
+
+  const handleDownloadTemplate = async () => {
+    try {
+      setIsDownloadingTemplate(true);
+      const blob = await detectedCrimesApi.downloadImportTemplate();
+      const url = window.URL.createObjectURL(
+        new Blob([blob], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }),
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Aniqlangan_Jinoyatlar_Import_Shabloni_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel import shabloni yuklab olindi');
+    } catch (err) {
+      toast.error('Shablonni yuklab olishda xatolik', {
+        description: getErrorMessage(err),
+      });
+    } finally {
+      setIsDownloadingTemplate(false);
+    }
   };
 
   const handleFileSelect = async (file: File) => {
@@ -126,6 +157,9 @@ export function DetectedCrimesImportDialog({
         queryClient.invalidateQueries({ queryKey: ['investigators-all'] }),
         queryClient.invalidateQueries({ queryKey: ['crimes-for-dc-form'] }),
         queryClient.invalidateQueries({ queryKey: ['neighborhoods'] }),
+        queryClient.invalidateQueries({ queryKey: ['citizens'] }),
+        queryClient.invalidateQueries({ queryKey: ['cards'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'] }),
       ]);
       toast.success('Excel ma’lumotlari muvaffaqiyatli bazaga yozildi va yangilandi');
     } catch (err) {
@@ -143,6 +177,8 @@ export function DetectedCrimesImportDialog({
     filterAction === 'ALL' ? true : r.action === filterAction,
   );
 
+  const orphanErrors = preview?.orphanErrors || [];
+
   return (
     <Dialog
       open={open}
@@ -151,22 +187,22 @@ export function DetectedCrimesImportDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="sm:max-w-5xl max-h-[90vh] flex flex-col overflow-hidden p-0">
+      <DialogContent className="sm:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden p-0">
         <DialogHeader className="px-6 pt-5 pb-3 border-b border-border/70 shrink-0">
           <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-bold">
             <FileSpreadsheet className="h-5 w-5 text-emerald-600 shrink-0" />
-            <span>Tahliliy Hisobot (1-Shakl) Excel Yuklash va JI Raqamini Ommaviy Yangilash</span>
+            <span>Aniqlangan Jinoyatlarni Excel Orqali Yuklash va JI Raqamini Yangilash</span>
           </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
-            <strong>tahliliy_hisobot.xlsx</strong> faylini yuklang. Yangi jinoyat ishlari bazaga
-            qo‘shiladi; bir necha kundan so‘ng yangi <strong>«ЖИ рақами»</strong> bilan qayta kelgan
-            yozuvlar esa <em>Stat ID</em> hamda <em>Sana + Tuman + Fabula</em> orqali avtomatik
-            tanib olinib, dublikat yaratmasdan ommaviy yangilanadi.
+            Maxsus <strong>Excel shablonini</strong> (jonli dropdownlar, davomidagi ustunlar va
+            qo‘shimcha tablar bilan) yoki rasmiy <strong>tahliliy_hisobot.xlsx (1-Shakl)</strong>{' '}
+            faylini yuklang. Yangi <strong>«ЖИ рақами»</strong> bilan qayta kelgan yozuvlar dublikat
+            yaratmasdan ommaviy yangilanadi.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-          {/* FAYL TANLASH PANELI */}
+          {/* FAYL TANLASH VA SHABLON YUKLAB OLISH PANELI */}
           <div className="rounded-xl border-2 border-dashed border-border hover:border-primary/50 bg-muted/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
             <input
               ref={fileInputRef}
@@ -197,18 +233,34 @@ export function DetectedCrimesImportDialog({
                 ) : (
                   <>
                     <p className="text-xs sm:text-sm font-semibold text-foreground">
-                      Excel (.xlsx) hisobot faylini tanlang
+                      To‘ldirilgan Shablon (.xlsx) yoki 1-Shakl hisobot faylini tanlang
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      «Ҳисобга олинган жиноятлар рўйхати» (tahliliy_hisobot.xlsx) formatini to‘liq
-                      qo‘llab-quvvatlaydi
+                      Avval tayyor Excel shablonini yuklab olib ko‘rishingiz mumkin (barcha
+                      yo‘riqnomalar ichida mavjud)
                     </p>
                   </>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDownloadingTemplate || isCommitting}
+                onClick={() => void handleDownloadTemplate()}
+                className="h-9 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 font-semibold cursor-pointer"
+              >
+                {isDownloadingTemplate ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                Shablon (.xlsx)
+              </Button>
+
               {selectedFile && (
                 <Button
                   type="button"
@@ -216,19 +268,20 @@ export function DetectedCrimesImportDialog({
                   size="sm"
                   onClick={resetState}
                   disabled={isPreviewing || isCommitting}
-                  className="h-8 text-xs gap-1 cursor-pointer"
+                  className="h-9 text-xs gap-1 cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                   Tozalash
                 </Button>
               )}
+
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isPreviewing || isCommitting}
-                className="h-9 text-xs gap-1.5 font-semibold cursor-pointer"
+                className="h-9 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold cursor-pointer"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
                 {selectedFile ? 'Boshqa fayl tanlash' : 'Faylni tanlash'}
@@ -236,12 +289,53 @@ export function DetectedCrimesImportDialog({
             </div>
           </div>
 
+          {/* FAYL TANLANMAGANDA QISQACHA VIZUAL YO'RIQNOMA */}
+          {!selectedFile && !isPreviewing && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300">
+                  <Table2 className="h-4 w-4 shrink-0" />
+                  <span>1. Davomidan ustun qo‘shish</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Shablonning <strong>1-sahifasi davomida</strong> (yoki{' '}
+                  <code>tahliliy_hisobot.xlsx</code> oxirida) jinoyat usuli, manbasi, zarar summasi,
+                  platforma, xodim izohi hamda asosiy gumonlanuvchi va kartasini kiritish mumkin.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-purple-500/25 bg-purple-500/5 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                  <Layers className="h-4 w-4 shrink-0" />
+                  <span>2. Qo‘shimcha tablar (2, 3, 4-sahifa)</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Arizalardagi kabi <strong>«2. Gumonlanuvchilar»</strong>,{' '}
+                  <strong>«3. Raqamli izlar va Kartalar»</strong> hamda{' '}
+                  <strong>«4. Choralar va Dalillar»</strong> sahifalarida bir nechta ob’ektlarni{' '}
+                  <em>Bog‘lash kodi / JI № / Stat ID</em> orqali bog‘lang.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <RefreshCw className="h-4 w-4 shrink-0" />
+                  <span>3. 1-Shakl va Ommaviy JI yangilash</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Rasmiy <strong>tahliliy_hisobot.xlsx</strong> o‘zgartirishsiz ham qabul qilinadi.
+                  Keyinchalik yangi <strong>«ЖИ рақами»</strong> bilan kelganda avvalgi yozuv
+                  avtomatik topilib yangilanadi.
+                </p>
+              </div>
+            </div>
+          )}
+
           {isPreviewing && (
             <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-muted-foreground">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
               <p className="text-xs font-medium">
-                Excel qatorlari bazadagi jinoyatlar, mahallalar va tergovchilar bilan
-                solishtirilmoqda...
+                Excel sahifalari, jinoyatlar, gumonlanuvchilar va raqamli izlar tahlil qilinmoqda...
               </p>
             </div>
           )}
@@ -289,6 +383,39 @@ export function DetectedCrimesImportDialog({
                   </span>
                 </div>
               </div>
+
+              {Boolean(
+                (commitResult.linkedSuspectsCount || 0) +
+                (commitResult.linkedCluesCount || 0) +
+                (commitResult.linkedMeasuresCount || 0) +
+                (commitResult.linkedEvidencesCount || 0),
+              ) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                  <span className="font-semibold text-muted-foreground">
+                    Qo‘shimcha biriktirildi:
+                  </span>
+                  {(commitResult.linkedSuspectsCount || 0) > 0 && (
+                    <Badge variant="outline" className="border-purple-500/40 text-purple-600">
+                      +{commitResult.linkedSuspectsCount} ta gumonlanuvchi
+                    </Badge>
+                  )}
+                  {(commitResult.linkedCluesCount || 0) > 0 && (
+                    <Badge variant="outline" className="border-blue-500/40 text-blue-600">
+                      +{commitResult.linkedCluesCount} ta raqamli iz / karta
+                    </Badge>
+                  )}
+                  {(commitResult.linkedMeasuresCount || 0) > 0 && (
+                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-600">
+                      +{commitResult.linkedMeasuresCount} ta chora
+                    </Badge>
+                  )}
+                  {(commitResult.linkedEvidencesCount || 0) > 0 && (
+                    <Badge variant="outline" className="border-amber-500/40 text-amber-600">
+                      +{commitResult.linkedEvidencesCount} ta ashyoviy dalil
+                    </Badge>
+                  )}
+                </div>
+              )}
 
               {commitResult.jiUpdates.length > 0 && (
                 <div className="space-y-1.5 pt-1">
@@ -430,15 +557,35 @@ export function DetectedCrimesImportDialog({
                 </button>
               </div>
 
+              {/* Qo'shimcha tab bog'lanish ogohlantirishlari */}
+              {orphanErrors.length > 0 && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>
+                      Qo‘shimcha tablarda {orphanErrors.length} ta bog‘lanmagan qator aniqlandi:
+                    </span>
+                  </div>
+                  <div className="max-h-24 overflow-y-auto space-y-0.5 text-[11px] text-amber-800 dark:text-amber-200">
+                    {orphanErrors.map((oe, i) => (
+                      <div key={i}>
+                        • <strong>{oe.sheet}</strong> (#{oe.rowNumber}
+                        {oe.crimeRef ? `, kod: ${oe.crimeRef}` : ''}): {oe.message}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-xl border border-border overflow-hidden">
-                <div className="max-h-[360px] overflow-auto">
+                <div className="max-h-[340px] overflow-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50">
                         <TableHead className="text-[11px] w-12">Qator</TableHead>
                         <TableHead className="text-[11px]">Amal / Moslik</TableHead>
                         <TableHead className="text-[11px]">Stat ID / JI raqami</TableHead>
-                        <TableHead className="text-[11px]">Modda / Malaka</TableHead>
+                        <TableHead className="text-[11px]">Modda / Qo‘shimchalar</TableHead>
                         <TableHead className="text-[11px]">Hudud & Sektor</TableHead>
                         <TableHead className="text-[11px]">Tergovchi / O‘zgarishlar</TableHead>
                       </TableRow>
@@ -454,10 +601,15 @@ export function DetectedCrimesImportDialog({
                           </TableCell>
                         </TableRow>
                       ) : (
-                        filteredRows.map((row) => {
+                        filteredRows.map((row, rIdx) => {
                           const meta = ACTION_META[row.action];
+                          const extraTotal =
+                            (row.suspectsCount || 0) +
+                            (row.cluesCount || 0) +
+                            (row.measuresCount || 0) +
+                            (row.evidencesCount || 0);
                           return (
-                            <TableRow key={row.rowNumber}>
+                            <TableRow key={`${row.rowNumber}-${rIdx}`}>
                               <TableCell className="font-mono text-xs text-muted-foreground">
                                 #{row.rowNumber}
                               </TableCell>
@@ -506,6 +658,26 @@ export function DetectedCrimesImportDialog({
                                       ? ' • Fosh etilmagan'
                                       : ''}
                                 </div>
+                                {extraTotal > 0 && (
+                                  <div className="flex flex-wrap gap-1 mt-1">
+                                    {(row.suspectsCount || 0) > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-600 text-[10px] font-medium">
+                                        +{row.suspectsCount} gumonlanuvchi
+                                      </span>
+                                    )}
+                                    {(row.cluesCount || 0) > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 text-[10px] font-medium">
+                                        +{row.cluesCount} iz/karta
+                                      </span>
+                                    )}
+                                    {(row.measuresCount || 0) + (row.evidencesCount || 0) > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 text-[10px] font-medium">
+                                        +{(row.measuresCount || 0) + (row.evidencesCount || 0)}{' '}
+                                        chora/dalil
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </TableCell>
                               <TableCell className="text-xs">
                                 <div className="font-medium">{row.districtName || '—'}</div>

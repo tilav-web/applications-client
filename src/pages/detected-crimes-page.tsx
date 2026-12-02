@@ -97,6 +97,7 @@ export function DetectedCrimesPage() {
   const [isSolvedFilter, setIsSolvedFilter] = useState('');
   const [investigatorId, setInvestigatorId] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
   const { data, isLoading } = useQuery({
@@ -192,6 +193,30 @@ export function DetectedCrimesPage() {
     }
   };
 
+  const handleDownloadImportTemplate = async () => {
+    try {
+      setDownloadingTemplate(true);
+      const blob = await detectedCrimesApi.downloadImportTemplate();
+      const url = window.URL.createObjectURL(
+        new Blob([blob], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        }),
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Aniqlangan_Jinoyatlar_Import_Shabloni_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel import shabloni yuklab olindi');
+    } catch (err) {
+      toast.error('Shablonni yuklab olishda xatolik', { description: getErrorMessage(err) });
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -210,15 +235,28 @@ export function DetectedCrimesPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {canWrite && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImportOpen(true)}
-              className="h-9 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              Excel yuklash / JI yangilash
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void handleDownloadImportTemplate()}
+                loading={downloadingTemplate}
+                className="h-9 gap-1.5 text-xs border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
+                title="Dropdownlar, davomidagi ustunlar, qo'shimcha tablar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
+              >
+                <Download className="h-4 w-4" />
+                Shablon
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setImportOpen(true)}
+                className="h-9 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer font-medium"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Excel yuklash / JI yangilash
+              </Button>
+            </>
           )}
           <Button
             variant="outline"
