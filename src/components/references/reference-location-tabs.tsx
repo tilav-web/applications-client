@@ -307,13 +307,14 @@ export function ReferenceLocationTabs({
               <TableRow>
                 <TableHead>Mahalla Nomi</TableHead>
                 <TableHead>Tegishli Tuman</TableHead>
+                <TableHead>Sektor</TableHead>
                 <TableHead>Koordinatalar (Lat, Lng)</TableHead>
                 <TableHead className="text-right">Amallar</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isNeighborhoodsLoading ? (
-                <TableRowsSkeleton rows={6} columns={4} />
+                <TableRowsSkeleton rows={6} columns={5} />
               ) : neighborhoodsData?.items?.length ? (
                 neighborhoodsData.items.map((neighborhood) => (
                   <TableRow key={neighborhood.id}>
@@ -322,6 +323,9 @@ export function ReferenceLocationTabs({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {neighborhood.district?.name || '—'}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs font-semibold text-primary">
+                      {neighborhood.sector ? `${neighborhood.sector}-sektor` : '—'}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {formatCoordPair(neighborhood.latitude, neighborhood.longitude)}

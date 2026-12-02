@@ -91,6 +91,8 @@ export type ReferenceTabKey =
   | 'neighborhoods'
   | 'crimes'
   | 'crime_methods'
+  | 'investigating_organs'
+  | 'investigators'
   | 'occupations'
   | 'workplaces'
   | 'detection_sources'
@@ -159,6 +161,18 @@ export const REFERENCE_NAV_GROUPS: Array<{
         label: 'Gumonlanuvchi Parametrlari',
         description: 'Raqamli izlar va gumonlanuvchi atributlari',
         icon: ShieldAlert,
+      },
+      {
+        key: 'investigating_organs',
+        label: 'Tergov Organlari',
+        description: 'IIB tergov bo‘linmalari, guruhlari va surishtiruv organlari',
+        icon: Building2,
+      },
+      {
+        key: 'investigators',
+        label: 'Tergovchilar & Surishtiruvchilar',
+        description: 'Jinoyat ishlari yurituvidagi tergovchi va surishtiruvchilar bazasi',
+        icon: Shield,
       },
     ],
   },

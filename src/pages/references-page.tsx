@@ -7,6 +7,8 @@ import { AwarenessStatusesReferenceTab } from '@/components/references/awareness
 import { DetectedCrimeStatusesReferenceTab } from '@/components/references/detected-crime-statuses-reference-tab';
 import { DetectionSourcesReferenceTab } from '@/components/references/detection-sources-reference-tab';
 import { ExternalSystemsReferenceTab } from '@/components/references/external-systems-reference-tab';
+import { InvestigatingOrgansReferenceTab } from '@/components/references/investigating-organs-reference-tab';
+import { InvestigatorsReferenceTab } from '@/components/references/investigators-reference-tab';
 import { invalidateReferenceTabCaches } from '@/components/references/reference-cache.util';
 import { ReferenceDialogs } from '@/components/references/reference-dialogs';
 import { ReferenceFinanceTabs } from '@/components/references/reference-finance-tabs';
@@ -346,6 +348,7 @@ export function ReferencesPage() {
         return neighborhoodsApi.create({
           name: formData.name || '',
           district_id: formData.district_id || '',
+          sector: formData.sector ? Number(formData.sector) : null,
           latitude: parseOptionalCoord(formData.latitude),
           longitude: parseOptionalCoord(formData.longitude),
         });
@@ -509,6 +512,12 @@ export function ReferencesPage() {
         return neighborhoodsApi.update(targetItem.id, {
           name: formData.name || undefined,
           district_id: formData.district_id || undefined,
+          sector:
+            formData.sector !== undefined
+              ? formData.sector
+                ? Number(formData.sector)
+                : null
+              : undefined,
           latitude: parseOptionalCoord(formData.latitude),
           longitude: parseOptionalCoord(formData.longitude),
         });
@@ -821,6 +830,8 @@ export function ReferencesPage() {
               {activeTab !== 'workplaces' &&
                 activeTab !== 'detection_sources' &&
                 activeTab !== 'detected_crime_statuses' &&
+                activeTab !== 'investigating_organs' &&
+                activeTab !== 'investigators' &&
                 activeTab !== 'awareness_statuses' &&
                 activeTab !== 'external_systems' && (
                   <Button
@@ -837,6 +848,16 @@ export function ReferencesPage() {
             {/* WORKPLACES TAB */}
             <TabsContent value="workplaces" className="space-y-4 mt-0">
               <WorkplacesReferenceTab />
+            </TabsContent>
+
+            {/* INVESTIGATING ORGANS TAB */}
+            <TabsContent value="investigating_organs" className="space-y-4 mt-0">
+              <InvestigatingOrgansReferenceTab />
+            </TabsContent>
+
+            {/* INVESTIGATORS TAB */}
+            <TabsContent value="investigators" className="space-y-4 mt-0">
+              <InvestigatorsReferenceTab />
             </TabsContent>
 
             {/* DETECTION SOURCES TAB */}

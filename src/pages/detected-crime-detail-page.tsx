@@ -4,12 +4,14 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  CalendarClock,
   CheckCircle2,
   Download,
   Edit2,
   FileText,
   Globe,
   HardDrive,
+  History,
   Loader2,
   Paperclip,
   Plus,
@@ -33,12 +35,28 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
 import { detectedCrimesApi, detectedCrimeStatusesApi, documentsApi, filesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
-import type { DetectedCrimeStatusItem } from '@/types/models';
+import type { CrimeGravity, DetectedCrimeStatusItem } from '@/types/models';
+
+const GRAVITY_LABELS: Record<CrimeGravity, string> = {
+  UNCHA_OGIR_BOLMAGAN: 'Uncha og‘ir bo‘lmagan',
+  ORTA_OGIR: 'O‘rta og‘ir',
+  OGIR: 'Og‘ir',
+  JUDA_OGIR: 'O‘ta og‘ir',
+};
 
 const formatCurrency = (amount?: number | string | null) => {
   if (amount === undefined || amount === null || amount === '') return '0 UZS';
@@ -67,6 +85,11 @@ export function DetectedCrimeDetailPage() {
   const { canWrite } = usePermissions();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deadlineOpen, setDeadlineOpen] = useState(false);
+  const [extendDays, setExtendDays] = useState('30');
+  const [extendReason, setExtendReason] = useState('');
+  const [prosecutorNumber, setProsecutorNumber] = useState('');
+
   const [activeEditingDocId, setActiveEditingDocId] = useState<string | null>(null);
   const [docToDelete, setDocToDelete] = useState<{ id: string; title: string } | null>(null);
   const [wordDialogState, setWordDialogState] = useState<{
@@ -146,6 +169,27 @@ export function DetectedCrimeDetailPage() {
     },
     onError: (err) =>
       toast.error('Holatni o‘zgartirishda xatolik', { description: getErrorMessage(err) }),
+  });
+
+  const extendDeadlineMut = useMutation({
+    mutationFn: () =>
+      detectedCrimesApi.extendDeadline(id as string, {
+        extend_days: Number(extendDays) || 30,
+        reason: extendReason.trim(),
+        prosecutor_approval_number: prosecutorNumber.trim() || undefined,
+      }),
+    onSuccess: async () => {
+      setDeadlineOpen(false);
+      setExtendReason('');
+      setProsecutorNumber('');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['detected-crime', id] }),
+        queryClient.invalidateQueries({ queryKey: ['detected-crimes'] }),
+        queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] }),
+      ]);
+      toast.success('Protsessual muddat belgilandi / uzaytirildi');
+    },
+    onError: (err) => toast.error('Xatolik', { description: getErrorMessage(err) }),
   });
 
   const deleteMut = useMutation({
@@ -246,16 +290,36 @@ export function DetectedCrimeDetailPage() {
         ? 'Ma’muriy (MJTK)'
         : 'Tergovga qadar tekshiruvda';
 
+  const fullArticleLabel = item.crime?.article
+    ? [
+        item.is_attempt_jk25 ? 'JK 25-m.,' : null,
+        item.crime.article,
+        item.crime_part,
+        item.crime_band ? `${item.crime_band}-band` : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : item.mjtk_article || null;
+
+  const gravityLabel = item.crime_gravity
+    ? GRAVITY_LABELS[item.crime_gravity] || item.crime_gravity
+    : item.crime?.gravity
+      ? GRAVITY_LABELS[item.crime.gravity]
+      : null;
+
   const suspectCount = item.suspects?.length || 0;
   const repeatCount = (item.suspects || []).filter((s) => s.is_repeat_offender).length;
   const evidenceCount = item.evidences?.length || 0;
   const cluesCount = Array.isArray(item.suspect_tree) ? item.suspect_tree.length : 0;
   const measuresList = Array.isArray(item.measures) ? item.measures : [];
+  const prevJiHistory = Array.isArray(item.previous_decision_numbers)
+    ? item.previous_decision_numbers
+    : [];
 
   return (
     <div className="w-full space-y-6 pb-16">
       {/* ===================================================================== */}
-      {/* 1. TOP NAVIGATSIYA VA AMALLAR PANELI (ARIZA SAHIFASI KABI)            */}
+      {/* 1. TOP NAVIGATSIYA VA AMALLAR PANELI                                  */}
       {/* ===================================================================== */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <Button
@@ -270,7 +334,6 @@ export function DetectedCrimeDetailPage() {
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Tezkor status o'zgartirish */}
           {canWrite && allStatuses.length > 0 && (
             <select
               value={item.crime_status_id || ''}
@@ -288,7 +351,19 @@ export function DetectedCrimeDetailPage() {
             </select>
           )}
 
-          {/* Yangilash */}
+          {canWrite && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDeadlineOpen(true)}
+              className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted cursor-pointer"
+            >
+              <CalendarClock className="h-3.5 w-3.5 text-amber-600" />
+              <span>Muddat (SLA)</span>
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"
@@ -301,7 +376,6 @@ export function DetectedCrimeDetailPage() {
             <span className="hidden sm:inline">Yangilash</span>
           </Button>
 
-          {/* Chop etish */}
           <Button
             type="button"
             variant="outline"
@@ -350,30 +424,49 @@ export function DetectedCrimeDetailPage() {
               {item.title}
             </h1>
             <span className="font-mono text-primary text-base sm:text-lg font-bold bg-primary/10 px-2.5 py-0.5 rounded-md border border-primary/20">
-              {item.case_number || 'Kodsiz'}
+              {item.decision_number || item.case_number || 'Kodsiz'}
             </span>
+            {item.decision_number && item.case_number && (
+              <Badge variant="outline" className="font-mono text-xs">
+                {item.case_number}
+              </Badge>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Aniqlangan sana:{' '}
+            {item.committed_at && (
+              <>
+                Sodir etilgan:{' '}
+                <span className="font-semibold text-foreground">
+                  {formatDate(item.committed_at)}
+                  {item.committed_time_note ? ` (${item.committed_time_note})` : ''}
+                </span>{' '}
+                &bull;{' '}
+              </>
+            )}
+            Qayd sanasi:{' '}
             <span className="font-semibold text-foreground">{formatDate(item.detected_at)}</span>
             {item.district && (
               <>
                 {' '}
                 &bull; Hudud:{' '}
-                <span className="font-semibold text-foreground">{item.district.name}</span>
+                <span className="font-semibold text-foreground">
+                  {[
+                    item.district.name,
+                    item.neighborhood?.name,
+                    item.sector ? `${item.sector}-sektor` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
               </>
             )}
-            {item.detection_source && (
+            {item.deadline_at && (
               <>
                 {' '}
-                &bull; Manba:{' '}
-                <span className="font-semibold text-foreground">{item.detection_source.name}</span>
-              </>
-            )}
-            {item.officer_notes && (
-              <>
-                {' '}
-                &bull; Qayd: <span className="italic text-foreground">{item.officer_notes}</span>
+                &bull; Muddat (SLA):{' '}
+                <span className="font-mono font-bold text-amber-600">
+                  {formatDate(item.deadline_at)}
+                </span>
               </>
             )}
           </p>
@@ -381,15 +474,27 @@ export function DetectedCrimeDetailPage() {
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
           {getStatusBadge(item.crime_status)}
+          {item.is_solved === true ? (
+            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-xs py-1 px-3">
+              Fosh etilgan (Ha)
+            </Badge>
+          ) : item.is_solved === false ? (
+            <Badge
+              variant="outline"
+              className="border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 text-xs py-1 px-3"
+            >
+              Fosh etilmagan (Yo‘q)
+            </Badge>
+          ) : null}
           <Badge variant="outline" className="font-semibold text-xs py-1 px-3">
             {qualLabel}
           </Badge>
-          {(item.crime?.article || item.mjtk_article) && (
+          {fullArticleLabel && (
             <Badge
               variant="outline"
               className="border-primary/30 text-primary font-semibold text-xs py-1 px-3"
             >
-              {item.crime?.article || item.mjtk_article}
+              {fullArticleLabel}
             </Badge>
           )}
         </div>
@@ -506,37 +611,57 @@ export function DetectedCrimeDetailPage() {
       {/* 4. ASOSIY MAZMUN: 2 USTUNLI TARTIBLI KARTALAR                         */}
       {/* ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Karta 1: Aniqlash va Bildirgi */}
+        {/* Karta 1: Hudud, Vaqt, Bildirgi va 1-Shakl Rekvizitlari */}
         <Card className="py-0 gap-0 border-border/80 shadow-2xs flex flex-col min-w-0 overflow-hidden">
           <CardHeader className="p-4 sm:p-5 border-b border-border/60">
             <div className="flex items-center gap-2.5 text-rose-600">
               <Radar className="h-5 w-5 shrink-0" />
               <CardTitle className="text-base font-bold text-foreground">
-                Aniqlash va Bildirgi Rekvizitlari
+                Hudud, Vaqt va Bildirgi Rekvizitlari
               </CardTitle>
             </div>
             <CardDescription className="text-xs">
-              JPK 322-modda bo‘yicha qayd etilgan rasmiy raport va hududiy ma‘lumotlar
+              Sodir etilgan joy/vaqt, mahalla-sektor va birlamchi qayd ma‘lumotlari
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Aniqlangan Sana:
+                Sodir Etilgan Sana & Soat:
+              </span>
+              <p className="font-semibold text-foreground">
+                {formatDate(item.committed_at)}
+                {item.committed_time_note ? ` • ${item.committed_time_note}` : ''}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
+                Aniqlangan / Qayd Sanasi:
               </span>
               <p className="font-semibold text-foreground">{formatDate(item.detected_at)}</p>
             </div>
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Hudud (Tuman / Shahar):
+                Tuman / Mahalla / Sektor:
               </span>
-              <p className="font-semibold text-foreground">{item.district?.name || '—'}</p>
+              <p className="font-semibold text-foreground">
+                {[
+                  item.district?.name,
+                  item.neighborhood?.name,
+                  item.sector ? `${item.sector}-sektor` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' • ') || '—'}
+              </p>
             </div>
-            <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
+            <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Aniqlash Usuli / Manbasi:
+                Stat ID & Hisob Turi:
               </span>
-              <p className="font-semibold text-foreground">{item.detection_source?.name || '—'}</p>
+              <p className="font-mono font-bold text-foreground">
+                {item.external_stat_id || '—'}
+                {item.account_type ? ` (${item.account_type})` : ''}
+              </p>
             </div>
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
@@ -553,67 +678,119 @@ export function DetectedCrimeDetailPage() {
               </span>
               <p className="font-mono font-bold text-foreground">{item.kusp_number || '—'}</p>
             </div>
-            <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
+            <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Biriktirilgan Sohaviy Xizmat:
+                Aniqlash Usuli / Manbasi:
+              </span>
+              <p className="font-semibold text-foreground">{item.detection_source?.name || '—'}</p>
+            </div>
+            <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
+                Aniqlagan Xodim & Xizmat:
               </span>
               <p className="font-semibold text-foreground">
-                {item.department_service?.name || '—'}
+                {[
+                  item.detected_by
+                    ? [item.detected_by.last_name, item.detected_by.first_name]
+                        .filter(Boolean)
+                        .join(' ')
+                    : null,
+                  item.department_service?.short_name || item.department_service?.name,
+                ]
+                  .filter(Boolean)
+                  .join(' • ') || '—'}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        {/* Karta 2: Huquqiy malaka, Platforma va Qaror */}
+        {/* Karta 2: Huquqiy malaka, Tergovchi va Qaror */}
         <Card className="py-0 gap-0 border-border/80 shadow-2xs flex flex-col min-w-0 overflow-hidden">
           <CardHeader className="p-4 sm:p-5 border-b border-border/60">
             <div className="flex items-center gap-2.5 text-primary">
               <Scale className="h-5 w-5 shrink-0" />
               <CardTitle className="text-base font-bold text-foreground">
-                Huquqiy Malaka, Platforma va Qaror
+                Huquqiy Malaka, Tergovchi va Qaror
               </CardTitle>
             </div>
             <CardDescription className="text-xs">
-              JK / MJTK moddalari, kiber-muhit manzili va qabul qilingan yakuniy qaror
+              JK / MJTK malakasi, tergov organi/tergovchi hamda JI raqami tarixi
             </CardDescription>
           </CardHeader>
           <CardContent className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Huquqiy Malaka:
+                Modda / Qism / Band:
               </span>
-              <p className="font-semibold text-foreground">{qualLabel}</p>
+              <p className="font-bold text-primary">{fullArticleLabel || '—'}</p>
+              {gravityLabel && (
+                <span className="text-[11px] text-muted-foreground">{gravityLabel}</span>
+              )}
             </div>
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                JK / MJTK Moddasi:
+                Jinoyat Usuli & Platforma:
               </span>
-              <p className="font-bold text-primary">
-                {item.crime?.article || item.mjtk_article || '—'}
-              </p>
+              <p className="font-semibold text-foreground">{item.crime_method?.name || '—'}</p>
+              {(item.platform || item.channel_or_source_url) && (
+                <p className="font-mono text-[11px] text-muted-foreground truncate mt-0.5 flex items-center gap-1">
+                  <Globe className="h-3 w-3 text-primary shrink-0" />
+                  <span>
+                    {[item.platform, item.channel_or_source_url].filter(Boolean).join(' — ')}
+                  </span>
+                </p>
+              )}
             </div>
+
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Platforma & Kanal / URL Manzili:
-              </span>
-              <p className="font-mono font-semibold text-foreground break-all flex items-center gap-1.5">
-                <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span>
-                  {[item.platform, item.channel_or_source_url].filter(Boolean).join(' — ') || '—'}
-                </span>
-              </p>
-            </div>
-            <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Yakuniy Qaror & Raqami:
+                Tergov Organi va Ish Yurituvidagi Tergovchi / Surishtiruvchi:
               </span>
               <p className="font-semibold text-foreground">
-                {item.decision_type?.name || 'Qaror qabul qilinmagan'}
+                {item.investigator
+                  ? `${item.investigator.position ? `${item.investigator.position}: ` : ''}${item.investigator.full_name}`
+                  : 'Tergovchi biriktirilmagan'}
+              </p>
+              {item.investigating_organ && (
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {item.investigating_organ.name}
+                </p>
+              )}
+            </div>
+
+            <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
+                Yakuniy Qaror & ЖИ Рақами:
+              </span>
+              <p className="font-semibold text-foreground">
+                {item.decision_type?.name || 'Qaror turi tanlanmagan'}
                 {item.decision_number ? ` — № ${item.decision_number}` : ''}
                 {item.decision_date ? ` (${formatDate(item.decision_date)})` : ''}
               </p>
-              {item.decision_note && (
-                <p className="text-[11px] text-muted-foreground mt-1">{item.decision_note}</p>
+              {(item.card_approval_status || item.investigation_result) && (
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {[
+                    item.card_approval_status ? `Kartochka: ${item.card_approval_status}` : null,
+                    item.investigation_result ? `Natija: ${item.investigation_result}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              )}
+              {prevJiHistory.length > 0 && (
+                <div className="mt-2 pt-2 border-t border-border/60 space-y-1">
+                  <span className="text-[10px] font-bold uppercase text-blue-600 flex items-center gap-1">
+                    <History className="h-3 w-3" />
+                    Avvalgi JI raqamlari tarixi:
+                  </span>
+                  {prevJiHistory.map((h, i) => (
+                    <div key={i} className="font-mono text-[11px] text-muted-foreground">
+                      {h.number} →{' '}
+                      <span className="text-foreground font-semibold">{h.replaced_by}</span> (
+                      {formatDate(h.replaced_at)})
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </CardContent>
@@ -629,7 +806,7 @@ export function DetectedCrimeDetailPage() {
             <div className="flex items-center gap-2.5 text-primary">
               <FileText className="h-5 w-5 shrink-0" />
               <CardTitle className="text-base font-bold text-foreground">
-                Holat Fabulasi (Batafsil Tavsif)
+                Holat Fabulasi (Jinoyat Matni)
               </CardTitle>
             </div>
           </CardHeader>
@@ -922,6 +1099,68 @@ export function DetectedCrimeDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* PROTSESSUAL MUDDATNI (SLA) UZAYTIRISH DIALOGI */}
+      <Dialog open={deadlineOpen} onOpenChange={setDeadlineOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2">
+              <CalendarClock className="h-4 w-4 text-amber-600" />
+              Protsessual muddatni belgilash / uzaytirish
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Tergovga qadar tekshiruv yoki tergov muddatini uzaytirish sababi va prokuror ruxsat
+              raqamini kiriting.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">Necha kunga (1–365)</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={extendDays}
+                  onChange={(e) => setExtendDays(e.target.value)}
+                  className="h-9 text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">Prokuror ruxsati №</label>
+                <Input
+                  placeholder="Ixtiyoriy..."
+                  value={prosecutorNumber}
+                  onChange={(e) => setProsecutorNumber(e.target.value)}
+                  className="h-9 text-xs font-mono"
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold">Asos / Sabab *</label>
+              <Input
+                placeholder="Masalan: Ekspertiza xulosasi kutilmoqda (JPK 329-m.)"
+                value={extendReason}
+                onChange={(e) => setExtendReason(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setDeadlineOpen(false)}>
+              Bekor qilish
+            </Button>
+            <Button
+              size="sm"
+              disabled={!extendReason.trim() || extendDeadlineMut.isPending}
+              loading={extendDeadlineMut.isPending}
+              onClick={() => extendDeadlineMut.mutate()}
+            >
+              Saqlash
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={deleteOpen}

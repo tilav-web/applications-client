@@ -231,19 +231,42 @@ export function ReferenceDialogs({
               </div>
             )}
 
-            {/* Mahalla (neighborhoods) uchun tegishli Tuman va koordinatalar */}
+            {/* Mahalla (neighborhoods) uchun tegishli Tuman, Sektor va koordinatalar */}
             {activeTab === 'neighborhoods' && (
               <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">Tegishli Tuman *</label>
-                  <DistrictSearchSelect
-                    districts={allDistrictsList}
-                    value={formData.district_id || null}
-                    onChange={(dId) => setFormData({ ...formData, district_id: dId || '' })}
-                    groupedByRegion
-                    placeholder="Tumanni tanlang..."
-                    searchPlaceholder="Tuman yoki viloyat nomini qidiring..."
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">
+                      Tegishli Tuman *
+                    </label>
+                    <DistrictSearchSelect
+                      districts={allDistrictsList}
+                      value={formData.district_id || null}
+                      onChange={(dId) => setFormData({ ...formData, district_id: dId || '' })}
+                      groupedByRegion
+                      placeholder="Tumanni tanlang..."
+                      searchPlaceholder="Tuman yoki viloyat nomini qidiring..."
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">Sektor (1–4)</label>
+                    <select
+                      value={formData.sector ? String(formData.sector) : ''}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          sector: e.target.value ? Number(e.target.value) : null,
+                        })
+                      }
+                      className="w-full h-10 rounded-lg border border-input bg-background px-3 text-xs sm:text-sm font-medium shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      <option value="">— Tanlanmagan —</option>
+                      <option value="1">1-sektor</option>
+                      <option value="2">2-sektor</option>
+                      <option value="3">3-sektor</option>
+                      <option value="4">4-sektor</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">

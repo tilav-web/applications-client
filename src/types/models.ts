@@ -147,6 +147,7 @@ export interface Neighborhood {
   name: string | null;
   district_id: string;
   district?: District | null;
+  sector?: number | null;
   latitude?: number | null;
   longitude?: number | null;
   created_at?: string;
@@ -322,18 +323,131 @@ export interface DetectedCrimeMeasure {
   notes?: string | null;
 }
 
+export interface InvestigatingOrgan {
+  id: string;
+  name: string;
+  short_name?: string | null;
+  district_id?: string | null;
+  district?: District | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface Investigator {
+  id: string;
+  full_name: string;
+  position?: string | null;
+  rank?: string | null;
+  phone_number?: string | null;
+  investigating_organ_id?: string | null;
+  investigating_organ?: InvestigatingOrgan | null;
+  district_id?: string | null;
+  district?: District | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PreviousDecisionNumberEntry {
+  number: string;
+  replaced_by: string;
+  replaced_at: string;
+}
+
+export interface DetectedCrimeStatFlags {
+  in_mahalla?: boolean;
+  public_place?: boolean;
+  special?: boolean;
+  nat_guard_type?: string | null;
+  nat_guard_name?: string | null;
+  special_object_jiem?: string | null;
+  iib_flag?: boolean;
+  is_cyber?: boolean;
+  market_area?: string | null;
+  iio_flag?: boolean;
+  rejected_organ?: string | null;
+}
+
+export type DetectedCrimeImportAction = 'NEW' | 'UPDATE_JI' | 'UPDATE_META' | 'UNCHANGED' | 'ERROR';
+
+export interface DetectedCrimeImportPreviewRow {
+  rowNumber: number;
+  externalStatId: string | null;
+  jiNumber: string | null;
+  oldJiNumber: string | null;
+  matchedCaseNumber: string | null;
+  matchedId: string | null;
+  matchReason: string | null;
+  articleLabel: string | null;
+  districtName: string | null;
+  neighborhoodName: string | null;
+  sector: number | null;
+  committedAt: string | null;
+  initiatedAt: string | null;
+  organName: string | null;
+  investigatorName: string | null;
+  cardStatus: string | null;
+  isSolved: boolean | null;
+  action: DetectedCrimeImportAction;
+  changes: string[];
+  errors: string[];
+}
+
+export interface DetectedCrimeImportPreviewResponse {
+  totalRows: number;
+  newCount: number;
+  updateJiCount: number;
+  updateMetaCount: number;
+  unchangedCount: number;
+  errorCount: number;
+  detectedHeaderRow: number;
+  rows: DetectedCrimeImportPreviewRow[];
+}
+
+export interface DetectedCrimeImportCommitResponse {
+  totalRows: number;
+  createdCount: number;
+  updatedJiCount: number;
+  updatedMetaCount: number;
+  unchangedCount: number;
+  failedCount: number;
+  jiUpdates: Array<{
+    id: string;
+    case_number: string | null;
+    old_ji_number: string | null;
+    new_ji_number: string;
+    match_reason: string | null;
+  }>;
+  errors: Array<{
+    rowNumber: number;
+    jiNumber: string | null;
+    messages: string[];
+  }>;
+}
+
 export interface DetectedCrime {
   id: string;
   case_number: string | null;
+  external_stat_id?: string | null;
+  account_type?: string | null;
   title: string;
   description?: string | null;
   report_number?: string | null;
   report_date?: string | null;
   kusp_number?: string | null;
   detected_at: string;
+  committed_at?: string | null;
+  committed_time_note?: string | null;
+  registered_at?: string | null;
   qualification_type: DetectedCrimeQualification;
   crime_id?: string | null;
   crime?: Crime | null;
+  crime_part?: string | null;
+  crime_band?: string | null;
+  is_attempt_jk25?: boolean;
+  crime_gravity?: CrimeGravity | null;
+  crime_category_label?: string | null;
   crime_method_id?: string | null;
   crime_method?: CrimeMethod | null;
   mjtk_article?: string | null;
@@ -341,8 +455,21 @@ export interface DetectedCrime {
   detection_source?: DetectionSource | null;
   district_id?: string | null;
   district?: District | null;
+  neighborhood_id?: string | null;
+  neighborhood?: Neighborhood | null;
+  sector?: number | null;
+  cyber_district_id?: string | null;
+  cyber_district?: District | null;
   department_service_id?: string | null;
   department_service?: DepartmentService | null;
+  investigating_organ_id?: string | null;
+  investigating_organ?: InvestigatingOrgan | null;
+  investigator_id?: string | null;
+  investigator?: Investigator | null;
+  card_approval_status?: string | null;
+  investigation_result?: string | null;
+  is_solved?: boolean | null;
+  stat_flags?: DetectedCrimeStatFlags | null;
   platform?: string | null;
   channel_or_source_url?: string | null;
   suspect_tree?: SuspectTreeNode[] | null;
@@ -356,6 +483,7 @@ export interface DetectedCrime {
   decision_type_id?: string | null;
   decision_type?: DecisionType | null;
   decision_number?: string | null;
+  previous_decision_numbers?: PreviousDecisionNumberEntry[];
   decision_date?: string | null;
   decision_note?: string | null;
   deadline_at?: string | null;
@@ -364,6 +492,7 @@ export interface DetectedCrime {
   extension_reason?: string | null;
   prosecutor_approval_number?: string | null;
   closed_at?: string | null;
+  detected_by_id?: string | null;
   detected_by?: UserViewItem | null;
   created_by?: UserViewItem | null;
   suspects?: DetectedCrimeSuspect[];

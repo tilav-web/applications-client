@@ -93,6 +93,7 @@ export const neighborhoodsApi = {
   create: async (data: {
     name: string;
     district_id: string;
+    sector?: number | null;
     latitude?: number | null;
     longitude?: number | null;
   }) => {
@@ -104,6 +105,7 @@ export const neighborhoodsApi = {
     data: Partial<{
       name: string;
       district_id: string;
+      sector?: number | null;
       latitude?: number | null;
       longitude?: number | null;
     }>,

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  Building2,
   CheckCircle2,
+  Clock,
   FileText,
   Globe,
   HardDrive,
@@ -19,6 +21,7 @@ import {
   ShieldAlert,
   Trash2,
   Upload,
+  UserCheck,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -37,11 +40,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
+import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
+import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import {
   citizensApi,
+  crimeMethodsApi,
   crimesApi,
   decisionTypesApi,
   departmentServicesApi,
@@ -50,11 +56,15 @@ import {
   detectionSourcesApi,
   districtsApi,
   filesApi,
+  investigatingOrgansApi,
+  investigatorsApi,
+  neighborhoodsApi,
 } from '@/lib/api';
 import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import type {
   Citizen,
+  CrimeGravity,
   DetectedCrimeEvidence,
   DetectedCrimeMeasure,
   DetectedCrimeMeasureType,
@@ -110,17 +120,36 @@ export function DetectedCrimeFormPage() {
 
   const [title, setTitle] = useState('');
   const [caseNumber, setCaseNumber] = useState('');
+  const [externalStatId, setExternalStatId] = useState('');
   const [reportNumber, setReportNumber] = useState('');
   const [reportDate, setReportDate] = useState('');
   const [kuspNumber, setKuspNumber] = useState('');
   const [detectedAt, setDetectedAt] = useState(() => formatLocalDateISO());
+  const [committedAt, setCommittedAt] = useState('');
+  const [committedTimeNote, setCommittedTimeNote] = useState('');
+  const [detectedById, setDetectedById] = useState('');
+
   const [qualificationType, setQualificationType] =
     useState<DetectedCrimeQualification>('CRIMINAL');
   const [crimeId, setCrimeId] = useState('');
+  const [crimePart, setCrimePart] = useState('');
+  const [crimeBand, setCrimeBand] = useState('');
+  const [isAttemptJk25, setIsAttemptJk25] = useState(false);
+  const [crimeGravity, setCrimeGravity] = useState<CrimeGravity | ''>('');
+  const [crimeMethodId, setCrimeMethodId] = useState('');
   const [mjtkArticle, setMjtkArticle] = useState('');
+
   const [detectionSourceId, setDetectionSourceId] = useState('');
   const [districtId, setDistrictId] = useState('');
+  const [neighborhoodId, setNeighborhoodId] = useState('');
+  const [sector, setSector] = useState<string>('');
   const [deptServiceId, setDeptServiceId] = useState('');
+  const [investigatingOrganId, setInvestigatingOrganId] = useState('');
+  const [investigatorId, setInvestigatorId] = useState('');
+  const [cardApprovalStatus, setCardApprovalStatus] = useState('');
+  const [investigationResult, setInvestigationResult] = useState('');
+  const [isSolvedState, setIsSolvedState] = useState<'auto' | 'true' | 'false'>('auto');
+
   const [platform, setPlatform] = useState('Telegram');
   const [channelUrl, setChannelUrl] = useState('');
   const [estimatedDamage, setEstimatedDamage] = useState('');
@@ -137,7 +166,6 @@ export function DetectedCrimeFormPage() {
   const [citizenSearch, setCitizenSearch] = useState('');
   const debouncedCitizenSearch = useDebounce(citizenSearch, 250);
 
-  // Yangi fuqaro tezkor qo'shish (bazada yo'q bo'lsa)
   const [showNewCitizenForm, setShowNewCitizenForm] = useState(false);
   const [newCitizen, setNewCitizen] = useState({
     full_name: '',
@@ -145,6 +173,8 @@ export function DetectedCrimeFormPage() {
     phone_number: '',
   });
   const [creatingCitizen, setCreatingCitizen] = useState(false);
+  const [creatingOrgan, setCreatingOrgan] = useState(false);
+  const [creatingInvestigator, setCreatingInvestigator] = useState(false);
 
   const [suspectTree, setSuspectTree] = useState<unknown[]>([]);
   const [evidences, setEvidences] = useState<DetectedCrimeEvidence[]>([]);
@@ -164,10 +194,23 @@ export function DetectedCrimeFormPage() {
     queryKey: ['districts-for-dc-form'],
     queryFn: () => districtsApi.getAll({ page: 1, limit: 500 }),
   });
+
+  const { data: neighborhoodsRes, isLoading: isLoadingNeighborhoods } = useQuery({
+    queryKey: ['neighborhoods', { district_id: districtId, limit: 500 }],
+    queryFn: () => neighborhoodsApi.getAll({ page: 1, limit: 500, district_id: districtId }),
+    enabled: Boolean(districtId),
+  });
+
   const { data: crimesRes } = useQuery({
     queryKey: ['crimes-for-dc-form'],
     queryFn: () => crimesApi.getAll({ page: 1, limit: 200 }),
   });
+
+  const { data: crimeMethodsRes } = useQuery({
+    queryKey: ['crime-methods-for-dc-form'],
+    queryFn: () => crimeMethodsApi.getAll({ page: 1, limit: 200 }),
+  });
+
   const { data: sources } = useQuery({
     queryKey: ['detection-sources-active'],
     queryFn: () => detectionSourcesApi.getAll(),
@@ -184,6 +227,18 @@ export function DetectedCrimeFormPage() {
     queryKey: ['decision-types-for-dc-form'],
     queryFn: () => decisionTypesApi.getAll(),
   });
+  const { data: investigatingOrgans } = useQuery({
+    queryKey: ['investigating-organs-active'],
+    queryFn: () => investigatingOrgansApi.getAll(),
+  });
+  const { data: investigators } = useQuery({
+    queryKey: ['investigators-active'],
+    queryFn: () => investigatorsApi.getAll(),
+  });
+  const { data: officers } = useQuery({
+    queryKey: ['dc-officers-list'],
+    queryFn: () => detectedCrimesApi.getOfficers(),
+  });
 
   const { data: matchedCitizensRes } = useQuery({
     queryKey: ['citizens-search-dc', debouncedCitizenSearch],
@@ -195,21 +250,61 @@ export function DetectedCrimeFormPage() {
   const currentStatusObj = allStatuses.find((s) => s.id === crimeStatusId);
   const currentStatusLabel = currentStatusObj?.name || 'Fosh etildi (Qayd etildi)';
 
+  const organOptions = (investigatingOrgans || []).map((o) => ({
+    id: o.id,
+    label: o.name,
+    sublabel: o.district?.name || o.short_name || null,
+  }));
+
+  const investigatorOptions = (investigators || []).map((inv) => ({
+    id: inv.id,
+    label: [inv.position, inv.full_name].filter(Boolean).join(' '),
+    sublabel: inv.investigating_organ?.name || inv.district?.name || null,
+  }));
+
+  const officerOptions = (officers || []).map((u) => ({
+    id: u.id,
+    label: u.full_name,
+  }));
+
+  const availableCrimeMethods = (crimeMethodsRes?.items || []).filter((m) => {
+    if (!crimeId || !m.crimes || m.crimes.length === 0) return true;
+    return m.crimes.some((c) => c.id === crimeId);
+  });
+
   useEffect(() => {
     if (!existing || hydratedIdRef.current === existing.id) return;
     hydratedIdRef.current = existing.id;
     setTitle(existing.title || '');
     setCaseNumber(existing.case_number || '');
+    setExternalStatId(existing.external_stat_id || '');
     setReportNumber(existing.report_number || '');
     setReportDate(toLocalDateInputValue(existing.report_date));
     setKuspNumber(existing.kusp_number || '');
     setDetectedAt(toLocalDateInputValue(existing.detected_at));
+    setCommittedAt(toLocalDateInputValue(existing.committed_at));
+    setCommittedTimeNote(existing.committed_time_note || '');
+    setDetectedById(existing.detected_by_id || existing.detected_by?.id || '');
     setQualificationType(existing.qualification_type || 'PRE_INVESTIGATION');
     setCrimeId(existing.crime_id || '');
+    setCrimePart(existing.crime_part || '');
+    setCrimeBand(existing.crime_band || '');
+    setIsAttemptJk25(Boolean(existing.is_attempt_jk25));
+    setCrimeGravity(existing.crime_gravity || '');
+    setCrimeMethodId(existing.crime_method_id || '');
     setMjtkArticle(existing.mjtk_article || '');
     setDetectionSourceId(existing.detection_source_id || '');
     setDistrictId(existing.district_id || '');
+    setNeighborhoodId(existing.neighborhood_id || '');
+    setSector(existing.sector ? String(existing.sector) : '');
     setDeptServiceId(existing.department_service_id || '');
+    setInvestigatingOrganId(existing.investigating_organ_id || '');
+    setInvestigatorId(existing.investigator_id || '');
+    setCardApprovalStatus(existing.card_approval_status || '');
+    setInvestigationResult(existing.investigation_result || '');
+    setIsSolvedState(
+      existing.is_solved === true ? 'true' : existing.is_solved === false ? 'false' : 'auto',
+    );
     setPlatform(existing.platform || '');
     setChannelUrl(existing.channel_or_source_url || '');
     setEstimatedDamage(
@@ -240,6 +335,66 @@ export function DetectedCrimeFormPage() {
     );
     setEvidences(existing.evidences || []);
   }, [existing]);
+
+  const handleQuickAddMahalla = async (rawName: string) => {
+    if (!districtId) {
+      toast.error('Avval tumanni tanlang');
+      return;
+    }
+    const clean = rawName.trim();
+    if (!clean) return;
+    try {
+      const created = await neighborhoodsApi.create({
+        name: clean,
+        district_id: districtId,
+        sector: sector ? Number(sector) : null,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['neighborhoods'] });
+      setNeighborhoodId(created.id);
+      if (created.sector && !sector) setSector(String(created.sector));
+      toast.success(`«${created.name}» mahallasi bazaga qo‘shildi va biriktirildi`);
+    } catch (err) {
+      toast.error('Mahalla qo‘shishda xatolik', { description: getErrorMessage(err) });
+    }
+  };
+
+  const handleQuickCreateOrgan = async (rawName: string) => {
+    setCreatingOrgan(true);
+    try {
+      const created = await investigatingOrgansApi.create({
+        name: rawName,
+        district_id: districtId || null,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['investigating-organs-active'] });
+      setInvestigatingOrganId(created.id);
+      toast.success(`«${created.name}» tergov organi bazaga qo‘shildi va biriktirildi`);
+    } catch (err) {
+      toast.error('Tergov organi qo‘shishda xatolik', { description: getErrorMessage(err) });
+    } finally {
+      setCreatingOrgan(false);
+    }
+  };
+
+  const handleQuickCreateInvestigator = async (rawName: string) => {
+    setCreatingInvestigator(true);
+    try {
+      const created = await investigatorsApi.create({
+        full_name: rawName,
+        investigating_organ_id: investigatingOrganId || null,
+        district_id: districtId || null,
+      });
+      await queryClient.invalidateQueries({ queryKey: ['investigators-active'] });
+      setInvestigatorId(created.id);
+      if (!investigatingOrganId && created.investigating_organ_id) {
+        setInvestigatingOrganId(created.investigating_organ_id);
+      }
+      toast.success(`«${created.full_name}» tergovchilar bazasiga qo‘shildi va biriktirildi`);
+    } catch (err) {
+      toast.error('Tergovchi qo‘shishda xatolik', { description: getErrorMessage(err) });
+    } finally {
+      setCreatingInvestigator(false);
+    }
+  };
 
   const handleAddSuspect = async (c: Citizen) => {
     if (suspects.some((s) => s.citizen_id === c.id)) {
@@ -310,19 +465,38 @@ export function DetectedCrimeFormPage() {
 
   const saveMut = useMutation({
     mutationFn: () => {
+      const resolvedIsSolved =
+        isSolvedState === 'true' ? true : isSolvedState === 'false' ? false : null;
+
       const payload = {
         title: title.trim(),
         case_number: caseNumber.trim() || null,
+        external_stat_id: externalStatId.trim() || null,
         report_number: reportNumber.trim() || null,
         report_date: reportDate || null,
         kusp_number: kuspNumber.trim() || null,
         detected_at: detectedAt || undefined,
+        committed_at: committedAt || null,
+        committed_time_note: committedTimeNote.trim() || null,
+        detected_by_id: detectedById || null,
         qualification_type: qualificationType,
         crime_id: crimeId || null,
+        crime_part: crimePart.trim() || null,
+        crime_band: crimeBand.trim() || null,
+        is_attempt_jk25: isAttemptJk25,
+        crime_gravity: crimeGravity || null,
+        crime_method_id: crimeMethodId || null,
         mjtk_article: mjtkArticle.trim() || null,
         detection_source_id: detectionSourceId || null,
         district_id: districtId || null,
+        neighborhood_id: neighborhoodId || null,
+        sector: sector ? Number(sector) : null,
         department_service_id: deptServiceId || null,
+        investigating_organ_id: investigatingOrganId || null,
+        investigator_id: investigatorId || null,
+        card_approval_status: cardApprovalStatus.trim() || null,
+        investigation_result: investigationResult.trim() || null,
+        is_solved: resolvedIsSolved,
         platform: platform.trim() || null,
         channel_or_source_url: channelUrl.trim() || null,
         estimated_damage: estimatedDamage ? Number(estimatedDamage) : null,
@@ -384,9 +558,6 @@ export function DetectedCrimeFormPage() {
 
   return (
     <div className="w-full space-y-6 pb-24">
-      {/* ===================================================================== */}
-      {/* YAGONA RASMIY ANIQLANGAN JINOYAT BAYONNOMASI (DOSSIER CONTAINER)      */}
-      {/* ===================================================================== */}
       <div className="bg-card border border-border shadow-xl rounded-2xl overflow-hidden divide-y divide-border/60">
         {/* ================================================================= */}
         {/* BOSHQARUV VA PROTOKOL REKVIZITLARI (TOP HEADER)                   */}
@@ -410,14 +581,13 @@ export function DetectedCrimeFormPage() {
               </div>
               <p className="text-xs text-muted-foreground truncate">
                 {isEdit
-                  ? `${caseNumber || existing?.case_number || id} kodli aniqlangan jinoyat ma‘lumotlarini o‘zgartirish`
-                  : 'JPK 322-modda 4-bandi — Bildirgi / Tezkor-qidiruv / Kiber-monitoring orqali aniqlangan holat'}
+                  ? `${caseNumber || existing?.case_number || id} kodli jinoyat ma‘lumotlarini tahrirlash`
+                  : 'Tezkor-qidiruv, kiber-monitoring va 1-Shakl hisobga olingan jinoyat rekvizitlari'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap xl:flex-nowrap items-center gap-2.5 shrink-0">
-            {/* Aniqlash usuli */}
             <div className="flex items-center gap-1.5 bg-white dark:bg-background border border-input rounded-lg px-2.5 h-9 shadow-2xs">
               <Radio className="h-3.5 w-3.5 text-primary shrink-0" />
               <span className="text-[11px] font-semibold text-muted-foreground whitespace-nowrap">
@@ -437,10 +607,9 @@ export function DetectedCrimeFormPage() {
               </select>
             </div>
 
-            {/* Aniqlangan sana */}
             <div className="flex items-center gap-1.5 bg-white dark:bg-background border border-input rounded-lg px-2.5 h-9 shadow-2xs">
               <span className="text-[11px] font-semibold text-muted-foreground whitespace-nowrap">
-                Sana:
+                Qayd sanasi:
               </span>
               <input
                 type="date"
@@ -450,7 +619,6 @@ export function DetectedCrimeFormPage() {
               />
             </div>
 
-            {/* Holat (Status) */}
             <select
               value={crimeStatusId}
               onChange={(e) => setCrimeStatusId(e.target.value)}
@@ -467,7 +635,7 @@ export function DetectedCrimeFormPage() {
         </div>
 
         {/* ================================================================= */}
-        {/* 1-QISM: BILDIRGI (RAPORT), ICHKI KOD VA HUDUD                     */}
+        {/* 1-QISM: BILDIRGI, SODIR VAQTI VA HUDUDIY REKVIZITLAR              */}
         {/* ================================================================= */}
         <div className="p-5 sm:p-6 space-y-4 bg-rose-50/45 dark:bg-rose-950/15 transition-colors">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/70 dark:border-rose-800/40 pb-3">
@@ -477,11 +645,11 @@ export function DetectedCrimeFormPage() {
                   <FileText className="h-4 w-4" />
                 </div>
                 <h2 className="text-sm font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
-                  1. Bildirgi (Raport) va Hududiy Rekvizitlar
+                  1. Bildirgi, Sodir Etilgan Vaqt va Hudud (Tuman / Mahalla / Sektor)
                 </h2>
               </div>
 
-              <div className="flex items-center gap-2 bg-white dark:bg-background border border-input rounded-lg px-3 h-9 shadow-2xs min-w-[230px] sm:w-64">
+              <div className="flex items-center gap-2 bg-white dark:bg-background border border-input rounded-lg px-3 h-9 shadow-2xs min-w-[210px] sm:w-56">
                 <span className="text-xs font-bold text-primary font-mono">№</span>
                 <Input
                   value={caseNumber}
@@ -490,14 +658,19 @@ export function DetectedCrimeFormPage() {
                   className="h-7 w-full border-0 p-0 text-xs font-mono font-bold focus-visible:ring-0 bg-transparent shadow-none uppercase text-foreground placeholder:text-muted-foreground/60"
                 />
               </div>
-            </div>
 
-            <Badge
-              variant="outline"
-              className="text-[11px] text-rose-600 border-rose-300 dark:border-rose-800 bg-white/80 dark:bg-rose-950/40 shrink-0 font-semibold py-1 px-2.5"
-            >
-              Arizasiz aniqlangan (JPK 322-m.)
-            </Badge>
+              <div className="flex items-center gap-1.5 bg-white dark:bg-background border border-input rounded-lg px-2.5 h-9 shadow-2xs w-44">
+                <span className="text-[10px] font-bold text-muted-foreground font-mono">
+                  Stat ID:
+                </span>
+                <Input
+                  value={externalStatId}
+                  onChange={(e) => setExternalStatId(e.target.value)}
+                  placeholder="5877663"
+                  className="h-7 w-full border-0 p-0 text-xs font-mono focus-visible:ring-0 bg-transparent shadow-none"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="space-y-4 pt-1">
@@ -506,14 +679,46 @@ export function DetectedCrimeFormPage() {
                 Aniqlangan holat qisqa sarlavhasi <span className="text-rose-600">*</span>
               </label>
               <Input
-                placeholder="Masalan: Telegram kanalda taqiqlangan materiallar tarqatish holati fosh etildi"
+                placeholder="Masalan: JK 168-modda 3-qismi g-band — Telegram kanal orqali firibgarlik"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="h-10 text-xs font-medium bg-white dark:bg-background shadow-2xs"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            {/* Sodir etilgan vaqt + Bildirgi + KUSP */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span>Sodir etilgan sana</span>
+                </label>
+                <Input
+                  type="date"
+                  value={committedAt}
+                  onChange={(e) => setCommittedAt(e.target.value)}
+                  className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  Sodir etilgan soati / vaqti
+                </label>
+                <Input
+                  list="committed-time-presets"
+                  placeholder="Kunduzi, Tunda, 15:40..."
+                  value={committedTimeNote}
+                  onChange={(e) => setCommittedTimeNote(e.target.value)}
+                  className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
+                />
+                <datalist id="committed-time-presets">
+                  <option value="Kunduzi" />
+                  <option value="Tunda" />
+                  <option value="Vaqti aniqlanmagan" />
+                </datalist>
+              </div>
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                   Bildirgi (Raport) raqami
@@ -549,7 +754,10 @@ export function DetectedCrimeFormPage() {
                   className="h-10 text-xs font-mono bg-white dark:bg-background shadow-2xs"
                 />
               </div>
+            </div>
 
+            {/* Hudud: Tuman + Mahalla + Sektor + Aniqlagan tezkor vakil */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                   <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -558,10 +766,66 @@ export function DetectedCrimeFormPage() {
                 <DistrictSearchSelect
                   districts={districtsRes?.items || []}
                   value={districtId || null}
-                  onChange={(dId) => setDistrictId(dId || '')}
+                  onChange={(dId) => {
+                    setDistrictId(dId || '');
+                    setNeighborhoodId('');
+                  }}
                   onlyRegionCode="QASHQADARYO"
                   placeholder="-- TUMANNI TANLANG --"
                   searchPlaceholder="Qashqadaryo tumanini qidiring..."
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span>Mahalla (MFY)</span>
+                </label>
+                <MahallaSearchSelect
+                  mahallas={neighborhoodsRes?.items || []}
+                  value={neighborhoodId || null}
+                  disabled={!districtId}
+                  isLoading={isLoadingNeighborhoods}
+                  onChange={(mId, mahalla) => {
+                    setNeighborhoodId(mId || '');
+                    if (mahalla?.sector) {
+                      setSector(String(mahalla.sector));
+                    }
+                  }}
+                  onQuickAdd={(q) => void handleQuickAddMahalla(q)}
+                  placeholder="-- MAHALLANI TANLANG --"
+                  disabledPlaceholder="Avval tumanni tanlang..."
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  Sektor (1–4)
+                </label>
+                <select
+                  value={sector}
+                  onChange={(e) => setSector(e.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 text-xs font-semibold shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                >
+                  <option value="">— Tanlanmagan —</option>
+                  <option value="1">1-sektor</option>
+                  <option value="2">2-sektor</option>
+                  <option value="3">3-sektor</option>
+                  <option value="4">4-sektor</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  <UserCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+                  <span>Aniqlagan Tezkor Xodim</span>
+                </label>
+                <EntitySearchSelect
+                  options={officerOptions}
+                  value={detectedById || null}
+                  onChange={(v) => setDetectedById(v || '')}
+                  placeholder="Joriy xodim (Avto)"
+                  searchPlaceholder="Xodim F.I.SH..."
                 />
               </div>
             </div>
@@ -569,7 +833,7 @@ export function DetectedCrimeFormPage() {
         </div>
 
         {/* ================================================================= */}
-        {/* 2-QISM: HUQUQIY MALAKA (JK/MJTK), PLATFORMA, MUDDAT VA QAROR      */}
+        {/* 2-QISM: HUQUQIY MALAKA, MODDA QISMI/BANDI, TERGOVCHI VA QAROR     */}
         {/* ================================================================= */}
         <div className="p-5 sm:p-6 space-y-5 bg-amber-50/45 dark:bg-amber-950/15 transition-colors">
           <div className="flex items-center justify-between border-b border-amber-200/70 dark:border-amber-800/40 pb-3">
@@ -578,14 +842,15 @@ export function DetectedCrimeFormPage() {
                 <Scale className="h-4 w-4" />
               </div>
               <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                2. Huquqiy Malaka (JK / MJTK), Platforma va Qaror
+                2. Huquqiy Malaka (JK Modda / Qism / Band), Tergovchi va Yakuniy Qaror
               </h2>
             </div>
           </div>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-              <div className="space-y-1.5">
+            {/* Malaka + JK Moddasi + Qismi + Bandi + Og'irlik + JK 25 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+              <div className="lg:col-span-3 space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                   Huquqiy malaka turi
                 </label>
@@ -598,23 +863,94 @@ export function DetectedCrimeFormPage() {
                 >
                   <option value="PRE_INVESTIGATION">Tergovga qadar tekshiruvda</option>
                   <option value="CRIMINAL">Jinoyat (JK)</option>
-                  <option value="ADMINISTRATIVE">Ma’muriy huquqbuzarlik (MJTK)</option>
+                  <option value="ADMINISTRATIVE">Ma’muriy (MJTK)</option>
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                  Jinoyat kodeksi (JK) moddasi
+              <div className="lg:col-span-3 space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center justify-between gap-1.5 h-4">
+                  <span>JK moddasi</span>
+                  <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isAttemptJk25}
+                      onChange={(e) => setIsAttemptJk25(e.target.checked)}
+                      className="rounded border-input"
+                    />
+                    JK 25-m.
+                  </label>
                 </label>
                 <select
                   value={crimeId}
                   onChange={(e) => setCrimeId(e.target.value)}
                   className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 py-2 text-xs font-semibold shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
                 >
-                  <option value="">-- JK MODDASINI TANLANG --</option>
+                  <option value="">-- JK MODDASI --</option>
                   {(crimesRes?.items || []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="lg:col-span-2 space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  Qismi
+                </label>
+                <Input
+                  placeholder="3-qismi"
+                  value={crimePart}
+                  onChange={(e) => setCrimePart(e.target.value)}
+                  className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
+                />
+              </div>
+
+              <div className="lg:col-span-1 space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  Bandi
+                </label>
+                <Input
+                  placeholder="g, b..."
+                  value={crimeBand}
+                  onChange={(e) => setCrimeBand(e.target.value)}
+                  className="h-10 text-xs font-mono bg-white dark:bg-background shadow-2xs"
+                />
+              </div>
+
+              <div className="lg:col-span-3 space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  Jinoyat og‘irlik darajasi (Tavsifi)
+                </label>
+                <select
+                  value={crimeGravity}
+                  onChange={(e) => setCrimeGravity(e.target.value as CrimeGravity | '')}
+                  className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 py-2 text-xs font-semibold shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                >
+                  <option value="">— Tanlang —</option>
+                  <option value="UNCHA_OGIR_BOLMAGAN">Uncha og‘ir bo‘lmagan</option>
+                  <option value="ORTA_OGIR">O‘rta og‘ir</option>
+                  <option value="OGIR">Og‘ir</option>
+                  <option value="JUDA_OGIR">O‘ta og‘ir</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Jinoyat usuli + MJTK + Platforma + URL + Zarar */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                  Jinoyat sodir etish usuli
+                </label>
+                <select
+                  value={crimeMethodId}
+                  onChange={(e) => setCrimeMethodId(e.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 py-2 text-xs font-semibold shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+                >
+                  <option value="">-- Usulni tanlang --</option>
+                  {availableCrimeMethods.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
                     </option>
                   ))}
                 </select>
@@ -625,22 +961,20 @@ export function DetectedCrimeFormPage() {
                   MJTK moddasi (ma’muriy bo‘lsa)
                 </label>
                 <Input
-                  placeholder="Masalan: MJTK 189-modda, 155⁴-modda..."
+                  placeholder="MJTK 189-m., 155⁴-m..."
                   value={mjtkArticle}
                   onChange={(e) => setMjtkArticle(e.target.value)}
                   className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                   <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
                   <span>Platforma / Muhit</span>
                 </label>
                 <Input
-                  placeholder="Telegram, Instagram, TikTok, Sayt..."
+                  placeholder="Telegram, Instagram, Tonkeeper..."
                   value={platform}
                   onChange={(e) => setPlatform(e.target.value)}
                   className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
@@ -649,10 +983,10 @@ export function DetectedCrimeFormPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                  Kanal / Guruh / Bot / URL manzili
+                  Kanal / Bot / URL manzili
                 </label>
                 <Input
-                  placeholder="@kanal_nomi yoki https://t.me/..."
+                  placeholder="@kanal_nomi yoki https://..."
                   value={channelUrl}
                   onChange={(e) => setChannelUrl(e.target.value)}
                   className="h-10 text-xs font-mono bg-white dark:bg-background shadow-2xs"
@@ -673,8 +1007,43 @@ export function DetectedCrimeFormPage() {
               </div>
             </div>
 
+            {/* Tergov organi, Tergovchi F.I.SH., Sohaviy xizmat va 1-Shakl ko'rsatkichlari */}
             <div className="border-t border-amber-200/60 dark:border-amber-800/30 pt-4 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                    <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span>Tergov Organi / Bo‘linmasi (Master)</span>
+                  </label>
+                  <EntitySearchSelect
+                    options={organOptions}
+                    value={investigatingOrganId || null}
+                    onChange={(v) => setInvestigatingOrganId(v || '')}
+                    onQuickCreate={handleQuickCreateOrgan}
+                    isCreating={creatingOrgan}
+                    placeholder="-- TERGOV ORGANINI TANLANG --"
+                    searchPlaceholder="Organ nomini yozing..."
+                    quickCreateLabel="yangi tergov organi sifatida qo‘shish"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                    <UserCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span>Kimning ish yurituvida (Tergovchi / Surishtiruvchi)</span>
+                  </label>
+                  <EntitySearchSelect
+                    options={investigatorOptions}
+                    value={investigatorId || null}
+                    onChange={(v) => setInvestigatorId(v || '')}
+                    onQuickCreate={handleQuickCreateInvestigator}
+                    isCreating={creatingInvestigator}
+                    placeholder="-- TERGOVCHINI TANLANG --"
+                    searchPlaceholder="Tergovchi F.I.SH. yozing..."
+                    quickCreateLabel="yangi tergovchi sifatida qo‘shish"
+                  />
+                </div>
+
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                     <Shield className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -694,18 +1063,20 @@ export function DetectedCrimeFormPage() {
                     ))}
                   </select>
                 </div>
+              </div>
 
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+                <div className="lg:col-span-2 space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                     <Scale className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Qabul qilingan Yakuniy Qaror Turi</span>
+                    <span>Yakuniy Qaror Turi</span>
                   </label>
                   <select
                     value={decisionTypeId}
                     onChange={(e) => setDecisionTypeId(e.target.value)}
                     className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 py-2 text-xs font-semibold uppercase shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
                   >
-                    <option value="">-- QAROR TURINI TANLANG --</option>
+                    <option value="">-- QAROR TURI --</option>
                     {(decisionTypes || []).map((dt) => (
                       <option key={dt.id} value={dt.id}>
                         {dt.name}
@@ -713,15 +1084,13 @@ export function DetectedCrimeFormPage() {
                     ))}
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                     JI / Bayonnoma raqami
                   </label>
                   <Input
-                    placeholder="JI № yoki MJTK bayonnoma №"
+                    placeholder="ID998740 yoki JI №"
                     value={decisionNumber}
                     onChange={(e) => setDecisionNumber(e.target.value)}
                     className="h-10 text-xs font-mono bg-white dark:bg-background shadow-2xs"
@@ -730,7 +1099,7 @@ export function DetectedCrimeFormPage() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                    Qaror sanasi
+                    Qo‘zg‘atilgan / Qaror sanasi
                   </label>
                   <Input
                     type="date"
@@ -742,10 +1111,56 @@ export function DetectedCrimeFormPage() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                    Qaror bo‘yicha izoh
+                    Jinoyat fosh etilganmi
+                  </label>
+                  <select
+                    value={isSolvedState}
+                    onChange={(e) => setIsSolvedState(e.target.value as 'auto' | 'true' | 'false')}
+                    className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 text-xs font-semibold shadow-2xs"
+                  >
+                    <option value="auto">Avto (Gumonlanuvchiga qarab)</option>
+                    <option value="true">Ha (Fosh etilgan)</option>
+                    <option value="false">Yo‘q (Fosh etilmagan)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                    1-Shakl kartochka statusi
                   </label>
                   <Input
-                    placeholder="Sud qarori, jarima yoki tergov..."
+                    list="card-approval-presets"
+                    placeholder="Rahbar tasdiqlagan..."
+                    value={cardApprovalStatus}
+                    onChange={(e) => setCardApprovalStatus(e.target.value)}
+                    className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
+                  />
+                  <datalist id="card-approval-presets">
+                    <option value="Yangi" />
+                    <option value="Rahbar tasdiqlagan" />
+                    <option value="Prokuror tasdiqlagan" />
+                  </datalist>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                    Tergov natijasi (1-Shakl)
+                  </label>
+                  <Input
+                    placeholder="Ayblov xulosasi bilan sudga yuborildi, to‘xtatildi..."
+                    value={investigationResult}
+                    onChange={(e) => setInvestigationResult(e.target.value)}
+                    className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
+                    Qaror bo‘yicha qo‘shimcha izoh
+                  </label>
+                  <Input
+                    placeholder="Sud qarori, jarima yoki protsessual izoh..."
                     value={decisionNote}
                     onChange={(e) => setDecisionNote(e.target.value)}
                     className="h-10 text-xs bg-white dark:bg-background shadow-2xs"
@@ -757,11 +1172,11 @@ export function DetectedCrimeFormPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-1">
               <div className="lg:col-span-2 space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                  Fabula (Batafsil holat tavsifi)
+                  Fabula (Jinoyat matni / Batafsil tavsif)
                 </label>
                 <textarea
                   rows={4}
-                  placeholder="Holat qanday aniqlangani, tarqatilgan kontent yoki noqonuniy harakat mohiyati..."
+                  placeholder="Holat qanday sodir etilgani va aniqlangani..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full rounded-lg border border-input bg-white dark:bg-background p-3 text-xs shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed"
@@ -929,7 +1344,6 @@ export function DetectedCrimeFormPage() {
           </div>
 
           <div className="space-y-3 pt-1">
-            {/* Mavjud fuqarolar bazasidan qidiruv */}
             <div className="relative">
               <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
@@ -964,7 +1378,6 @@ export function DetectedCrimeFormPage() {
                 )}
             </div>
 
-            {/* Yangi fuqaro tezkor formasi */}
             {showNewCitizenForm && (
               <div className="rounded-xl border border-blue-300/70 dark:border-blue-800 bg-background p-4 space-y-3">
                 <div className="text-xs font-bold text-foreground">
@@ -1017,7 +1430,6 @@ export function DetectedCrimeFormPage() {
               </div>
             )}
 
-            {/* Biriktirilgan gumonlanuvchilar ro'yxati */}
             {suspects.length > 0 ? (
               <div className="space-y-2.5">
                 {suspects.map((s, idx) => (
@@ -1208,7 +1620,7 @@ export function DetectedCrimeFormPage() {
                       ))}
                     </select>
                     <Input
-                      placeholder="Nomi (masalan: iPhone 14 Pro, Telegram skrinshot)"
+                      placeholder="Nomi (masalan: Redmi Note 10S, Telegram skrinshot)"
                       value={ev.title}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1339,7 +1751,7 @@ export function DetectedCrimeFormPage() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {title.trim()
-                  ? 'Barcha ko‘rilgan choralar, gumonlanuvchilar, raqamli izlar va dalillar saqlanadi'
+                  ? 'Barcha malaka, tergovchi, choralar, gumonlanuvchilar va dalillar saqlanadi'
                   : 'Saqlash uchun yuqorida «Aniqlangan holat qisqa sarlavhasi»ni kiriting'}
               </p>
             </div>

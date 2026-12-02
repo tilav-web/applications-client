@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  FileSpreadsheet,
+  HelpCircle,
   Layers,
   Plus,
   Radar,
@@ -14,10 +16,12 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { DetectedCrimesImportDialog } from '@/components/detected-crimes/detected-crimes-import-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
+import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
 import {
   PageStatsSheet,
@@ -44,9 +48,10 @@ import {
   detectedCrimeStatusesApi,
   detectionSourcesApi,
   districtsApi,
+  investigatorsApi,
 } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
-import type { DetectedCrimeQualification } from '@/types/models';
+import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
 
 const QUAL_LABELS: Record<DetectedCrimeQualification, { label: string; cls: string }> = {
   CRIMINAL: {
@@ -63,6 +68,19 @@ const QUAL_LABELS: Record<DetectedCrimeQualification, { label: string; cls: stri
   },
 };
 
+function formatCrimeFullArticle(item: DetectedCrime): string {
+  if (item.crime?.article) {
+    const parts = [
+      item.is_attempt_jk25 ? 'JK 25-m.,' : null,
+      item.crime.article,
+      item.crime_part,
+      item.crime_band ? `${item.crime_band}-band` : null,
+    ].filter(Boolean);
+    return parts.join(' ');
+  }
+  return item.mjtk_article || '—';
+}
+
 export function DetectedCrimesPage() {
   const navigate = useNavigate();
   const { canWrite } = usePermissions();
@@ -76,7 +94,10 @@ export function DetectedCrimesPage() {
   const [sourceId, setSourceId] = useState('');
   const [crimeStatusId, setCrimeStatusId] = useState('');
   const [qualType, setQualType] = useState('');
+  const [isSolvedFilter, setIsSolvedFilter] = useState('');
+  const [investigatorId, setInvestigatorId] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: [
@@ -89,6 +110,8 @@ export function DetectedCrimesPage() {
         sourceId,
         crimeStatusId,
         qualType,
+        isSolvedFilter,
+        investigatorId,
       },
     ],
     queryFn: () =>
@@ -100,6 +123,8 @@ export function DetectedCrimesPage() {
         detection_source_id: sourceId || undefined,
         crime_status_id: crimeStatusId || undefined,
         qualification_type: qualType || undefined,
+        is_solved: isSolvedFilter || undefined,
+        investigator_id: investigatorId || undefined,
       }),
   });
 
@@ -130,6 +155,17 @@ export function DetectedCrimesPage() {
     queryFn: () => detectedCrimeStatusesApi.getAll(),
   });
 
+  const { data: investigators } = useQuery({
+    queryKey: ['investigators-active'],
+    queryFn: () => investigatorsApi.getAll(),
+  });
+
+  const investigatorOptions = (investigators || []).map((inv) => ({
+    id: inv.id,
+    label: inv.full_name,
+    sublabel: [inv.position, inv.district?.name].filter(Boolean).join(' • ') || null,
+  }));
+
   const handleExport = async () => {
     try {
       setExporting(true);
@@ -139,6 +175,8 @@ export function DetectedCrimesPage() {
         detection_source_id: sourceId || undefined,
         status_id: crimeStatusId || undefined,
         qualification_type: qualType || undefined,
+        is_solved: isSolvedFilter || undefined,
+        investigator_id: investigatorId || undefined,
       });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -164,10 +202,24 @@ export function DetectedCrimesPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight">Aniqlangan Jinoyatlar</h1>
+            <p className="text-xs text-muted-foreground">
+              Kiber-monitoring, tezkor tadbirlar va 1-Shakl hisobga olingan jinoyat ishlari reestri
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canWrite && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              className="h-9 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Excel yuklash / JI yangilash
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -176,7 +228,7 @@ export function DetectedCrimesPage() {
             className="h-9 gap-1.5 text-xs cursor-pointer"
           >
             <Download className="h-4 w-4" />
-            Excel
+            Excel eksport
           </Button>
           {canWrite && (
             <Button
@@ -193,12 +245,12 @@ export function DetectedCrimesPage() {
 
       {/* Filtrlar */}
       <Card className="border-border/80 bg-card/60">
-        <CardContent className="p-3 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            <div className="relative">
+        <CardContent className="p-3 space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <div className="relative lg:col-span-2">
               <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
-                placeholder="Kod, sarlavha, bildirgi, Telegram..."
+                placeholder="JI №, avvalgi ID, fabula, tergovchi, mahalla..."
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -208,6 +260,62 @@ export function DetectedCrimesPage() {
               />
             </div>
 
+            <DistrictSearchSelect
+              districts={districtsRes?.items || []}
+              value={districtId}
+              onChange={(v) => {
+                setDistrictId(v || '');
+                setPage(1);
+              }}
+              onlyRegionCode="QASHQADARYO"
+              placeholder="Barcha tumanlar"
+              size="sm"
+            />
+
+            <select
+              value={isSolvedFilter}
+              onChange={(e) => {
+                setIsSolvedFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
+            >
+              <option value="">Fosh etilganlik (Barchasi)</option>
+              <option value="true">Fosh etilgan (Ha)</option>
+              <option value="false">Fosh etilmagan (Yo‘q)</option>
+            </select>
+
+            <EntitySearchSelect
+              options={investigatorOptions}
+              value={investigatorId || null}
+              onChange={(v) => {
+                setInvestigatorId(v || '');
+                setPage(1);
+              }}
+              placeholder="Barcha tergovchilar"
+              searchPlaceholder="Tergovchi F.I.SH..."
+              size="sm"
+              showLinkedBadge={false}
+            />
+
+            <select
+              value={crimeStatusId}
+              onChange={(e) => {
+                setCrimeStatusId(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value="">Barcha holatlar</option>
+              {(crimeStatuses || []).map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <select
               value={qualType}
               onChange={(e) => {
@@ -237,34 +345,6 @@ export function DetectedCrimesPage() {
                 </option>
               ))}
             </select>
-
-            <DistrictSearchSelect
-              districts={districtsRes?.items || []}
-              value={districtId}
-              onChange={(v) => {
-                setDistrictId(v || '');
-                setPage(1);
-              }}
-              onlyRegionCode="QASHQADARYO"
-              placeholder="Barcha tumanlar"
-              size="sm"
-            />
-
-            <select
-              value={crimeStatusId}
-              onChange={(e) => {
-                setCrimeStatusId(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
-            >
-              <option value="">Barcha holatlar</option>
-              {(crimeStatuses || []).map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.name}
-                </option>
-              ))}
-            </select>
           </div>
         </CardContent>
       </Card>
@@ -274,12 +354,12 @@ export function DetectedCrimesPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40">
-              <TableHead className="text-[11px]">№ / Sana</TableHead>
-              <TableHead className="text-[11px]">Sarlavha & Platforma</TableHead>
+              <TableHead className="text-[11px]">Kod / JI raqami</TableHead>
+              <TableHead className="text-[11px]">Sarlavha & Sanalar</TableHead>
               <TableHead className="text-[11px]">Malaka & Modda</TableHead>
-              <TableHead className="text-[11px]">Aniqlash usuli & Hudud</TableHead>
-              <TableHead className="text-[11px]">Gumonlanuvchilar</TableHead>
-              <TableHead className="text-[11px]">Holat & Choralar</TableHead>
+              <TableHead className="text-[11px]">Hudud & Tergovchi</TableHead>
+              <TableHead className="text-[11px]">Fosh etilganlik / Shaxslar</TableHead>
+              <TableHead className="text-[11px]">Holat & Kartochka</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -292,6 +372,7 @@ export function DetectedCrimesPage() {
             ) : data?.items?.length ? (
               data.items.map((item) => {
                 const qMeta = QUAL_LABELS[item.qualification_type] || QUAL_LABELS.PRE_INVESTIGATION;
+                const prevJiCount = item.previous_decision_numbers?.length || 0;
                 return (
                   <TableRow
                     key={item.id}
@@ -300,19 +381,23 @@ export function DetectedCrimesPage() {
                   >
                     <TableCell className="whitespace-nowrap">
                       <div className="font-mono text-xs font-bold text-primary">
-                        {item.case_number || '—'}
+                        {item.decision_number || item.case_number || '—'}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {new Date(item.detected_at).toLocaleDateString('uz-UZ')}
+                      <div className="text-[10px] text-muted-foreground font-mono">
+                        {item.decision_number && item.case_number ? item.case_number : ''}
+                        {prevJiCount > 0
+                          ? ` • Avval: ${item.previous_decision_numbers![prevJiCount - 1].number}`
+                          : ''}
                       </div>
                     </TableCell>
                     <TableCell className="max-w-[260px]">
                       <div className="text-xs font-semibold truncate">{item.title}</div>
-                      {(item.platform || item.channel_or_source_url) && (
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {[item.platform, item.channel_or_source_url].filter(Boolean).join(' • ')}
-                        </div>
-                      )}
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        {item.committed_at
+                          ? `Sodir: ${new Date(item.committed_at).toLocaleDateString('uz-UZ')} • `
+                          : ''}
+                        Qayd: {new Date(item.detected_at).toLocaleDateString('uz-UZ')}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
@@ -320,46 +405,71 @@ export function DetectedCrimesPage() {
                           {qMeta.label}
                         </Badge>
                         <span className="text-[11px] font-semibold text-foreground">
-                          {item.crime?.article || item.mjtk_article || '—'}
+                          {formatCrimeFullArticle(item)}
                         </span>
                       </div>
                     </TableCell>
                     <TableCell className="text-xs">
-                      <div className="font-medium">{item.district?.name || '—'}</div>
-                      <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
-                        {item.detection_source?.name || '—'}
+                      <div className="font-medium">
+                        {[
+                          item.district?.name,
+                          item.neighborhood?.name,
+                          item.sector ? `${item.sector}-sektor` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ') || '—'}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate max-w-[210px]">
+                        {item.investigator?.full_name
+                          ? `${item.investigator.position ? `${item.investigator.position} ` : ''}${item.investigator.full_name}`
+                          : item.detection_source?.name || '—'}
                       </div>
                     </TableCell>
                     <TableCell>
-                      {item.suspects && item.suspects.length > 0 ? (
-                        <div className="space-y-0.5">
-                          {item.suspects.slice(0, 2).map((s) => (
-                            <div
-                              key={s.id || s.citizen_id}
-                              className="text-xs flex items-center gap-1"
-                            >
-                              <span className="font-medium">
-                                {s.citizen?.full_name?.trim() || 'Shaxs'}
+                      <div className="space-y-1">
+                        {item.is_solved === true ? (
+                          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px]">
+                            Fosh etilgan (Ha)
+                          </Badge>
+                        ) : item.is_solved === false ? (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 text-[10px]"
+                          >
+                            Fosh etilmagan (Yo‘q)
+                          </Badge>
+                        ) : null}
+
+                        {item.suspects && item.suspects.length > 0 ? (
+                          <div className="space-y-0.5">
+                            {item.suspects.slice(0, 2).map((s) => (
+                              <div
+                                key={s.id || s.citizen_id}
+                                className="text-xs flex items-center gap-1"
+                              >
+                                <span className="font-medium truncate max-w-[140px]">
+                                  {s.citizen?.full_name?.trim() || 'Shaxs'}
+                                </span>
+                                {s.is_repeat_offender && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] px-1 py-0 border-rose-500/40 bg-rose-500/10 text-rose-600"
+                                  >
+                                    Takroriy
+                                  </Badge>
+                                )}
+                              </div>
+                            ))}
+                            {item.suspects.length > 2 && (
+                              <span className="text-[10px] text-muted-foreground">
+                                +{item.suspects.length - 2} nafar
                               </span>
-                              {s.is_repeat_offender && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[9px] px-1 py-0 border-rose-500/40 bg-rose-500/10 text-rose-600"
-                                >
-                                  Takroriy
-                                </Badge>
-                              )}
-                            </div>
-                          ))}
-                          {item.suspects.length > 2 && (
-                            <span className="text-[10px] text-muted-foreground">
-                              +{item.suspects.length - 2} nafar
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground italic">Aniqlanmoqda</span>
-                      )}
+                            )}
+                          </div>
+                        ) : item.is_solved === null || item.is_solved === undefined ? (
+                          <span className="text-xs text-muted-foreground italic">Aniqlanmoqda</span>
+                        ) : null}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
@@ -368,6 +478,11 @@ export function DetectedCrimesPage() {
                             item.application_status?.name ||
                             'Fosh etildi'}
                         </Badge>
+                        {item.card_approval_status && (
+                          <span className="text-[10px] text-muted-foreground">
+                            1-Shakl: {item.card_approval_status}
+                          </span>
+                        )}
                         {Array.isArray(item.measures) && item.measures.length > 0 && (
                           <span className="text-[10px] text-emerald-600 font-medium">
                             {item.measures.length} ta chora ko‘rilgan
@@ -381,7 +496,7 @@ export function DetectedCrimesPage() {
             ) : (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-10 text-xs text-muted-foreground">
-                  Hozircha aniqlangan jinoyatlar kiritilmagan
+                  Ma’lumot topilmadi
                 </TableCell>
               </TableRow>
             )}
@@ -401,13 +516,16 @@ export function DetectedCrimesPage() {
         />
       )}
 
+      {/* EXCEL IMPORT VA JI RAQAMINI OMMAVIY YANGILASH MODALI */}
+      <DetectedCrimesImportDialog open={importOpen} onOpenChange={setImportOpen} />
+
       {/* O'NG TOMONDAN SLIDE-OVER OCHILADIGAN ANIQLANGAN JINOYATLAR STATISTIKASI */}
       <PageStatsSheet
         isOpen={statsSheet.isOpen}
         onOpen={statsSheet.open}
         onClose={statsSheet.close}
         title="Aniqlangan Jinoyatlar"
-        subtitle="Malaka, ijro va protsessual muddat holati"
+        subtitle="Malaka, fosh etilganlik va ijro holati"
         icon={<Radar className="h-4 w-4" />}
         isFetching={statsFetching && Boolean(stats)}
         onRefresh={() => void refetchStats()}
@@ -419,18 +537,43 @@ export function DetectedCrimesPage() {
             <StatsSection>
               <div className="grid grid-cols-2 gap-2.5">
                 <StatsMetricTile
-                  label="Jami Fosh Etilgan"
+                  label="Jami Yozuvlar"
                   value={stats?.total ?? 0}
                   accent="primary"
                   icon={<Radar className="h-3.5 w-3.5" />}
-                  active={!qualType}
+                  active={!qualType && !isSolvedFilter}
                   onClick={() => {
-                    if (qualType) {
-                      setQualType('');
-                      setPage(1);
-                    }
+                    setQualType('');
+                    setIsSolvedFilter('');
+                    setPage(1);
                   }}
-                  subtext="Barcha aniqlangan holatlar"
+                  subtext="Barcha hisobdagi holatlar"
+                />
+
+                <StatsMetricTile
+                  label="Fosh Etilgan"
+                  value={stats?.solvedCount ?? 0}
+                  accent="emerald"
+                  icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                  active={isSolvedFilter === 'true'}
+                  onClick={() => {
+                    setIsSolvedFilter(isSolvedFilter === 'true' ? '' : 'true');
+                    setPage(1);
+                  }}
+                  subtext="Shaxs aniqlangan"
+                />
+
+                <StatsMetricTile
+                  label="Fosh Etilmagan"
+                  value={stats?.unsolvedCount ?? 0}
+                  accent="amber"
+                  icon={<HelpCircle className="h-3.5 w-3.5" />}
+                  active={isSolvedFilter === 'false'}
+                  onClick={() => {
+                    setIsSolvedFilter(isSolvedFilter === 'false' ? '' : 'false');
+                    setPage(1);
+                  }}
+                  subtext="Qidiruv / surishtiruvda"
                 />
 
                 <StatsMetricTile
@@ -443,36 +586,7 @@ export function DetectedCrimesPage() {
                     setQualType(qualType === 'CRIMINAL' ? '' : 'CRIMINAL');
                     setPage(1);
                   }}
-                  title="Faqat JK jinoyatlarini filtrlash"
-                  subtext="Bosib filtrlang"
-                />
-
-                <StatsMetricTile
-                  label="Ma’muriy (MJTK)"
-                  value={stats?.adminCount ?? 0}
-                  accent="amber"
-                  icon={<Scale className="h-3.5 w-3.5" />}
-                  active={qualType === 'ADMINISTRATIVE'}
-                  onClick={() => {
-                    setQualType(qualType === 'ADMINISTRATIVE' ? '' : 'ADMINISTRATIVE');
-                    setPage(1);
-                  }}
-                  title="Faqat MJTK holatlarini filtrlash"
-                  subtext="Bosib filtrlang"
-                />
-
-                <StatsMetricTile
-                  label="Tekshiruvda"
-                  value={stats?.preInvCount ?? 0}
-                  accent="blue"
-                  icon={<Clock className="h-3.5 w-3.5" />}
-                  active={qualType === 'PRE_INVESTIGATION'}
-                  onClick={() => {
-                    setQualType(qualType === 'PRE_INVESTIGATION' ? '' : 'PRE_INVESTIGATION');
-                    setPage(1);
-                  }}
-                  title="Tekshiruvdagi holatlarni filtrlash"
-                  subtext="Bosib filtrlang"
+                  subtext="JK moddalari"
                 />
               </div>
             </StatsSection>
@@ -526,7 +640,7 @@ export function DetectedCrimesPage() {
 
             <StatsSection
               title="Ijro va muddat holati"
-              icon={<CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
+              icon={<Scale className="h-3.5 w-3.5 text-primary" />}
             >
               <div className="grid grid-cols-2 gap-2.5">
                 <StatsMetricTile
@@ -534,13 +648,6 @@ export function DetectedCrimesPage() {
                   value={stats?.finalCount ?? 0}
                   accent="emerald"
                   icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                  pill={
-                    stats && stats.total > 0 ? (
-                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                        {Math.round((stats.finalCount / stats.total) * 100)}%
-                      </span>
-                    ) : null
-                  }
                   subtext="Sud qarori / yakuniy"
                 />
 

@@ -1,13 +1,22 @@
-import type { PaginatedResponse } from '@/types/models';
+import type {
+  DetectedCrime,
+  DetectedCrimeImportCommitResponse,
+  DetectedCrimeImportPreviewResponse,
+  DetectedCrimeQualification,
+  DetectedCrimeStatusItem,
+  DetectionSource,
+  InvestigatingOrgan,
+  Investigator,
+  PaginatedResponse,
+} from '@/types/models';
 
 import { apiClient } from '../axios';
 
 export const detectionSourcesApi = {
   getAll: async (includeInactive = false) => {
-    const res = await apiClient.get<import('@/types/models').DetectionSource[]>(
-      '/detection-sources',
-      { params: includeInactive ? { include_inactive: 'true' } : undefined },
-    );
+    const res = await apiClient.get<DetectionSource[]>('/detection-sources', {
+      params: includeInactive ? { include_inactive: 'true' } : undefined,
+    });
     return res.data;
   },
   create: async (data: {
@@ -17,10 +26,7 @@ export const detectionSourcesApi = {
     sort_order?: number;
     is_active?: boolean;
   }) => {
-    const res = await apiClient.post<import('@/types/models').DetectionSource>(
-      '/detection-sources',
-      data,
-    );
+    const res = await apiClient.post<DetectionSource>('/detection-sources', data);
     return res.data;
   },
   update: async (
@@ -33,10 +39,7 @@ export const detectionSourcesApi = {
       is_active?: boolean;
     }>,
   ) => {
-    const res = await apiClient.patch<import('@/types/models').DetectionSource>(
-      `/detection-sources/${id}`,
-      data,
-    );
+    const res = await apiClient.patch<DetectionSource>(`/detection-sources/${id}`, data);
     return res.data;
   },
   delete: async (id: string) => {
@@ -49,10 +52,9 @@ export const detectionSourcesApi = {
 
 export const detectedCrimeStatusesApi = {
   getAll: async (includeInactive = false) => {
-    const res = await apiClient.get<import('@/types/models').DetectedCrimeStatusItem[]>(
-      '/detected-crime-statuses',
-      { params: includeInactive ? { include_inactive: 'true' } : undefined },
-    );
+    const res = await apiClient.get<DetectedCrimeStatusItem[]>('/detected-crime-statuses', {
+      params: includeInactive ? { include_inactive: 'true' } : undefined,
+    });
     return res.data;
   },
   create: async (payload: {
@@ -63,10 +65,7 @@ export const detectedCrimeStatusesApi = {
     is_final?: boolean;
     sort_order?: number;
   }) => {
-    const res = await apiClient.post<import('@/types/models').DetectedCrimeStatusItem>(
-      '/detected-crime-statuses',
-      payload,
-    );
+    const res = await apiClient.post<DetectedCrimeStatusItem>('/detected-crime-statuses', payload);
     return res.data;
   },
   update: async (
@@ -81,7 +80,7 @@ export const detectedCrimeStatusesApi = {
       is_active?: boolean;
     },
   ) => {
-    const res = await apiClient.patch<import('@/types/models').DetectedCrimeStatusItem>(
+    const res = await apiClient.patch<DetectedCrimeStatusItem>(
       `/detected-crime-statuses/${id}`,
       payload,
     );
@@ -95,21 +94,129 @@ export const detectedCrimeStatusesApi = {
   },
 };
 
+export const investigatingOrgansApi = {
+  getAll: async (params?: {
+    search?: string;
+    district_id?: string;
+    include_inactive?: boolean;
+  }) => {
+    const res = await apiClient.get<InvestigatingOrgan[]>('/investigating-organs', {
+      params: {
+        ...(params?.search ? { search: params.search } : {}),
+        ...(params?.district_id ? { district_id: params.district_id } : {}),
+        ...(params?.include_inactive ? { include_inactive: 'true' } : {}),
+      },
+    });
+    return res.data;
+  },
+  create: async (data: {
+    name: string;
+    short_name?: string | null;
+    district_id?: string | null;
+    is_active?: boolean;
+  }) => {
+    const res = await apiClient.post<InvestigatingOrgan>('/investigating-organs', data);
+    return res.data;
+  },
+  update: async (
+    id: string,
+    data: Partial<{
+      name: string;
+      short_name: string | null;
+      district_id: string | null;
+      is_active: boolean;
+    }>,
+  ) => {
+    const res = await apiClient.patch<InvestigatingOrgan>(`/investigating-organs/${id}`, data);
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await apiClient.delete<{ success: boolean; message: string }>(
+      `/investigating-organs/${id}`,
+    );
+    return res.data;
+  },
+};
+
+export const investigatorsApi = {
+  getAll: async (params?: {
+    search?: string;
+    district_id?: string;
+    investigating_organ_id?: string;
+    include_inactive?: boolean;
+  }) => {
+    const res = await apiClient.get<Investigator[]>('/investigators', {
+      params: {
+        ...(params?.search ? { search: params.search } : {}),
+        ...(params?.district_id ? { district_id: params.district_id } : {}),
+        ...(params?.investigating_organ_id
+          ? { investigating_organ_id: params.investigating_organ_id }
+          : {}),
+        ...(params?.include_inactive ? { include_inactive: 'true' } : {}),
+      },
+    });
+    return res.data;
+  },
+  create: async (data: {
+    full_name: string;
+    position?: string | null;
+    rank?: string | null;
+    phone_number?: string | null;
+    investigating_organ_id?: string | null;
+    district_id?: string | null;
+    is_active?: boolean;
+  }) => {
+    const res = await apiClient.post<Investigator>('/investigators', data);
+    return res.data;
+  },
+  update: async (
+    id: string,
+    data: Partial<{
+      full_name: string;
+      position: string | null;
+      rank: string | null;
+      phone_number: string | null;
+      investigating_organ_id: string | null;
+      district_id: string | null;
+      is_active: boolean;
+    }>,
+  ) => {
+    const res = await apiClient.patch<Investigator>(`/investigators/${id}`, data);
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await apiClient.delete<{ success: boolean; message: string }>(
+      `/investigators/${id}`,
+    );
+    return res.data;
+  },
+};
+
 export const detectedCrimesApi = {
   getAll: async (params?: {
     page?: number;
     limit?: number;
     search?: string;
     district_id?: string;
+    neighborhood_id?: string;
     crime_id?: string;
     detection_source_id?: string;
     crime_status_id?: string;
     status_id?: string;
     qualification_type?: string;
+    is_solved?: string;
+    investigator_id?: string;
+    investigating_organ_id?: string;
+    crime_gravity?: string;
   }) => {
-    const res = await apiClient.get<PaginatedResponse<import('@/types/models').DetectedCrime>>(
-      '/detected-crimes',
-      { params },
+    const res = await apiClient.get<PaginatedResponse<DetectedCrime>>('/detected-crimes', {
+      params,
+    });
+    return res.data;
+  },
+  getOfficers: async () => {
+    const res = await apiClient.get<Array<{ id: string; full_name: string }>>(
+      '/detected-crimes/officers',
     );
     return res.data;
   },
@@ -122,6 +229,8 @@ export const detectedCrimesApi = {
       finalCount: number;
       inProgressCount: number;
       overdueCount: number;
+      solvedCount: number;
+      unsolvedCount: number;
     }>('/detected-crimes/stats');
     return res.data;
   },
@@ -154,9 +263,7 @@ export const detectedCrimesApi = {
     return res.data;
   },
   getOne: async (id: string) => {
-    const res = await apiClient.get<import('@/types/models').DetectedCrime>(
-      `/detected-crimes/${id}`,
-    );
+    const res = await apiClient.get<DetectedCrime>(`/detected-crimes/${id}`);
     return res.data;
   },
   getByCitizen: async (citizenId: string) => {
@@ -165,7 +272,7 @@ export const detectedCrimesApi = {
         id: string;
         case_number: string | null;
         title: string;
-        qualification_type: import('@/types/models').DetectedCrimeQualification;
+        qualification_type: DetectedCrimeQualification;
         crime_article: string | null;
         mjtk_article: string | null;
         district_name: string | null;
@@ -198,27 +305,23 @@ export const detectedCrimesApi = {
     return res.data;
   },
   create: async (data: Record<string, unknown>) => {
-    const res = await apiClient.post<import('@/types/models').DetectedCrime>(
-      '/detected-crimes',
-      data,
-    );
+    const res = await apiClient.post<DetectedCrime>('/detected-crimes', data);
     return res.data;
   },
   update: async (id: string, data: Record<string, unknown>) => {
-    const res = await apiClient.patch<import('@/types/models').DetectedCrime>(
-      `/detected-crimes/${id}`,
-      data,
-    );
+    const res = await apiClient.patch<DetectedCrime>(`/detected-crimes/${id}`, data);
     return res.data;
   },
   extendDeadline: async (
     id: string,
-    data: { extend_days?: number; reason: string; prosecutor_approval_number?: string },
+    data: {
+      new_deadline_at?: string;
+      extend_days?: number;
+      reason: string;
+      prosecutor_approval_number?: string;
+    },
   ) => {
-    const res = await apiClient.post<import('@/types/models').DetectedCrime>(
-      `/detected-crimes/${id}/extend-deadline`,
-      data,
-    );
+    const res = await apiClient.post<DetectedCrime>(`/detected-crimes/${id}/extend-deadline`, data);
     return res.data;
   },
   delete: async (id: string) => {
@@ -233,5 +336,25 @@ export const detectedCrimesApi = {
       responseType: 'blob',
     });
     return res.data as Blob;
+  },
+  previewImport: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await apiClient.post<DetectedCrimeImportPreviewResponse>(
+      '/detected-crimes/import/preview',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return res.data;
+  },
+  commitImport: async (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await apiClient.post<DetectedCrimeImportCommitResponse>(
+      '/detected-crimes/import/commit',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return res.data;
   },
 };
