@@ -295,12 +295,13 @@ export function DetectedCrimesImportDialog({
               <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-3 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300">
                   <Table2 className="h-4 w-4 shrink-0" />
-                  <span>1. Davomidan ustun qo‘shish</span>
+                  <span>1. 1:1 Nusxa ko‘chirish + Davomi</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Shablonning <strong>1-sahifasi davomida</strong> (yoki{' '}
-                  <code>tahliliy_hisobot.xlsx</code> oxirida) jinoyat usuli, manbasi, zarar summasi,
-                  platforma, xodim izohi hamda asosiy gumonlanuvchi va kartasini kiritish mumkin.
+                  Shablonning <strong>A–AJ (1..36) ustunlari</strong> rasmiy{' '}
+                  <code>tahliliy_hisobot.xlsx</code> bilan 100% bir xil tartibda: qatorlarni{' '}
+                  <strong>Ctrl+C → A3 katakka Ctrl+V</strong> qilib, o‘ng tomondagi{' '}
+                  <strong>AK ustunidan</strong> davomidan qo‘shimcha ma’lumotlarni yozib keting!
                 </p>
               </div>
 
