@@ -12,6 +12,7 @@ export interface UserItem {
   last_name: string | null;
   phone_number: string | null;
   assigned_districts?: { id: string; name: string | null }[];
+  assigned_crime_methods?: { id: string; name: string; group_name?: string }[];
   created_at?: string;
   updated_at?: string;
 }
@@ -33,6 +34,7 @@ export const usersApi = {
     username?: string;
     phone_number?: string;
     district_id?: string;
+    crime_method_id?: string;
   }) => {
     const res = await apiClient.get<PaginatedResponse<UserItem>>('/users', { params });
     return res.data;
@@ -53,6 +55,7 @@ export const usersApi = {
     last_name?: string;
     phone_number?: string;
     assigned_district_ids?: string[];
+    assigned_crime_method_ids?: string[];
   }) => {
     const res = await apiClient.post<UserItem>('/users', data);
     return res.data;
@@ -67,6 +70,7 @@ export const usersApi = {
       last_name?: string;
       phone_number?: string;
       assigned_district_ids?: string[];
+      assigned_crime_method_ids?: string[];
     },
   ) => {
     const res = await apiClient.patch<UserItem>(`/users/${id}`, data);
@@ -228,6 +232,7 @@ export interface NotificationItem {
     | 'SLA_WARNING'
     | 'SLA_OVERDUE'
     | 'NEW_APPLICATION'
+    | 'CRIME_METHOD_ASSIGNED'
     | 'STATUS_CHANGED'
     | 'SECURITY_ALERT'
     | 'DAILY_DIGEST'
@@ -249,6 +254,7 @@ export interface NotificationPrefs {
   cross_case: boolean;
   sla: boolean;
   new_application: boolean;
+  crime_method_assigned: boolean;
   status_changed: boolean;
   daily_digest: boolean;
   security: boolean;
@@ -262,6 +268,12 @@ export interface MyNotificationPrefsResponse {
   bot_username: string | null;
   bot_name: string | null;
   prefs: NotificationPrefs;
+  assigned_crime_methods?: Array<{
+    id: string;
+    name: string;
+    group_name?: string;
+    crimes?: Array<{ id: string; article: string | null }>;
+  }>;
 }
 
 export interface TelegramBotConfigView {

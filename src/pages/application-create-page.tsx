@@ -2790,7 +2790,11 @@ export function ApplicationCreatePage() {
                 value={selectedCrimeId || ''}
                 onChange={(e) => {
                   const cId = e.target.value;
-                  setSelectedCrimeId(cId || null);
+                  const nextCrimeId = cId || null;
+                  if (nextCrimeId !== selectedCrimeId) {
+                    setSelectedCrimeMethodId(null);
+                  }
+                  setSelectedCrimeId(nextCrimeId);
                   const found = allCrimes.find((c) => c.id === cId);
                   setCrimeForm({ article: found?.article || found?.title || '' });
                 }}
@@ -3587,6 +3591,9 @@ export function ApplicationCreatePage() {
         selectedCrimeId={selectedCrimeId}
         crimeArticle={crimeForm.article}
         onCrimeChange={(cId) => {
+          if (cId !== selectedCrimeId) {
+            setSelectedCrimeMethodId(null);
+          }
           setSelectedCrimeId(cId);
           const found = allCrimes.find((c) => c.id === cId);
           setCrimeForm({ article: found?.article || found?.title || '' });

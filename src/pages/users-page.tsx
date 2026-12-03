@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AtSign,
+  BellRing,
   Crown,
   Edit2,
   Layers,
@@ -15,7 +16,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,7 +57,7 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import { useDebounce } from '@/hooks/use-debounce';
-import { districtsApi, type UserItem, usersApi } from '@/lib/api';
+import { crimeMethodsApi, districtsApi, type UserItem, usersApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
@@ -87,6 +88,8 @@ export function UsersPage() {
   const debouncedPhone = useDebounce(phoneFilter, 300);
   const [roleFilter, setRoleFilter] = useState('');
   const [districtFilter, setDistrictFilter] = useState('');
+  const [crimeMethodFilter, setCrimeMethodFilter] = useState('');
+  const [showOtherMethodsInModal, setShowOtherMethodsInModal] = useState(false);
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
@@ -97,6 +100,7 @@ export function UsersPage() {
     Boolean(phoneFilter.trim()),
     Boolean(roleFilter),
     Boolean(districtFilter),
+    Boolean(crimeMethodFilter),
   ].filter(Boolean).length;
 
   const handleClearFilters = () => {
@@ -105,6 +109,7 @@ export function UsersPage() {
     setPhoneFilter('');
     setRoleFilter('');
     setDistrictFilter('');
+    setCrimeMethodFilter('');
     setPage(1);
   };
 
@@ -122,6 +127,7 @@ export function UsersPage() {
     last_name: string;
     phone_number: string;
     assigned_district_ids: string[];
+    assigned_crime_method_ids: string[];
   }>({
     username: '',
     password: '',
@@ -130,6 +136,7 @@ export function UsersPage() {
     last_name: '',
     phone_number: '',
     assigned_district_ids: [],
+    assigned_crime_method_ids: [],
   });
 
   // Query: All Districts for District Officer assignment (faqat Qashqadaryo bo'limlari)
@@ -143,6 +150,48 @@ export function UsersPage() {
   );
   const allDistricts = qashqadaryoDistricts.length > 0 ? qashqadaryoDistricts : rawDistricts;
 
+  // Query: All active crime methods for notification assignment
+  const { data: allCrimeMethods = [] } = useQuery({
+    queryKey: ['crime-methods-for-users'],
+    queryFn: () => crimeMethodsApi.getAllActive(),
+  });
+
+  const groupedCrimeMethodsForUser = useMemo(() => {
+    const primary: Array<{
+      label: string;
+      methods: typeof allCrimeMethods;
+    }> = [];
+    const firibgarlik: typeof allCrimeMethods = [];
+    const ogrilik: typeof allCrimeMethods = [];
+    const other: typeof allCrimeMethods = [];
+
+    for (const method of allCrimeMethods) {
+      const crimeNames = (method.crimes || [])
+        .map((c) => (c.article || c.title || '').toLowerCase())
+        .join(' ');
+      const groupLower = (method.group_name || '').toLowerCase();
+      if (crimeNames.includes('firibgar') || groupLower.includes('168-modda')) {
+        firibgarlik.push(method);
+      } else if (
+        crimeNames.includes("o'g'r") ||
+        crimeNames.includes("o'g'ir") ||
+        groupLower.includes('169-modda')
+      ) {
+        ogrilik.push(method);
+      } else {
+        other.push(method);
+      }
+    }
+
+    if (firibgarlik.length > 0) {
+      primary.push({ label: '168-modda (Firibgarlik)', methods: firibgarlik });
+    }
+    if (ogrilik.length > 0) {
+      primary.push({ label: "169-modda (O'g'rilik)", methods: ogrilik });
+    }
+    return { primary, other };
+  }, [allCrimeMethods]);
+
   // Query: Users list
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: [
@@ -155,6 +204,7 @@ export function UsersPage() {
         phone_number: debouncedPhone,
         role: roleFilter,
         district_id: districtFilter,
+        crime_method_id: crimeMethodFilter,
       },
     ],
     queryFn: () =>
@@ -166,6 +216,7 @@ export function UsersPage() {
         phone_number: debouncedPhone.trim() || undefined,
         role: roleFilter || undefined,
         district_id: districtFilter || undefined,
+        crime_method_id: crimeMethodFilter || undefined,
       }),
     placeholderData: (prev) => prev,
   });
@@ -233,7 +284,9 @@ export function UsersPage() {
       last_name: '',
       phone_number: '',
       assigned_district_ids: [],
+      assigned_crime_method_ids: [],
     });
+    setShowOtherMethodsInModal(false);
   };
 
   const handleOpenEdit = (user: UserItem) => {
@@ -246,7 +299,11 @@ export function UsersPage() {
       last_name: user.last_name || '',
       phone_number: user.phone_number || '',
       assigned_district_ids: user.assigned_districts?.map((d) => d.id) || [],
+      assigned_crime_method_ids: user.assigned_crime_methods?.map((m) => m.id) || [],
     });
+    const assignedIds = new Set(user.assigned_crime_methods?.map((m) => m.id) || []);
+    const hasOtherSelected = groupedCrimeMethodsForUser.other.some((m) => assignedIds.has(m.id));
+    setShowOtherMethodsInModal(hasOtherSelected);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -261,6 +318,7 @@ export function UsersPage() {
         phone_number: formData.phone_number,
         assigned_district_ids:
           formData.role === 'DISTRICT_OFFICER' ? formData.assigned_district_ids : [],
+        assigned_crime_method_ids: formData.assigned_crime_method_ids,
       };
       if (formData.password.length > 0) {
         updatePayload.password = formData.password;
@@ -271,6 +329,7 @@ export function UsersPage() {
         ...formData,
         assigned_district_ids:
           formData.role === 'DISTRICT_OFFICER' ? formData.assigned_district_ids : [],
+        assigned_crime_method_ids: formData.assigned_crime_method_ids,
       });
     }
   };
@@ -533,6 +592,35 @@ export function UsersPage() {
             size="sm"
           />
         </div>
+
+        <FilterSelect
+          label="Biriktirilgan jinoyat usuli"
+          value={crimeMethodFilter}
+          onChange={(v) => {
+            setCrimeMethodFilter(v);
+            setPage(1);
+          }}
+        >
+          <option value="">Barcha usullar</option>
+          {groupedCrimeMethodsForUser.primary.map((grp) => (
+            <optgroup key={grp.label} label={grp.label}>
+              {grp.methods.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          {groupedCrimeMethodsForUser.other.length > 0 && (
+            <optgroup label="Boshqa usullar">
+              {groupedCrimeMethodsForUser.other.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </FilterSelect>
       </TableFilterPanel>
 
       {/* 2. ALOHIDA AJRATILGAN HODIMLAR JADVALI */}
@@ -553,6 +641,7 @@ export function UsersPage() {
               <TableHead className="w-12 text-center">#</TableHead>
               <TableHead>F.I.SH & Username</TableHead>
               <TableHead>Roli</TableHead>
+              <TableHead>Biriktirilgan yo‘nalishlar</TableHead>
               <TableHead>Telefon Raqami</TableHead>
               <TableHead>Ro‘yxatdan o‘tgan sana</TableHead>
             </TableRow>
@@ -560,7 +649,7 @@ export function UsersPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                   <div className="inline-flex items-center gap-2 text-xs">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     <span>Hodimlar ro‘yxati yuklanmoqda...</span>
@@ -644,6 +733,28 @@ export function UsersPage() {
                     </TableCell>
 
                     <TableCell>
+                      {user.assigned_crime_methods && user.assigned_crime_methods.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 max-w-[260px]">
+                          {user.assigned_crime_methods.map((method) => (
+                            <Badge
+                              key={method.id}
+                              variant="outline"
+                              className="text-[10px] font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30 py-0.5 px-1.5"
+                              title={method.name}
+                            >
+                              <BellRing className="h-2.5 w-2.5 mr-1 shrink-0" />
+                              <span className="truncate max-w-[180px]">{method.name}</span>
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground/70 text-[11px]">
+                          Biriktirilmagan
+                        </span>
+                      )}
+                    </TableCell>
+
+                    <TableCell>
                       {user.phone_number ? (
                         <div className="flex items-center gap-1.5 text-xs text-foreground font-mono">
                           <Phone className="h-3 w-3 text-primary shrink-0" />
@@ -662,7 +773,7 @@ export function UsersPage() {
               })
             ) : (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                   <div className="space-y-1">
                     <UserCheck className="h-6 w-6 mx-auto text-muted-foreground/60 mb-2" />
                     <p className="text-xs font-semibold text-foreground">
@@ -707,7 +818,7 @@ export function UsersPage() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-xl md:max-w-2xl">
+        <DialogContent className="sm:max-w-xl md:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold">
               <ShieldCheck className="h-5 w-5 text-primary" />
@@ -899,6 +1010,145 @@ export function UsersPage() {
                   )}
                 </div>
               )}
+
+              {/* Biriktirilgan jinoyat usullari (faqat bildirishnomalar uchun, barcha arizalar ko'rinadi) */}
+              <div className="space-y-2.5 border border-amber-500/30 rounded-xl p-3.5 bg-amber-500/[0.04]">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                    <BellRing className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    Biriktirilgan Jinoyat Usullari ({formData.assigned_crime_method_ids.length} ta
+                    tanlandi)
+                  </label>
+                  {formData.assigned_crime_method_ids.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          assigned_crime_method_ids: [],
+                        })
+                      }
+                      className="text-[11px] text-muted-foreground hover:underline cursor-pointer"
+                    >
+                      Tozalash
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Xodimga barcha arizalar ko‘rinadi, lekin tizim va Telegram Bot bildirishnomalari
+                  faqat quyida biriktirilgan jinoyat usullari bo‘yicha yuboriladi.
+                </p>
+
+                <div className="space-y-3">
+                  {groupedCrimeMethodsForUser.primary.map((grp) => (
+                    <div key={grp.label} className="space-y-1.5">
+                      <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
+                        {grp.label}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {grp.methods.map((method) => {
+                          const isChecked = formData.assigned_crime_method_ids.includes(method.id);
+                          return (
+                            <label
+                              key={method.id}
+                              className={`flex items-start gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
+                                isChecked
+                                  ? 'bg-amber-500/15 border-amber-500/50 text-foreground font-semibold'
+                                  : 'bg-background hover:bg-muted border-input text-foreground'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setFormData({
+                                      ...formData,
+                                      assigned_crime_method_ids: [
+                                        ...formData.assigned_crime_method_ids,
+                                        method.id,
+                                      ],
+                                    });
+                                  } else {
+                                    setFormData({
+                                      ...formData,
+                                      assigned_crime_method_ids:
+                                        formData.assigned_crime_method_ids.filter(
+                                          (id) => id !== method.id,
+                                        ),
+                                    });
+                                  }
+                                }}
+                                className="mt-0.5 rounded border-input text-amber-600 focus:ring-amber-500 h-3.5 w-3.5 shrink-0"
+                              />
+                              <span className="leading-snug">{method.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  {groupedCrimeMethodsForUser.other.length > 0 && (
+                    <div className="pt-1 border-t border-border/60">
+                      <button
+                        type="button"
+                        onClick={() => setShowOtherMethodsInModal((prev) => !prev)}
+                        className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                      >
+                        {showOtherMethodsInModal
+                          ? 'Boshqa (eski) usullarni yashirish'
+                          : `Boshqa (eski) usullarni ko‘rsatish (${groupedCrimeMethodsForUser.other.length} ta)`}
+                      </button>
+                      {showOtherMethodsInModal && (
+                        <div className="mt-2 grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                          {groupedCrimeMethodsForUser.other.map((method) => {
+                            const isChecked = formData.assigned_crime_method_ids.includes(
+                              method.id,
+                            );
+                            return (
+                              <label
+                                key={method.id}
+                                className={`flex items-start gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
+                                  isChecked
+                                    ? 'bg-amber-500/15 border-amber-500/50 text-foreground font-semibold'
+                                    : 'bg-background hover:bg-muted border-input text-foreground'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setFormData({
+                                        ...formData,
+                                        assigned_crime_method_ids: [
+                                          ...formData.assigned_crime_method_ids,
+                                          method.id,
+                                        ],
+                                      });
+                                    } else {
+                                      setFormData({
+                                        ...formData,
+                                        assigned_crime_method_ids:
+                                          formData.assigned_crime_method_ids.filter(
+                                            (id) => id !== method.id,
+                                          ),
+                                      });
+                                    }
+                                  }}
+                                  className="mt-0.5 rounded border-input text-amber-600 focus:ring-amber-500 h-3.5 w-3.5 shrink-0"
+                                />
+                                <span className="leading-snug">{method.name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
 
               <DialogFooter>
                 <Button

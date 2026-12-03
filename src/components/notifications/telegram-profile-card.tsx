@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCircle2, Copy, ExternalLink, Send, Unlink } from 'lucide-react';
+import { Bell, BellRing, CheckCircle2, Copy, ExternalLink, Send, Unlink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -11,6 +11,11 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { getErrorMessage } from '@/lib/error';
 
 const PREF_ITEMS: Array<{ key: keyof NotificationPrefs; label: string; desc: string }> = [
+  {
+    key: 'crime_method_assigned',
+    label: 'Biriktirilgan jinoyat usullari',
+    desc: 'Sizga biriktirilgan jinoyat usuli bo‘yicha yangi ariza kiritilganda yoki o‘tkazilganda',
+  },
   {
     key: 'high_value',
     label: 'Yirik zararli arizalar',
@@ -151,6 +156,30 @@ export function TelegramProfileCard() {
           <div className="h-24 rounded-xl bg-muted/40 animate-pulse" />
         ) : (
           <>
+            {data?.assigned_crime_methods && data.assigned_crime_methods.length > 0 && (
+              <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                  <BellRing className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Sizga biriktirilgan bildirishnoma yo‘nalishlari</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.assigned_crime_methods.map((method) => (
+                    <Badge
+                      key={method.id}
+                      variant="outline"
+                      className="text-[11px] font-semibold bg-background/80 text-amber-800 dark:text-amber-300 border-amber-500/40"
+                    >
+                      {method.name}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Tizimdagi barcha arizalarni ko‘ra olasiz, lekin bildirishnomalar (tizim va
+                  Telegram Bot) faqat yuqoridagi yo‘nalishlar bo‘yicha yuboriladi.
+                </p>
+              </div>
+            )}
+
             {/* Telegram connection status */}
             <div className="p-4 rounded-xl border border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">

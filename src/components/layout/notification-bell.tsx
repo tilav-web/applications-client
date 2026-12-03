@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, FileSpreadsheet, Loader2, Send, Settings } from 'lucide-react';
-import { useState } from 'react';
+import { Bell, BellRing, CheckCheck, FileSpreadsheet, Loader2, Send, Settings } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
@@ -42,9 +42,11 @@ export function NotificationBell() {
   const { data } = useQuery({
     queryKey: ['my-notifications'],
     queryFn: () => notificationsApi.getMine({ limit: 15 }),
-    refetchInterval: 30_000,
-    staleTime: 10_000,
+    refetchInterval: 15_000,
+    staleTime: 8_000,
   });
+
+  const seenNotifIdsRef = useRef<Set<string> | null>(null);
 
   const markReadMut = useMutation({
     mutationFn: (id: string) => notificationsApi.markRead(id),
@@ -62,6 +64,44 @@ export function NotificationBell() {
 
   const items = data?.items || [];
   const unreadCount = data?.unreadCount || 0;
+  const hasUnreadAssignedAlert = items.some(
+    (item) => !item.is_read && item.type === 'CRIME_METHOD_ASSIGNED',
+  );
+
+  // Yangi biriktirilgan yo'nalish yoki muhim bildirishnoma kelganda ekranda aniq ko'zga tashlanadigan alert chiqaramiz
+  useEffect(() => {
+    if (!data?.items) return;
+    if (seenNotifIdsRef.current === null) {
+      seenNotifIdsRef.current = new Set(data.items.map((n) => n.id));
+      return;
+    }
+
+    const freshUnread = data.items.filter(
+      (item) => !item.is_read && !seenNotifIdsRef.current!.has(item.id),
+    );
+    for (const item of data.items) {
+      seenNotifIdsRef.current.add(item.id);
+    }
+
+    for (const item of freshUnread.slice(0, 3)) {
+      if (item.type === 'CRIME_METHOD_ASSIGNED' || item.priority === 'CRITICAL') {
+        const toastFn = item.priority === 'CRITICAL' ? toast.error : toast.warning;
+        toastFn(item.title, {
+          description: item.message,
+          duration: 12_000,
+          action: item.link_url
+            ? {
+                label: 'Ko‘rish',
+                onClick: () => {
+                  markReadMut.mutate(item.id);
+                  navigate(item.link_url!);
+                },
+              }
+            : undefined,
+        });
+      }
+    }
+  }, [data?.items, markReadMut, navigate]);
 
   const handleItemClick = (item: NotificationItem) => {
     if (!item.is_read) {
@@ -116,10 +156,15 @@ export function NotificationBell() {
           className="relative rounded-lg text-muted-foreground hover:text-foreground hover:bg-primary/10 h-9 w-9 cursor-pointer"
           title="Bildirishnomalar"
         >
-          <Bell className="h-4 w-4" />
+          <Bell
+            className={`h-4 w-4 ${hasUnreadAssignedAlert ? 'text-amber-600 dark:text-amber-400' : ''}`}
+          />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
-              {unreadCount > 99 ? '99+' : unreadCount}
+              {hasUnreadAssignedAlert && (
+                <span className="absolute inset-0 rounded-full bg-red-500 animate-ping opacity-60 pointer-events-none" />
+              )}
+              <span className="relative">{unreadCount > 99 ? '99+' : unreadCount}</span>
             </span>
           )}
         </Button>
@@ -165,6 +210,7 @@ export function NotificationBell() {
                     ? 'bg-amber-500'
                     : 'bg-blue-500';
               const isDailyDigest = item.type === 'DAILY_DIGEST';
+              const isAssignedMethod = item.type === 'CRIME_METHOD_ASSIGNED';
               const isDownloading = downloadingId === item.id;
               return (
                 <div
@@ -180,21 +226,38 @@ export function NotificationBell() {
                     }
                   }}
                   className={`w-full text-left px-3.5 py-2.5 transition-colors hover:bg-muted/60 cursor-pointer flex items-start gap-2.5 ${
-                    !item.is_read ? 'bg-primary/[0.04]' : ''
+                    isAssignedMethod
+                      ? !item.is_read
+                        ? 'border-l-4 border-l-amber-500 bg-amber-500/[0.09]'
+                        : 'border-l-4 border-l-amber-500/40'
+                      : !item.is_read
+                        ? 'bg-primary/[0.04]'
+                        : ''
                   }`}
                 >
-                  <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
+                  {isAssignedMethod ? (
+                    <BellRing className="mt-0.5 h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
+                  )}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-xs truncate ${
-                          !item.is_read
-                            ? 'font-bold text-foreground'
-                            : 'font-medium text-muted-foreground'
-                        }`}
-                      >
-                        {item.title}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {isAssignedMethod && (
+                          <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0">
+                            Yo‘nalishingiz
+                          </span>
+                        )}
+                        <span
+                          className={`text-xs truncate ${
+                            !item.is_read
+                              ? 'font-bold text-foreground'
+                              : 'font-medium text-muted-foreground'
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                      </div>
                       {item.sent_to_telegram && (
                         <span
                           className="text-[10px] text-sky-500 shrink-0 inline-flex items-center gap-0.5"
@@ -204,7 +267,13 @@ export function NotificationBell() {
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground whitespace-pre-line line-clamp-3">
+                    <p
+                      className={`text-[11px] whitespace-pre-line ${
+                        isAssignedMethod
+                          ? 'text-foreground/90 leading-relaxed'
+                          : 'text-muted-foreground line-clamp-3'
+                      }`}
+                    >
                       {item.message}
                     </p>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
