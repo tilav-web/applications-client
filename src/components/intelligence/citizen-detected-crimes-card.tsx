@@ -28,6 +28,7 @@ export function CitizenDetectedCrimesCard({ citizenId }: { citizenId: string }) 
         {items.map((item) => (
           <div
             key={item.id}
+            data-nav-to={`/detected-crimes/${item.id}`}
             onClick={() => navigate(`/detected-crimes/${item.id}`)}
             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/20 bg-background/80 px-3 py-2 hover:bg-muted/50 cursor-pointer transition-colors"
           >

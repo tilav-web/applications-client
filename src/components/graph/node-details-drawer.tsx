@@ -138,6 +138,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                 <Button
                   variant="outline"
                   size="sm"
+                  data-nav-to={dossierRoute}
                   onClick={() => navigate(dossierRoute)}
                   className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-white border-[#2874a6]/40 text-[#2874a6] hover:bg-blue-50"
                   title="360° Dosyeni ochish"
@@ -283,6 +284,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                 return (
                   <div
                     key={appItem.id}
+                    data-nav-to={`/applications/${appItem.id}`}
                     className="border border-[#d2d6de] bg-white hover:border-[#2874a6] transition-all cursor-pointer group p-3 space-y-2"
                     onClick={() => navigate(`/applications/${appItem.id}`)}
                   >
@@ -339,6 +341,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                         type="button"
                         variant="ghost"
                         size="sm"
+                        data-nav-to={`/applications/${appItem.id}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           navigate(`/applications/${appItem.id}`);

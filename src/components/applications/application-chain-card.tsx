@@ -93,6 +93,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                 type="button"
                 size="sm"
                 variant="outline"
+                data-nav-to={`/applications/create?parentId=${applicationId}&repeatType=REPEAT`}
                 onClick={() =>
                   navigate(`/applications/create?parentId=${applicationId}&repeatType=REPEAT`)
                 }
@@ -105,6 +106,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                 type="button"
                 size="sm"
                 variant="outline"
+                data-nav-to={`/applications/create?parentId=${applicationId}&repeatType=DUPLICATE`}
                 onClick={() =>
                   navigate(`/applications/create?parentId=${applicationId}&repeatType=DUPLICATE`)
                 }
@@ -117,6 +119,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                 type="button"
                 size="sm"
                 variant="outline"
+                data-nav-to={`/applications/create?parentId=${applicationId}&repeatType=SUPPLEMENTAL`}
                 onClick={() =>
                   navigate(`/applications/create?parentId=${applicationId}&repeatType=SUPPLEMENTAL`)
                 }
@@ -150,6 +153,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
               return (
                 <div
                   key={item.id}
+                  data-nav-to={isCurrent ? undefined : `/applications/${item.id}`}
                   onClick={() => {
                     if (!isCurrent) navigate(`/applications/${item.id}`);
                   }}

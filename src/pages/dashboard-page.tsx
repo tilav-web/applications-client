@@ -1233,6 +1233,7 @@ export function DashboardPage() {
               <Button
                 variant="ghost"
                 size="sm"
+                data-nav-to="/applications"
                 onClick={() => navigate('/applications')}
                 className="text-xs gap-1 text-primary hover:text-primary font-semibold"
               >
@@ -1265,6 +1266,7 @@ export function DashboardPage() {
                         return (
                           <tr
                             key={app.id}
+                            data-nav-to={`/applications/${app.id}`}
                             onClick={() => navigate(`/applications/${app.id}`)}
                             className="hover:bg-muted/40 transition-colors cursor-pointer"
                           >

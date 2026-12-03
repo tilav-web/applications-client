@@ -631,6 +631,7 @@ export function DossierQuickDrawer({
         <div className="p-3.5 border-t border-border bg-muted/25 flex flex-col gap-2">
           <Button
             type="button"
+            data-nav-to={fullRoute}
             onClick={() => openFullPage(fullRoute)}
             className="w-full h-9 text-xs gap-2 cursor-pointer"
           >
@@ -645,6 +646,7 @@ export function DossierQuickDrawer({
             <Button
               type="button"
               variant="outline"
+              data-nav-to={`/applications/${activeTarget.id}/relations`}
               onClick={() => openFullPage(`/applications/${activeTarget.id}/relations`)}
               className="w-full h-8 text-xs gap-1.5 cursor-pointer"
             >

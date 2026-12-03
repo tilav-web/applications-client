@@ -567,6 +567,7 @@ export function CitizenDossierPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      data-nav-to={pm.target_route}
                       onClick={() => navigateWithTrail(pm.target_route)}
                       className="font-mono font-bold text-primary hover:underline cursor-pointer"
                     >
@@ -753,6 +754,7 @@ export function CitizenDossierPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                data-nav-to={`/applications/${app.id}`}
                                 onClick={() => navigateWithTrail(`/applications/${app.id}`)}
                                 className="h-7 w-7 p-0 text-primary cursor-pointer"
                               >
@@ -927,6 +929,7 @@ export function CitizenDossierPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          data-nav-to={`/dossier/phone/${p.id}`}
                           onClick={() => navigateWithTrail(`/dossier/phone/${p.id}`)}
                           className="h-7 w-7 p-0 text-primary cursor-pointer"
                         >
@@ -984,6 +987,7 @@ export function CitizenDossierPage() {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          data-nav-to={`/dossier/identifier/${ident.id}`}
                           onClick={() => navigateWithTrail(`/dossier/identifier/${ident.id}`)}
                           className="h-7 w-7 p-0 text-primary cursor-pointer"
                         >

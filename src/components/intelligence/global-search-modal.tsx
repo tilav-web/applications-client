@@ -320,6 +320,7 @@ export function GlobalSearchModal() {
                 return (
                   <div
                     key={`${item.category}-${item.id}`}
+                    data-nav-to={item.targetRoute}
                     onMouseEnter={() => setSelectedIndex(idx)}
                     onClick={() => handleSelectItem(item)}
                     className={cn(

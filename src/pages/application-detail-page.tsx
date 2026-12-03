@@ -508,6 +508,7 @@ export function ApplicationDetailPage() {
         <Button
           variant="outline"
           size="sm"
+          data-nav-to="/applications"
           onClick={() => navigate('/applications')}
           className="gap-2 text-xs cursor-pointer"
         >
@@ -528,6 +529,7 @@ export function ApplicationDetailPage() {
           type="button"
           variant="ghost"
           size="sm"
+          data-nav-to={previousItem.to}
           onClick={goBack}
           className="gap-2 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 self-start"
         >
@@ -577,6 +579,7 @@ export function ApplicationDetailPage() {
             type="button"
             variant="outline"
             size="sm"
+            data-nav-to={`/applications/${app.id}/relations`}
             onClick={() => navigateWithTrail(`/applications/${app.id}/relations`)}
             className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
             title="Mazkur arizaning boshqa arizalar bilan bog'liqliklarini ko'rish"
@@ -617,6 +620,7 @@ export function ApplicationDetailPage() {
               <Button
                 type="button"
                 size="sm"
+                data-nav-to={`/applications/edit/${app.id}`}
                 onClick={() => navigate(`/applications/edit/${app.id}`)}
                 className="h-9 px-3.5 text-xs gap-1.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs cursor-pointer"
               >
@@ -972,6 +976,7 @@ export function ApplicationDetailPage() {
             {app.citizen ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs min-w-0">
                 <div
+                  data-nav-to={`/citizens/${app.citizen!.id}`}
                   onClick={() => navigateWithTrail(`/citizens/${app.citizen!.id}`)}
                   className="p-3 rounded-xl bg-muted/30 border border-border/50 hover:border-primary/50 hover:bg-primary/5 sm:col-span-2 flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-all group min-w-0"
                 >

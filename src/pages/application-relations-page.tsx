@@ -540,6 +540,7 @@ export function ApplicationRelationsPage() {
             <Button
               variant="outline"
               size="sm"
+              data-nav-to={`/applications/${app.id}`}
               onClick={() => navigateWithTrail(`/applications/${app.id}`)}
               className="h-8 gap-1.5 cursor-pointer text-xs"
             >
@@ -549,6 +550,7 @@ export function ApplicationRelationsPage() {
             <Button
               variant="default"
               size="sm"
+              data-nav-to={`/applications/edit/${app.id}`}
               onClick={() => navigateWithTrail(`/applications/edit/${app.id}`)}
               className="h-8 gap-1.5 cursor-pointer text-xs"
             >
@@ -669,6 +671,7 @@ export function ApplicationRelationsPage() {
                     <User className="h-4 w-4 text-primary shrink-0" />
                     <button
                       type="button"
+                      data-nav-to={`/citizens/${citizen.id}`}
                       onClick={() => navigateWithTrail(`/citizens/${citizen.id}`)}
                       className="text-base font-extrabold text-foreground hover:text-primary hover:underline text-left cursor-pointer"
                     >
@@ -708,6 +711,7 @@ export function ApplicationRelationsPage() {
                   type="button"
                   variant="outline"
                   size="sm"
+                  data-nav-to={`/citizens/${citizen.id}`}
                   onClick={() => navigateWithTrail(`/citizens/${citizen.id}`)}
                   className="h-7 px-2.5 text-xs gap-1 shrink-0 cursor-pointer self-start sm:self-center"
                 >
@@ -943,6 +947,7 @@ export function ApplicationRelationsPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                data-nav-to={`/applications/${item.id}`}
                                 onClick={() => navigateWithTrail(`/applications/${item.id}`)}
                                 className="h-7 w-7 p-0 text-primary cursor-pointer"
                                 title="Toʻliq ochish"
@@ -973,6 +978,7 @@ export function ApplicationRelationsPage() {
                 {detectedCrimes.map((dc) => (
                   <Card
                     key={dc.id}
+                    data-nav-to={dc.target_route || `/detected-crimes/${dc.id}`}
                     onClick={() =>
                       navigateWithTrail(dc.target_route || `/detected-crimes/${dc.id}`)
                     }
@@ -1066,6 +1072,7 @@ export function ApplicationRelationsPage() {
                           type="button"
                           variant="outline"
                           size="sm"
+                          data-nav-to={pm.target_route}
                           onClick={() => navigateWithTrail(pm.target_route)}
                           className="h-7 text-xs gap-1 cursor-pointer"
                         >
@@ -1160,6 +1167,7 @@ export function ApplicationRelationsPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
+                            data-nav-to={`/citizens/${citR.citizen.id}`}
                             onClick={() => navigateWithTrail(`/citizens/${citR.citizen.id}`)}
                             className="font-bold text-sm text-foreground hover:text-primary hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                           >
@@ -1314,6 +1322,7 @@ export function ApplicationRelationsPage() {
                               type="button"
                               variant="ghost"
                               size="sm"
+                              data-nav-to={`/applications/${ra.id}`}
                               onClick={() => navigateWithTrail(`/applications/${ra.id}`)}
                               className="h-7 w-7 p-0 text-primary cursor-pointer"
                               title="Arizani ochish"
@@ -1363,6 +1372,7 @@ export function ApplicationRelationsPage() {
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                         <button
                           type="button"
+                          data-nav-to={`/cards/${cr.card.id}`}
                           onClick={() => navigateWithTrail(`/cards/${cr.card.id}`)}
                           className="font-mono text-sm sm:text-base font-extrabold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                         >

@@ -843,6 +843,7 @@ export function ReferencesPage() {
                       <button
                         key={item.key}
                         type="button"
+                        data-nav-to={`/references?tab=${item.key}`}
                         onClick={() => setActiveTab(item.key)}
                         className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all text-left cursor-pointer ${
                           isActive

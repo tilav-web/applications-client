@@ -400,6 +400,7 @@ export function CitizensPage() {
             {selection.singleSelected ? (
               <>
                 <DropdownMenuItem
+                  data-nav-to={`/citizens/${selection.singleSelected!.id}`}
                   onClick={() => navigate(`/citizens/${selection.singleSelected!.id}`)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
@@ -575,6 +576,7 @@ export function CitizensPage() {
                 return (
                   <TableRow
                     key={citizen.id}
+                    data-nav-to={`/citizens/${citizen.id}`}
                     onClick={() => navigate(`/citizens/${citizen.id}`)}
                     className={cn(
                       'cursor-pointer transition-colors group',
@@ -584,6 +586,7 @@ export function CitizensPage() {
                     )}
                   >
                     <TableCell
+                      data-nav-stop="true"
                       className={cn(
                         'w-11 text-center sticky left-0 z-10 backdrop-blur-xs',
                         selected ? 'bg-primary/[0.08]' : 'bg-card/95',

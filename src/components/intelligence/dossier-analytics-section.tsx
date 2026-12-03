@@ -231,6 +231,7 @@ export function DossierAnalyticsSection({
               {coOccurringClues.map((clue) => (
                 <div
                   key={`${clue.entity_type}-${clue.id}`}
+                  data-nav-to={clue.target_route}
                   onClick={() => navigate(clue.target_route)}
                   className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-border/80 bg-background/70 hover:border-primary/50 hover:bg-muted/40 transition-all cursor-pointer min-w-0 overflow-hidden"
                 >

@@ -246,6 +246,7 @@ export function CitizenCardsBreakdown({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  data-nav-to={`/cards/${grp.card.id}`}
                   onClick={() => onOpenFullCard(grp.card.id)}
                   className="h-7 w-7 p-0 text-primary cursor-pointer"
                   title="Karta toʻliq sahifasi"
@@ -402,6 +403,7 @@ export function CitizenCardsBreakdown({
                             </span>
                           ) : null}
                           <ExternalLink
+                            data-nav-to={`/applications/${app.id}`}
                             className="h-3 w-3 text-muted-foreground hover:text-primary"
                             onClick={(e) => {
                               e.stopPropagation();

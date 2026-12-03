@@ -1585,6 +1585,7 @@ export function ApplicationsPage() {
                 <Button
                   type="button"
                   size="sm"
+                  data-nav-to="/applications/create"
                   onClick={() => navigate('/applications/create')}
                   className="h-8 px-3 text-xs gap-1.5 shadow-sm shadow-primary/25 cursor-pointer font-semibold"
                 >
@@ -1608,6 +1609,7 @@ export function ApplicationsPage() {
             {selection.singleSelected ? (
               <>
                 <DropdownMenuItem
+                  data-nav-to={`/applications/${selection.singleSelected!.id}`}
                   onClick={() => navigate(`/applications/${selection.singleSelected!.id}`)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
@@ -1616,6 +1618,7 @@ export function ApplicationsPage() {
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
+                  data-nav-to={`/applications/${selection.singleSelected!.id}/relations`}
                   onClick={() =>
                     navigate(`/applications/${selection.singleSelected!.id}/relations`)
                   }
@@ -1637,6 +1640,7 @@ export function ApplicationsPage() {
 
                 {canWrite && (
                   <DropdownMenuItem
+                    data-nav-to={`/applications/edit/${selection.singleSelected!.id}`}
                     onClick={() => navigate(`/applications/edit/${selection.singleSelected!.id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
@@ -1864,6 +1868,7 @@ export function ApplicationsPage() {
                 return (
                   <TableRow
                     key={app.id}
+                    data-nav-to={`/applications/${app.id}`}
                     className={cn(
                       'group cursor-pointer transition-colors border-b border-border',
                       selected
@@ -1881,6 +1886,7 @@ export function ApplicationsPage() {
                     }}
                   >
                     <TableCell
+                      data-nav-stop="true"
                       className={cn(
                         'w-[68px] px-2.5 text-center sticky left-0 z-10 backdrop-blur-xs transition-colors',
                         selected
@@ -2119,6 +2125,7 @@ export function ApplicationsPage() {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
+                                    data-nav-to={`/applications/${app.id}/relations`}
                                     onClick={() => navigate(`/applications/${app.id}/relations`)}
                                     className={`h-7 px-2.5 text-[11px] font-semibold gap-1.5 rounded-full cursor-pointer transition-all ${
                                       isCritical

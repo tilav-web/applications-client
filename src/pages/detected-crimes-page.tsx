@@ -292,6 +292,7 @@ export function DetectedCrimesPage() {
             {selection.singleSelected && (
               <>
                 <DropdownMenuItem
+                  data-nav-to={`/detected-crimes/${selection.singleSelected!.id}`}
                   onClick={() => navigate(`/detected-crimes/${selection.singleSelected!.id}`)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
@@ -300,6 +301,7 @@ export function DetectedCrimesPage() {
                 </DropdownMenuItem>
                 {canWrite && (
                   <DropdownMenuItem
+                    data-nav-to={`/detected-crimes/${selection.singleSelected!.id}/edit`}
                     onClick={() =>
                       navigate(`/detected-crimes/${selection.singleSelected!.id}/edit`)
                     }
@@ -382,6 +384,7 @@ export function DetectedCrimesPage() {
           {canWrite && (
             <Button
               size="sm"
+              data-nav-to="/detected-crimes/create"
               onClick={() => navigate('/detected-crimes/create')}
               className="h-9 gap-1.5 text-xs cursor-pointer"
             >
@@ -546,12 +549,14 @@ export function DetectedCrimesPage() {
                 return (
                   <TableRow
                     key={item.id}
+                    data-nav-to={`/detected-crimes/${item.id}`}
                     onClick={() => navigate(`/detected-crimes/${item.id}`)}
                     className={`cursor-pointer ${
                       selected ? 'bg-primary/[0.08] hover:bg-primary/[0.12]' : 'hover:bg-muted/40'
                     }`}
                   >
                     <TableCell
+                      data-nav-stop="true"
                       className="w-[46px] px-2.5 text-center"
                       onClick={(e) => {
                         e.stopPropagation();

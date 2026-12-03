@@ -119,6 +119,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
             </div>
             <button
               type="button"
+              data-nav-to={`/citizens/${data.ownerCitizen!.id}`}
               onClick={() => navigate(`/citizens/${data.ownerCitizen!.id}`)}
               className="text-[11px] text-primary hover:underline shrink-0 cursor-pointer"
             >
@@ -136,6 +137,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
               {data.detectedCrimes.map((dc) => (
                 <div
                   key={dc.id}
+                  data-nav-to={`/detected-crimes/${dc.id}`}
                   onClick={() => navigate(`/detected-crimes/${dc.id}`)}
                   className="flex flex-col text-xs p-1.5 rounded-md bg-rose-500/8 border border-rose-500/20 hover:bg-rose-500/15 cursor-pointer"
                 >
@@ -171,6 +173,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
               {data.recentApplications.map((ra) => (
                 <div
                   key={ra.id}
+                  data-nav-to={`/applications/${ra.id}`}
                   onClick={() => navigate(`/applications/${ra.id}`)}
                   className="flex items-center justify-between text-xs p-1.5 rounded-md hover:bg-muted cursor-pointer"
                 >
@@ -191,6 +194,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
             type="button"
             size="sm"
             variant="outline"
+            data-nav-to={data.targetRoute}
             onClick={() => navigate(data.targetRoute!)}
             className="w-full h-8 text-xs gap-1.5 cursor-pointer"
           >

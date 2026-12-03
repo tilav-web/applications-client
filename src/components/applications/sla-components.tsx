@@ -200,6 +200,7 @@ export function SlaDashboardWidget() {
           <Button
             variant="outline"
             size="sm"
+            data-nav-to="/applications?sla_filter=overdue"
             onClick={() => navigate('/applications?sla_filter=overdue')}
             className="h-8 text-xs gap-1.5 cursor-pointer"
           >
@@ -213,6 +214,7 @@ export function SlaDashboardWidget() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <button
             type="button"
+            data-nav-to="/applications?sla_filter=overdue"
             onClick={() => navigate('/applications?sla_filter=overdue')}
             className="text-left rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 hover:bg-rose-500/15 transition-colors cursor-pointer"
           >
@@ -222,6 +224,7 @@ export function SlaDashboardWidget() {
 
           <button
             type="button"
+            data-nav-to="/applications?sla_filter=due_24h"
             onClick={() => navigate('/applications?sla_filter=due_24h')}
             className="text-left rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 hover:bg-orange-500/15 transition-colors cursor-pointer"
           >
@@ -231,6 +234,7 @@ export function SlaDashboardWidget() {
 
           <button
             type="button"
+            data-nav-to="/applications?sla_filter=due_72h"
             onClick={() => navigate('/applications?sla_filter=due_72h')}
             className="text-left rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 hover:bg-amber-500/15 transition-colors cursor-pointer"
           >
@@ -240,6 +244,7 @@ export function SlaDashboardWidget() {
 
           <button
             type="button"
+            data-nav-to="/applications?sla_filter=extended"
             onClick={() => navigate('/applications?sla_filter=extended')}
             className="text-left rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3 hover:bg-indigo-500/15 transition-colors cursor-pointer"
           >
@@ -262,6 +267,7 @@ export function SlaDashboardWidget() {
                 return (
                   <div
                     key={item.id}
+                    data-nav-to={`/applications/${item.id}`}
                     onClick={() => navigate(`/applications/${item.id}`)}
                     className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50 cursor-pointer transition-colors"
                   >

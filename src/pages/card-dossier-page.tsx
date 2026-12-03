@@ -299,6 +299,7 @@ export function CardDossierPage() {
                   {ownerCitizen ? (
                     <button
                       type="button"
+                      data-nav-to={`/citizens/${ownerCitizen.id}`}
                       onClick={() => navigateWithTrail(`/citizens/${ownerCitizen.id}`)}
                       className="inline-flex items-center gap-1 font-semibold text-primary hover:underline cursor-pointer"
                     >
@@ -382,6 +383,7 @@ export function CardDossierPage() {
                 <div>
                   <button
                     type="button"
+                    data-nav-to={pm.target_route}
                     onClick={() => navigateWithTrail(pm.target_route)}
                     className="font-bold text-primary hover:underline cursor-pointer mr-2"
                   >
@@ -578,6 +580,7 @@ export function CardDossierPage() {
                             tr.receiver_identifier_id ? (
                               <button
                                 type="button"
+                                data-nav-to={`/dossier/identifier/${tr.receiver_identifier_id}`}
                                 onClick={() =>
                                   navigateWithTrail(
                                     `/dossier/identifier/${tr.receiver_identifier_id}`,
@@ -703,6 +706,7 @@ export function CardDossierPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                data-nav-to={`/applications/${app.id}`}
                                 onClick={() => navigateWithTrail(`/applications/${app.id}`)}
                                 className="h-7 w-7 p-0 text-primary cursor-pointer"
                               >

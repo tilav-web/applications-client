@@ -9,6 +9,7 @@ import type { DossierTrailItem, RoleVerdict } from '@/lib/dossier-navigation';
 interface DossierTopBarProps {
   breadcrumbs: DossierTrailItem[];
   backLabel: string;
+  backTo?: string;
   onBack: () => void;
   onBreadcrumbClick: (index: number) => void;
   actions?: ReactNode;
@@ -20,10 +21,14 @@ interface DossierTopBarProps {
 export function DossierTopBar({
   breadcrumbs,
   backLabel,
+  backTo,
   onBack,
   onBreadcrumbClick,
   actions,
 }: DossierTopBarProps) {
+  const resolvedBackTo =
+    backTo ?? (breadcrumbs.length >= 2 ? breadcrumbs[breadcrumbs.length - 2].to : undefined);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/70">
       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -31,6 +36,7 @@ export function DossierTopBar({
           type="button"
           variant="ghost"
           size="sm"
+          data-nav-to={resolvedBackTo}
           onClick={onBack}
           className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 shrink-0"
           title={`Orqaga: ${backLabel}`}
@@ -56,6 +62,7 @@ export function DossierTopBar({
                   ) : (
                     <button
                       type="button"
+                      data-nav-to={crumb.to}
                       onClick={() => onBreadcrumbClick(idx)}
                       className="hover:text-primary hover:underline transition-colors cursor-pointer truncate max-w-[180px]"
                     >

@@ -171,6 +171,7 @@ export function NotificationBell() {
                   key={item.id}
                   role="button"
                   tabIndex={0}
+                  data-nav-to={item.link_url || undefined}
                   onClick={() => handleItemClick(item)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -236,6 +237,7 @@ export function NotificationBell() {
         <div className="border-t border-border bg-muted/20 px-3.5 py-2 flex items-center justify-between">
           <button
             type="button"
+            data-nav-to="/profile?tab=notifications"
             onClick={() => {
               setOpen(false);
               navigate('/profile?tab=notifications');

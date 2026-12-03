@@ -376,6 +376,7 @@ export function CardsPage() {
             {selection.singleSelected ? (
               <>
                 <DropdownMenuItem
+                  data-nav-to={`/cards/${selection.singleSelected!.id}`}
                   onClick={() => navigate(`/cards/${selection.singleSelected!.id}`)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
@@ -552,6 +553,7 @@ export function CardsPage() {
                 return (
                   <TableRow
                     key={card.id}
+                    data-nav-to={`/cards/${card.id}`}
                     onClick={() => navigate(`/cards/${card.id}`)}
                     className={cn(
                       'cursor-pointer transition-colors group',
@@ -561,6 +563,7 @@ export function CardsPage() {
                     )}
                   >
                     <TableCell
+                      data-nav-stop="true"
                       className={cn(
                         'w-11 text-center sticky left-0 z-10 backdrop-blur-xs',
                         selected ? 'bg-primary/[0.08]' : 'bg-card/95',
@@ -591,6 +594,7 @@ export function CardsPage() {
                       {card.citizen ? (
                         <button
                           type="button"
+                          data-nav-to={`/citizens/${card.citizen!.id}`}
                           onClick={() => navigate(`/citizens/${card.citizen!.id}`)}
                           className="flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline cursor-pointer"
                         >

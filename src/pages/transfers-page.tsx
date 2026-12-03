@@ -433,6 +433,7 @@ export function TransfersPage() {
               <>
                 {selection.singleSelected.receiver_card_id && (
                   <DropdownMenuItem
+                    data-nav-to={`/cards/${selection.singleSelected!.receiver_card_id}`}
                     onClick={() => navigate(`/cards/${selection.singleSelected!.receiver_card_id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
@@ -443,6 +444,7 @@ export function TransfersPage() {
 
                 {selection.singleSelected.sender_card_id && (
                   <DropdownMenuItem
+                    data-nav-to={`/cards/${selection.singleSelected!.sender_card_id}`}
                     onClick={() => navigate(`/cards/${selection.singleSelected!.sender_card_id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
@@ -453,6 +455,7 @@ export function TransfersPage() {
 
                 {selection.singleSelected.application_id && (
                   <DropdownMenuItem
+                    data-nav-to={`/applications/${selection.singleSelected!.application_id}`}
                     onClick={() =>
                       navigate(`/applications/${selection.singleSelected!.application_id}`)
                     }
@@ -649,6 +652,7 @@ export function TransfersPage() {
                       {transfer.sender_card ? (
                         <button
                           type="button"
+                          data-nav-to={`/cards/${transfer.sender_card_id}`}
                           onClick={() => navigate(`/cards/${transfer.sender_card_id}`)}
                           className="text-foreground hover:text-primary hover:underline cursor-pointer"
                         >
@@ -693,6 +697,7 @@ export function TransfersPage() {
                           {transfer.receiver_identifier_id ? (
                             <button
                               type="button"
+                              data-nav-to={`/dossier/identifier/${transfer.receiver_identifier_id}`}
                               onClick={() =>
                                 navigate(`/dossier/identifier/${transfer.receiver_identifier_id}`)
                               }
@@ -714,6 +719,7 @@ export function TransfersPage() {
                       ) : transfer.receiver_card ? (
                         <button
                           type="button"
+                          data-nav-to={`/cards/${transfer.receiver_card_id}`}
                           onClick={() => navigate(`/cards/${transfer.receiver_card_id}`)}
                           className="text-foreground hover:text-primary hover:underline flex items-center gap-1 cursor-pointer"
                         >

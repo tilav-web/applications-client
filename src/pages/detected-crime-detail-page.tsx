@@ -276,6 +276,7 @@ export function DetectedCrimeDetailPage() {
         <Button
           variant="outline"
           size="sm"
+          data-nav-to="/detected-crimes"
           onClick={() => navigate('/detected-crimes')}
           className="gap-2 text-xs cursor-pointer"
         >
@@ -329,6 +330,7 @@ export function DetectedCrimeDetailPage() {
           type="button"
           variant="ghost"
           size="sm"
+          data-nav-to="/detected-crimes"
           onClick={() => navigate('/detected-crimes')}
           className="gap-2 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 self-start"
         >
@@ -395,6 +397,7 @@ export function DetectedCrimeDetailPage() {
               <Button
                 type="button"
                 size="sm"
+                data-nav-to={`/detected-crimes/${item.id}/edit`}
                 onClick={() => navigate(`/detected-crimes/${item.id}/edit`)}
                 className="h-9 px-3.5 text-xs gap-1.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs cursor-pointer"
               >
@@ -839,6 +842,7 @@ export function DetectedCrimeDetailPage() {
             item.suspects.map((s) => (
               <div
                 key={s.id || s.citizen_id}
+                data-nav-to={`/citizens/${s.citizen_id}`}
                 onClick={() => navigate(`/citizens/${s.citizen_id}`)}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 p-3.5 hover:border-primary/50 hover:bg-primary/5 cursor-pointer transition-all group"
               >

@@ -124,7 +124,7 @@ export function AppHeader() {
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem onClick={() => navigate('/profile')}>
+            <DropdownMenuItem data-nav-to="/profile" onClick={() => navigate('/profile')}>
               <UserIcon className="h-4 w-4 mr-2 text-primary" />
               Sozlamalar
             </DropdownMenuItem>

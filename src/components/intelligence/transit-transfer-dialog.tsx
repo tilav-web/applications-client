@@ -829,6 +829,7 @@ function TransitTransferDialogBody({
           {isAdmin && (
             <button
               type="button"
+              data-nav-to="/references?tab=transfer_channels"
               onClick={() => {
                 onOpenChange(false);
                 navigate('/references?tab=transfer_channels');

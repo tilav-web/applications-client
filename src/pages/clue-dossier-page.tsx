@@ -231,6 +231,7 @@ export function ClueDossierPage() {
                   {owner ? (
                     <button
                       type="button"
+                      data-nav-to={`/citizens/${owner.id}`}
                       onClick={() => navigateWithTrail(`/citizens/${owner.id}`)}
                       className="inline-flex items-center gap-1 font-semibold text-primary hover:underline cursor-pointer"
                     >
@@ -366,6 +367,7 @@ export function ClueDossierPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                data-nav-to={`/applications/${app.id}`}
                                 onClick={() => navigateWithTrail(`/applications/${app.id}`)}
                                 className="h-7 w-7 p-0 text-primary cursor-pointer"
                               >
