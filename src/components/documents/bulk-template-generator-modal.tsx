@@ -137,26 +137,26 @@ export function BulkTemplateGeneratorModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isGenerating && onClose()}>
-      <DialogContent className="w-[95vw] max-w-3xl flex flex-col p-0 gap-0 overflow-hidden rounded-2xl border-border/80 shadow-2xl">
-        <DialogHeader className="p-4 sm:p-5 pb-3.5 border-b border-border bg-muted/20">
+      <DialogContent className="w-[96vw] max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl border-border/80 shadow-2xl">
+        <DialogHeader className="p-5 sm:p-6 pb-4 pr-12 border-b border-border bg-muted/20 shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/20">
-                <Layers className="h-5 w-5" />
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/20">
+                <Layers className="h-6 w-6" />
               </div>
               <div>
-                <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
+                <DialogTitle className="text-base sm:text-xl font-bold flex flex-wrap items-center gap-2.5">
                   <span>Yig‘ma Word (.docx) Hisobot Yuklash</span>
                   <Badge
                     variant="outline"
-                    className="text-[11px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold"
+                    className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold px-2.5 py-0.5"
                   >
                     {selectionMode === 'ids'
                       ? `${selectedIds.length} ta belgilangan`
                       : `Filtr: ${estimatedCount} ta`}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                <DialogDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
                   Tanlangan {estimatedCount} ta {targetLabel} asosida yagona umumlashtirilgan Word
                   tahliliy ma’lumotnomasi shakllantiriladi.
                 </DialogDescription>
@@ -169,7 +169,7 @@ export function BulkTemplateGeneratorModal({
               <button
                 type="button"
                 onClick={() => setScript('lotin')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                   script === 'lotin'
                     ? 'bg-background text-foreground shadow-xs ring-1 ring-border'
                     : 'text-muted-foreground hover:text-foreground'
@@ -180,7 +180,7 @@ export function BulkTemplateGeneratorModal({
               <button
                 type="button"
                 onClick={() => setScript('krill')}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                   script === 'krill'
                     ? 'bg-background text-foreground shadow-xs ring-1 ring-border'
                     : 'text-muted-foreground hover:text-foreground'
@@ -192,10 +192,10 @@ export function BulkTemplateGeneratorModal({
           </div>
         </DialogHeader>
 
-        <div className="p-4 sm:p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-5 flex-1 min-h-0 overflow-y-auto">
           {/* Report Meta Options */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/20 p-3 rounded-xl border border-border/70">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 bg-muted/20 p-4 rounded-xl border border-border/70">
+            <div className="sm:col-span-3 space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-primary" />
                 Hisobot sanasi
@@ -204,10 +204,10 @@ export function BulkTemplateGeneratorModal({
                 type="date"
                 value={reportDate}
                 onChange={(e) => setReportDate(e.target.value)}
-                className="h-9 text-xs bg-background"
+                className="h-10 text-xs sm:text-sm bg-background"
               />
             </div>
-            <div className="sm:col-span-2 space-y-1">
+            <div className="sm:col-span-9 space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-primary" />
                 Maxsus sarlavha (ixtiyoriy — bo‘sh qolsa shablon sarlavhasi)
@@ -220,13 +220,13 @@ export function BulkTemplateGeneratorModal({
                     ? 'Masalan: AXBOROT TEXNOLOGIYALARI ORQALI SODIR ETILGAN JINOYATLAR'
                     : 'Masalan: AXBOROT TEXNOLOGIYALARI BO‘YICHA KUNLIK MUROJAATLAR TAHLILI'
                 }
-                className="h-9 text-xs bg-background"
+                className="h-10 text-xs sm:text-sm bg-background"
               />
             </div>
           </div>
 
           {/* Bulk Templates List */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground uppercase tracking-wide">
                 Yig‘ma Shablonni Tanlang ({templates.length})
@@ -257,38 +257,36 @@ export function BulkTemplateGeneratorModal({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-2.5">
+              <div className="grid grid-cols-1 gap-3">
                 {templates.map((tmpl) => {
                   const isSelected = tmpl.id === selectedTemplateId;
                   return (
                     <div
                       key={tmpl.id}
                       onClick={() => setSelectedTemplateId(tmpl.id)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      className={`p-4 rounded-xl border cursor-pointer transition-all ${
                         isSelected
                           ? 'border-emerald-500 bg-emerald-500/8 ring-1 ring-emerald-500/30 shadow-xs'
                           : 'border-border/80 bg-card hover:bg-muted/40'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
                           <CheckCircle2
                             className={`w-4 h-4 mt-0.5 shrink-0 ${
                               isSelected ? 'text-emerald-600' : 'text-muted-foreground/40'
                             }`}
                           />
                           <div>
-                            <div className="text-xs sm:text-sm font-bold text-foreground">
-                              {tmpl.title}
-                            </div>
+                            <div className="text-sm font-bold text-foreground">{tmpl.title}</div>
                             {tmpl.description && (
-                              <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                                 {tmpl.description}
                               </p>
                             )}
                           </div>
                         </div>
-                        <Badge variant="secondary" className="text-[10px] font-mono shrink-0">
+                        <Badge variant="secondary" className="text-[11px] font-mono shrink-0">
                           {tmpl.availableTags?.length || 0} teg
                         </Badge>
                       </div>
@@ -300,16 +298,16 @@ export function BulkTemplateGeneratorModal({
           </div>
 
           {selectedTemplate?.availableTags && selectedTemplate.availableTags.length > 0 && (
-            <div className="p-3 rounded-xl bg-muted/30 border border-border/60">
-              <span className="text-[11px] font-medium text-muted-foreground block mb-1.5">
+            <div className="p-4 rounded-xl bg-muted/30 border border-border/60">
+              <span className="text-xs font-medium text-muted-foreground block mb-2">
                 Shablonda ishlatiladigan dinamik teglar ({selectedTemplate.availableTags.length}{' '}
                 ta):
               </span>
-              <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+              <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
                 {selectedTemplate.availableTags.map((tag) => (
                   <code
                     key={tag}
-                    className="text-[10px] bg-background border border-border/60 px-1.5 py-0.5 rounded text-primary font-mono"
+                    className="text-xs bg-background border border-border/60 px-2 py-0.5 rounded-md text-primary font-mono"
                   >
                     {`{{${tag}}}`}
                   </code>
@@ -319,7 +317,7 @@ export function BulkTemplateGeneratorModal({
           )}
         </div>
 
-        <DialogFooter className="p-3.5 sm:p-4 border-t border-border bg-muted/20 flex items-center justify-between">
+        <DialogFooter className="p-4 sm:px-6 sm:py-4 border-t border-border bg-muted/20 flex items-center justify-between shrink-0">
           <Button
             type="button"
             variant="outline"
