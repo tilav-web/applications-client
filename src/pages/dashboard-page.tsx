@@ -196,6 +196,7 @@ export function DashboardPage() {
   const timelineData = data?.timeline || [];
   const statusData = data?.byStatus || [];
   const districtData = data?.byDistrict || [];
+  const nonZeroDistrictData = districtData.filter((d) => d.count > 0);
   const mahallaData = data?.byNeighborhood || [];
   const crimeData = data?.byCrime || [];
   const providerData = data?.byPaymentProvider || [];
@@ -839,13 +840,13 @@ export function DashboardPage() {
                       </button>
                     </div>
                     <Badge variant="outline" className="text-[10px]">
-                      {districtData.length} ta
+                      {nonZeroDistrictData.length} ta
                     </Badge>
                   </div>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-5 space-y-3">
-                {districtData.length === 0 ? (
+                {nonZeroDistrictData.length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-6">
                     Tumanlar bo‘yicha ma‘lumot kiritilmagan
                   </p>
@@ -862,7 +863,7 @@ export function DashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/30 font-medium">
-                        {districtData.map((d, idx) => (
+                        {nonZeroDistrictData.map((d, idx) => (
                           <tr key={d.id || idx} className="hover:bg-muted/30 transition-colors">
                             <td className="py-2 px-3 font-mono text-[11px] text-muted-foreground">
                               {idx + 1}
@@ -883,7 +884,7 @@ export function DashboardPage() {
                     </table>
                   </div>
                 ) : (
-                  districtData.map((d, idx) => (
+                  nonZeroDistrictData.map((d, idx) => (
                     <div key={d.id || idx} className="space-y-1 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-foreground flex items-center gap-1.5">

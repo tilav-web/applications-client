@@ -930,7 +930,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           ? [Number(stat.latitude), Number(stat.longitude)]
           : null;
       const defaultCenter: [number, number] | undefined = dbCenter || feat.properties.center;
-      if (!isZoomedIn && defaultCenter) {
+      const districtCount = Number(stat.count) || 0;
+      if (!isZoomedIn && defaultCenter && (districtCount > 0 || isMoveMode)) {
         const currentCenter: [number, number] = customCenters[dName] || defaultCenter;
         const isCustom = Boolean(customCenters[dName]);
 
@@ -1075,20 +1076,90 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
     if (!selectedDistrictName) return;
 
+    const normalizeMahallaKey = (raw: string) =>
+      raw
+        .toLowerCase()
+        .replace(/['`‘’\-_.]/g, ' ')
+        .replace(/\b(mfy|qfy|ofy|shfy|mahalla|mahallasi)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    // Tanlangan tuman uchun normalized koordinatalar xaritasi (nomdagi kichik farqlar uchun)
+    const normalizedDistrictCoords = new Map<string, [number, number]>();
+    if (neighborhoodsCoordsData) {
+      const distPrefix = `${selectedDistrictName.toLowerCase().replace(/['`‘’]/g, '')}__`;
+      for (const [k, coords] of Object.entries(neighborhoodsCoordsData)) {
+        const idx = k.indexOf('__');
+        if (idx === -1) continue;
+        const kDist = `${k
+          .slice(0, idx)
+          .toLowerCase()
+          .replace(/['`‘’]/g, '')}__`;
+        if (kDist !== distPrefix) continue;
+        const normName = normalizeMahallaKey(k.slice(idx + 2));
+        if (normName && !normalizedDistrictCoords.has(normName)) {
+          normalizedDistrictCoords.set(normName, coords);
+        }
+      }
+    }
+
+    // Koordinatasi yo'q yangi mahallalar yo'qolib qolmasligi uchun tuman markazi atrofida fallback joylashuv
+    const selectedFeat = visibleDistrictFeatures.find(
+      (f) => f.properties.name.toLowerCase() === selectedDistrictName.toLowerCase(),
+    );
+    const selectedDistStat =
+      districtStatsMap.get(selectedDistrictName) ||
+      districtStatsMap.get(selectedDistrictName.toLowerCase().replace(/['`‘]/g, ''));
+    const districtFallbackCenter: [number, number] =
+      customCenters[selectedDistrictName] ||
+      (selectedDistStat?.latitude != null && selectedDistStat?.longitude != null
+        ? [Number(selectedDistStat.latitude), Number(selectedDistStat.longitude)]
+        : null) ||
+      selectedFeat?.properties.center ||
+      DEFAULT_CENTER;
+
+    let approxIndex = 0;
+
     districtNeighborhoods.forEach((mahalla) => {
+      const safeCount = Number(mahalla.count) || 0;
+      if (safeCount <= 0 && !isMoveMode) return;
       const coordKey = `${selectedDistrictName}__${mahalla.name}`;
       const dbCoords: [number, number] | null =
         mahalla.latitude != null && mahalla.longitude != null
           ? [Number(mahalla.latitude), Number(mahalla.longitude)]
           : null;
-      const defaultCoords = dbCoords || neighborhoodsCoordsData?.[coordKey];
-      const currentCoords = customMahallaCenters[coordKey] || defaultCoords;
-      if (!currentCoords) return;
+      const jsonCoords =
+        neighborhoodsCoordsData?.[coordKey] ||
+        normalizedDistrictCoords.get(normalizeMahallaKey(mahalla.name)) ||
+        null;
+      const resolvedCoords = customMahallaCenters[coordKey] || dbCoords || jsonCoords;
+      const isApproxCoord = !resolvedCoords;
+
+      let currentCoords: [number, number];
+      if (resolvedCoords) {
+        currentCoords = resolvedCoords;
+      } else {
+        const angle = approxIndex * 2.39996; // Golden angle — ustma-ust tushmasligi uchun
+        const radius = 0.008 + Math.floor(approxIndex / 6) * 0.006;
+        approxIndex += 1;
+        currentCoords = [
+          districtFallbackCenter[0] + Math.sin(angle) * radius,
+          districtFallbackCenter[1] + Math.cos(angle) * radius,
+        ];
+      }
 
       const isCustom = Boolean(customMahallaCenters[coordKey]);
       const safeMahallaName = escapeHtml(mahalla.name);
       const safeEntityLabel = escapeHtml(entityLabel);
-      const safeCount = Number(mahalla.count) || 0;
+      const ringStroke = isCustom ? '#38bdf8' : isApproxCoord ? '#f59e0b' : '#ffffff';
+      const labelBorder = isCustom
+        ? '1px solid #38bdf8'
+        : isApproxCoord
+          ? '1px dashed #f59e0b'
+          : '1px solid rgba(255, 255, 255, 0.3)';
+      const titleSuffix = isApproxCoord
+        ? 'Koordinata kiritilmagan — 2 marta bosib aniq joyiga suring'
+        : 'Surish uchun 2 marta bosing';
 
       const MahallaBadgeLayout = ymaps.templateLayoutFactory.createClass(`
         <div style="
@@ -1099,14 +1170,14 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           align-items: center;
           user-select: none;
           pointer-events: auto;
-        " title="${safeMahallaName}: ${safeCount} ta (Surish uchun 2 marta bosing)">
+        " title="${safeMahallaName}: ${safeCount} ta (${titleSuffix})">
           <svg width="30" height="30" viewBox="0 0 30 30" style="overflow: visible; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.5));">
             <circle
               cx="15"
               cy="15"
               r="12.5"
-              fill="#ef4444"
-              stroke="${isCustom ? '#38bdf8' : '#ffffff'}"
+              fill="${isApproxCoord ? '#d97706' : '#ef4444'}"
+              stroke="${ringStroke}"
               stroke-width="2"
             />
             <text
@@ -1122,7 +1193,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           <div style="
             background: rgba(15, 23, 42, 0.95);
             color: #f1f5f9;
-            border: ${isCustom ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.3)'};
+            border: ${labelBorder};
             padding: 2px 8px;
             border-radius: 9999px;
             font-size: 10px;
@@ -1137,7 +1208,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const placemark = new ymaps.Placemark(
         currentCoords,
         {
-          hintContent: `<b>${safeMahallaName}</b><br/>${safeEntityLabel}: ${safeCount} ta<br/>Zarar: ${escapeHtml(formatUZS(mahalla.totalLoss))}`,
+          hintContent: `<b>${safeMahallaName}</b><br/>${safeEntityLabel}: ${safeCount} ta<br/>Zarar: ${escapeHtml(formatUZS(mahalla.totalLoss))}${isApproxCoord ? '<br/><i>Koordinata kiritilmagan (surib saqlash mumkin)</i>' : ''}`,
         },
         {
           iconLayout: MahallaBadgeLayout,
@@ -1178,6 +1249,9 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     handleUpdateMahallaCenter,
     entityLabel,
     neighborhoodsCoordsData,
+    visibleDistrictFeatures,
+    districtStatsMap,
+    customCenters,
   ]);
 
   return (

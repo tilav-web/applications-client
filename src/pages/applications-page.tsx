@@ -1559,73 +1559,52 @@ export function ApplicationsPage() {
           </div>
         }
         rightAfterSlot={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setBulkDocxModal({
-                  isOpen: true,
-                  mode:
-                    selection.effectiveSelectedCount > 0 && selection.selectionScope === 'ids'
-                      ? 'ids'
-                      : 'filter',
-                })
-              }
-              className="h-8 px-2.5 text-xs gap-1.5 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 cursor-pointer font-medium"
-              title="Tanlangan yoki filtrlangan arizalar bo'yicha yig'ma Word (.docx) hisobot yuklab olish"
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Word Hisobot</span>
-            </Button>
-            {canWrite ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isDownloadingTemplate}
-                  onClick={handleDownloadImportTemplate}
-                  className="h-8 px-2.5 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
-                  title="Dropdownlar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
-                >
-                  {isDownloadingTemplate ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Download className="h-3.5 w-3.5" />
-                  )}
-                  <span className="hidden md:inline">Shablon</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isImportingExcel}
-                  onClick={() => excelImportInputRef.current?.click()}
-                  className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
-                  title="To'ldirilgan Excel (.xlsx) faylini bazaga yuklash"
-                >
-                  {isImportingExcel ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5" />
-                  )}
-                  <span className="hidden md:inline">Import</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  data-nav-to="/applications/create"
-                  onClick={() => navigate('/applications/create')}
-                  className="h-8 px-3 text-xs gap-1.5 shadow-sm shadow-primary/25 cursor-pointer font-semibold"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Ariza Yaratish</span>
-                </Button>
-              </>
-            ) : null}
-          </>
+          canWrite ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDownloadingTemplate}
+                onClick={handleDownloadImportTemplate}
+                className="h-8 px-2.5 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
+                title="Dropdownlar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
+              >
+                {isDownloadingTemplate ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden md:inline">Shablon</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isImportingExcel}
+                onClick={() => excelImportInputRef.current?.click()}
+                className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
+                title="To'ldirilgan Excel (.xlsx) faylini bazaga yuklash"
+              >
+                {isImportingExcel ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden md:inline">Import</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                data-nav-to="/applications/create"
+                onClick={() => navigate('/applications/create')}
+                className="h-8 px-3 text-xs gap-1.5 shadow-sm shadow-primary/25 cursor-pointer font-semibold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Ariza Yaratish</span>
+              </Button>
+            </>
+          ) : null
         }
         selectionSlot={
           <TableActionSelect
@@ -1679,6 +1658,19 @@ export function ApplicationsPage() {
                     <span>Tahrirlash</span>
                   </DropdownMenuItem>
                 )}
+
+                <DropdownMenuItem
+                  onClick={() =>
+                    setBulkDocxModal({
+                      isOpen: true,
+                      mode: 'ids',
+                    })
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-indigo-600 dark:text-indigo-400"
+                >
+                  <Layers className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>Word Hisobot (.docx) yuklash</span>
+                </DropdownMenuItem>
 
                 <DropdownMenuItem
                   disabled={isExportingCyberControl}
@@ -1735,7 +1727,6 @@ export function ApplicationsPage() {
                         size="sm"
                         colors={activeRowColorOptions}
                         activeColor={selection.singleSelected.row_color}
-                        showHoverCaption
                         disabled={rowColorMutation.isPending}
                         onSelect={(color) => {
                           rowColorMutation.mutate({
@@ -1800,7 +1791,6 @@ export function ApplicationsPage() {
                         size="sm"
                         colors={activeRowColorOptions}
                         showClearWhenUnset
-                        showHoverCaption
                         disabled={bulkRowColorMutation.isPending}
                         onSelect={(color) =>
                           bulkRowColorMutation.mutate({
