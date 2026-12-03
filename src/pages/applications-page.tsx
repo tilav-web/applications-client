@@ -123,7 +123,7 @@ const APPLICATION_TABLE_FILTERS: readonly TableFilterDef[] = [
   { id: 'phone_number', label: 'Telefon raqami (aniq raqam)', defaultVisible: true },
   { id: 'crime', label: 'Jinoyat turi', defaultVisible: true },
   { id: 'crime_method', label: 'Jinoyat usuli', defaultVisible: true },
-  { id: 'appeal_type', label: 'Murojaat turi', defaultVisible: true },
+  { id: 'appeal_type', label: 'Murojaat turi', defaultVisible: false },
   { id: 'status', label: 'Holati (Status)', defaultVisible: false },
   { id: 'description', label: 'Tafsilot / Xodim qaydi', defaultVisible: false },
   { id: 'relations', label: 'Bog‘liqliklar (Firibgar)', defaultVisible: false },
