@@ -7,6 +7,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  X,
 } from 'lucide-react';
 import React from 'react';
 
@@ -16,6 +17,7 @@ import { Input } from '@/components/ui/input';
 interface Props {
   searchCard: string;
   onSearchChange: (val: string) => void;
+  searchMatchCount?: number | null;
   riskLevel: string;
   onRiskChange: (val: string) => void;
   minAmount: number;
@@ -33,6 +35,7 @@ interface Props {
 export const GraphFilterBar: React.FC<Props> = ({
   searchCard,
   onSearchChange,
+  searchMatchCount = null,
   riskLevel,
   onRiskChange,
   minAmount,
@@ -51,14 +54,40 @@ export const GraphFilterBar: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Search input */}
         <div className="relative flex-1 min-w-[240px] max-w-md">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-2 w-4 h-4 text-gray-400 pointer-events-none" />
           <Input
             type="text"
             value={searchCard}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Karta raqami yoki egasi bo‘yicha qidiruv..."
-            className="w-full pl-9 pr-3 py-1.5 h-8 text-xs border border-gray-300 rounded-none focus-visible:ring-1 focus-visible:ring-[#2874a6] bg-white text-gray-800"
+            className={`w-full pl-9 py-1.5 h-8 text-xs border border-gray-300 rounded-none focus-visible:ring-1 focus-visible:ring-[#2874a6] bg-white text-gray-800 ${
+              searchCard.trim() ? 'pr-28' : 'pr-3'
+            }`}
           />
+          {searchCard.trim() && (
+            <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {searchMatchCount !== null && (
+                <span
+                  className={`px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                    searchMatchCount > 0
+                      ? 'bg-blue-50 text-[#2874a6] border border-blue-200'
+                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                  }`}
+                >
+                  {searchMatchCount > 0 ? `${searchMatchCount} ta` : 'Topilmadi'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                className="p-0.5 text-gray-400 hover:text-gray-700 cursor-pointer"
+                title="Qidiruvni tozalash"
+                aria-label="Qidiruvni tozalash"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Risk select */}

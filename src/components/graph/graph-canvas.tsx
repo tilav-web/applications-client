@@ -10,9 +10,72 @@ interface Props {
   nodes: IGraphNode[];
   edges: IGraphEdge[];
   selectedNode: IGraphNode | null;
+  highlightedNodeIds?: string[];
+  focusTargetId?: string | null;
   clusteringEnabled?: boolean;
   onSelectNode: (node: IGraphNode | null) => void;
   onToggleClustering?: () => void;
+}
+
+/**
+ * Berilgan boshlang'ich tugun(lar) uchun barcha ko'p bosqichli
+ * kirim (upstream) va chiqim (downstream) pul oqimi zanjirini yig'adi.
+ */
+export function collectDirectedFlowChain(
+  seedIds: ReadonlySet<string>,
+  edges: readonly IGraphEdge[],
+): { nodeIds: Set<string>; edgeIds: Set<string> } {
+  const nodeIds = new Set<string>(seedIds);
+  const edgeIds = new Set<string>();
+  if (seedIds.size === 0) {
+    return { nodeIds, edgeIds };
+  }
+
+  const outgoing = new Map<string, IGraphEdge[]>();
+  const incoming = new Map<string, IGraphEdge[]>();
+  for (const e of edges) {
+    const outList = outgoing.get(e.from);
+    if (outList) outList.push(e);
+    else outgoing.set(e.from, [e]);
+
+    const inList = incoming.get(e.to);
+    if (inList) inList.push(e);
+    else incoming.set(e.to, [e]);
+  }
+
+  // Downstream (pul qaysi kartalar / kanallarga ketgan — barcha bosqichlar)
+  const downVisited = new Set<string>(seedIds);
+  const downQueue = Array.from(seedIds);
+  while (downQueue.length > 0) {
+    const curr = downQueue.shift()!;
+    for (const e of outgoing.get(curr) || []) {
+      edgeIds.add(e.id);
+      nodeIds.add(e.from);
+      nodeIds.add(e.to);
+      if (!downVisited.has(e.to)) {
+        downVisited.add(e.to);
+        downQueue.push(e.to);
+      }
+    }
+  }
+
+  // Upstream (pul qaysi manbalardan kirib kelgan — barcha bosqichlar)
+  const upVisited = new Set<string>(seedIds);
+  const upQueue = Array.from(seedIds);
+  while (upQueue.length > 0) {
+    const curr = upQueue.shift()!;
+    for (const e of incoming.get(curr) || []) {
+      edgeIds.add(e.id);
+      nodeIds.add(e.from);
+      nodeIds.add(e.to);
+      if (!upVisited.has(e.from)) {
+        upVisited.add(e.from);
+        upQueue.push(e.from);
+      }
+    }
+  }
+
+  return { nodeIds, edgeIds };
 }
 
 interface SimNode extends IGraphNode {
@@ -162,6 +225,8 @@ export const GraphCanvas: React.FC<Props> = ({
   nodes,
   edges,
   selectedNode,
+  highlightedNodeIds = [],
+  focusTargetId = null,
   clusteringEnabled = true,
   onSelectNode,
   onToggleClustering,
@@ -172,6 +237,9 @@ export const GraphCanvas: React.FC<Props> = ({
   const [transform, setTransform] = useState({ x: 0, y: 0, k: 1 });
   const transformRef = useRef(transform);
   const selectedNodeRef = useRef(selectedNode);
+  const highlightedNodeIdSet = useMemo(() => new Set(highlightedNodeIds), [highlightedNodeIds]);
+  const highlightedNodeIdsRef = useRef<Set<string>>(highlightedNodeIdSet);
+  const lastFocusedKeyRef = useRef<string | null>(null);
   const [simNodes, setSimNodes] = useState<SimNode[]>([]);
   const [containerSize, setContainerSize] = useState({ width: 900, height: 600 });
   const [expandedClusters, setExpandedClusters] = useState<Set<string>>(new Set());
@@ -254,7 +322,10 @@ export const GraphCanvas: React.FC<Props> = ({
 
     targetToVictims.forEach((victims, targetId) => {
       const clusterId = `cluster__${targetId}`;
-      if (victims.length >= 3 && !expandedClusters.has(clusterId)) {
+      const containsFocusedVictim = victims.some(
+        (v) => v.id === selectedNode?.id || highlightedNodeIdSet.has(v.id),
+      );
+      if (victims.length >= 3 && !expandedClusters.has(clusterId) && !containsFocusedVictim) {
         victims.forEach((v) => clusteredVictimIds.add(v.id));
 
         const totalAmt = victims.reduce((acc, v) => acc + (v.totalOut || 0), 0);
@@ -309,7 +380,15 @@ export const GraphCanvas: React.FC<Props> = ({
     });
 
     return { displayNodes: finalNodes, displayEdges: finalEdges };
-  }, [nodes, edges, clusteringEnabled, expandedClusters, formatUZS]);
+  }, [
+    nodes,
+    edges,
+    clusteringEnabled,
+    expandedClusters,
+    selectedNode?.id,
+    highlightedNodeIdSet,
+    formatUZS,
+  ]);
 
   // Track container size
   useEffect(() => {
@@ -352,8 +431,41 @@ export const GraphCanvas: React.FC<Props> = ({
 
   useEffect(() => {
     selectedNodeRef.current = selectedNode;
-    requestRender(20);
+    requestRender(35);
   }, [selectedNode, requestRender]);
+
+  useEffect(() => {
+    highlightedNodeIdsRef.current = highlightedNodeIdSet;
+    requestRender(35);
+  }, [highlightedNodeIdSet, requestRender]);
+
+  // Qidiruv orqali topilgan tugunga kamerani silliq markazlashtirish
+  useEffect(() => {
+    if (!focusTargetId) {
+      lastFocusedKeyRef.current = null;
+      return;
+    }
+    const targetSimNode = simNodes.find((n) => n.id === focusTargetId);
+    if (!targetSimNode) return;
+    if (lastFocusedKeyRef.current === focusTargetId) return;
+    lastFocusedKeyRef.current = focusTargetId;
+
+    const width = containerSize.width;
+    const height = containerSize.height;
+    const drawerOffset = selectedNode && width > 720 ? 460 : 0;
+    const visibleCenterX = (width - drawerOffset) / 2;
+    const visibleCenterY = height / 2;
+    const targetK = Math.min(Math.max(transformRef.current.k, 0.78), 1.35);
+
+    const next = {
+      x: visibleCenterX - targetSimNode.x * targetK,
+      y: visibleCenterY - targetSimNode.y * targetK,
+      k: targetK,
+    };
+    transformRef.current = next;
+    setTransform(next);
+    requestRender(45);
+  }, [focusTargetId, simNodes, containerSize, selectedNode, requestRender]);
 
   // Initialize nodes simulation positions with Smart Topology & Pre-warming
   useEffect(() => {
@@ -548,6 +660,7 @@ export const GraphCanvas: React.FC<Props> = ({
     const renderGraph = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
       const curTransform = transformRef.current;
       const curSelected = selectedNodeRef.current;
+      const curHighlighted = highlightedNodeIdsRef.current;
       const dpr = window.devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -571,17 +684,27 @@ export const GraphCanvas: React.FC<Props> = ({
       const viewMinY = -curTransform.y / curTransform.k - 120;
       const viewMaxY = (height - curTransform.y) / curTransform.k + 120;
 
-      const connectedNodeIds = new Set<string>();
+      // Tanlangan yoki qidiruvda topilgan karta(lar) uchun to'liq ko'p bosqichli kirim+chiqim zanjiri
+      const isFocusActive = Boolean(curSelected || curHighlighted.size > 0);
+      const focusSeeds = new Set<string>();
       if (curSelected) {
-        connectedNodeIds.add(curSelected.id);
-        displayEdges.forEach((e) => {
-          if (e.from === curSelected.id) connectedNodeIds.add(e.to);
-          if (e.to === curSelected.id) connectedNodeIds.add(e.from);
-        });
+        focusSeeds.add(curSelected.id);
+      } else {
+        curHighlighted.forEach((id) => focusSeeds.add(id));
       }
+      const { nodeIds: connectedNodeIds, edgeIds: connectedEdgeIds } = isFocusActive
+        ? collectDirectedFlowChain(focusSeeds, displayEdges)
+        : { nodeIds: new Set<string>(), edgeIds: new Set<string>() };
 
-      // 2. Draw Edges
-      displayEdges.forEach((edge) => {
+      // 2. Draw Edges (avval xira qirralar, keyin faol zanjir qirralari ustma-ust chiqishi uchun)
+      const orderedEdges = isFocusActive
+        ? [
+            ...displayEdges.filter((e) => !connectedEdgeIds.has(e.id)),
+            ...displayEdges.filter((e) => connectedEdgeIds.has(e.id)),
+          ]
+        : displayEdges;
+
+      orderedEdges.forEach((edge) => {
         const src = nodeById.get(edge.from);
         const tgt = nodeById.get(edge.to);
         if (!src || !tgt) return;
@@ -596,10 +719,8 @@ export const GraphCanvas: React.FC<Props> = ({
           return;
         }
 
-        const isHighlighted = curSelected
-          ? edge.from === curSelected.id || edge.to === curSelected.id
-          : true;
-        const alpha = curSelected ? (isHighlighted ? 0.95 : 0.2) : 0.85;
+        const isHighlighted = isFocusActive ? connectedEdgeIds.has(edge.id) : true;
+        const alpha = isFocusActive ? (isHighlighted ? 0.95 : 0.14) : 0.85;
 
         const dx = tgt.x - src.x;
         const dy = tgt.y - src.y;
@@ -690,9 +811,9 @@ export const GraphCanvas: React.FC<Props> = ({
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
-        // Animated pulse particle (faqat diqqat markazidagi kartalar qirralarida nurlanadi)
+        // Animated pulse particle (faqat diqqat markazidagi zanjir qirralarida nurlanadi)
         const isFocusedEdge =
-          (curSelected && (edge.from === curSelected.id || edge.to === curSelected.id)) ||
+          (isFocusActive && connectedEdgeIds.has(edge.id)) ||
           (hoveredNode.current &&
             (edge.from === hoveredNode.current.id || edge.to === hoveredNode.current.id));
 
@@ -732,10 +853,12 @@ export const GraphCanvas: React.FC<Props> = ({
         const boxX = midX - boxWidth / 2;
         const boxY = midY - boxHeight / 2;
 
-        const isEdgeActive = curSelected
-          ? edge.from === curSelected.id || edge.to === curSelected.id
-          : false;
+        const isEdgeActive = isFocusActive ? connectedEdgeIds.has(edge.id) : false;
 
+        ctx.save();
+        if (isFocusActive && !isEdgeActive) {
+          ctx.globalAlpha = 0.2;
+        }
         ctx.beginPath();
         if (typeof ctx.roundRect === 'function') {
           ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 4);
@@ -754,10 +877,18 @@ export const GraphCanvas: React.FC<Props> = ({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(fullLabel, midX, midY);
+        ctx.restore();
       });
 
-      // 3. Draw Nodes
-      simNodes.forEach((node) => {
+      // 3. Draw Nodes (avval xira tugunlar, keyin faol zanjir tugunlari ustma-ust chiqishi uchun)
+      const orderedNodes = isFocusActive
+        ? [
+            ...simNodes.filter((n) => !connectedNodeIds.has(n.id)),
+            ...simNodes.filter((n) => connectedNodeIds.has(n.id)),
+          ]
+        : simNodes;
+
+      orderedNodes.forEach((node) => {
         // Frustum culling
         if (
           node.x + node.radius + 60 < viewMinX ||
@@ -768,9 +899,10 @@ export const GraphCanvas: React.FC<Props> = ({
           return;
         }
         const isSelected = curSelected?.id === node.id;
+        const isSearchMatch = curHighlighted.has(node.id);
         const isHovered = hoveredNode.current?.id === node.id;
-        const isConnected = curSelected ? connectedNodeIds.has(node.id) : true;
-        const alpha = curSelected ? (isConnected ? 1 : 0.2) : 1;
+        const isConnected = isFocusActive ? connectedNodeIds.has(node.id) : true;
+        const alpha = isFocusActive ? (isConnected ? 1 : 0.16) : 1;
 
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -875,12 +1007,12 @@ export const GraphCanvas: React.FC<Props> = ({
           ctx.fill();
         }
 
-        // Selected halo ring
-        if (isSelected) {
+        // Selected or search-matched halo ring
+        if (isSelected || isSearchMatch) {
           ctx.beginPath();
           ctx.arc(node.x, node.y, node.radius + 6, 0, Math.PI * 2);
           ctx.strokeStyle = '#2874a6';
-          ctx.lineWidth = 3;
+          ctx.lineWidth = isSelected ? 3.5 : 2.5;
           ctx.stroke();
         }
 

@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GraphCanvas } from '@/components/graph/graph-canvas';
 import { GraphFilterBar } from '@/components/graph/graph-filter-bar';
@@ -30,6 +30,8 @@ export function FinancialFlowPage() {
   const [minAmount, setMinAmount] = useState(0);
   const [clusteringEnabled, setClusteringEnabled] = useState(true);
   const [selectedNode, setSelectedNode] = useState<IGraphNode | null>(null);
+  const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
+  const lastAutoSelectedKeyRef = useRef<string>('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTransitDialogOpen, setIsTransitDialogOpen] = useState(false);
 
@@ -74,27 +76,101 @@ export function FinancialFlowPage() {
     }
   }, [isFullscreen]);
 
-  // Butun tizimdagi barcha kartalar va o'tkazmalar grafigi
+  // 1. Butun tizimdagi barcha kartalar va o'tkazmalar grafigi (qidiruv bo'lganda ham tarmoq uzilmaydi!)
   const {
-    data: graphData,
-    isLoading,
+    data: baseGraphData,
+    isLoading: isBaseLoading,
     isError,
     error,
-    refetch,
-    isFetching,
+    refetch: refetchBase,
+    isFetching: isBaseFetching,
   } = useQuery({
     queryKey: queryKeys.financialFlow.graph({
-      searchCard: debouncedSearchCard,
       riskLevel,
       minAmount,
     }),
     queryFn: () =>
       financialFlowApi.getGraph({
-        searchCard: debouncedSearchCard.trim() || undefined,
         riskLevel: riskLevel !== 'ALL' ? riskLevel : undefined,
         minAmount: minAmount > 0 ? minAmount : undefined,
       }),
   });
+
+  const normalizedSearch = debouncedSearchCard.trim();
+  const matchNodesByQuery = useCallback((nodes: IGraphNode[], rawQuery: string) => {
+    const q = rawQuery.trim().toLowerCase().replace(/\s+/g, '');
+    const qDigits = rawQuery.replace(/\D/g, '');
+    if (!q) return { matches: [] as IGraphNode[], exactMatch: null as IGraphNode | null };
+
+    const matches = nodes.filter((n) => {
+      const cardDigits = (n.cardNumber || '').replace(/\D/g, '');
+      const cardMatch =
+        (n.cardNumber || '').toLowerCase().replace(/\s+/g, '').includes(q) ||
+        (n.maskedCard || '').toLowerCase().replace(/\s+/g, '').includes(q) ||
+        (qDigits.length >= 4 && cardDigits.includes(qDigits));
+      const ownerMatch = (n.ownerName || '').toLowerCase().replace(/\s+/g, '').includes(q);
+      const bankMatch = (n.bankName || '').toLowerCase().replace(/\s+/g, '').includes(q);
+      const phoneMatch =
+        qDigits.length >= 4 && (n.phone || '').replace(/\D/g, '').includes(qDigits);
+      return cardMatch || ownerMatch || bankMatch || phoneMatch;
+    });
+
+    const exactMatch =
+      (qDigits.length >= 12
+        ? matches.find((n) => (n.cardNumber || '').replace(/\D/g, '') === qDigits)
+        : null) || (matches.length === 1 ? matches[0] : null);
+
+    return { matches, exactMatch };
+  }, []);
+
+  const localSearchResult = useMemo(
+    () => matchNodesByQuery(baseGraphData?.nodes ?? [], normalizedSearch),
+    [baseGraphData?.nodes, normalizedSearch, matchNodesByQuery],
+  );
+
+  // 2. Agar qidirilayotgan karta joriy 500 talik oynada topilmasa, backenddan to'liq ko'p bosqichli zanjirni yuklaymiz
+  const shouldFallbackSearch = Boolean(
+    normalizedSearch.length >= 4 && baseGraphData && localSearchResult.matches.length === 0,
+  );
+
+  const {
+    data: fallbackGraphData,
+    isFetching: isFallbackFetching,
+    refetch: refetchFallback,
+  } = useQuery({
+    queryKey: queryKeys.financialFlow.graph({
+      searchCard: normalizedSearch,
+      riskLevel,
+      minAmount,
+    }),
+    queryFn: () =>
+      financialFlowApi.getGraph({
+        searchCard: normalizedSearch,
+        riskLevel: riskLevel !== 'ALL' ? riskLevel : undefined,
+        minAmount: minAmount > 0 ? minAmount : undefined,
+      }),
+    enabled: shouldFallbackSearch,
+  });
+
+  const usingFallbackGraph = Boolean(
+    shouldFallbackSearch && fallbackGraphData && fallbackGraphData.nodes.length > 0,
+  );
+  const graphData = usingFallbackGraph ? fallbackGraphData : baseGraphData;
+  const isLoading = isBaseLoading;
+  const isFetching = isBaseFetching || isFallbackFetching;
+  const refetch = useCallback(() => {
+    void refetchBase();
+    if (shouldFallbackSearch) void refetchFallback();
+  }, [refetchBase, refetchFallback, shouldFallbackSearch]);
+
+  const activeSearchResult = useMemo(
+    () => matchNodesByQuery(graphData?.nodes ?? [], normalizedSearch),
+    [graphData?.nodes, normalizedSearch, matchNodesByQuery],
+  );
+  const highlightedNodeIds = useMemo(
+    () => activeSearchResult.matches.map((n) => n.id),
+    [activeSearchResult.matches],
+  );
 
   const summary = graphData?.summary || {
     totalCards: 0,
@@ -112,6 +188,34 @@ export function FinancialFlowPage() {
     });
   }, [graphData]);
 
+  // Qidiruv o'zgarganda topilgan kartani avtomatik tanlash (huddi bosib tanlangandek) va fokuslash
+  useEffect(() => {
+    if (!normalizedSearch) {
+      if (lastAutoSelectedKeyRef.current !== '') {
+        lastAutoSelectedKeyRef.current = '';
+        setSelectedNode(null);
+        setFocusTargetId(null);
+      }
+      return;
+    }
+    if (!graphData) return;
+
+    const targetMatch = activeSearchResult.exactMatch || activeSearchResult.matches[0] || null;
+    const autoKey = `${normalizedSearch}::${targetMatch?.id || 'none'}::${activeSearchResult.matches.length}`;
+    if (lastAutoSelectedKeyRef.current === autoKey) return;
+    lastAutoSelectedKeyRef.current = autoKey;
+
+    if (activeSearchResult.exactMatch) {
+      setSelectedNode(activeSearchResult.exactMatch);
+      setFocusTargetId(activeSearchResult.exactMatch.id);
+    } else if (activeSearchResult.matches.length > 0) {
+      setSelectedNode(null);
+      setFocusTargetId(activeSearchResult.matches[0].id);
+    } else {
+      setFocusTargetId(null);
+    }
+  }, [normalizedSearch, graphData, activeSearchResult]);
+
   const formatSum = (val: number) => {
     return new Intl.NumberFormat('uz-UZ').format(val || 0) + ' UZS';
   };
@@ -120,6 +224,8 @@ export function FinancialFlowPage() {
     setSearchCard('');
     setRiskLevel('ALL');
     setMinAmount(0);
+    setSelectedNode(null);
+    setFocusTargetId(null);
     setClusteringEnabled(false);
   };
 
@@ -213,6 +319,9 @@ export function FinancialFlowPage() {
         <GraphFilterBar
           searchCard={searchCard}
           onSearchChange={setSearchCard}
+          searchMatchCount={
+            normalizedSearch && !isFallbackFetching ? activeSearchResult.matches.length : null
+          }
           riskLevel={riskLevel}
           onRiskChange={setRiskLevel}
           minAmount={minAmount}
@@ -256,6 +365,8 @@ export function FinancialFlowPage() {
               nodes={graphData.nodes}
               edges={graphData.edges}
               selectedNode={selectedNode}
+              highlightedNodeIds={highlightedNodeIds}
+              focusTargetId={focusTargetId}
               clusteringEnabled={clusteringEnabled}
               onSelectNode={(node) => setSelectedNode(node)}
               onToggleClustering={() => setClusteringEnabled((prev) => !prev)}
