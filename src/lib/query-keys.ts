@@ -53,5 +53,7 @@ export const queryKeys = {
     rejectionReasonsSelect: ['rejection-reasons-select'] as const,
     decisionTypes: ['decision-types-all'] as const,
     decisionTypesSelect: ['decision-types-select'] as const,
+    rowColorsAll: ['row-colors-all'] as const,
+    rowColorsActive: ['row-colors-active'] as const,
   },
 } as const;

@@ -18,14 +18,14 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApplicationsStatsPanel } from '@/components/applications/applications-stats-panel';
 import {
+  buildRowColorOptions,
   formatRowColorTooltip,
   getRowColorMeta,
-  ROW_COLOR_OPTIONS,
 } from '@/components/applications/row-color-config';
 import {
   RowColorFloatingMenu,
@@ -81,9 +81,11 @@ import {
   districtsApi,
   documentsApi,
   externalSystemsApi,
+  rowColorsApi,
 } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { formatCardNumberDisplay, formatPhoneDisplay } from '@/lib/formatters';
+import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import type {
@@ -504,6 +506,13 @@ export function ApplicationsPage() {
     queryFn: () => externalSystemsApi.getAll(),
   });
   const allExternalSystems = externalSystemsData || [];
+
+  // Ariza qator ranglari (Ma'lumotnomalar -> Qator Ranglari)
+  const { data: rowColorsData } = useQuery({
+    queryKey: queryKeys.references.rowColorsActive,
+    queryFn: () => rowColorsApi.getAll(false),
+  });
+  const rowColorOptions = useMemo(() => buildRowColorOptions(rowColorsData), [rowColorsData]);
 
   // Faol filtrlar soni va mavjudligi
   const activeFiltersCount = [
@@ -931,9 +940,9 @@ export function ApplicationsPage() {
             <option value="">Barchasi</option>
             <option value="any">Ranglanganlar (barcha ranglar)</option>
             <option value="none">Rangsizlar</option>
-            {ROW_COLOR_OPTIONS.map((opt) => (
+            {rowColorOptions.map((opt) => (
               <option key={opt.key} value={opt.key}>
-                {opt.label}
+                {opt.meaning ? `${opt.meaning} (${opt.label})` : opt.label}
               </option>
             ))}
           </FilterSelect>
@@ -1441,10 +1450,10 @@ export function ApplicationsPage() {
       if (rowColorFilter) {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
       }
-      const meta = getRowColorMeta(vars.row_color);
+      const meta = getRowColorMeta(vars.row_color, rowColorOptions);
       toast.success(
         meta
-          ? `${res.updatedCount} ta ariza "${meta.label}" rangga belgilandi`
+          ? `${res.updatedCount} ta ariza "${meta.meaning || meta.label}" rangga belgilandi`
           : `${res.updatedCount} ta arizadan rang olib tashlandi`,
       );
     },
@@ -1702,6 +1711,7 @@ export function ApplicationsPage() {
                       </div>
                       <RowColorSwatchRow
                         size="sm"
+                        colors={rowColorOptions}
                         activeColor={selection.singleSelected.row_color}
                         disabled={rowColorMutation.isPending}
                         onSelect={(color) => {
@@ -1765,6 +1775,7 @@ export function ApplicationsPage() {
                       </div>
                       <RowColorSwatchRow
                         size="sm"
+                        colors={rowColorOptions}
                         showClearWhenUnset
                         disabled={bulkRowColorMutation.isPending}
                         onSelect={(color) =>
@@ -1862,13 +1873,14 @@ export function ApplicationsPage() {
             ) : data?.items?.length ? (
               data.items.map((app: Application) => {
                 const selected = selection.isSelected(app.id);
-                const colorMeta = getRowColorMeta(app.row_color);
+                const colorMeta = getRowColorMeta(app.row_color, rowColorOptions);
                 const isRemoteUpdated = recentlyUpdatedIds.has(app.id);
-                const colorTooltip = formatRowColorTooltip(app, canWrite);
+                const colorTooltip = formatRowColorTooltip(app, canWrite, rowColorOptions);
                 return (
                   <TableRow
                     key={app.id}
                     data-nav-to={`/applications/${app.id}`}
+                    style={!selected ? colorMeta?.rowStyle : undefined}
                     className={cn(
                       'group cursor-pointer transition-colors border-b border-border',
                       selected
@@ -1887,6 +1899,7 @@ export function ApplicationsPage() {
                   >
                     <TableCell
                       data-nav-stop="true"
+                      style={!selected ? colorMeta?.stickyCellStyle : undefined}
                       className={cn(
                         'w-[68px] px-2.5 text-center sticky left-0 z-10 backdrop-blur-xs transition-colors',
                         selected
@@ -1920,6 +1933,7 @@ export function ApplicationsPage() {
                             }}
                             title={colorTooltip}
                             aria-label={colorTooltip}
+                            style={colorMeta?.dotStyle}
                             className={cn(
                               'h-3.5 w-3.5 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0',
                               'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
@@ -1934,6 +1948,7 @@ export function ApplicationsPage() {
                         ) : colorMeta ? (
                           <span
                             title={colorTooltip}
+                            style={colorMeta.dotStyle}
                             className={cn(
                               'h-3 w-3 rounded-full ring-2 ring-offset-1 ring-offset-background shrink-0',
                               colorMeta.dotClass,
@@ -2498,6 +2513,7 @@ export function ApplicationsPage() {
           app={colorMenu.app}
           x={colorMenu.x}
           y={colorMenu.y}
+          colors={rowColorOptions}
           isUpdating={rowColorMutation.isPending}
           onSelect={(color) =>
             rowColorMutation.mutate({

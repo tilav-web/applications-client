@@ -9,6 +9,7 @@ import {
   Layers,
   MapPin,
   Megaphone,
+  Palette,
   Radio,
   Scale,
   Server,
@@ -107,6 +108,7 @@ export type ReferenceTabKey =
   | 'providers'
   | 'transfer_channels'
   | 'statuses'
+  | 'row_colors'
   | 'suspect_fields';
 
 export const REFERENCE_NAV_GROUPS: Array<{
@@ -184,6 +186,12 @@ export const REFERENCE_NAV_GROUPS: Array<{
         label: 'Ariza Statuslari',
         description: 'Murojaat holatlari va rang kodlari',
         icon: Activity,
+      },
+      {
+        key: 'row_colors',
+        label: 'Ariza Qator Ranglari',
+        description: 'Arizalar jadvalida qator ranglari va ularning ma’nolari',
+        icon: Palette,
       },
       {
         key: 'sources',

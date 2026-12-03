@@ -12,7 +12,12 @@ import {
   loadApplicationDraft,
   saveApplicationDraft,
 } from './application-draft.storage';
-import { formatRowColorTime, formatRowColorTooltip, getRowColorMeta } from './row-color-config';
+import {
+  buildRowColorOptions,
+  formatRowColorTime,
+  formatRowColorTooltip,
+  getRowColorMeta,
+} from './row-color-config';
 
 describe('application-draft.storage', () => {
   beforeEach(() => {
@@ -66,7 +71,22 @@ describe('row-color-config', () => {
         { row_color: 'red', row_color_by: 'Ali', row_color_updated_at: null },
         true,
       ),
-    ).toBe('Qizil • Ali • (o‘zgartirish uchun bosing)');
+    ).toBe('Shoshilinch / Muhim ariza • Ali • (o‘zgartirish uchun bosing)');
+
+    const customOptions = buildRowColorOptions([
+      {
+        id: 'rc-custom',
+        code: 'teal',
+        name: 'Firuza',
+        meaning: 'Kiber ekspertiza kutilmoqda',
+        hex_color: '#14B8A6',
+        sort_order: 1,
+        is_active: true,
+      },
+    ]);
+    expect(
+      formatRowColorTooltip({ row_color: 'teal', row_color_by: null }, false, customOptions),
+    ).toBe('Kiber ekspertiza kutilmoqda');
   });
 });
 

@@ -22,6 +22,7 @@ import {
   type ReferenceTabKey,
   VALID_TAB_KEYS,
 } from '@/components/references/reference-types';
+import { RowColorsReferenceTab } from '@/components/references/row-colors-reference-tab';
 import { WorkplacesReferenceTab } from '@/components/references/workplaces-reference-tab';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -888,7 +889,8 @@ export function ReferencesPage() {
                 activeTab !== 'investigating_organs' &&
                 activeTab !== 'investigators' &&
                 activeTab !== 'awareness_statuses' &&
-                activeTab !== 'external_systems' && (
+                activeTab !== 'external_systems' &&
+                activeTab !== 'row_colors' && (
                   <Button
                     size="sm"
                     onClick={openCreateModal}
@@ -933,6 +935,11 @@ export function ReferencesPage() {
             {/* EXTERNAL SYSTEMS TAB */}
             <TabsContent value="external_systems" className="space-y-4 mt-0">
               <ExternalSystemsReferenceTab />
+            </TabsContent>
+
+            {/* APPLICATION ROW COLORS TAB */}
+            <TabsContent value="row_colors" className="space-y-4 mt-0">
+              <RowColorsReferenceTab />
             </TabsContent>
 
             <ReferenceLocationTabs

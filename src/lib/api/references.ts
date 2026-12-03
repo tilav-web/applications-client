@@ -614,3 +614,34 @@ export const externalSystemsApi = {
     return res.data;
   },
 };
+
+// 18. Application Row Colors API (Ariza qator ranglari va ma'nolari)
+export const rowColorsApi = {
+  getAll: async (includeInactive = false) => {
+    const res = await apiClient.get<import('@/types/models').ApplicationRowColorItem[]>(
+      '/row-colors',
+      {
+        params: includeInactive ? { include_inactive: 'true' } : undefined,
+      },
+    );
+    return res.data;
+  },
+  create: async (data: Partial<import('@/types/models').ApplicationRowColorItem>) => {
+    const res = await apiClient.post<import('@/types/models').ApplicationRowColorItem>(
+      '/row-colors',
+      data,
+    );
+    return res.data;
+  },
+  update: async (id: string, data: Partial<import('@/types/models').ApplicationRowColorItem>) => {
+    const res = await apiClient.patch<import('@/types/models').ApplicationRowColorItem>(
+      `/row-colors/${id}`,
+      data,
+    );
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await apiClient.delete<{ success: boolean; message: string }>(`/row-colors/${id}`);
+    return res.data;
+  },
+};

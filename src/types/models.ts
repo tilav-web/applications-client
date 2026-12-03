@@ -842,7 +842,19 @@ export interface ApplicationDamage {
   order?: number;
 }
 
-export type ApplicationRowColor = 'yellow' | 'red' | 'green' | 'blue' | 'purple' | 'orange';
+export type ApplicationRowColor = string;
+
+export interface ApplicationRowColorItem {
+  id: string;
+  code: string;
+  name: string;
+  meaning: string;
+  hex_color: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
 
 export interface Application {
   id: string;
