@@ -183,8 +183,10 @@ export function ApplicationsPage() {
 
   // Alohida aniq maydonlar bo'yicha filtrlar (AND mantiqida birgalikda ishlaydi)
   const [districtFilter, setDistrictFilter] = useState<string>('');
-  const [crimeFilter, setCrimeFilter] = useState<string>('');
-  const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>('');
+  const [crimeFilter, setCrimeFilter] = useState<string>(() => searchParams.get('crime_id') || '');
+  const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>(
+    () => searchParams.get('crime_method_id') || '',
+  );
   const [appNumberFilter, setAppNumberFilter] = useState<string>('');
   const debouncedAppNumber = useDebounce(appNumberFilter, 300);
   const [citizenNameFilter, setCitizenNameFilter] = useState<string>('');
@@ -573,9 +575,15 @@ export function ApplicationsPage() {
     setDateToFilter('');
     setMinAmountFilter('');
     setMaxAmountFilter('');
-    if (searchParams.has('sla_filter')) {
+    if (
+      searchParams.has('sla_filter') ||
+      searchParams.has('crime_id') ||
+      searchParams.has('crime_method_id')
+    ) {
       const next = new URLSearchParams(searchParams);
       next.delete('sla_filter');
+      next.delete('crime_id');
+      next.delete('crime_method_id');
       setSearchParams(next, { replace: true });
     }
     setPage(1);

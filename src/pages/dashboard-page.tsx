@@ -40,7 +40,7 @@ import {
   YAxis,
 } from 'recharts';
 
-import { SlaDashboardWidget } from '@/components/applications/sla-components';
+import { CrimeMethodStatsWidget } from '@/components/dashboard/crime-method-stats-widget';
 import { QashqadaryoYandexMap } from '@/components/dashboard/qashqadaryo-yandex-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -598,8 +598,14 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* 2.5. PROTSESSUAL MUDDAT NAZORATI (JPK 329-MODDA SLA) */}
-      <SlaDashboardWidget />
+      {/* 2.5. JINOYAT TURLARI VA SODIR ETISH USULLARI STATISTIKASI */}
+      <CrimeMethodStatsWidget
+        groups={data?.byCrimeAndMethod || []}
+        totalApplications={summary.totalApplications}
+        unspecifiedCrimeCount={data?.unspecifiedCrimeCount || 0}
+        unspecifiedCrimeLoss={data?.unspecifiedCrimeLoss || 0}
+        isLoading={isLoading && !data}
+      />
 
       {/* ===================================================================== */}
       {/* 3. DYNAMIC CHARTS (TIMELINE & STATUS PIE) */}

@@ -365,6 +365,30 @@ export interface DashboardStatistics {
     count: number;
     percent: number;
   }>;
+  byCrimeAndMethod?: Array<{
+    id: string;
+    article: string;
+    title: string | null;
+    sort_order: number;
+    count: number;
+    resolvedCount: number;
+    totalLoss: number;
+    percent: number;
+    unspecifiedMethodCount: number;
+    methods: Array<{
+      id: string;
+      code: string | null;
+      name: string;
+      group_name: string | null;
+      count: number;
+      resolvedCount: number;
+      totalLoss: number;
+      percentOfCrime: number;
+      percentOfTotal: number;
+    }>;
+  }>;
+  unspecifiedCrimeCount?: number;
+  unspecifiedCrimeLoss?: number;
   byPaymentProvider: Array<{
     name: string;
     count: number;
