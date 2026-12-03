@@ -507,12 +507,25 @@ export function ApplicationsPage() {
   });
   const allExternalSystems = externalSystemsData || [];
 
-  // Ariza qator ranglari (Ma'lumotnomalar -> Qator Ranglari)
+  // Ariza qator ranglari (barcha ranglar: eski belgilangan qatorlar nofaol rangni ham saqlab qoladi)
   const { data: rowColorsData } = useQuery({
-    queryKey: queryKeys.references.rowColorsActive,
-    queryFn: () => rowColorsApi.getAll(false),
+    queryKey: queryKeys.references.rowColorsAll,
+    queryFn: () => rowColorsApi.getAll(true),
   });
-  const rowColorOptions = useMemo(() => buildRowColorOptions(rowColorsData), [rowColorsData]);
+  const allRowColorOptions = useMemo(() => buildRowColorOptions(rowColorsData), [rowColorsData]);
+  const activeRowColorOptions = useMemo(() => {
+    if (!rowColorsData) return allRowColorOptions;
+    return buildRowColorOptions(rowColorsData.filter((c) => c.is_active !== false));
+  }, [rowColorsData, allRowColorOptions]);
+  const inactiveRowColorCodeSet = useMemo(
+    () =>
+      new Set(
+        (rowColorsData || [])
+          .filter((c) => c.is_active === false)
+          .map((c) => c.code.trim().toLowerCase()),
+      ),
+    [rowColorsData],
+  );
 
   // Faol filtrlar soni va mavjudligi
   const activeFiltersCount = [
@@ -940,9 +953,10 @@ export function ApplicationsPage() {
             <option value="">Barchasi</option>
             <option value="any">Ranglanganlar (barcha ranglar)</option>
             <option value="none">Rangsizlar</option>
-            {rowColorOptions.map((opt) => (
+            {allRowColorOptions.map((opt) => (
               <option key={opt.key} value={opt.key}>
                 {opt.meaning ? `${opt.meaning} (${opt.label})` : opt.label}
+                {inactiveRowColorCodeSet.has(opt.key) ? ' (nofaol)' : ''}
               </option>
             ))}
           </FilterSelect>
@@ -1450,7 +1464,7 @@ export function ApplicationsPage() {
       if (rowColorFilter) {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
       }
-      const meta = getRowColorMeta(vars.row_color, rowColorOptions);
+      const meta = getRowColorMeta(vars.row_color, allRowColorOptions);
       toast.success(
         meta
           ? `${res.updatedCount} ta ariza "${meta.meaning || meta.label}" rangga belgilandi`
@@ -1711,8 +1725,9 @@ export function ApplicationsPage() {
                       </div>
                       <RowColorSwatchRow
                         size="sm"
-                        colors={rowColorOptions}
+                        colors={activeRowColorOptions}
                         activeColor={selection.singleSelected.row_color}
+                        showHoverCaption
                         disabled={rowColorMutation.isPending}
                         onSelect={(color) => {
                           rowColorMutation.mutate({
@@ -1775,8 +1790,9 @@ export function ApplicationsPage() {
                       </div>
                       <RowColorSwatchRow
                         size="sm"
-                        colors={rowColorOptions}
+                        colors={activeRowColorOptions}
                         showClearWhenUnset
+                        showHoverCaption
                         disabled={bulkRowColorMutation.isPending}
                         onSelect={(color) =>
                           bulkRowColorMutation.mutate({
@@ -1873,9 +1889,9 @@ export function ApplicationsPage() {
             ) : data?.items?.length ? (
               data.items.map((app: Application) => {
                 const selected = selection.isSelected(app.id);
-                const colorMeta = getRowColorMeta(app.row_color, rowColorOptions);
+                const colorMeta = getRowColorMeta(app.row_color, allRowColorOptions);
                 const isRemoteUpdated = recentlyUpdatedIds.has(app.id);
-                const colorTooltip = formatRowColorTooltip(app, canWrite, rowColorOptions);
+                const colorTooltip = formatRowColorTooltip(app, canWrite, allRowColorOptions);
                 return (
                   <TableRow
                     key={app.id}
@@ -2513,7 +2529,8 @@ export function ApplicationsPage() {
           app={colorMenu.app}
           x={colorMenu.x}
           y={colorMenu.y}
-          colors={rowColorOptions}
+          colors={activeRowColorOptions}
+          allColors={allRowColorOptions}
           isUpdating={rowColorMutation.isPending}
           onSelect={(color) =>
             rowColorMutation.mutate({

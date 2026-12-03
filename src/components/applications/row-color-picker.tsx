@@ -17,6 +17,7 @@ interface RowColorSwatchRowProps {
   colors?: RowColorOption[];
   onSelect: (color: ApplicationRowColor | null) => void;
   onHoverColor?: (option: RowColorOption | null) => void;
+  showHoverCaption?: boolean;
   disabled?: boolean;
   showClearWhenUnset?: boolean;
   size?: 'sm' | 'md';
@@ -27,68 +28,90 @@ export function RowColorSwatchRow({
   colors = ROW_COLOR_OPTIONS,
   onSelect,
   onHoverColor,
+  showHoverCaption = false,
   disabled = false,
   showClearWhenUnset = false,
   size = 'md',
 }: RowColorSwatchRowProps) {
+  const [localHovered, setLocalHovered] = useState<RowColorOption | null>(null);
   const btnSize = size === 'sm' ? 'h-6 w-6' : 'h-7 w-7';
   const iconSize = size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5';
 
+  const handleHover = (option: RowColorOption | null) => {
+    if (showHoverCaption) setLocalHovered(option);
+    onHoverColor?.(option);
+  };
+
+  const activeMeta = showHoverCaption ? getRowColorMeta(activeColor, colors) : null;
+  const captionMeta = localHovered || activeMeta;
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {colors.map((opt) => {
-        const isActive = activeColor === opt.key;
-        const hoverText = opt.meaning || opt.label;
-        return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {colors.map((opt) => {
+          const isActive = activeColor === opt.key;
+          const hoverText = opt.meaning || opt.label;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              disabled={disabled}
+              onMouseEnter={() => handleHover(opt)}
+              onMouseLeave={() => handleHover(null)}
+              onFocus={() => handleHover(opt)}
+              onBlur={() => handleHover(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(isActive ? null : opt.key);
+              }}
+              title={hoverText}
+              aria-label={hoverText}
+              style={opt.swatchStyle}
+              className={cn(
+                btnSize,
+                'rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0',
+                'hover:scale-110 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
+                'disabled:opacity-50 disabled:pointer-events-none',
+                opt.swatchClass,
+                isActive && 'ring-2 ring-offset-2 ring-offset-popover ring-foreground/70 scale-105',
+              )}
+            >
+              {isActive && <Check className={cn(iconSize, 'stroke-[3]')} />}
+            </button>
+          );
+        })}
+
+        {(activeColor || showClearWhenUnset) && (
           <button
-            key={opt.key}
             type="button"
             disabled={disabled}
-            onMouseEnter={() => onHoverColor?.(opt)}
-            onMouseLeave={() => onHoverColor?.(null)}
-            onFocus={() => onHoverColor?.(opt)}
-            onBlur={() => onHoverColor?.(null)}
+            onMouseEnter={() => handleHover(null)}
             onClick={(e) => {
               e.stopPropagation();
-              onSelect(isActive ? null : opt.key);
+              onSelect(null);
             }}
-            title={hoverText}
-            aria-label={hoverText}
-            style={opt.swatchStyle}
+            title="Rangni tozalash"
+            aria-label="Rangni tozalash"
             className={cn(
               btnSize,
-              'rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0',
-              'hover:scale-110 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-              'disabled:opacity-50 disabled:pointer-events-none',
-              opt.swatchClass,
-              isActive && 'ring-2 ring-offset-2 ring-offset-popover ring-foreground/70 scale-105',
+              'rounded-full border border-border bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground',
+              'flex items-center justify-center transition-all cursor-pointer shrink-0',
+              'hover:scale-105 active:scale-95 disabled:opacity-50 disabled:pointer-events-none',
             )}
           >
-            {isActive && <Check className={cn(iconSize, 'stroke-[3]')} />}
+            <Eraser className={iconSize} />
           </button>
-        );
-      })}
+        )}
+      </div>
 
-      {(activeColor || showClearWhenUnset) && (
-        <button
-          type="button"
-          disabled={disabled}
-          onMouseEnter={() => onHoverColor?.(null)}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(null);
-          }}
-          title="Rangni tozalash"
-          aria-label="Rangni tozalash"
-          className={cn(
-            btnSize,
-            'rounded-full border border-border bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground',
-            'flex items-center justify-center transition-all cursor-pointer shrink-0',
-            'hover:scale-105 active:scale-95 disabled:opacity-50 disabled:pointer-events-none',
-          )}
-        >
-          <Eraser className={iconSize} />
-        </button>
+      {showHoverCaption && captionMeta && (
+        <div className="flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1 text-[11px] font-medium text-foreground">
+          <span
+            className={cn('h-2 w-2 rounded-full shrink-0', captionMeta.dotClass)}
+            style={captionMeta.dotStyle}
+          />
+          <span className="truncate">{captionMeta.meaning || captionMeta.label}</span>
+        </div>
       )}
     </div>
   );
@@ -99,6 +122,7 @@ interface RowColorFloatingMenuProps {
   x: number;
   y: number;
   colors?: RowColorOption[];
+  allColors?: RowColorOption[];
   isUpdating?: boolean;
   onSelect: (color: ApplicationRowColor | null) => void;
   onClose: () => void;
@@ -109,6 +133,7 @@ export function RowColorFloatingMenu({
   x,
   y,
   colors = ROW_COLOR_OPTIONS,
+  allColors,
   isUpdating = false,
   onSelect,
   onClose,
@@ -152,7 +177,7 @@ export function RowColorFloatingMenu({
     };
   }, [onClose]);
 
-  const currentMeta = getRowColorMeta(app.row_color, colors);
+  const currentMeta = getRowColorMeta(app.row_color, allColors || colors);
   const displayMeta = hoveredOption || currentMeta;
   const formattedTime = formatRowColorTime(app.row_color_updated_at);
 

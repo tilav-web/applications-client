@@ -794,6 +794,15 @@ export function ReferencesPage() {
   };
 
   const ActiveTabIcon = activeTabMeta.icon;
+  const hasOwnCreateButton =
+    activeTab === 'workplaces' ||
+    activeTab === 'detection_sources' ||
+    activeTab === 'detected_crime_statuses' ||
+    activeTab === 'investigating_organs' ||
+    activeTab === 'investigators' ||
+    activeTab === 'awareness_statuses' ||
+    activeTab === 'external_systems' ||
+    activeTab === 'row_colors';
 
   return (
     <div className="w-full h-full flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -801,10 +810,12 @@ export function ReferencesPage() {
       <div className="lg:hidden space-y-2 p-3 pb-2 border-b border-border/60 shrink-0 bg-card/60">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-extrabold tracking-tight">Ma&apos;lumotnomalar</h1>
-          <Button size="sm" onClick={openCreateModal} className="gap-1.5 shadow-sm">
-            <Plus className="h-4 w-4" />
-            Qo&apos;shish
-          </Button>
+          {!hasOwnCreateButton && (
+            <Button size="sm" onClick={openCreateModal} className="gap-1.5 shadow-sm">
+              <Plus className="h-4 w-4" />
+              Qo&apos;shish
+            </Button>
+          )}
         </div>
         <select
           value={activeTab}

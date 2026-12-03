@@ -44,7 +44,8 @@ const HEX_COLOR_PRESETS = [
 
 export function RowColorsReferenceTab() {
   const queryClient = useQueryClient();
-  const { canWrite } = usePermissions();
+  const { canWrite, role } = usePermissions();
+  const canDeleteRowColor = role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'STAFF';
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ApplicationRowColorItem | null>(null);
@@ -204,15 +205,17 @@ export function RowColorsReferenceTab() {
                       >
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDeleteTarget(item)}
-                        className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
-                        title="O‘chirish"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      {canDeleteRowColor && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDeleteTarget(item)}
+                          className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                          title="O‘chirish"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </TableCell>
                   )}
                 </TableRow>
