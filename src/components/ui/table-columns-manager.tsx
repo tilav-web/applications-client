@@ -1,46 +1,85 @@
-import { ArrowDown, ArrowUp, Check, Columns3, RotateCcw, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Columns3,
+  GripVertical,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export interface TableColumnDef {
+export interface TableFieldPreferenceDef {
   id: string;
   label: string;
   defaultVisible?: boolean;
-  /** Agar true bo'lsa, ustun yashirib bo'lmaydi */
+  /** Agar true bo'lsa, maydonni yashirib bo'lmaydi */
   locked?: boolean;
+  /** Juftlangan yoki qo'shimcha maydonlar haqida qisqa izoh (masalan: "Sanadan + Sanagacha") */
+  hint?: string;
 }
 
-interface PersistedColumnsState {
+export type TableColumnDef = TableFieldPreferenceDef;
+export type TableFilterDef = TableFieldPreferenceDef;
+
+export interface UseTableFieldPreferencesOptions {
+  /** Eski ID larni yangi guruhlangan ID larga xaritasi (migratsiya uchun) */
+  legacyIdMap?: Record<string, string>;
+}
+
+interface PersistedPreferencesState {
   visibleIds: string[];
   order: string[];
 }
 
-const STORAGE_PREFIX = 'uvd_table_columns:';
+const COLUMNS_STORAGE_PREFIX = 'uvd_table_columns:';
+const FILTERS_STORAGE_PREFIX = 'uvd_table_filters:';
 
-function readPersistedColumns(
-  storageKey: string,
-  columns: readonly TableColumnDef[],
-): PersistedColumnsState {
-  const defaultOrder = columns.map((c) => c.id);
-  const defaultVisible = columns.filter((c) => c.defaultVisible !== false).map((c) => c.id);
+function normalizeIdList(
+  ids: unknown,
+  validIdSet: Set<string>,
+  legacyIdMap?: Record<string, string>,
+): string[] {
+  if (!Array.isArray(ids)) return [];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const rawId of ids) {
+    if (typeof rawId !== 'string') continue;
+    const mapped = legacyIdMap?.[rawId] ?? rawId;
+    if (validIdSet.has(mapped) && !seen.has(mapped)) {
+      result.push(mapped);
+      seen.add(mapped);
+    }
+  }
+  return result;
+}
+
+function readPersistedPreferences(
+  fullStorageKey: string,
+  items: readonly TableFieldPreferenceDef[],
+  options?: UseTableFieldPreferencesOptions,
+): PersistedPreferencesState {
+  const defaultOrder = items.map((c) => c.id);
+  const defaultVisible = items.filter((c) => c.defaultVisible !== false).map((c) => c.id);
   const validIdSet = new Set(defaultOrder);
-  const lockedIds = columns.filter((c) => c.locked).map((c) => c.id);
+  const lockedIds = items.filter((c) => c.locked).map((c) => c.id);
 
   if (typeof window === 'undefined') {
     return { visibleIds: defaultVisible, order: defaultOrder };
   }
 
   try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${storageKey}`);
+    const raw = window.localStorage.getItem(fullStorageKey);
     if (!raw) return { visibleIds: defaultVisible, order: defaultOrder };
-    const parsed = JSON.parse(raw) as Partial<PersistedColumnsState>;
+    const parsed = JSON.parse(raw) as Partial<PersistedPreferencesState>;
 
-    const savedOrder = Array.isArray(parsed.order)
-      ? parsed.order.filter((id): id is string => typeof id === 'string' && validIdSet.has(id))
-      : [];
+    const savedOrder = normalizeIdList(parsed.order, validIdSet, options?.legacyIdMap);
     const seenOrder = new Set(savedOrder);
     const mergedOrder = [...savedOrder];
     for (const id of defaultOrder) {
@@ -48,7 +87,7 @@ function readPersistedColumns(
     }
 
     const savedVisible = Array.isArray(parsed.visibleIds)
-      ? parsed.visibleIds.filter((id): id is string => typeof id === 'string' && validIdSet.has(id))
+      ? normalizeIdList(parsed.visibleIds, validIdSet, options?.legacyIdMap)
       : defaultVisible;
 
     const visibleSet = new Set(savedVisible);
@@ -68,59 +107,62 @@ function readPersistedColumns(
   }
 }
 
-function savePersistedColumns(storageKey: string, state: PersistedColumnsState): void {
+function savePersistedPreferences(fullStorageKey: string, state: PersistedPreferencesState): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(`${STORAGE_PREFIX}${storageKey}`, JSON.stringify(state));
+    window.localStorage.setItem(fullStorageKey, JSON.stringify(state));
   } catch {
     // localStorage cheklangan rejimda e'tiborsiz qoldiriladi
   }
 }
 
-export function useTableColumns<T extends TableColumnDef>(
+function useTableFieldPreferences<T extends TableFieldPreferenceDef>(
+  storagePrefix: string,
   storageKey: string,
-  columns: readonly T[],
+  items: readonly T[],
+  options?: UseTableFieldPreferencesOptions,
 ) {
-  const [state, setState] = useState<PersistedColumnsState>(() =>
-    readPersistedColumns(storageKey, columns),
+  const fullStorageKey = `${storagePrefix}${storageKey}`;
+  const [state, setState] = useState<PersistedPreferencesState>(() =>
+    readPersistedPreferences(fullStorageKey, items, options),
   );
 
-  const columnMap = useMemo(() => {
+  const itemMap = useMemo(() => {
     const m = new Map<string, T>();
-    for (const col of columns) m.set(col.id, col);
+    for (const item of items) m.set(item.id, item);
     return m;
-  }, [columns]);
+  }, [items]);
 
   const visibleSet = useMemo(() => new Set(state.visibleIds), [state.visibleIds]);
 
-  const orderedColumns = useMemo(() => {
+  const orderedItems = useMemo(() => {
     const list: T[] = [];
     const seen = new Set<string>();
     for (const id of state.order) {
-      const col = columnMap.get(id);
-      if (col && !seen.has(id)) {
-        list.push(col);
+      const item = itemMap.get(id);
+      if (item && !seen.has(id)) {
+        list.push(item);
         seen.add(id);
       }
     }
-    for (const col of columns) {
-      if (!seen.has(col.id)) {
-        list.push(col);
-        seen.add(col.id);
+    for (const item of items) {
+      if (!seen.has(item.id)) {
+        list.push(item);
+        seen.add(item.id);
       }
     }
     return list;
-  }, [state.order, columnMap, columns]);
+  }, [state.order, itemMap, items]);
 
-  const visibleColumns = useMemo(
-    () => orderedColumns.filter((c) => visibleSet.has(c.id)),
-    [orderedColumns, visibleSet],
+  const visibleItems = useMemo(
+    () => orderedItems.filter((c) => visibleSet.has(c.id)),
+    [orderedItems, visibleSet],
   );
 
-  const defaultOrder = useMemo(() => columns.map((c) => c.id), [columns]);
+  const defaultOrder = useMemo(() => items.map((c) => c.id), [items]);
   const defaultVisibleIds = useMemo(
-    () => columns.filter((c) => c.defaultVisible !== false).map((c) => c.id),
-    [columns],
+    () => items.filter((c) => c.defaultVisible !== false).map((c) => c.id),
+    [items],
   );
 
   const isCustomized = useMemo(() => {
@@ -135,21 +177,21 @@ export function useTableColumns<T extends TableColumnDef>(
     return false;
   }, [state.visibleIds, state.order, defaultVisibleIds, defaultOrder]);
 
-  const updateState = (updater: (prev: PersistedColumnsState) => PersistedColumnsState) => {
+  const updateState = (updater: (prev: PersistedPreferencesState) => PersistedPreferencesState) => {
     setState((prev) => {
       const next = updater(prev);
-      savePersistedColumns(storageKey, next);
+      savePersistedPreferences(fullStorageKey, next);
       return next;
     });
   };
 
-  const toggleColumn = (id: string) => {
-    const col = columnMap.get(id);
-    if (!col || col.locked) return;
+  const toggleItem = (id: string) => {
+    const item = itemMap.get(id);
+    if (!item || item.locked) return;
     updateState((prev) => {
       const exists = prev.visibleIds.includes(id);
       if (exists && prev.visibleIds.length <= 1) {
-        // Kamida 1 ta ustun ko'rinib turishi shart
+        // Kamida 1 ta element ko'rinib turishi shart
         return prev;
       }
       const nextSet = new Set(prev.visibleIds);
@@ -157,12 +199,12 @@ export function useTableColumns<T extends TableColumnDef>(
       else nextSet.add(id);
       return {
         ...prev,
-        visibleIds: prev.order.filter((colId) => nextSet.has(colId)),
+        visibleIds: prev.order.filter((itemId) => nextSet.has(itemId)),
       };
     });
   };
 
-  const moveColumn = (id: string, direction: 'up' | 'down') => {
+  const moveItem = (id: string, direction: 'up' | 'down') => {
     updateState((prev) => {
       const idx = prev.order.indexOf(id);
       if (idx === -1) return prev;
@@ -174,7 +216,24 @@ export function useTableColumns<T extends TableColumnDef>(
       const visSet = new Set(prev.visibleIds);
       return {
         order: nextOrder,
-        visibleIds: nextOrder.filter((colId) => visSet.has(colId)),
+        visibleIds: nextOrder.filter((itemId) => visSet.has(itemId)),
+      };
+    });
+  };
+
+  const reorderItem = (sourceId: string, targetId: string) => {
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    updateState((prev) => {
+      const fromIdx = prev.order.indexOf(sourceId);
+      const toIdx = prev.order.indexOf(targetId);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      const nextOrder = [...prev.order];
+      const [moved] = nextOrder.splice(fromIdx, 1);
+      nextOrder.splice(toIdx, 0, moved);
+      const visSet = new Set(prev.visibleIds);
+      return {
+        order: nextOrder,
+        visibleIds: nextOrder.filter((itemId) => visSet.has(itemId)),
       };
     });
   };
@@ -187,49 +246,102 @@ export function useTableColumns<T extends TableColumnDef>(
   };
 
   const resetDefaults = () => {
-    const next: PersistedColumnsState = {
+    const next: PersistedPreferencesState = {
       order: defaultOrder,
       visibleIds: defaultVisibleIds,
     };
     setState(next);
-    savePersistedColumns(storageKey, next);
+    savePersistedPreferences(fullStorageKey, next);
   };
 
   return {
-    orderedColumns,
-    visibleColumns,
+    orderedItems,
+    visibleItems,
     visibleSet,
     isCustomized,
-    toggleColumn,
-    moveColumn,
+    toggleItem,
+    moveItem,
+    reorderItem,
     showAll,
     resetDefaults,
   };
 }
 
-interface TableColumnsManagerProps {
-  orderedColumns: readonly TableColumnDef[];
+export function useTableColumns<T extends TableColumnDef>(
+  storageKey: string,
+  columns: readonly T[],
+  options?: UseTableFieldPreferencesOptions,
+) {
+  const prefs = useTableFieldPreferences(COLUMNS_STORAGE_PREFIX, storageKey, columns, options);
+  return {
+    orderedColumns: prefs.orderedItems,
+    visibleColumns: prefs.visibleItems,
+    visibleSet: prefs.visibleSet,
+    isCustomized: prefs.isCustomized,
+    toggleColumn: prefs.toggleItem,
+    moveColumn: prefs.moveItem,
+    reorderColumn: prefs.reorderItem,
+    showAll: prefs.showAll,
+    resetDefaults: prefs.resetDefaults,
+  };
+}
+
+export function useTableFilters<T extends TableFilterDef>(
+  storageKey: string,
+  filters: readonly T[],
+  options?: UseTableFieldPreferencesOptions,
+) {
+  const prefs = useTableFieldPreferences(FILTERS_STORAGE_PREFIX, storageKey, filters, options);
+  return {
+    orderedFilters: prefs.orderedItems,
+    visibleFilters: prefs.visibleItems,
+    visibleSet: prefs.visibleSet,
+    isCustomized: prefs.isCustomized,
+    toggleFilter: prefs.toggleItem,
+    moveFilter: prefs.moveItem,
+    reorderFilter: prefs.reorderItem,
+    showAll: prefs.showAll,
+    resetDefaults: prefs.resetDefaults,
+  };
+}
+
+interface TableFieldsManagerPopoverProps {
+  buttonLabel: string;
+  panelTitle: string;
+  searchPlaceholder: string;
+  emptyText: string;
+  icon: ReactNode;
+  orderedItems: readonly TableFieldPreferenceDef[];
   visibleSet: ReadonlySet<string>;
   isCustomized: boolean;
   onToggle: (id: string) => void;
   onMove: (id: string, direction: 'up' | 'down') => void;
+  onReorder?: (sourceId: string, targetId: string) => void;
   onShowAll: () => void;
   onReset: () => void;
   className?: string;
 }
 
-export function TableColumnsManager({
-  orderedColumns,
+function TableFieldsManagerPopover({
+  buttonLabel,
+  panelTitle,
+  searchPlaceholder,
+  emptyText,
+  icon,
+  orderedItems,
   visibleSet,
   isCustomized,
   onToggle,
   onMove,
+  onReorder,
   onShowAll,
   onReset,
   className,
-}: TableColumnsManagerProps) {
+}: TableFieldsManagerPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -238,12 +350,16 @@ export function TableColumnsManager({
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
         setSearch('');
+        setDraggedId(null);
+        setDragOverId(null);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsOpen(false);
         setSearch('');
+        setDraggedId(null);
+        setDragOverId(null);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -254,15 +370,31 @@ export function TableColumnsManager({
     };
   }, [isOpen]);
 
-  const filteredColumns = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return orderedColumns;
-    return orderedColumns.filter((col) => col.label.toLowerCase().includes(q));
-  }, [orderedColumns, search]);
+    if (!q) return orderedItems;
+    return orderedItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) || (item.hint && item.hint.toLowerCase().includes(q)),
+    );
+  }, [orderedItems, search]);
+
+  // Ko'rinadigan elementlarning real chiqish tartib raqamlari (#1, #2, ...)
+  const visiblePositionMap = useMemo(() => {
+    const map = new Map<string, number>();
+    let pos = 1;
+    for (const item of orderedItems) {
+      if (visibleSet.has(item.id)) {
+        map.set(item.id, pos++);
+      }
+    }
+    return map;
+  }, [orderedItems, visibleSet]);
 
   const visibleCount = visibleSet.size;
-  const totalCount = orderedColumns.length;
+  const totalCount = orderedItems.length;
   const isSearching = search.trim().length > 0;
+  const canDrag = !isSearching && Boolean(onReorder);
 
   return (
     <div ref={containerRef} className={cn('relative inline-flex', className)}>
@@ -276,8 +408,8 @@ export function TableColumnsManager({
           (isOpen || isCustomized) && 'border-primary/50 text-foreground',
         )}
       >
-        <Columns3 className="h-3.5 w-3.5 text-primary shrink-0" />
-        <span>Ustunlar</span>
+        {icon}
+        <span>{buttonLabel}</span>
         <Badge
           variant="secondary"
           className={cn(
@@ -290,11 +422,18 @@ export function TableColumnsManager({
       </Button>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-1.5 z-50 w-76 sm:w-80 rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
+        <div className="absolute right-0 top-full mt-1.5 z-50 w-80 sm:w-90 rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100">
           {/* Header */}
           <div className="px-3 py-2.5 border-b border-border/70 bg-muted/25 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-foreground">Jadval ustunlari</span>
-            <div className="flex items-center gap-2">
+            <div>
+              <span className="text-xs font-bold text-foreground block">{panelTitle}</span>
+              {canDrag && (
+                <span className="text-[10px] text-muted-foreground">
+                  Tartibni sudrab yoki strelka bilan o‘zgartiring
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
               {visibleCount < totalCount && (
                 <button
                   type="button"
@@ -327,7 +466,7 @@ export function TableColumnsManager({
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Ustun nomini qidiring..."
+                  placeholder={searchPlaceholder}
                   className="w-full h-7.5 rounded-md border border-input bg-background pl-8 pr-7 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 />
                 {search && (
@@ -343,72 +482,132 @@ export function TableColumnsManager({
             </div>
           )}
 
-          {/* Column List */}
-          <div className="max-h-80 overflow-y-auto p-1.5 space-y-0.5">
-            {filteredColumns.length === 0 ? (
-              <div className="py-5 text-center text-xs text-muted-foreground">Ustun topilmadi</div>
+          {/* Items List */}
+          <div className="max-h-84 overflow-y-auto p-1.5 space-y-0.5">
+            {filteredItems.length === 0 ? (
+              <div className="py-5 text-center text-xs text-muted-foreground">{emptyText}</div>
             ) : (
-              filteredColumns.map((col, idx) => {
-                const checked = visibleSet.has(col.id);
+              filteredItems.map((item, idx) => {
+                const checked = visibleSet.has(item.id);
                 const isOnlyVisible = checked && visibleCount <= 1;
-                const disabled = Boolean(col.locked || isOnlyVisible);
+                const disabled = Boolean(item.locked || isOnlyVisible);
+                const visiblePos = visiblePositionMap.get(item.id);
+                const isDragging = draggedId === item.id;
+                const isDragOver = dragOverId === item.id && draggedId !== item.id;
+
                 return (
                   <div
-                    key={col.id}
+                    key={item.id}
+                    draggable={canDrag}
+                    onDragStart={(e) => {
+                      if (!canDrag) return;
+                      setDraggedId(item.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', item.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (!canDrag || !draggedId || draggedId === item.id) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverId !== item.id) setDragOverId(item.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverId === item.id) setDragOverId(null);
+                    }}
+                    onDrop={(e) => {
+                      if (!canDrag) return;
+                      e.preventDefault();
+                      const srcId = draggedId || e.dataTransfer.getData('text/plain');
+                      if (srcId && srcId !== item.id && onReorder) {
+                        onReorder(srcId, item.id);
+                      }
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedId(null);
+                      setDragOverId(null);
+                    }}
                     className={cn(
-                      'group flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-xs transition-colors',
-                      checked ? 'hover:bg-muted/70' : 'hover:bg-muted/40 opacity-80',
+                      'group flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-all border border-transparent',
+                      checked ? 'hover:bg-muted/70' : 'hover:bg-muted/40 opacity-75',
+                      canDrag && 'cursor-grab active:cursor-grabbing',
+                      isDragging && 'opacity-40 bg-muted/50',
+                      isDragOver && 'border-primary bg-primary/10',
                     )}
                   >
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => onToggle(col.id)}
-                      className={cn(
-                        'flex-1 flex items-center gap-2.5 text-left min-w-0',
-                        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      {canDrag && (
+                        <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-muted-foreground shrink-0" />
                       )}
-                    >
-                      <span
-                        className={cn(
-                          'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
-                          checked
-                            ? 'bg-primary border-primary text-primary-foreground'
-                            : 'border-input bg-background',
-                        )}
-                      >
-                        {checked && <Check className="h-3 w-3 stroke-[2.5]" />}
-                      </span>
-                      <span
-                        className={cn(
-                          'truncate',
-                          checked
-                            ? 'font-semibold text-foreground'
-                            : 'font-medium text-muted-foreground',
-                        )}
-                      >
-                        {col.label}
-                      </span>
-                    </button>
 
-                    {/* Ustun tartibini o'zgartirish */}
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onToggle(item.id)}
+                        className={cn(
+                          'flex-1 flex items-center gap-2 text-left min-w-0',
+                          disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
+                            checked
+                              ? 'bg-primary border-primary text-primary-foreground'
+                              : 'border-input bg-background',
+                          )}
+                        >
+                          {checked && <Check className="h-3 w-3 stroke-[2.5]" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={cn(
+                                'truncate',
+                                checked
+                                  ? 'font-semibold text-foreground'
+                                  : 'font-medium text-muted-foreground',
+                              )}
+                            >
+                              {item.label}
+                            </span>
+                            {visiblePos !== undefined && (
+                              <span
+                                className="text-[10px] font-mono px-1 rounded bg-muted text-muted-foreground shrink-0"
+                                title={`Ko‘rinish tartibi: ${visiblePos}-o‘rin`}
+                              >
+                                #{visiblePos}
+                              </span>
+                            )}
+                          </div>
+                          {item.hint && (
+                            <span className="block text-[10px] text-primary/80 dark:text-primary/70 truncate">
+                              {item.hint}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Tartibini o'zgartirish */}
                     {!isSearching && (
                       <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity shrink-0">
                         <button
                           type="button"
                           disabled={idx === 0}
-                          onClick={() => onMove(col.id, 'up')}
+                          onClick={() => onMove(item.id, 'up')}
                           className="h-5 w-5 rounded hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
-                          title="Yuqoriga (chapga) surish"
+                          title="Yuqoriga surish"
                         >
                           <ArrowUp className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
-                          disabled={idx === orderedColumns.length - 1}
-                          onClick={() => onMove(col.id, 'down')}
+                          disabled={idx === orderedItems.length - 1}
+                          onClick={() => onMove(item.id, 'down')}
                           className="h-5 w-5 rounded hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
-                          title="Pastga (o‘ngga) surish"
+                          title="Pastga surish"
                         >
                           <ArrowDown className="h-3 w-3" />
                         </button>
@@ -422,5 +621,91 @@ export function TableColumnsManager({
         </div>
       )}
     </div>
+  );
+}
+
+interface TableColumnsManagerProps {
+  orderedColumns: readonly TableColumnDef[];
+  visibleSet: ReadonlySet<string>;
+  isCustomized: boolean;
+  onToggle: (id: string) => void;
+  onMove: (id: string, direction: 'up' | 'down') => void;
+  onReorder?: (sourceId: string, targetId: string) => void;
+  onShowAll: () => void;
+  onReset: () => void;
+  className?: string;
+}
+
+export function TableColumnsManager({
+  orderedColumns,
+  visibleSet,
+  isCustomized,
+  onToggle,
+  onMove,
+  onReorder,
+  onShowAll,
+  onReset,
+  className,
+}: TableColumnsManagerProps) {
+  return (
+    <TableFieldsManagerPopover
+      buttonLabel="Ustunlar"
+      panelTitle="Jadval ustunlari"
+      searchPlaceholder="Ustun nomini qidiring..."
+      emptyText="Ustun topilmadi"
+      icon={<Columns3 className="h-3.5 w-3.5 text-primary shrink-0" />}
+      orderedItems={orderedColumns}
+      visibleSet={visibleSet}
+      isCustomized={isCustomized}
+      onToggle={onToggle}
+      onMove={onMove}
+      onReorder={onReorder}
+      onShowAll={onShowAll}
+      onReset={onReset}
+      className={className}
+    />
+  );
+}
+
+interface TableFiltersManagerProps {
+  orderedFilters: readonly TableFilterDef[];
+  visibleSet: ReadonlySet<string>;
+  isCustomized: boolean;
+  onToggle: (id: string) => void;
+  onMove: (id: string, direction: 'up' | 'down') => void;
+  onReorder?: (sourceId: string, targetId: string) => void;
+  onShowAll: () => void;
+  onReset: () => void;
+  className?: string;
+}
+
+export function TableFiltersManager({
+  orderedFilters,
+  visibleSet,
+  isCustomized,
+  onToggle,
+  onMove,
+  onReorder,
+  onShowAll,
+  onReset,
+  className,
+}: TableFiltersManagerProps) {
+  return (
+    <TableFieldsManagerPopover
+      buttonLabel="Filtrlar"
+      panelTitle="Qidiruv filtrlari"
+      searchPlaceholder="Filtr nomini qidiring..."
+      emptyText="Filtr topilmadi"
+      icon={<SlidersHorizontal className="h-3.5 w-3.5 text-primary shrink-0" />}
+      orderedItems={orderedFilters}
+      visibleSet={visibleSet}
+      isCustomized={isCustomized}
+      onToggle={onToggle}
+      onMove={onMove}
+      onReorder={onReorder}
+      onShowAll={onShowAll}
+      onReset={onReset}
+      className={className}
+    />
   );
 }

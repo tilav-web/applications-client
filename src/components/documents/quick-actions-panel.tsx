@@ -21,10 +21,11 @@ import { toast } from '@/components/ui/sonner';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { matchesLatinSearch } from '@/lib/transliterate';
 import { cn } from '@/lib/utils';
-import type { Application } from '@/types/models';
+import type { Application, DetectedCrime } from '@/types/models';
 
 interface QuickActionsPanelProps {
-  application: Application;
+  application?: Application | null;
+  detectedCrime?: DetectedCrime | null;
   onInsert: (text: string) => void;
   onClose?: () => void;
   className?: string;
@@ -96,6 +97,7 @@ function numberToWordsUz(num: number): string {
 
 export function QuickActionsPanel({
   application,
+  detectedCrime,
   onInsert,
   onClose,
   className,
@@ -124,6 +126,101 @@ export function QuickActionsPanel({
 
   const items: ActionItem[] = useMemo(() => {
     const result: ActionItem[] = [];
+
+    if (detectedCrime && !application) {
+      if (detectedCrime.case_number) {
+        result.push({
+          id: 'dc_case_num',
+          category: 'Jinoyat ishi rekvizitlari',
+          categoryIcon: FileText,
+          label: 'Jinoyat ishi raqami',
+          value: `№ ${detectedCrime.case_number}`,
+        });
+      }
+      if (detectedCrime.kusp_number) {
+        result.push({
+          id: 'dc_kusp_num',
+          category: 'Jinoyat ishi rekvizitlari',
+          categoryIcon: FileText,
+          label: 'Shakl-1 / KUSP raqami',
+          value: detectedCrime.kusp_number,
+        });
+      }
+      if (detectedCrime.detected_at) {
+        result.push({
+          id: 'dc_date',
+          category: 'Jinoyat ishi rekvizitlari',
+          categoryIcon: FileText,
+          label: 'Aniqlangan sana',
+          value: `${new Date(detectedCrime.detected_at).toLocaleDateString('uz-UZ')} yil`,
+        });
+      }
+      if (detectedCrime.district?.name) {
+        result.push({
+          id: 'dc_district',
+          category: 'Jinoyat ishi rekvizitlari',
+          categoryIcon: MapPin,
+          label: 'Tuman / Hudud',
+          value: detectedCrime.district.name,
+        });
+      }
+      if (detectedCrime.crime?.article) {
+        const qual = [
+          `JK ${detectedCrime.crime.article}`,
+          detectedCrime.crime_part ? `${detectedCrime.crime_part}` : '',
+          detectedCrime.crime_band ? `"${detectedCrime.crime_band}" bandi` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        result.push({
+          id: 'dc_crime_qual',
+          category: 'Jinoyat ishi rekvizitlari',
+          categoryIcon: FileText,
+          label: 'To‘liq JK malakasi',
+          value: qual,
+        });
+      }
+      if (detectedCrime.estimated_damage) {
+        const amt = Math.round(Number(detectedCrime.estimated_damage));
+        result.push({
+          id: 'dc_damage',
+          category: 'Moddiy zarar',
+          categoryIcon: CreditCard,
+          label: 'Jami zarar',
+          value: `${new Intl.NumberFormat('uz-UZ').format(amt)} so'm (${numberToWordsUz(amt)} so'm)`,
+        });
+      }
+      if (detectedCrime.investigator?.full_name) {
+        result.push({
+          id: 'dc_investigator',
+          category: 'Tergov ma’lumotlari',
+          categoryIcon: UserCheck,
+          label: 'Tergovchi / Surishtiruvchi',
+          value: [
+            detectedCrime.investigator.rank,
+            detectedCrime.investigator.position,
+            detectedCrime.investigator.full_name,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        });
+      }
+      (detectedCrime.suspects || []).forEach((s, idx) => {
+        const name = s.citizen?.full_name;
+        if (name) {
+          result.push({
+            id: `dc_susp_${idx}`,
+            category: 'Gumonlanuvchilar',
+            categoryIcon: User,
+            label: `Gumonlanuvchi #${idx + 1}`,
+            value: name,
+          });
+        }
+      });
+      return result;
+    }
+
+    if (!application) return result;
     const cit = application.citizen;
     const appNum = application.application_number || '';
     const dateStr = application.date ? new Date(application.date).toLocaleDateString('uz-UZ') : '';
@@ -419,7 +516,7 @@ export function QuickActionsPanel({
     }
 
     return result;
-  }, [application]);
+  }, [application, detectedCrime]);
 
   // Qidiruv bo'yicha filtrlash (krill va lotin qo'llab-quvvatlanadi)
   const filteredItems = useMemo(() => {

@@ -43,7 +43,6 @@ export const filesApi = {
 function sanitizeSafeUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
-  // Nisbiy yo'llar ("/files/...", "/uvd-attachments/...") xavfsiz, "//" protokol-nisbiy URL ni bloklaymiz
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     return trimmed;
   }
@@ -105,11 +104,82 @@ export function getFileDownloadUrl(
 }
 
 // ============================================================================
+// SHABLON TURLARI (5 XIL TEMPLATE SCOPE)
+// ============================================================================
+export type TemplateScope =
+  | 'UNIVERSAL_SINGLE'
+  | 'APPLICATION_SINGLE'
+  | 'DETECTED_CRIME_SINGLE'
+  | 'DETECTED_CRIME_BULK'
+  | 'APPLICATION_BULK';
+
+export interface TemplateScopeMetaItem {
+  value: TemplateScope;
+  label: string;
+  shortLabel: string;
+  description: string;
+  isBulk: boolean;
+  badgeClass: string;
+}
+
+export const TEMPLATE_SCOPE_OPTIONS: readonly TemplateScopeMetaItem[] = [
+  {
+    value: 'UNIVERSAL_SINGLE',
+    label: '1. Umumiy (Ariza + Jinoyat, 1 talik)',
+    shortLabel: 'Umumiy • 1 talik',
+    description:
+      'Ham bitta ariza, ham bitta aniqlangan jinoyat uchun ishlaydigan universal shablon',
+    isBulk: false,
+    badgeClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
+  },
+  {
+    value: 'APPLICATION_SINGLE',
+    label: '2. Faqat arizalar uchun (1 talik)',
+    shortLabel: 'Ariza • 1 talik',
+    description: 'Bitta fuqaro arizasidan yaratilib ONLYOFFICE da tahrirlanadigan hujjat shabloni',
+    isBulk: false,
+    badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30',
+  },
+  {
+    value: 'DETECTED_CRIME_SINGLE',
+    label: '3. Faqat aniqlangan jinoyatlar uchun (1 talik)',
+    shortLabel: 'Jinoyat • 1 talik',
+    description:
+      'Bitta aniqlangan jinoyat kartochkasidan yaratilib ONLYOFFICE da ochiladigan shablon',
+    isBulk: false,
+    badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30',
+  },
+  {
+    value: 'DETECTED_CRIME_BULK',
+    label: '4. Bir nechta aniqlangan jinoyatlar (Yig‘ma)',
+    shortLabel: 'Ko‘p jinoyatlar • Yig‘ma',
+    description:
+      '10–500 ta tanlangan aniqlangan jinoyatdan bitta yig‘ma tahliliy .docx jadval/hisobot',
+    isBulk: true,
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
+  },
+  {
+    value: 'APPLICATION_BULK',
+    label: '5. Bir nechta arizalar uchun (Yig‘ma)',
+    shortLabel: 'Ko‘p arizalar • Yig‘ma',
+    description:
+      '10–500 ta tanlangan arizadan tumanlar kesimida yoki jadval ko‘rinishida bitta .docx hisobot',
+    isBulk: true,
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+  },
+] as const;
+
+export function getTemplateScopeMeta(scope?: TemplateScope | string | null): TemplateScopeMetaItem {
+  return TEMPLATE_SCOPE_OPTIONS.find((o) => o.value === scope) || TEMPLATE_SCOPE_OPTIONS[1];
+}
+
+// ============================================================================
 // ONLYOFFICE & WORD HUJJATLAR API
 // ============================================================================
 export interface ApplicationDocumentItem {
   id: string;
-  application_id: string;
+  application_id: string | null;
+  detected_crime_id?: string | null;
   title: string;
   file_name: string;
   file_key: string;
@@ -133,7 +203,7 @@ export interface DocumentEditorConfigResponse {
     permissions?: Record<string, boolean>;
   };
   editorConfig: {
-    callbackUrl: string;
+    callbackUrl?: string;
     user: {
       id: string;
       name: string;
@@ -143,20 +213,29 @@ export interface DocumentEditorConfigResponse {
     coEditing?: Record<string, unknown>;
     customization?: Record<string, unknown>;
   };
-  documentId: string;
-  applicationId: string;
+  token?: string;
+  documentId?: string;
+  templateId?: string;
+  templateScope?: TemplateScope;
+  variant?: 'lotin' | 'krill';
+  hasKrillVariant?: boolean;
+  applicationId?: string | null;
+  detectedCrimeId?: string | null;
   title: string;
 }
 
 export interface TemplateFieldConfig {
   key: string;
   label: string;
+  label_krill?: string;
   placeholder?: string;
+  placeholder_krill?: string;
   type?: 'text' | 'number' | 'date';
   required?: boolean;
   description?: string;
   category?: 'citizen' | 'incident' | 'card' | 'officer';
   defaultValue?: string;
+  defaultValueKrill?: string;
 }
 
 export interface DocumentTemplateItem {
@@ -164,7 +243,9 @@ export interface DocumentTemplateItem {
   title: string;
   defaultDocTitle?: string;
   description: string;
-  category: 'Tushuntirish xati' | 'Bayonnoma' | 'Sanksiya' | 'Bo‘sh blank' | string;
+  category: string;
+  templateScope?: TemplateScope | 'BLANK';
+  hasKrillVariant?: boolean;
   pageCount: number;
   isDynamic?: boolean;
   availableTags?: string[];
@@ -175,7 +256,7 @@ export interface TemplatePreviewResponse {
   template: DocumentTemplateItem;
   prefilledData: Record<string, string>;
   script: 'lotin' | 'krill';
-  applicationNumber?: string;
+  applicationNumber?: string | null;
 }
 
 export interface GenerateFromTemplatePayload {
@@ -183,6 +264,39 @@ export interface GenerateFromTemplatePayload {
   script: 'lotin' | 'krill';
   title?: string;
   customData?: Record<string, string>;
+}
+
+export interface BulkGenerateDocxPayload {
+  templateId: string;
+  script: 'lotin' | 'krill';
+  selectionMode?: 'ids' | 'filter';
+  ids?: string[];
+  filters?: Record<string, unknown>;
+  reportTitle?: string;
+  reportDate?: string;
+  customData?: Record<string, string>;
+}
+
+function parseAttachmentFilename(headerValue: unknown, fallback: string): string {
+  if (typeof headerValue !== 'string' || !headerValue) return fallback;
+  const utf8Match = headerValue.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const quotedMatch = headerValue.match(/filename\s*=\s*"([^"]+)"/i);
+  if (quotedMatch?.[1]) return quotedMatch[1].trim();
+  const plainMatch = headerValue.match(/filename\s*=\s*([^;]+)/i);
+  if (plainMatch?.[1]) return plainMatch[1].trim();
+  return fallback;
+}
+
+export interface BulkGenerateDocxResult {
+  blob: Blob;
+  filename: string;
 }
 
 export const documentsApi = {
@@ -216,9 +330,20 @@ export const documentsApi = {
     );
     return res.data;
   },
-  getTemplates: async (script?: 'lotin' | 'krill') => {
+  getTemplates: async (
+    scriptOrParams?:
+      | 'lotin'
+      | 'krill'
+      | {
+          script?: 'lotin' | 'krill';
+          target?: 'application' | 'detected_crime';
+          mode?: 'single' | 'bulk';
+        },
+  ) => {
+    const params =
+      typeof scriptOrParams === 'string' ? { script: scriptOrParams } : scriptOrParams || {};
     const res = await apiClient.get<DocumentTemplateItem[]>('/documents/templates', {
-      params: { script },
+      params,
     });
     return res.data;
   },
@@ -233,12 +358,59 @@ export const documentsApi = {
     );
     return res.data;
   },
+  getDetectedCrimeTemplatePreview: async (
+    detectedCrimeId: string,
+    templateId: string,
+    script: 'lotin' | 'krill' = 'lotin',
+  ) => {
+    const res = await apiClient.get<TemplatePreviewResponse>(
+      `/detected-crimes/${encodeURIComponent(detectedCrimeId)}/documents/template-preview/${encodeURIComponent(templateId)}`,
+      { params: { script } },
+    );
+    return res.data;
+  },
   createFromTemplate: async (applicationId: string, payload: GenerateFromTemplatePayload) => {
     const res = await apiClient.post<ApplicationDocumentItem>(
       `/applications/${applicationId}/documents/from-template`,
       payload,
     );
     return res.data;
+  },
+  createFromTemplateForDetectedCrime: async (
+    detectedCrimeId: string,
+    payload: GenerateFromTemplatePayload,
+  ) => {
+    const res = await apiClient.post<ApplicationDocumentItem>(
+      `/detected-crimes/${detectedCrimeId}/documents/from-template`,
+      payload,
+    );
+    return res.data;
+  },
+  bulkGenerateApplications: async (
+    payload: BulkGenerateDocxPayload,
+  ): Promise<BulkGenerateDocxResult> => {
+    const res = await apiClient.post<Blob>('/applications/documents/bulk-generate', payload, {
+      responseType: 'blob',
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = parseAttachmentFilename(
+      res.headers?.['content-disposition'],
+      `Murojaatlar_tahlili_${today}.docx`,
+    );
+    return { blob: res.data, filename };
+  },
+  bulkGenerateDetectedCrimes: async (
+    payload: BulkGenerateDocxPayload,
+  ): Promise<BulkGenerateDocxResult> => {
+    const res = await apiClient.post<Blob>('/detected-crimes/documents/bulk-generate', payload, {
+      responseType: 'blob',
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = parseAttachmentFilename(
+      res.headers?.['content-disposition'],
+      `Jinoyat_tahlili_${today}.docx`,
+    );
+    return { blob: res.data, filename };
   },
   createBlank: async (applicationId: string, title?: string) => {
     const res = await apiClient.post<ApplicationDocumentItem>(
@@ -300,25 +472,39 @@ export interface DocumentTemplateRecord {
   displayTitle?: string;
   description?: string | null;
   category?: string | null;
+  template_scope: TemplateScope;
+  template_code?: string | null;
   file_key: string;
   file_key_krill?: string | null;
   file_name: string;
+  file_name_krill?: string | null;
   file_size: number;
+  file_size_krill?: number;
   version: number;
   doc_key?: string | null;
+  doc_key_krill?: string | null;
   is_active: boolean;
   available_tags: string[];
+  available_tags_krill?: string[];
+  editable_fields?: TemplateFieldConfig[];
   created_at: string;
   updated_at: string;
 }
 
 export const templatesApi = {
-  getAll: async (params?: { script?: 'lotin' | 'krill'; search?: string; category?: string }) => {
+  getAll: async (params?: {
+    script?: 'lotin' | 'krill';
+    search?: string;
+    category?: string;
+    scope?: TemplateScope | 'all';
+  }) => {
     const res = await apiClient.get<DocumentTemplateRecord[]>('/templates', { params });
     return res.data;
   },
-  getVariables: async () => {
-    const res = await apiClient.get<TemplateCategoryConfig[]>('/templates/variables');
+  getVariables: async (scope?: TemplateScope) => {
+    const res = await apiClient.get<TemplateCategoryConfig[]>('/templates/variables', {
+      params: scope ? { scope } : undefined,
+    });
     return res.data;
   },
   getById: async (id: string) => {
@@ -330,6 +516,7 @@ export const templatesApi = {
     title_krill?: string;
     description?: string;
     category?: string;
+    template_scope?: TemplateScope;
   }) => {
     const res = await apiClient.post<DocumentTemplateRecord>('/templates/blank', data);
     return res.data;
@@ -340,6 +527,19 @@ export const templatesApi = {
     });
     return res.data;
   },
+  uploadVariant: async (id: string, variant: 'lotin' | 'krill', file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<DocumentTemplateRecord>(
+      `/templates/${encodeURIComponent(id)}/upload-variant`,
+      formData,
+      {
+        params: { variant },
+        headers: { 'Content-Type': 'multipart/form-data' },
+      },
+    );
+    return res.data;
+  },
   update: async (id: string, data: Partial<DocumentTemplateRecord>) => {
     const res = await apiClient.put<DocumentTemplateRecord>(`/templates/${id}`, data);
     return res.data;
@@ -348,13 +548,19 @@ export const templatesApi = {
     const res = await apiClient.delete<boolean>(`/templates/${id}`);
     return res.data;
   },
-  getConfig: async (id: string) => {
-    const res = await apiClient.get<DocumentEditorConfigResponse>(`/templates/${id}/config`);
+  getConfig: async (id: string, variant: 'lotin' | 'krill' = 'lotin') => {
+    const res = await apiClient.get<DocumentEditorConfigResponse>(`/templates/${id}/config`, {
+      params: { variant },
+    });
     return res.data;
   },
   testGenerate: async (
     id: string,
-    payload?: { applicationId?: string; script?: 'lotin' | 'krill' },
+    payload?: {
+      applicationId?: string;
+      detectedCrimeId?: string;
+      script?: 'lotin' | 'krill';
+    },
   ) => {
     const res = await apiClient.post(`/templates/${id}/test-generate`, payload || {}, {
       responseType: 'blob',

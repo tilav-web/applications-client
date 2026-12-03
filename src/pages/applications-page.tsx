@@ -7,11 +7,13 @@ import {
   FileSpreadsheet,
   FileText,
   Hash,
+  Layers,
   Link2,
   Loader2,
   Palette,
   Phone,
   Plus,
+  Sparkles,
   Trash2,
   Upload,
   User,
@@ -30,8 +32,10 @@ import {
   RowColorSwatchRow,
 } from '@/components/applications/row-color-picker';
 import { SlaBadge } from '@/components/applications/sla-components';
+import { BulkTemplateGeneratorModal } from '@/components/documents/bulk-template-generator-modal';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { DocumentEditorModal } from '@/components/documents/document-editor-modal';
+import { TemplateGeneratorModal } from '@/components/documents/template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -53,12 +57,16 @@ import {
 import {
   type TableColumnDef,
   TableColumnsManager,
+  type TableFilterDef,
+  TableFiltersManager,
   useTableColumns,
+  useTableFilters,
 } from '@/components/ui/table-columns-manager';
 import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
 import {
   TableActionSelect,
   TableCheckbox,
+  TableSelectAllBanner,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import { useApplicationsRealtime } from '@/hooks/use-applications-realtime';
@@ -68,6 +76,7 @@ import {
   applicationsApi,
   applicationStatusesApi,
   awarenessStatusesApi,
+  crimeMethodsApi,
   crimesApi,
   districtsApi,
   documentsApi,
@@ -106,12 +115,58 @@ const APPLICATION_TABLE_COLUMNS: readonly TableColumnDef[] = [
   { id: 'created_by', label: 'Kiritgan Hodim', defaultVisible: false },
 ] as const;
 
+const APPLICATION_TABLE_FILTERS: readonly TableFilterDef[] = [
+  { id: 'application_number', label: 'Ariza raqami (№)', defaultVisible: true },
+  { id: 'citizen_name', label: 'Arizachi F.I.SH', defaultVisible: true },
+  { id: 'card_number', label: 'Karta raqami (aniq karta)', defaultVisible: true },
+  { id: 'phone_number', label: 'Telefon raqami (aniq raqam)', defaultVisible: true },
+  { id: 'description', label: 'Tafsilot / Xodim qaydi', defaultVisible: true },
+  { id: 'district', label: 'Hudud (Tuman)', defaultVisible: true },
+  { id: 'crime', label: 'Jinoyat turi', defaultVisible: true },
+  { id: 'crime_method', label: 'Jinoyat usuli', defaultVisible: true },
+  { id: 'status', label: 'Holati (Status)', defaultVisible: true },
+  { id: 'relations', label: 'Bog‘liqliklar (Firibgar)', defaultVisible: true },
+  { id: 'repeat_type', label: 'Takroriylik', defaultVisible: true },
+  { id: 'appeal_type', label: 'Murojaat turi', defaultVisible: true },
+  { id: 'awareness_status', label: 'Targ‘ibot holati', defaultVisible: true },
+  {
+    id: 'external_system',
+    label: 'Tashqi tizim',
+    hint: 'Juft: Tashqi tizim + Kiritilganligi',
+    defaultVisible: true,
+  },
+  { id: 'row_color', label: 'Qator rangi', defaultVisible: true },
+  {
+    id: 'date_range',
+    label: 'Sana oralig‘i',
+    hint: 'Juft: Sanadan + Sanagacha',
+    defaultVisible: true,
+  },
+  { id: 'sla', label: 'Protsessual muddat (SLA)', defaultVisible: true },
+  {
+    id: 'amount_range',
+    label: 'Zarar summasi oralig‘i',
+    hint: 'Juft: Zarar (dan) + Zarar (gacha)',
+    defaultVisible: true,
+  },
+] as const;
+
+const APPLICATION_FILTER_LEGACY_ID_MAP: Record<string, string> = {
+  date_from: 'date_range',
+  date_to: 'date_range',
+  min_amount: 'amount_range',
+  max_amount: 'amount_range',
+};
+
 export function ApplicationsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
   const tableColumns = useTableColumns('applications', APPLICATION_TABLE_COLUMNS);
+  const tableFilters = useTableFilters('applications', APPLICATION_TABLE_FILTERS, {
+    legacyIdMap: APPLICATION_FILTER_LEGACY_ID_MAP,
+  });
   const statsSheet = useStatsSheetState('uvd_applications_stats_panel_open', false);
   const currentUser = useAuthStore((s) => s.user);
   const currentActorName =
@@ -127,6 +182,7 @@ export function ApplicationsPage() {
   // Alohida aniq maydonlar bo'yicha filtrlar (AND mantiqida birgalikda ishlaydi)
   const [districtFilter, setDistrictFilter] = useState<string>('');
   const [crimeFilter, setCrimeFilter] = useState<string>('');
+  const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>('');
   const [appNumberFilter, setAppNumberFilter] = useState<string>('');
   const debouncedAppNumber = useDebounce(appNumberFilter, 300);
   const [citizenNameFilter, setCitizenNameFilter] = useState<string>('');
@@ -322,6 +378,7 @@ export function ApplicationsPage() {
       const blob = await applicationsApi.exportExcel({
         district_id: districtFilter || undefined,
         crime_id: crimeFilter || undefined,
+        crime_method_id: crimeMethodFilter || undefined,
         application_number: debouncedAppNumber.trim() || undefined,
         citizen_name: debouncedCitizenName.trim() || undefined,
         card_number: debouncedCardNumber.trim() || undefined,
@@ -382,6 +439,11 @@ export function ApplicationsPage() {
   // Word hujjatini yangi yaratishda nomini so'rash modal holati
   const [createWordForApp, setCreateWordForApp] = useState<Application | null>(null);
   const [isCreatingWord, setIsCreatingWord] = useState(false);
+  const [templateGenForApp, setTemplateGenForApp] = useState<Application | null>(null);
+  const [bulkDocxModal, setBulkDocxModal] = useState<{
+    isOpen: boolean;
+    mode: 'ids' | 'filter';
+  }>({ isOpen: false, mode: 'ids' });
 
   const handleConfirmCreateWord = async (title: string) => {
     if (!createWordForApp) return;
@@ -422,6 +484,13 @@ export function ApplicationsPage() {
   });
   const allCrimes = crimesData?.items || [];
 
+  // Crime Methods Query (Jinoyat usullari filtri uchun)
+  const { data: crimeMethodsData } = useQuery({
+    queryKey: ['crime-methods-active', crimeFilter],
+    queryFn: () => crimeMethodsApi.getAllActive(crimeFilter || undefined),
+  });
+  const allCrimeMethods = crimeMethodsData || [];
+
   // Awareness Statuses Query (Targ'ibot holati filtri uchun)
   const { data: awarenessStatusesData } = useQuery({
     queryKey: ['awareness-statuses-active'],
@@ -440,6 +509,7 @@ export function ApplicationsPage() {
   const activeFiltersCount = [
     Boolean(districtFilter),
     Boolean(crimeFilter),
+    Boolean(crimeMethodFilter),
     Boolean(appNumberFilter.trim()),
     Boolean(citizenNameFilter.trim()),
     Boolean(cardNumberFilter.trim()),
@@ -462,6 +532,7 @@ export function ApplicationsPage() {
   const handleClearAllFilters = () => {
     setDistrictFilter('');
     setCrimeFilter('');
+    setCrimeMethodFilter('');
     setAppNumberFilter('');
     setCitizenNameFilter('');
     setCardNumberFilter('');
@@ -488,6 +559,465 @@ export function ApplicationsPage() {
     setPage(1);
   };
 
+  const clearSingleFilter = (filterId: string) => {
+    switch (filterId) {
+      case 'application_number':
+        setAppNumberFilter('');
+        break;
+      case 'citizen_name':
+        setCitizenNameFilter('');
+        break;
+      case 'card_number':
+        setCardNumberFilter('');
+        break;
+      case 'phone_number':
+        setPhoneNumberFilter('');
+        break;
+      case 'description':
+        setDescFilter('');
+        break;
+      case 'district':
+        setDistrictFilter('');
+        break;
+      case 'crime':
+        setCrimeFilter('');
+        break;
+      case 'crime_method':
+        setCrimeMethodFilter('');
+        break;
+      case 'status':
+        setStatusFilter('');
+        break;
+      case 'relations':
+        setRelationsFilter('');
+        break;
+      case 'repeat_type':
+        setRepeatTypeFilter('');
+        break;
+      case 'appeal_type':
+        setAppealTypeFilter('');
+        break;
+      case 'awareness_status':
+        setAwarenessStatusFilter('');
+        break;
+      case 'external_system':
+        setExternalSystemFilter('');
+        setExternalSystemStatusFilter('not_entered');
+        break;
+      case 'row_color':
+        setRowColorFilter('');
+        break;
+      case 'date_range':
+        setDateFromFilter('');
+        setDateToFilter('');
+        break;
+      case 'sla':
+        setSlaFilter('');
+        if (searchParams.has('sla_filter')) {
+          const next = new URLSearchParams(searchParams);
+          next.delete('sla_filter');
+          setSearchParams(next, { replace: true });
+        }
+        break;
+      case 'amount_range':
+        setMinAmountFilter('');
+        setMaxAmountFilter('');
+        break;
+      default:
+        return;
+    }
+    setPage(1);
+  };
+
+  const handleToggleFilterField = (filterId: string) => {
+    const wasVisible = tableFilters.visibleSet.has(filterId);
+    if (wasVisible && tableFilters.visibleSet.size > 1) {
+      clearSingleFilter(filterId);
+    }
+    tableFilters.toggleFilter(filterId);
+  };
+
+  const handleResetFilterFields = () => {
+    for (const def of APPLICATION_TABLE_FILTERS) {
+      if (def.defaultVisible === false) {
+        clearSingleFilter(def.id);
+      }
+    }
+    tableFilters.resetDefaults();
+  };
+
+  const visibleFilterDefs =
+    slaFilter && !tableFilters.visibleSet.has('sla')
+      ? [...tableFilters.visibleFilters, ...APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'sla')]
+      : tableFilters.visibleFilters;
+
+  const renderApplicationFilter = (filterId: string) => {
+    switch (filterId) {
+      case 'application_number':
+        return (
+          <FilterInput
+            key="application_number"
+            label="Ariza raqami (№)"
+            value={appNumberFilter}
+            onChange={(v) => {
+              setAppNumberFilter(v);
+              setPage(1);
+            }}
+            placeholder="Masalan: M0110224..."
+            icon={<Hash className="h-3.5 w-3.5" />}
+            mono
+          />
+        );
+      case 'citizen_name':
+        return (
+          <FilterInput
+            key="citizen_name"
+            label="Arizachi F.I.SH"
+            value={citizenNameFilter}
+            onChange={(v) => {
+              setCitizenNameFilter(v);
+              setPage(1);
+            }}
+            placeholder="Familiya yoki ism..."
+            icon={<User className="h-3.5 w-3.5" />}
+          />
+        );
+      case 'card_number':
+        return (
+          <FilterInput
+            key="card_number"
+            label="Karta raqami (aniq karta)"
+            value={cardNumberFilter}
+            onChange={(v) => {
+              setCardNumberFilter(v);
+              setPage(1);
+            }}
+            placeholder="8600 / 9860 / oxirgi 4..."
+            icon={<CreditCard className="h-3.5 w-3.5" />}
+            mono
+          />
+        );
+      case 'phone_number':
+        return (
+          <FilterInput
+            key="phone_number"
+            label="Telefon raqami (aniq raqam)"
+            value={phoneNumberFilter}
+            onChange={(v) => {
+              setPhoneNumberFilter(v);
+              setPage(1);
+            }}
+            placeholder="90 123 45 67..."
+            icon={<Phone className="h-3.5 w-3.5" />}
+            mono
+          />
+        );
+      case 'description':
+        return (
+          <FilterInput
+            key="description"
+            label="Tafsilot / Xodim qaydi"
+            value={descFilter}
+            onChange={(v) => {
+              setDescFilter(v);
+              setPage(1);
+            }}
+            placeholder="Murojaat matni bo'yicha..."
+            icon={<FileText className="h-3.5 w-3.5" />}
+          />
+        );
+      case 'district':
+        return (
+          <div key="district" className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground block">
+              Hudud (Tuman)
+            </label>
+            <DistrictSearchSelect
+              districts={allDistricts}
+              value={districtFilter}
+              onChange={(v) => {
+                setDistrictFilter(v || '');
+                setPage(1);
+              }}
+              onlyRegionCode="QASHQADARYO"
+              placeholder="Barcha tumanlar"
+              size="sm"
+            />
+          </div>
+        );
+      case 'crime':
+        return (
+          <FilterSelect
+            key="crime"
+            label="Jinoyat turi"
+            value={crimeFilter}
+            onChange={(v) => {
+              setCrimeFilter(v);
+              setCrimeMethodFilter('');
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha jinoyat turlari</option>
+            {allCrimes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.article || c.title}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'crime_method':
+        return (
+          <FilterSelect
+            key="crime_method"
+            label="Jinoyat usuli"
+            value={crimeMethodFilter}
+            onChange={(v) => {
+              setCrimeMethodFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha jinoyat usullari</option>
+            {allCrimeMethods.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.group_name ? `${m.name} (${m.group_name})` : m.name}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'status':
+        return (
+          <FilterSelect
+            key="status"
+            label="Holati (Status)"
+            value={statusFilter}
+            onChange={(v) => {
+              setStatusFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha holatlar</option>
+            {allApplicationStatuses.length > 0 ? (
+              allApplicationStatuses.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))
+            ) : (
+              <>
+                <option value="YANGI">Yangi</option>
+                <option value="JARAYONDA">Jarayonda</option>
+                <option value="HAL_QILINDI">Hal qilindi</option>
+                <option value="RAD_ETILDI">Rad etildi</option>
+              </>
+            )}
+          </FilterSelect>
+        );
+      case 'relations':
+        return (
+          <FilterSelect
+            key="relations"
+            label="Bog‘liqliklar (Firibgar)"
+            value={relationsFilter}
+            onChange={(v) => {
+              setRelationsFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="with_relations">Firibgar bog‘liqligi borlar</option>
+            <option value="fraud_card">Dropper / Firibgar kartasi takrorlangan</option>
+            <option value="fraud_clue">Telefon / Telegram / Kripto izi takrorlangan</option>
+            <option value="cross_role">Rol to‘qnashuvi (Jabrlanuvchi ↔ Firibgar)</option>
+          </FilterSelect>
+        );
+      case 'repeat_type':
+        return (
+          <FilterSelect
+            key="repeat_type"
+            label="Takroriylik"
+            value={repeatTypeFilter}
+            onChange={(v) => {
+              setRepeatTypeFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="PRIMARY">Birlamchi</option>
+            <option value="REPEAT">Takroriy</option>
+            <option value="DUPLICATE">Dublikat</option>
+            <option value="SUPPLEMENTAL">Qo‘shimcha</option>
+          </FilterSelect>
+        );
+      case 'appeal_type':
+        return (
+          <FilterSelect
+            key="appeal_type"
+            label="Murojaat turi"
+            value={appealTypeFilter}
+            onChange={(v) => {
+              setAppealTypeFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="APPEAL">Ariza</option>
+            <option value="COMPLAINT">Shikoyat</option>
+            <option value="PROPOSAL">Taklif</option>
+          </FilterSelect>
+        );
+      case 'awareness_status':
+        return (
+          <FilterSelect
+            key="awareness_status"
+            label="Targ‘ibot holati"
+            value={awarenessStatusFilter}
+            onChange={(v) => {
+              setAwarenessStatusFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            {allAwarenessStatuses.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'external_system':
+        return (
+          <div key="external_system" className="contents">
+            <FilterSelect
+              label="Tashqi tizim"
+              value={externalSystemFilter}
+              onChange={(v) => {
+                setExternalSystemFilter(v);
+                setPage(1);
+              }}
+            >
+              <option value="">Barcha tizimlar</option>
+              {allExternalSystems.map((sys) => (
+                <option key={sys.id} value={sys.id}>
+                  {sys.name}
+                </option>
+              ))}
+            </FilterSelect>
+            {externalSystemFilter && (
+              <FilterSelect
+                label="Tizimga kiritilganligi"
+                value={externalSystemStatusFilter}
+                onChange={(v) => {
+                  setExternalSystemStatusFilter(v === 'entered' ? 'entered' : 'not_entered');
+                  setPage(1);
+                }}
+              >
+                <option value="not_entered">Kiritilmagan</option>
+                <option value="entered">Kiritilgan</option>
+              </FilterSelect>
+            )}
+          </div>
+        );
+      case 'row_color':
+        return (
+          <FilterSelect
+            key="row_color"
+            label="Qator rangi"
+            value={rowColorFilter}
+            onChange={(v) => {
+              setRowColorFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="any">Ranglanganlar (barcha ranglar)</option>
+            <option value="none">Rangsizlar</option>
+            {ROW_COLOR_OPTIONS.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'date_range':
+        return (
+          <div key="date_range" className="contents">
+            <FilterInput
+              label="Sanadan"
+              type="date"
+              value={dateFromFilter}
+              onChange={(v) => {
+                setDateFromFilter(v);
+                setPage(1);
+              }}
+              mono
+            />
+            <FilterInput
+              label="Sanagacha"
+              type="date"
+              value={dateToFilter}
+              onChange={(v) => {
+                setDateToFilter(v);
+                setPage(1);
+              }}
+              mono
+            />
+          </div>
+        );
+      case 'sla':
+        return (
+          <FilterSelect
+            key="sla"
+            label="Protsessual muddat (SLA)"
+            value={slaFilter}
+            onChange={(v) => {
+              setSlaFilter(v);
+              setPage(1);
+              const next = new URLSearchParams(searchParams);
+              if (v) next.set('sla_filter', v);
+              else next.delete('sla_filter');
+              setSearchParams(next, { replace: true });
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="overdue">Muddati o‘tganlar</option>
+            <option value="due_24h">24 soat qolganlar</option>
+            <option value="due_72h">3 kun qolganlar</option>
+            <option value="active">Tekshiruvda (10 kun)</option>
+            <option value="extended">Uzaytirilgan (1 oy)</option>
+          </FilterSelect>
+        );
+      case 'amount_range':
+        return (
+          <div key="amount_range" className="contents">
+            <FilterInput
+              label="Zarar (dan, UZS)"
+              type="number"
+              value={minAmountFilter}
+              onChange={(v) => {
+                setMinAmountFilter(v);
+                setPage(1);
+              }}
+              placeholder="Masalan: 500000"
+              mono
+            />
+            <FilterInput
+              label="Zarar (gacha, UZS)"
+              type="number"
+              value={maxAmountFilter}
+              onChange={(v) => {
+                setMaxAmountFilter(v);
+                setPage(1);
+              }}
+              placeholder="Masalan: 5000000"
+              mono
+            />
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   // 1. Fetch Applications Query
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: [
@@ -498,6 +1028,7 @@ export function ApplicationsPage() {
         status: statusFilter,
         district_id: districtFilter,
         crime_id: crimeFilter,
+        crime_method_id: crimeMethodFilter,
         application_number: debouncedAppNumber,
         citizen_name: debouncedCitizenName,
         card_number: debouncedCardNumber,
@@ -524,6 +1055,7 @@ export function ApplicationsPage() {
         status: statusFilter || undefined,
         district_id: districtFilter || undefined,
         crime_id: crimeFilter || undefined,
+        crime_method_id: crimeMethodFilter || undefined,
         application_number: debouncedAppNumber.trim() || undefined,
         citizen_name: debouncedCitizenName.trim() || undefined,
         card_number: debouncedCardNumber.trim() || undefined,
@@ -560,6 +1092,7 @@ export function ApplicationsPage() {
             status: statusFilter,
             district_id: districtFilter,
             crime_id: crimeFilter,
+            crime_method_id: crimeMethodFilter,
             application_number: debouncedAppNumber,
             citizen_name: debouncedCitizenName,
             card_number: debouncedCardNumber,
@@ -586,6 +1119,7 @@ export function ApplicationsPage() {
             status: statusFilter || undefined,
             district_id: districtFilter || undefined,
             crime_id: crimeFilter || undefined,
+            crime_method_id: crimeMethodFilter || undefined,
             application_number: debouncedAppNumber.trim() || undefined,
             citizen_name: debouncedCitizenName.trim() || undefined,
             card_number: debouncedCardNumber.trim() || undefined,
@@ -613,6 +1147,7 @@ export function ApplicationsPage() {
     statusFilter,
     districtFilter,
     crimeFilter,
+    crimeMethodFilter,
     debouncedAppNumber,
     debouncedCitizenName,
     debouncedCardNumber,
@@ -634,7 +1169,64 @@ export function ApplicationsPage() {
   ]);
 
   // 3. Ariza Yaratish UX Mantiqi:
-  const selection = useTableSelection(data?.items || []);
+  const selection = useTableSelection(data?.items || [], {
+    persistAcrossPages: true,
+    totalFilteredCount: data?.meta?.total || 0,
+    maxBulkLimit: 500,
+  });
+
+  // Filtrlar o'zgarganda tanlovni tozalash
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    statusFilter,
+    districtFilter,
+    crimeFilter,
+    crimeMethodFilter,
+    debouncedAppNumber,
+    debouncedCitizenName,
+    debouncedCardNumber,
+    debouncedPhoneNumber,
+    debouncedDesc,
+    dateFromFilter,
+    dateToFilter,
+    debouncedMinAmount,
+    debouncedMaxAmount,
+    relationsFilter,
+    slaFilter,
+    repeatTypeFilter,
+    appealTypeFilter,
+    awarenessStatusFilter,
+    externalSystemFilter,
+    externalSystemStatusFilter,
+    rowColorFilter,
+  ]);
+
+  const currentFiltersPayload = {
+    status: statusFilter || undefined,
+    district_id: districtFilter || undefined,
+    crime_id: crimeFilter || undefined,
+    crime_method_id: crimeMethodFilter || undefined,
+    application_number: debouncedAppNumber.trim() || undefined,
+    citizen_name: debouncedCitizenName.trim() || undefined,
+    card_number: debouncedCardNumber.trim() || undefined,
+    phone_number: debouncedPhoneNumber.trim() || undefined,
+    description: debouncedDesc.trim() || undefined,
+    date_from: dateFromFilter || undefined,
+    date_to: dateToFilter || undefined,
+    min_amount: parseAmountParam(debouncedMinAmount),
+    max_amount: parseAmountParam(debouncedMaxAmount),
+    relations_filter: relationsFilter || undefined,
+    sla_filter: slaFilter || undefined,
+    repeat_type: repeatTypeFilter || undefined,
+    appeal_type: appealTypeFilter || undefined,
+    awareness_status_id: awarenessStatusFilter || undefined,
+    external_system_id: externalSystemFilter || undefined,
+    external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
+    row_color: rowColorFilter || undefined,
+  };
+
   const [isExportingCyberControl, setIsExportingCyberControl] = useState(false);
 
   const handleExportCyberControl = async (ids: string[]) => {
@@ -912,66 +1504,100 @@ export function ApplicationsPage() {
         exportLabel="Excel"
         gridClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
         rightExtraSlot={
-          <TableColumnsManager
-            orderedColumns={tableColumns.orderedColumns}
-            visibleSet={tableColumns.visibleSet}
-            isCustomized={tableColumns.isCustomized}
-            onToggle={tableColumns.toggleColumn}
-            onMove={tableColumns.moveColumn}
-            onShowAll={tableColumns.showAll}
-            onReset={tableColumns.resetDefaults}
-          />
+          <div className="flex items-center gap-1.5">
+            <TableFiltersManager
+              orderedFilters={tableFilters.orderedFilters}
+              visibleSet={tableFilters.visibleSet}
+              isCustomized={tableFilters.isCustomized}
+              onToggle={handleToggleFilterField}
+              onMove={tableFilters.moveFilter}
+              onReorder={tableFilters.reorderFilter}
+              onShowAll={tableFilters.showAll}
+              onReset={handleResetFilterFields}
+            />
+            <TableColumnsManager
+              orderedColumns={tableColumns.orderedColumns}
+              visibleSet={tableColumns.visibleSet}
+              isCustomized={tableColumns.isCustomized}
+              onToggle={tableColumns.toggleColumn}
+              onMove={tableColumns.moveColumn}
+              onReorder={tableColumns.reorderColumn}
+              onShowAll={tableColumns.showAll}
+              onReset={tableColumns.resetDefaults}
+            />
+          </div>
         }
         rightAfterSlot={
-          canWrite ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isDownloadingTemplate}
-                onClick={handleDownloadImportTemplate}
-                className="h-8 px-2.5 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
-                title="Dropdownlar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
-              >
-                {isDownloadingTemplate ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden md:inline">Shablon</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isImportingExcel}
-                onClick={() => excelImportInputRef.current?.click()}
-                className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
-                title="To'ldirilgan Excel (.xlsx) faylini bazaga yuklash"
-              >
-                {isImportingExcel ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Upload className="h-3.5 w-3.5" />
-                )}
-                <span className="hidden md:inline">Import</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => navigate('/applications/create')}
-                className="h-8 px-3 text-xs gap-1.5 shadow-sm shadow-primary/25 cursor-pointer font-semibold"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Ariza Yaratish</span>
-              </Button>
-            </>
-          ) : null
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setBulkDocxModal({
+                  isOpen: true,
+                  mode:
+                    selection.effectiveSelectedCount > 0 && selection.selectionScope === 'ids'
+                      ? 'ids'
+                      : 'filter',
+                })
+              }
+              className="h-8 px-2.5 text-xs gap-1.5 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 cursor-pointer font-medium"
+              title="Tanlangan yoki filtrlangan arizalar bo'yicha yig'ma Word (.docx) hisobot yuklab olish"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Word Hisobot</span>
+            </Button>
+            {canWrite ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isDownloadingTemplate}
+                  onClick={handleDownloadImportTemplate}
+                  className="h-8 px-2.5 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
+                  title="Dropdownlar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
+                >
+                  {isDownloadingTemplate ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden md:inline">Shablon</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isImportingExcel}
+                  onClick={() => excelImportInputRef.current?.click()}
+                  className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
+                  title="To'ldirilgan Excel (.xlsx) faylini bazaga yuklash"
+                >
+                  {isImportingExcel ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden md:inline">Import</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => navigate('/applications/create')}
+                  className="h-8 px-3 text-xs gap-1.5 shadow-sm shadow-primary/25 cursor-pointer font-semibold"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Ariza Yaratish</span>
+                </Button>
+              </>
+            ) : null}
+          </>
         }
         selectionSlot={
           <TableActionSelect
-            selectedCount={selection.selectedIds.length}
+            selectedCount={selection.effectiveSelectedCount}
             singleLabel={
               selection.singleSelected
                 ? `№ ${selection.singleSelected.application_number || 'Raqamsiz'}`
@@ -1049,11 +1675,18 @@ export function ApplicationsPage() {
                 {canWrite && (
                   <>
                     <DropdownMenuItem
+                      onClick={() => setTemplateGenForApp(selection.singleSelected)}
+                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-blue-600 dark:text-blue-400"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Shablondan Word (.docx) yaratish...</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       onClick={() => setCreateWordForApp(selection.singleSelected)}
                       className="gap-2 cursor-pointer text-xs py-2 font-medium text-[#185abd] dark:text-blue-400"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Yangi Word hujjat yaratish...</span>
+                      <span>Bo‘sh Word hujjat yaratish...</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -1092,15 +1725,32 @@ export function ApplicationsPage() {
             ) : (
               <>
                 <DropdownMenuItem
-                  disabled={isExportingCyberControl}
-                  onClick={() => handleExportCyberControl(selection.selectedIds)}
-                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-emerald-600 dark:text-emerald-400"
+                  onClick={() =>
+                    setBulkDocxModal({
+                      isOpen: true,
+                      mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
+                    })
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-blue-600 dark:text-blue-400"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>CyberControl shablonida yuklash ({selection.selectedIds.length} ta)</span>
+                  <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>
+                    Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
+                  </span>
                 </DropdownMenuItem>
 
-                {canWrite && (
+                {selection.selectionScope === 'ids' && (
+                  <DropdownMenuItem
+                    disabled={isExportingCyberControl}
+                    onClick={() => handleExportCyberControl(selection.selectedIds)}
+                    className="gap-2 cursor-pointer text-xs py-2 font-semibold text-emerald-600 dark:text-emerald-400"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>CyberControl shablonida yuklash ({selection.selectedIds.length} ta)</span>
+                  </DropdownMenuItem>
+                )}
+
+                {canWrite && selection.selectionScope === 'ids' && (
                   <>
                     <DropdownMenuSeparator />
 
@@ -1138,299 +1788,21 @@ export function ApplicationsPage() {
           </TableActionSelect>
         }
       >
-        <FilterInput
-          label="Ariza raqami (№)"
-          value={appNumberFilter}
-          onChange={(v) => {
-            setAppNumberFilter(v);
-            setPage(1);
-          }}
-          placeholder="Masalan: M0110224..."
-          icon={<Hash className="h-3.5 w-3.5" />}
-          mono
-        />
-
-        <FilterInput
-          label="Arizachi F.I.SH"
-          value={citizenNameFilter}
-          onChange={(v) => {
-            setCitizenNameFilter(v);
-            setPage(1);
-          }}
-          placeholder="Familiya yoki ism..."
-          icon={<User className="h-3.5 w-3.5" />}
-        />
-
-        <FilterInput
-          label="Karta raqami (aniq karta)"
-          value={cardNumberFilter}
-          onChange={(v) => {
-            setCardNumberFilter(v);
-            setPage(1);
-          }}
-          placeholder="8600 / 9860 / oxirgi 4..."
-          icon={<CreditCard className="h-3.5 w-3.5" />}
-          mono
-        />
-
-        <FilterInput
-          label="Telefon raqami (aniq raqam)"
-          value={phoneNumberFilter}
-          onChange={(v) => {
-            setPhoneNumberFilter(v);
-            setPage(1);
-          }}
-          placeholder="90 123 45 67..."
-          icon={<Phone className="h-3.5 w-3.5" />}
-          mono
-        />
-
-        <FilterInput
-          label="Tafsilot / Xodim qaydi"
-          value={descFilter}
-          onChange={(v) => {
-            setDescFilter(v);
-            setPage(1);
-          }}
-          placeholder="Murojaat matni bo'yicha..."
-          icon={<FileText className="h-3.5 w-3.5" />}
-        />
-
-        <div className="space-y-1">
-          <label className="text-[11px] font-medium text-muted-foreground block">
-            Hudud (Tuman)
-          </label>
-          <DistrictSearchSelect
-            districts={allDistricts}
-            value={districtFilter}
-            onChange={(v) => {
-              setDistrictFilter(v || '');
-              setPage(1);
-            }}
-            onlyRegionCode="QASHQADARYO"
-            placeholder="Barcha tumanlar"
-            size="sm"
-          />
-        </div>
-
-        <FilterSelect
-          label="Jinoyat turi"
-          value={crimeFilter}
-          onChange={(v) => {
-            setCrimeFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barcha jinoyat turlari</option>
-          {allCrimes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.article || c.title}
-            </option>
-          ))}
-        </FilterSelect>
-
-        <FilterSelect
-          label="Holati (Status)"
-          value={statusFilter}
-          onChange={(v) => {
-            setStatusFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barcha holatlar</option>
-          {allApplicationStatuses.length > 0 ? (
-            allApplicationStatuses.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.name}
-              </option>
-            ))
-          ) : (
-            <>
-              <option value="YANGI">Yangi</option>
-              <option value="JARAYONDA">Jarayonda</option>
-              <option value="HAL_QILINDI">Hal qilindi</option>
-              <option value="RAD_ETILDI">Rad etildi</option>
-            </>
-          )}
-        </FilterSelect>
-
-        <FilterSelect
-          label="Bog‘liqliklar (Firibgar)"
-          value={relationsFilter}
-          onChange={(v) => {
-            setRelationsFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barchasi</option>
-          <option value="with_relations">Firibgar bog‘liqligi borlar</option>
-          <option value="fraud_card">Dropper / Firibgar kartasi takrorlangan</option>
-          <option value="fraud_clue">Telefon / Telegram / Kripto izi takrorlangan</option>
-          <option value="cross_role">Rol to‘qnashuvi (Jabrlanuvchi ↔ Firibgar)</option>
-        </FilterSelect>
-
-        <FilterSelect
-          label="Takroriylik"
-          value={repeatTypeFilter}
-          onChange={(v) => {
-            setRepeatTypeFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barchasi</option>
-          <option value="PRIMARY">Birlamchi</option>
-          <option value="REPEAT">Takroriy</option>
-          <option value="DUPLICATE">Dublikat</option>
-          <option value="SUPPLEMENTAL">Qo‘shimcha</option>
-        </FilterSelect>
-
-        <FilterSelect
-          label="Murojaat turi"
-          value={appealTypeFilter}
-          onChange={(v) => {
-            setAppealTypeFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barchasi</option>
-          <option value="APPEAL">Ariza</option>
-          <option value="COMPLAINT">Shikoyat</option>
-          <option value="PROPOSAL">Taklif</option>
-        </FilterSelect>
-
-        <FilterSelect
-          label="Targ‘ibot holati"
-          value={awarenessStatusFilter}
-          onChange={(v) => {
-            setAwarenessStatusFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barchasi</option>
-          {allAwarenessStatuses.map((st) => (
-            <option key={st.id} value={st.id}>
-              {st.name}
-            </option>
-          ))}
-        </FilterSelect>
-
-        <FilterSelect
-          label="Tashqi tizim"
-          value={externalSystemFilter}
-          onChange={(v) => {
-            setExternalSystemFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barcha tizimlar</option>
-          {allExternalSystems.map((sys) => (
-            <option key={sys.id} value={sys.id}>
-              {sys.name}
-            </option>
-          ))}
-        </FilterSelect>
-
-        {externalSystemFilter && (
-          <FilterSelect
-            label="Tizimga kiritilganligi"
-            value={externalSystemStatusFilter}
-            onChange={(v) => {
-              setExternalSystemStatusFilter(v === 'entered' ? 'entered' : 'not_entered');
-              setPage(1);
-            }}
-          >
-            <option value="not_entered">Kiritilmagan</option>
-            <option value="entered">Kiritilgan</option>
-          </FilterSelect>
-        )}
-
-        <FilterSelect
-          label="Qator rangi"
-          value={rowColorFilter}
-          onChange={(v) => {
-            setRowColorFilter(v);
-            setPage(1);
-          }}
-        >
-          <option value="">Barchasi</option>
-          <option value="any">Ranglanganlar (barcha ranglar)</option>
-          <option value="none">Rangsizlar</option>
-          {ROW_COLOR_OPTIONS.map((opt) => (
-            <option key={opt.key} value={opt.key}>
-              {opt.label}
-            </option>
-          ))}
-        </FilterSelect>
-
-        <FilterInput
-          label="Sanadan"
-          type="date"
-          value={dateFromFilter}
-          onChange={(v) => {
-            setDateFromFilter(v);
-            setPage(1);
-          }}
-          mono
-        />
-
-        <FilterInput
-          label="Sanagacha"
-          type="date"
-          value={dateToFilter}
-          onChange={(v) => {
-            setDateToFilter(v);
-            setPage(1);
-          }}
-          mono
-        />
-
-        <FilterSelect
-          label="Protsessual muddat (SLA)"
-          value={slaFilter}
-          onChange={(v) => {
-            setSlaFilter(v);
-            setPage(1);
-            const next = new URLSearchParams(searchParams);
-            if (v) next.set('sla_filter', v);
-            else next.delete('sla_filter');
-            setSearchParams(next, { replace: true });
-          }}
-        >
-          <option value="">Barchasi</option>
-          <option value="overdue">Muddati o‘tganlar</option>
-          <option value="due_24h">24 soat qolganlar</option>
-          <option value="due_72h">3 kun qolganlar</option>
-          <option value="active">Tekshiruvda (10 kun)</option>
-          <option value="extended">Uzaytirilgan (1 oy)</option>
-        </FilterSelect>
-
-        <FilterInput
-          label="Zarar (dan, UZS)"
-          type="number"
-          value={minAmountFilter}
-          onChange={(v) => {
-            setMinAmountFilter(v);
-            setPage(1);
-          }}
-          placeholder="Masalan: 500000"
-          mono
-        />
-
-        <FilterInput
-          label="Zarar (gacha, UZS)"
-          type="number"
-          value={maxAmountFilter}
-          onChange={(v) => {
-            setMaxAmountFilter(v);
-            setPage(1);
-          }}
-          placeholder="Masalan: 5000000"
-          mono
-        />
+        {visibleFilterDefs.map((filterDef) => renderApplicationFilter(filterDef.id))}
       </TableFilterPanel>
 
       {/* 2. ALOHIDA AJRATILGAN ARIZALAR JADVALI */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden shadow-2xs">
+        <TableSelectAllBanner
+          pageCount={data?.items?.length || 0}
+          selectedCount={selection.selectedIds.length}
+          totalFilteredCount={data?.meta?.total || 0}
+          maxBulkLimit={selection.maxBulkLimit}
+          selectionScope={selection.selectionScope}
+          canSelectAllFiltered={selection.canSelectAllFiltered}
+          onSelectAllFiltered={selection.selectAllFiltered}
+          onClear={selection.clearSelection}
+        />
         <Table>
           <TableHeader>
             <TableRow className="border-b border-border bg-muted/40">
@@ -2081,6 +2453,36 @@ export function ApplicationsPage() {
         isLoading={isCreatingWord}
         onClose={() => setCreateWordForApp(null)}
         onSubmit={(title) => handleConfirmCreateWord(title)}
+      />
+
+      {/* SHABLONDAN YAKKA WORD YARATISH MODALI */}
+      <TemplateGeneratorModal
+        isOpen={!!templateGenForApp}
+        onClose={() => setTemplateGenForApp(null)}
+        applicationId={templateGenForApp?.id}
+        applicationNumber={templateGenForApp?.application_number}
+        onSuccess={(newDocId) => {
+          const appRef = templateGenForApp;
+          setTemplateGenForApp(null);
+          void queryClient.invalidateQueries({ queryKey: ['applications'] });
+          if (appRef) {
+            setSelectedAppForWord(appRef);
+            setActiveDocId(newDocId);
+          }
+        }}
+      />
+
+      {/* YIG'MA SHABLONDAN WORD (.DOCX) HISOBOT YUKLAB OLISH MODALI */}
+      <BulkTemplateGeneratorModal
+        isOpen={bulkDocxModal.isOpen}
+        onClose={() => setBulkDocxModal((prev) => ({ ...prev, isOpen: false }))}
+        target="application"
+        selectionMode={bulkDocxModal.mode}
+        selectedIds={selection.selectedIds}
+        filters={currentFiltersPayload}
+        estimatedCount={
+          bulkDocxModal.mode === 'ids' ? selection.selectedIds.length : data?.meta?.total || 0
+        }
       />
 
       {/* QATOR RANGINI TANLASH UCHUN SUZUVCHI PALITRA */}

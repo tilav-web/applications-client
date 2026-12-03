@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Scale,
   ShieldAlert,
+  Sparkles,
   Trash2,
   TrendingUp,
   UploadCloud,
@@ -31,6 +32,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { DocumentEditorModal } from '@/components/documents/document-editor-modal';
+import { TemplateGeneratorModal } from '@/components/documents/template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -91,6 +93,7 @@ export function DetectedCrimeDetailPage() {
   const [prosecutorNumber, setProsecutorNumber] = useState('');
 
   const [activeEditingDocId, setActiveEditingDocId] = useState<string | null>(null);
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [docToDelete, setDocToDelete] = useState<{ id: string; title: string } | null>(null);
   const [wordDialogState, setWordDialogState] = useState<{
     isOpen: boolean;
@@ -946,12 +949,22 @@ export function DetectedCrimeDetailPage() {
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
                 onClick={() => setWordDialogState({ isOpen: true, mode: 'create', file: null })}
+                className="h-8 text-xs gap-1.5 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-blue-600" />
+                <span>Bo‘sh Word</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsTemplateModalOpen(true)}
                 className="h-8 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Yangi Word yaratish</span>
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Shablondan yaratish</span>
               </Button>
             </div>
           )}
@@ -1200,8 +1213,20 @@ export function DetectedCrimeDetailPage() {
         }}
       />
 
+      <TemplateGeneratorModal
+        isOpen={isTemplateModalOpen}
+        onClose={() => setIsTemplateModalOpen(false)}
+        detectedCrimeId={item.id}
+        caseNumber={item.decision_number || item.case_number}
+        onSuccess={(newDocId) => {
+          void refetchDocuments();
+          setActiveEditingDocId(newDocId);
+        }}
+      />
+
       <DocumentEditorModal
         documentId={activeEditingDocId}
+        detectedCrime={item}
         isOpen={!!activeEditingDocId}
         onClose={() => setActiveEditingDocId(null)}
         onSaved={() => void refetchDocuments()}

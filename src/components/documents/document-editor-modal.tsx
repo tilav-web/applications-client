@@ -6,7 +6,7 @@ import { type ComponentProps, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { documentsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
-import type { Application } from '@/types/models';
+import type { Application, DetectedCrime } from '@/types/models';
 
 import { QuickActionsPanel } from './quick-actions-panel';
 
@@ -29,6 +29,7 @@ interface OnlyOfficeWindow {
 interface DocumentEditorModalProps {
   documentId: string | null;
   application?: Application | null;
+  detectedCrime?: DetectedCrime | null;
   isOpen: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -37,6 +38,7 @@ interface DocumentEditorModalProps {
 export function DocumentEditorModal({
   documentId,
   application,
+  detectedCrime,
   isOpen,
   onClose,
   onSaved,
@@ -417,7 +419,7 @@ export function DocumentEditorModal({
         )}
 
         {/* TEZKOR AMALLAR UCHUN KICHIK SUZUVCHI YON TUGMA (AGAR PANEL YOPILGAN BO'LSA) */}
-        {application && !isReadOnlyMode && !showQuickActions && (
+        {(application || detectedCrime) && !isReadOnlyMode && !showQuickActions && (
           <button
             type="button"
             onClick={() => setShowQuickActions(true)}
@@ -432,7 +434,7 @@ export function DocumentEditorModal({
         {/* ================================================================= */}
         {/* SLIDE-OVER SHEET (TEZKOR AMALLAR KICHIK SHEET OYNASI) */}
         {/* ================================================================= */}
-        {application && (
+        {(application || detectedCrime) && (
           <div
             className={`absolute top-0 right-0 bottom-0 w-80 sm:w-96 z-40 bg-white shadow-2xl border-l border-slate-200 transition-transform duration-300 ease-in-out flex flex-col ${
               showQuickActions ? 'translate-x-0' : 'translate-x-full pointer-events-none'
@@ -440,6 +442,7 @@ export function DocumentEditorModal({
           >
             <QuickActionsPanel
               application={application}
+              detectedCrime={detectedCrime}
               onInsert={handleInsertText}
               onClose={() => setShowQuickActions(false)}
             />

@@ -4,7 +4,10 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Edit2,
+  Eye,
   FileSpreadsheet,
+  FileText,
   HelpCircle,
   Layers,
   Plus,
@@ -13,14 +16,16 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { DetectedCrimesImportDialog } from '@/components/detected-crimes/detected-crimes-import-dialog';
+import { BulkTemplateGeneratorModal } from '@/components/documents/bulk-template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
 import {
@@ -41,6 +46,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  TableActionSelect,
+  TableCheckbox,
+  TableSelectAllBanner,
+  useTableSelection,
+} from '@/components/ui/table-selection-bar';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
@@ -87,7 +98,7 @@ export function DetectedCrimesPage() {
   const statsSheet = useStatsSheetState('uvd_stats_sheet_open:detected-crimes', false);
 
   const [page, setPage] = useState(1);
-  const limit = 15;
+  const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [districtId, setDistrictId] = useState('');
@@ -99,6 +110,10 @@ export function DetectedCrimesPage() {
   const [exporting, setExporting] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [bulkDocxModal, setBulkDocxModal] = useState<{
+    isOpen: boolean;
+    mode: 'ids' | 'filter';
+  }>({ isOpen: false, mode: 'ids' });
 
   const { data, isLoading } = useQuery({
     queryKey: [
@@ -167,6 +182,35 @@ export function DetectedCrimesPage() {
     sublabel: [inv.position, inv.district?.name].filter(Boolean).join(' • ') || null,
   }));
 
+  const selection = useTableSelection(data?.items || [], {
+    persistAcrossPages: true,
+    totalFilteredCount: data?.meta?.total || 0,
+    maxBulkLimit: 500,
+  });
+
+  useEffect(() => {
+    selection.clearSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    debouncedSearch,
+    districtId,
+    sourceId,
+    crimeStatusId,
+    qualType,
+    isSolvedFilter,
+    investigatorId,
+  ]);
+
+  const currentFiltersPayload = {
+    search: debouncedSearch || undefined,
+    district_id: districtId || undefined,
+    detection_source_id: sourceId || undefined,
+    crime_status_id: crimeStatusId || undefined,
+    qualification_type: qualType || undefined,
+    is_solved: isSolvedFilter || undefined,
+    investigator_id: investigatorId || undefined,
+  };
+
   const handleExport = async () => {
     try {
       setExporting(true);
@@ -234,6 +278,73 @@ export function DetectedCrimesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <TableActionSelect
+            selectedCount={selection.effectiveSelectedCount}
+            singleLabel={
+              selection.singleSelected
+                ? selection.singleSelected.decision_number ||
+                  selection.singleSelected.case_number ||
+                  selection.singleSelected.title
+                : null
+            }
+            onClear={selection.clearSelection}
+          >
+            {selection.singleSelected && (
+              <>
+                <DropdownMenuItem
+                  onClick={() => navigate(`/detected-crimes/${selection.singleSelected!.id}`)}
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <Eye className="h-3.5 w-3.5 text-primary" />
+                  <span>Kartochkani ko‘rish</span>
+                </DropdownMenuItem>
+                {canWrite && (
+                  <DropdownMenuItem
+                    onClick={() =>
+                      navigate(`/detected-crimes/${selection.singleSelected!.id}/edit`)
+                    }
+                    className="gap-2 cursor-pointer text-xs py-2"
+                  >
+                    <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                    <span>Tahrirlash</span>
+                  </DropdownMenuItem>
+                )}
+              </>
+            )}
+            <DropdownMenuItem
+              onClick={() =>
+                setBulkDocxModal({
+                  isOpen: true,
+                  mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
+                })
+              }
+              className="gap-2 cursor-pointer text-xs py-2 font-semibold text-blue-600 dark:text-blue-400"
+            >
+              <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <span>
+                Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
+              </span>
+            </DropdownMenuItem>
+          </TableActionSelect>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setBulkDocxModal({
+                isOpen: true,
+                mode:
+                  selection.effectiveSelectedCount > 0 && selection.selectionScope === 'ids'
+                    ? 'ids'
+                    : 'filter',
+              })
+            }
+            className="h-9 gap-1.5 text-xs border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 cursor-pointer font-medium"
+            title="Tanlangan yoki filtrlangan aniqlangan jinoyatlar bo'yicha Word (.docx) tahlil jadvalini yuklab olish"
+          >
+            <Layers className="h-4 w-4" />
+            Word Tahlil (.docx)
+          </Button>
           {canWrite && (
             <>
               <Button
@@ -389,9 +500,29 @@ export function DetectedCrimesPage() {
 
       {/* Jadval */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 overflow-hidden">
+        <TableSelectAllBanner
+          pageCount={data?.items?.length || 0}
+          selectedCount={selection.selectedIds.length}
+          totalFilteredCount={data?.meta?.total || 0}
+          maxBulkLimit={selection.maxBulkLimit}
+          selectionScope={selection.selectionScope}
+          canSelectAllFiltered={selection.canSelectAllFiltered}
+          onSelectAllFiltered={selection.selectAllFiltered}
+          onClear={selection.clearSelection}
+        />
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40">
+              <TableHead className="w-[46px] px-2.5 text-center">
+                <div className="flex items-center justify-center">
+                  <TableCheckbox
+                    checked={selection.allSelected}
+                    indeterminate={selection.someSelected}
+                    onChange={selection.toggleAll}
+                    ariaLabel="Barcha jinoyatlarni tanlash"
+                  />
+                </div>
+              </TableHead>
               <TableHead className="text-[11px]">Kod / JI raqami</TableHead>
               <TableHead className="text-[11px]">Sarlavha & Sanalar</TableHead>
               <TableHead className="text-[11px]">Malaka & Modda</TableHead>
@@ -403,7 +534,7 @@ export function DetectedCrimesPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-xs text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
                   Yuklanmoqda...
                 </TableCell>
               </TableRow>
@@ -411,12 +542,30 @@ export function DetectedCrimesPage() {
               data.items.map((item) => {
                 const qMeta = QUAL_LABELS[item.qualification_type] || QUAL_LABELS.PRE_INVESTIGATION;
                 const prevJiCount = item.previous_decision_numbers?.length || 0;
+                const selected = selection.isSelected(item.id);
                 return (
                   <TableRow
                     key={item.id}
                     onClick={() => navigate(`/detected-crimes/${item.id}`)}
-                    className="cursor-pointer hover:bg-muted/40"
+                    className={`cursor-pointer ${
+                      selected ? 'bg-primary/[0.08] hover:bg-primary/[0.12]' : 'hover:bg-muted/40'
+                    }`}
                   >
+                    <TableCell
+                      className="w-[46px] px-2.5 text-center"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selection.toggleOne(item.id);
+                      }}
+                    >
+                      <div className="flex items-center justify-center">
+                        <TableCheckbox
+                          checked={selected}
+                          onChange={() => selection.toggleOne(item.id)}
+                          ariaLabel={`${item.case_number || item.title} ni tanlash`}
+                        />
+                      </div>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <div className="font-mono text-xs font-bold text-primary">
                         {item.decision_number || item.case_number || '—'}
@@ -533,7 +682,7 @@ export function DetectedCrimesPage() {
               })
             ) : (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-10 text-xs text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
                   Ma’lumot topilmadi
                 </TableCell>
               </TableRow>
@@ -542,17 +691,34 @@ export function DetectedCrimesPage() {
         </Table>
       </Card>
 
-      {data?.meta && data.meta.totalPages > 1 && (
+      {data?.meta && (
         <PaginationBar
           page={data.meta.page}
           totalPages={data.meta.totalPages}
           total={data.meta.total}
-          limit={data.meta.limit}
+          limit={limit}
           hasNextPage={data.meta.hasNextPage}
           hasPreviousPage={data.meta.hasPreviousPage}
           onPageChange={setPage}
+          onLimitChange={(newLimit) => {
+            setLimit(newLimit);
+            setPage(1);
+          }}
         />
       )}
+
+      {/* YIG'MA SHABLONDAN WORD (.DOCX) TAHLIL YUKLAB OLISH MODALI */}
+      <BulkTemplateGeneratorModal
+        isOpen={bulkDocxModal.isOpen}
+        onClose={() => setBulkDocxModal((prev) => ({ ...prev, isOpen: false }))}
+        target="detected_crime"
+        selectionMode={bulkDocxModal.mode}
+        selectedIds={selection.selectedIds}
+        filters={currentFiltersPayload}
+        estimatedCount={
+          bulkDocxModal.mode === 'ids' ? selection.selectedIds.length : data?.meta?.total || 0
+        }
+      />
 
       {/* EXCEL IMPORT VA JI RAQAMINI OMMAVIY YANGILASH MODALI */}
       <DetectedCrimesImportDialog open={importOpen} onOpenChange={setImportOpen} />

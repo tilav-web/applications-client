@@ -30,14 +30,17 @@ import {
   documentsApi,
   type DocumentTemplateItem,
   type GenerateFromTemplatePayload,
+  getTemplateScopeMeta,
 } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 
 interface TemplateGeneratorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  applicationId: string;
+  applicationId?: string;
+  detectedCrimeId?: string;
   applicationNumber?: string | null;
+  caseNumber?: string | null;
   initialTemplateId?: string;
   onSuccess: (newDocId: string) => void;
 }
@@ -46,9 +49,9 @@ const QUICK_TITLE_SUGGESTIONS = [
   'Yangi hujjat',
   'Tergov qarori',
   'Murojaat bayonnomasi',
-  'Bankka so‘rovnoma',
+  'Bildirgi (Ma’lumotnoma)',
   'Tushuntirish xati',
-  'Muzlatish qarori',
+  'Sanksiya qarori',
   'Ekspertiza tayinlash qarori',
 ];
 
@@ -56,42 +59,45 @@ export function TemplateGeneratorModal({
   isOpen,
   onClose,
   applicationId,
+  detectedCrimeId,
   initialTemplateId,
   onSuccess,
 }: TemplateGeneratorModalProps) {
+  const target: 'application' | 'detected_crime' = detectedCrimeId
+    ? 'detected_crime'
+    : 'application';
+  const entityId = detectedCrimeId || applicationId || '';
+
   const [script, setScript] = useState<'lotin' | 'krill'>('lotin');
   const [templates, setTemplates] = useState<DocumentTemplateItem[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
-    initialTemplateId || 'tushuntirish-telegram',
-  );
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTemplateId || '');
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Field values for form editing
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [documentTitle, setDocumentTitle] = useState('');
 
-  // When initialTemplateId changes or modal opens
   useEffect(() => {
     if (isOpen && initialTemplateId) {
       setSelectedTemplateId(initialTemplateId);
     }
   }, [isOpen, initialTemplateId]);
 
-  // 1. Load available templates
+  // 1. Load available templates for target entity (application or detected_crime)
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
     setIsLoadingTemplates(true);
     documentsApi
-      .getTemplates(script)
+      .getTemplates({ script, target, mode: 'single' })
       .then((data) => {
         if (cancelled) return;
         setTemplates(data);
         setSelectedTemplateId((prev) => {
           if (data.length > 0 && !data.some((t) => t.id === prev)) {
-            return initialTemplateId || data[0].id;
+            const firstNonBlank = data.find((t) => t.id !== 'blank');
+            return initialTemplateId || firstNonBlank?.id || data[0].id;
           }
           return prev;
         });
@@ -108,11 +114,11 @@ export function TemplateGeneratorModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, script, initialTemplateId]);
+  }, [isOpen, script, target, initialTemplateId]);
 
-  // 2. Load preview / prefilled data whenever template or script changes
+  // 2. Load preview / editable field defaults whenever template or script changes
   useEffect(() => {
-    if (!isOpen || !applicationId || !selectedTemplateId) return;
+    if (!isOpen || !entityId || !selectedTemplateId) return;
     if (selectedTemplateId === 'blank') {
       setFieldValues({});
       setDocumentTitle(script === 'krill' ? 'Янги ҳужжат' : 'Yangi hujjat');
@@ -122,12 +128,15 @@ export function TemplateGeneratorModal({
 
     let cancelled = false;
     setIsLoadingPreview(true);
-    documentsApi
-      .getTemplatePreview(applicationId, selectedTemplateId, script)
+    const previewPromise =
+      target === 'detected_crime'
+        ? documentsApi.getDetectedCrimeTemplatePreview(entityId, selectedTemplateId, script)
+        : documentsApi.getTemplatePreview(entityId, selectedTemplateId, script);
+
+    previewPromise
       .then((previewRes) => {
         if (cancelled) return;
         setFieldValues(previewRes.prefilledData || {});
-        // Qisqa va lo'nda standart nom: masalan "Tushuntirish xati", "Bayonnoma", "Sanksiya qarori"
         const shortTitle =
           previewRes.template.defaultDocTitle ||
           previewRes.template.title.split('(')[0].trim() ||
@@ -146,10 +155,11 @@ export function TemplateGeneratorModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, applicationId, selectedTemplateId, script]);
+  }, [isOpen, entityId, target, selectedTemplateId, script]);
 
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
   const isBlankDoc = selectedTemplateId === 'blank';
+  const hasEditableFields = !isBlankDoc && (selectedTemplate?.fields?.length || 0) > 0;
 
   const handleFieldChange = (key: string, val: string) => {
     setFieldValues((prev) => ({ ...prev, [key]: val }));
@@ -157,7 +167,7 @@ export function TemplateGeneratorModal({
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!selectedTemplateId) {
+    if (!selectedTemplateId || !entityId) {
       toast.error('Shablon yoki hujjat turi tanlanmadi');
       return;
     }
@@ -170,10 +180,14 @@ export function TemplateGeneratorModal({
         templateId: selectedTemplateId,
         script,
         title: finalTitle,
-        customData: isBlankDoc ? {} : fieldValues,
+        customData: hasEditableFields ? fieldValues : {},
       };
 
-      const createdDoc = await documentsApi.createFromTemplate(applicationId, payload);
+      const createdDoc =
+        target === 'detected_crime'
+          ? await documentsApi.createFromTemplateForDetectedCrime(entityId, payload)
+          : await documentsApi.createFromTemplate(entityId, payload);
+
       toast.success(
         isBlankDoc
           ? 'Bo‘sh Word hujjati muvaffaqiyatli yaratildi va ochildi!'
@@ -207,7 +221,11 @@ export function TemplateGeneratorModal({
                     variant="outline"
                     className="text-[11px] bg-blue-500/10 text-blue-600 border-blue-500/30 font-semibold px-2 py-0.5"
                   >
-                    {isBlankDoc ? 'Bo‘sh blank' : 'Shablon bilan avtomatik'}
+                    {isBlankDoc
+                      ? 'Bo‘sh blank'
+                      : target === 'detected_crime'
+                        ? 'Aniqlangan jinoyat shabloni'
+                        : 'Shablon bilan avtomatik'}
                   </Badge>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
@@ -248,7 +266,7 @@ export function TemplateGeneratorModal({
 
         {/* Content Body with 2 Columns */}
         <div className="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-0">
-          {/* Left Column: Template Selection List (4 Cols) */}
+          {/* Left Column: Template Selection List */}
           <div className="md:col-span-4 border-r border-border p-4 bg-muted/10 flex flex-col gap-2 overflow-y-auto">
             <div className="flex items-center justify-between px-1">
               <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
@@ -265,6 +283,10 @@ export function TemplateGeneratorModal({
                 const isBlank = tmpl.id === 'blank';
                 const isSanksiya = tmpl.category === 'Sanksiya';
                 const isBayonnoma = tmpl.category === 'Bayonnoma';
+                const scopeMeta =
+                  !isBlank && tmpl.templateScope && tmpl.templateScope !== 'BLANK'
+                    ? getTemplateScopeMeta(tmpl.templateScope)
+                    : null;
 
                 return (
                   <div
@@ -293,24 +315,34 @@ export function TemplateGeneratorModal({
                           </span>
                         </div>
                       </div>
-                      <Badge
-                        variant={isBlank ? 'default' : 'secondary'}
-                        className={`text-[10px] px-1.5 py-0.5 shrink-0 font-mono font-semibold ${
-                          isBlank ? 'bg-purple-600 hover:bg-purple-700 text-white' : ''
-                        }`}
-                      >
-                        {isBlank ? 'Bo‘sh' : `${tmpl.pageCount} bet`}
-                      </Badge>
+                      {isBlank ? (
+                        <Badge className="text-[10px] px-1.5 py-0.5 shrink-0 font-mono font-semibold bg-purple-600 text-white">
+                          Bo‘sh
+                        </Badge>
+                      ) : scopeMeta ? (
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] px-1.5 py-0.5 shrink-0 font-semibold ${scopeMeta.badgeClass}`}
+                        >
+                          {scopeMeta.shortLabel}
+                        </Badge>
+                      ) : null}
                     </div>
 
-                    <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
-                      {tmpl.description}
-                    </p>
+                    {tmpl.description && (
+                      <p className="text-[11px] text-muted-foreground mt-1.5 line-clamp-2 leading-relaxed">
+                        {tmpl.description}
+                      </p>
+                    )}
 
                     <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/40">
                       <span className="font-semibold text-primary">{tmpl.category}</span>
                       <span className="font-mono text-muted-foreground">
-                        {isBlank ? 'Erkin matn' : `${tmpl.fields.length} ta maydon`}
+                        {isBlank
+                          ? 'Erkin matn'
+                          : tmpl.fields.length > 0
+                            ? `${tmpl.fields.length} qo‘shimcha maydon`
+                            : `${tmpl.availableTags?.length || 0} ta avto-teg`}
                       </span>
                     </div>
                   </div>
@@ -319,10 +351,9 @@ export function TemplateGeneratorModal({
             </div>
           </div>
 
-          {/* Right Column: Pre-filled Fields Review & Edit or Blank Config (8 Cols) */}
+          {/* Right Column */}
           <div className="md:col-span-8 p-4 sm:p-5 flex flex-col justify-between overflow-hidden bg-background">
             <div className="space-y-3.5 flex-1 overflow-hidden flex flex-col">
-              {/* Info banner */}
               {isBlankDoc ? (
                 <div className="p-3 rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-900 dark:text-purple-200 text-xs shrink-0 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -344,8 +375,8 @@ export function TemplateGeneratorModal({
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     <span>
-                      Arizadagi barcha mavjud ma’lumotlar avtomatik joylashtirildi. Kerakli
-                      o‘zgartirishlarni kiritishingiz mumkin.
+                      Bazadagi barcha bog‘langan ma’lumotlar Word hujjatga avtomatik
+                      joylashtiriladi.
                     </span>
                   </div>
                   <Badge
@@ -357,7 +388,7 @@ export function TemplateGeneratorModal({
                 </div>
               )}
 
-              {/* Title input (User requirement: Must always prompt officer for file title with short clean default!) */}
+              {/* Title input */}
               <div className="space-y-1.5 shrink-0 bg-muted/20 p-3 rounded-xl border border-border/80">
                 <label className="text-xs font-bold text-foreground flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
@@ -372,12 +403,11 @@ export function TemplateGeneratorModal({
                   autoFocus
                   value={documentTitle}
                   onChange={(e) => setDocumentTitle(e.target.value)}
-                  placeholder="Masalan: Tushuntirish xati yoki Tergov qarori..."
+                  placeholder="Masalan: Tushuntirish xati yoki Bildirgi..."
                   required
                   className="h-10 text-xs sm:text-sm font-semibold bg-background"
                 />
 
-                {/* Quick suggestions pills */}
                 <div className="flex items-center flex-wrap gap-1.5 pt-1">
                   <span className="text-[11px] text-muted-foreground font-medium">
                     Tezkor nomlar:
@@ -395,8 +425,64 @@ export function TemplateGeneratorModal({
                 </div>
               </div>
 
-              {/* Fields form area (only when template is selected) */}
-              {!isBlankDoc && selectedTemplate?.isDynamic && (
+              {/* Optional Editable Fields */}
+              {hasEditableFields && (
+                <div className="flex-1 overflow-hidden flex flex-col pt-1 min-h-0">
+                  <div className="flex items-center justify-between pb-2 border-b border-border shrink-0">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                      <span>
+                        Qo‘shimcha aniqlashtiruvchi maydonlar ({selectedTemplate?.fields.length})
+                      </span>
+                    </span>
+                    {isLoadingPreview && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Yuklanmoqda...
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex-1 pr-2 pt-2.5 overflow-y-auto min-h-0 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4">
+                      {selectedTemplate?.fields.map((f) => {
+                        const val = fieldValues[f.key] || '';
+                        const isFullWidth =
+                          f.key === 'prosecutorInfo' ||
+                          f.key === 'inspectionDescription' ||
+                          f.key === 'friendInfo' ||
+                          f.key === 'witness1' ||
+                          f.key === 'witness2';
+
+                        return (
+                          <div
+                            key={f.key}
+                            className={`space-y-1 ${isFullWidth ? 'sm:col-span-2' : ''}`}
+                          >
+                            <div className="flex items-center justify-between text-xs">
+                              <label className="font-semibold text-foreground text-[11px] sm:text-xs">
+                                {f.label} {f.required && <span className="text-red-500">*</span>}
+                              </label>
+                              <span className="text-[10px] text-muted-foreground font-mono">
+                                ixtiyoriy
+                              </span>
+                            </div>
+                            <Input
+                              value={val}
+                              onChange={(e) => handleFieldChange(f.key, e.target.value)}
+                              placeholder={f.placeholder || f.label}
+                              className="h-9 text-xs font-mono bg-muted/20 border-border/80 focus:border-blue-500 focus:bg-background transition-colors"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Pure Auto-Tag Dynamic Summary */}
+              {!isBlankDoc && !hasEditableFields && (
                 <div className="flex-1 overflow-hidden flex flex-col pt-1 min-h-0">
                   <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-emerald-500/5 rounded-xl border border-dashed border-emerald-500/30">
                     <div className="h-12 w-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mb-3">
@@ -404,16 +490,15 @@ export function TemplateGeneratorModal({
                     </div>
                     <h4 className="text-sm font-bold text-foreground">Universal Dinamik Shablon</h4>
                     <p className="text-xs text-muted-foreground max-w-md mt-1.5 leading-relaxed">
-                      Arizadagi barcha ma’lumotlar (fuqaro, tuman, karta, o‘tkazmalar) avtomatik
-                      ravishda Word hujjatingizga to‘liq joylashtiriladi. Hujjat yaratilgach,
-                      ONLYOFFICE muharriri ochilib, yakuniy tahrirlash imkoni beriladi.
+                      Barcha ma’lumotlar Word hujjatga avtomatik joylashtiriladi. Hujjat
+                      yaratilgach, ONLYOFFICE muharriri darhol ochilib, yakuniy tahrirlash imkoni
+                      beriladi.
                     </p>
-                    {selectedTemplate.availableTags &&
+                    {selectedTemplate?.availableTags &&
                       selectedTemplate.availableTags.length > 0 && (
                         <div className="mt-3 max-w-md">
                           <span className="text-[11px] font-medium text-muted-foreground block mb-1.5">
-                            Ushbu shablondagi dinamik teglar (
-                            {selectedTemplate.availableTags.length} ta):
+                            Shablondagi dinamik teglar ({selectedTemplate.availableTags.length} ta):
                           </span>
                           <div className="flex flex-wrap gap-1 justify-center max-h-24 overflow-y-auto">
                             {selectedTemplate.availableTags.map((tag: string) => (
@@ -431,68 +516,6 @@ export function TemplateGeneratorModal({
                 </div>
               )}
 
-              {!isBlankDoc && !selectedTemplate?.isDynamic && (
-                <div className="flex-1 overflow-hidden flex flex-col pt-1 min-h-0">
-                  <div className="flex items-center justify-between pb-2 border-b border-border shrink-0">
-                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                      <span>Shablon Maydonlari ({selectedTemplate?.fields.length || 0})</span>
-                    </span>
-                    {isLoadingPreview && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Yuklanmoqda...
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex-1 pr-2 pt-2.5 overflow-y-auto min-h-0 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-4">
-                      {selectedTemplate?.fields.map((f) => {
-                        const val = fieldValues[f.key] || '';
-                        const isFullWidth =
-                          f.key === 'citizenFullName' ||
-                          f.key === 'citizenAddress' ||
-                          f.key === 'headTitle' ||
-                          f.key === 'prosecutorInfo' ||
-                          f.key === 'inspectionDescription' ||
-                          f.key === 'witness1' ||
-                          f.key === 'witness2';
-
-                        return (
-                          <div
-                            key={f.key}
-                            className={`space-y-1 ${isFullWidth ? 'sm:col-span-2' : ''}`}
-                          >
-                            <div className="flex items-center justify-between text-xs">
-                              <label className="font-semibold text-foreground text-[11px] sm:text-xs">
-                                {f.label} {f.required && <span className="text-red-500">*</span>}
-                              </label>
-                              {val ? (
-                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-medium bg-emerald-500/10 px-1 py-0.2 rounded">
-                                  bazada mavjud
-                                </span>
-                              ) : (
-                                <span className="text-[10px] text-muted-foreground font-mono">
-                                  ixtiyoriy
-                                </span>
-                              )}
-                            </div>
-                            <Input
-                              value={val}
-                              onChange={(e) => handleFieldChange(f.key, e.target.value)}
-                              placeholder={f.placeholder || f.label}
-                              className="h-9 text-xs font-mono bg-muted/20 border-border/80 focus:border-blue-500 focus:bg-background transition-colors"
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Blank document instructions helper */}
               {isBlankDoc && (
                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-muted/10 rounded-xl border border-dashed border-border/80">
                   <div className="h-12 w-12 rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center mb-3">
@@ -500,10 +523,8 @@ export function TemplateGeneratorModal({
                   </div>
                   <h4 className="text-sm font-bold text-foreground">Bo‘sh Word Blank Yaratish</h4>
                   <p className="text-xs text-muted-foreground max-w-md mt-1.5 leading-relaxed">
-                    Ushbu parametr tanlanganda hech qanday tayyor matnsiz bo‘m-bo‘sh rasmiy Word
-                    hujjati yaratiladi. Hujjat nomini yuqorida tasdiqlang va pastdagi tugmani
-                    bosing. ONLYOFFICE muharriri ochilib, to‘g‘ridan-to‘g‘ri yozishni boshlashingiz
-                    mumkin bo‘ladi.
+                    Hech qanday tayyor matnsiz bo‘m-bo‘sh rasmiy Word hujjati yaratiladi va
+                    ONLYOFFICE muharririda ochiladi.
                   </p>
                 </div>
               )}
@@ -534,7 +555,7 @@ export function TemplateGeneratorModal({
             <Button
               type="button"
               size="sm"
-              onClick={() => handleSubmit()}
+              onClick={() => void handleSubmit()}
               disabled={isSubmitting || isLoadingPreview || !documentTitle.trim()}
               className="text-xs h-9 px-5 font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 cursor-pointer gap-2"
             >

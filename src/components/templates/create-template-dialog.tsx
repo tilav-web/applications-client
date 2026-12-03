@@ -1,6 +1,6 @@
-import { FileText, Loader2, Sparkles, Upload } from 'lucide-react';
+import { FileText, Layers, Loader2, Sparkles, Upload } from 'lucide-react';
 import * as React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -13,27 +13,52 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
-import { type DocumentTemplateRecord, templatesApi } from '@/lib/api';
+import {
+  type DocumentTemplateRecord,
+  TEMPLATE_SCOPE_OPTIONS,
+  templatesApi,
+  type TemplateScope,
+} from '@/lib/api';
 
 interface CreateTemplateDialogProps {
   isOpen: boolean;
+  initialScope?: TemplateScope;
+  defaultScope?: TemplateScope;
   onClose: () => void;
   onSuccess: (template: DocumentTemplateRecord) => void;
 }
 
-export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTemplateDialogProps) {
+export function CreateTemplateDialog({
+  isOpen,
+  initialScope,
+  defaultScope = 'APPLICATION_SINGLE',
+  onClose,
+  onSuccess,
+}: CreateTemplateDialogProps) {
+  const resolvedDefaultScope = initialScope ?? defaultScope;
   const [activeTab, setActiveTab] = useState<'blank' | 'upload'>('blank');
+  const [templateScope, setTemplateScope] = useState<TemplateScope>(resolvedDefaultScope);
   const [title, setTitle] = useState('');
   const [titleKrill, setTitleKrill] = useState('');
+  const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedKrillFile, setSelectedKrillFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && resolvedDefaultScope) {
+      setTemplateScope(resolvedDefaultScope);
+    }
+  }, [isOpen, resolvedDefaultScope]);
 
   const resetForm = () => {
     setTitle('');
     setTitleKrill('');
+    setCategory('');
     setDescription('');
     setSelectedFile(null);
+    setSelectedKrillFile(null);
     setIsSubmitting(false);
   };
 
@@ -45,7 +70,7 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!file.name.endsWith('.docx')) {
+      if (!file.name.toLowerCase().endsWith('.docx')) {
         toast.error('Faqat .docx formatidagi fayllar qabul qilinadi');
         return;
       }
@@ -53,6 +78,17 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
       if (!title) {
         setTitle(file.name.replace(/\.docx$/i, ''));
       }
+    }
+  };
+
+  const handleKrillFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.name.toLowerCase().endsWith('.docx')) {
+        toast.error('Faqat .docx formatidagi fayllar qabul qilinadi');
+        return;
+      }
+      setSelectedKrillFile(file);
     }
   };
 
@@ -69,7 +105,9 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
         const res = await templatesApi.createBlank({
           title: title.trim(),
           title_krill: titleKrill.trim() || undefined,
+          category: category.trim() || undefined,
           description: description.trim() || undefined,
+          template_scope: templateScope,
         });
         toast.success('Yangi bo‘sh shablon yaratildi!');
         onSuccess(res);
@@ -83,8 +121,13 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
 
         const formData = new FormData();
         formData.append('file', selectedFile);
+        if (selectedKrillFile) {
+          formData.append('file_krill', selectedKrillFile);
+        }
         formData.append('title', title.trim());
+        formData.append('template_scope', templateScope);
         if (titleKrill.trim()) formData.append('title_krill', titleKrill.trim());
+        if (category.trim()) formData.append('category', category.trim());
         if (description.trim()) formData.append('description', description.trim());
 
         const res = await templatesApi.upload(formData);
@@ -104,15 +147,15 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[540px]">
+      <DialogContent className="sm:max-w-[620px] max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
             Yangi Hujjat Shablonini Qo‘shish
           </DialogTitle>
           <DialogDescription>
-            Tizimga yangi universal shablon qo‘shing. U arizalar sahifasida avtomatik ravishda
-            barcha xodimlar uchun mavjud bo‘ladi.
+            Shablon qaysi modul va necha dona ma’lumot uchun ishlashini (1 talik yoki yig‘ma)
+            tanlang.
           </DialogDescription>
         </DialogHeader>
 
@@ -120,7 +163,7 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
         <div className="flex rounded-lg bg-muted p-1 gap-1">
           <button
             type="button"
-            className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'blank'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -128,11 +171,11 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
             onClick={() => setActiveTab('blank')}
           >
             <FileText className="w-3.5 h-3.5" />
-            Noldan yangi shablon (OnlyOffice)
+            Noldan yangi shablon (ONLYOFFICE)
           </button>
           <button
             type="button"
-            className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-1.5 px-3 rounded-md text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'upload'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
@@ -144,38 +187,96 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 pt-2">
+        <form onSubmit={handleSubmit} className="space-y-3.5 pt-1">
+          {/* 5-Scope Selector */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-foreground block">
+              Shablon turi va qo‘llanilish doirasi *
+            </label>
+            <div className="grid grid-cols-1 gap-1.5">
+              {TEMPLATE_SCOPE_OPTIONS.map((opt) => {
+                const selected = templateScope === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTemplateScope(opt.value)}
+                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                      selected
+                        ? 'border-primary bg-primary/[0.07] ring-1 ring-primary/30'
+                        : 'border-border/80 bg-background hover:bg-muted/40'
+                    }`}
+                  >
+                    <div className="mt-0.5 text-primary shrink-0">
+                      {opt.isBulk ? (
+                        <Layers className="w-4 h-4" />
+                      ) : (
+                        <FileText className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-foreground">{opt.label}</div>
+                      <div className="text-[11px] text-muted-foreground leading-snug">
+                        {opt.description}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {activeTab === 'upload' && (
-            <div>
-              <label className="text-xs font-medium text-foreground">
-                Word (.docx) faylini tanlang *
-              </label>
-              <div className="mt-1.5 flex justify-center rounded-lg border border-dashed border-border px-6 py-4 hover:border-primary/50 transition-colors bg-muted/20">
-                <div className="text-center">
-                  <Upload className="mx-auto h-8 w-8 text-muted-foreground" />
-                  <div className="mt-2 flex text-xs text-muted-foreground justify-center">
-                    <label
-                      htmlFor="file-upload"
-                      className="relative cursor-pointer rounded-md font-semibold text-primary hover:underline"
-                    >
-                      <span>Faylni tanlang</span>
-                      <input
-                        id="file-upload"
-                        type="file"
-                        accept=".docx"
-                        className="sr-only"
-                        onChange={handleFileChange}
-                      />
-                    </label>
-                    <p className="pl-1">yoki shu yerga tashlang</p>
-                  </div>
-                  {selectedFile ? (
-                    <p className="text-xs text-primary font-medium mt-1">
-                      Tanlangan: {selectedFile.name} ({(selectedFile.size / 1024).toFixed(1)} KB)
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-muted-foreground mt-1">Faqat .docx fayl</p>
-                  )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-foreground">
+                  Asosiy (Lotin) .docx fayl *
+                </label>
+                <div className="mt-1 rounded-lg border border-dashed border-border p-3 text-center hover:border-primary/50 transition-colors bg-muted/20">
+                  <label
+                    htmlFor="file-upload-lotin"
+                    className="cursor-pointer text-xs font-semibold text-primary hover:underline block"
+                  >
+                    {selectedFile ? selectedFile.name : 'Lotin .docx tanlash'}
+                    <input
+                      id="file-upload-lotin"
+                      type="file"
+                      accept=".docx"
+                      className="sr-only"
+                      onChange={handleFileChange}
+                    />
+                  </label>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    {selectedFile
+                      ? `${(selectedFile.size / 1024).toFixed(1)} KB`
+                      : 'Majburiy (.docx)'}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-foreground">
+                  Kirill .docx fayl (ixtiyoriy)
+                </label>
+                <div className="mt-1 rounded-lg border border-dashed border-border p-3 text-center hover:border-primary/50 transition-colors bg-muted/20">
+                  <label
+                    htmlFor="file-upload-krill"
+                    className="cursor-pointer text-xs font-semibold text-primary hover:underline block"
+                  >
+                    {selectedKrillFile ? selectedKrillFile.name : 'Kirill .docx tanlash'}
+                    <input
+                      id="file-upload-krill"
+                      type="file"
+                      accept=".docx"
+                      className="sr-only"
+                      onChange={handleKrillFileChange}
+                    />
+                  </label>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    {selectedKrillFile
+                      ? `${(selectedKrillFile.size / 1024).toFixed(1)} KB`
+                      : 'Bo‘sh qolsa avtomatik o‘giriladi'}
+                  </p>
                 </div>
               </div>
             </div>
@@ -187,35 +288,43 @@ export function CreateTemplateDialog({ isOpen, onClose, onSuccess }: CreateTempl
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Masalan: Tushuntirish xati"
+                placeholder="Masalan: Kunlik murojaatlar tahlili"
                 className="text-xs h-9"
                 required
               />
             </div>
             <div className="space-y-1">
               <label className="text-xs font-medium text-foreground">
-                Nomi (Kirillcha - ixtiyoriy)
+                Nomi (Kirillcha — ixtiyoriy)
               </label>
               <Input
                 value={titleKrill}
                 onChange={(e) => setTitleKrill(e.target.value)}
-                placeholder="Масалан: Тушунтириш хати"
+                placeholder="Масалан: Кунлик мурожаатлар таҳлили"
                 className="text-xs h-9"
               />
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-foreground">Tavsifi (Izoh)</label>
-            <textarea
-              value={description}
-              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                setDescription(e.target.value)
-              }
-              placeholder="Ushbu shablon qanday vaziyatlarda va kimlar uchun qo‘llaniladi..."
-              rows={2}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">Toifa (Kategoriya)</label>
+              <Input
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Masalan: Tahliliy hisobot, Sanksiya..."
+                className="text-xs h-9"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">Qisqa tavsif</label>
+              <Input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Shablon vazifasi haqida izoh..."
+                className="text-xs h-9"
+              />
+            </div>
           </div>
 
           <DialogFooter className="pt-2">

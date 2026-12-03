@@ -1,22 +1,42 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Edit3, Eye, FileCode2, FileText, Loader2, Plus, Search, Tag, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import {
+  Edit3,
+  Eye,
+  FileCode2,
+  FileText,
+  Layers,
+  Loader2,
+  Plus,
+  Search,
+  Tag,
+  Trash2,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import { CreateTemplateDialog } from '@/components/templates/create-template-dialog';
 import { TemplateEditorModal } from '@/components/templates/template-editor-modal';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
-import { type DocumentTemplateRecord, templatesApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
+import {
+  type DocumentTemplateRecord,
+  getTemplateScopeMeta,
+  TEMPLATE_SCOPE_OPTIONS,
+  templatesApi,
+  type TemplateScope,
+} from '@/lib/api';
 
 export function TemplatesPage() {
   const queryClient = useQueryClient();
+  const { isAdmin, canWrite } = usePermissions();
   const [script, setScript] = useState<'lotin' | 'krill'>('lotin');
+  const [activeScope, setActiveScope] = useState<TemplateScope | 'all'>('all');
   const [search, setSearch] = useState('');
 
-  // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [testingTemplateId, setTestingTemplateId] = useState<string | null>(null);
@@ -24,8 +44,7 @@ export function TemplatesPage() {
     null,
   );
 
-  // 1. Fetch Templates
-  const { data: templates = [], isLoading } = useQuery({
+  const { data: allTemplates = [], isLoading } = useQuery({
     queryKey: ['templates', script, search],
     queryFn: () =>
       templatesApi.getAll({
@@ -34,22 +53,34 @@ export function TemplatesPage() {
       }),
   });
 
-  // Delete mutation
+  const scopeCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: allTemplates.length };
+    for (const opt of TEMPLATE_SCOPE_OPTIONS) {
+      counts[opt.value] = 0;
+    }
+    for (const tpl of allTemplates) {
+      const sc = tpl.template_scope || 'APPLICATION_SINGLE';
+      counts[sc] = (counts[sc] || 0) + 1;
+    }
+    return counts;
+  }, [allTemplates]);
+
+  const templates = useMemo(() => {
+    if (activeScope === 'all') return allTemplates;
+    return allTemplates.filter((t) => (t.template_scope || 'APPLICATION_SINGLE') === activeScope);
+  }, [allTemplates, activeScope]);
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => templatesApi.delete(id),
     onSuccess: () => {
       toast.success('Shablon o‘chirildi');
-      queryClient.invalidateQueries({ queryKey: ['templates'] });
+      void queryClient.invalidateQueries({ queryKey: ['templates'] });
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : 'Xatolik yuz berdi';
       toast.error('O‘chirishda xatolik: ' + msg);
     },
   });
-
-  const handleDelete = (id: string, title: string) => {
-    setTemplateToDelete({ id, title });
-  };
 
   const handleTestGenerate = async (tpl: DocumentTemplateRecord) => {
     setTestingTemplateId(tpl.id);
@@ -58,12 +89,12 @@ export function TemplatesPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sinov_${tpl.file_name}`;
+      a.download = `sinov_${script}_${tpl.file_name}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-      toast.success('Namunaviy ariza bilan to‘ldirilgan Word hujjati yuklab olindi!');
+      toast.success('Namunaviy ma’lumotlar bilan to‘ldirilgan Word hujjati yuklab olindi!');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Xatolik';
       toast.error('Sinov generatsiyasida xatolik: ' + msg);
@@ -73,7 +104,7 @@ export function TemplatesPage() {
   };
 
   return (
-    <div className="container mx-auto p-4 md:p-6 space-y-6">
+    <div className="container mx-auto p-4 md:p-6 space-y-5">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -81,6 +112,10 @@ export function TemplatesPage() {
             <FileCode2 className="h-6 w-6 text-primary" />
             Hujjat Shablonlari Boshqaruvi
           </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            1 talik protsessual hujjatlar hamda 10–500 ta yozuvli yig‘ma tahliliy Word shablonlar
+            markazi
+          </p>
         </div>
 
         <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -88,7 +123,7 @@ export function TemplatesPage() {
           <div className="flex rounded-lg border border-border p-0.5 bg-muted/40">
             <button
               onClick={() => setScript('lotin')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                 script === 'lotin'
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
@@ -98,7 +133,7 @@ export function TemplatesPage() {
             </button>
             <button
               onClick={() => setScript('krill')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                 script === 'krill'
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
@@ -108,11 +143,50 @@ export function TemplatesPage() {
             </button>
           </div>
 
-          <Button size="sm" onClick={() => setIsCreateOpen(true)} className="gap-1.5 shadow-sm">
-            <Plus className="w-4 h-4" />
-            Yangi Shablon
-          </Button>
+          {canWrite && (
+            <Button size="sm" onClick={() => setIsCreateOpen(true)} className="gap-1.5 shadow-sm">
+              <Plus className="w-4 h-4" />
+              Yangi Shablon
+            </Button>
+          )}
         </div>
+      </div>
+
+      {/* 5 Template Scope Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => setActiveScope('all')}
+          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+            activeScope === 'all'
+              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+              : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted/40'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>Barchasi</span>
+          <span className="text-[10px] opacity-80 font-mono">({scopeCounts.all || 0})</span>
+        </button>
+
+        {TEMPLATE_SCOPE_OPTIONS.map((opt) => {
+          const isActive = activeScope === opt.value;
+          const cnt = scopeCounts[opt.value] || 0;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setActiveScope(opt.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                isActive
+                  ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                  : 'bg-card text-muted-foreground border-border hover:text-foreground hover:bg-muted/40'
+              }`}
+            >
+              <span>{opt.shortLabel}</span>
+              <span className="text-[10px] opacity-80 font-mono">({cnt})</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Search Bar */}
@@ -122,12 +196,13 @@ export function TemplatesPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Shablon nomi yoki tavsifini qidirish..."
+            placeholder="Shablon nomi, toifasi yoki tavsifini qidirish..."
             className="pl-8 h-9 text-xs bg-background"
           />
         </div>
         <p className="text-xs text-muted-foreground hidden sm:block">
-          Jami: <span className="font-semibold text-foreground">{templates.length}</span> ta shablon
+          Ko‘rsatilmoqda: <span className="font-semibold text-foreground">{templates.length}</span>{' '}
+          ta shablon
         </p>
       </div>
 
@@ -141,24 +216,31 @@ export function TemplatesPage() {
         <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card/50">
           <FileText className="w-12 h-12 mx-auto text-muted-foreground/40 mb-3" />
           <h3 className="text-base font-semibold text-foreground">
-            Hozircha shablonlar mavjud emas
+            Ushbu bo‘limda hozircha shablonlar yo‘q
           </h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1 mb-4">
             Yangi shablon yaratish yoki .docx formatidagi namunaviy faylni yuklash orqali tizimni
             to‘ldirishingiz mumkin.
           </p>
-          <Button size="sm" onClick={() => setIsCreateOpen(true)} className="gap-1.5">
-            <Plus className="w-4 h-4" />
-            Birinchi shablonni qo‘shish
-          </Button>
+          {canWrite && (
+            <Button size="sm" onClick={() => setIsCreateOpen(true)} className="gap-1.5">
+              <Plus className="w-4 h-4" />
+              Shablon qo‘shish
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {templates.map((tpl) => {
             const displayTitle =
               script === 'krill' && tpl.title_krill ? tpl.title_krill : tpl.title;
-            const tagsCount = Array.isArray(tpl.available_tags) ? tpl.available_tags.length : 0;
+            const tagsList =
+              script === 'krill' && tpl.available_tags_krill?.length
+                ? tpl.available_tags_krill
+                : tpl.available_tags;
+            const tagsCount = Array.isArray(tagsList) ? tagsList.length : 0;
             const isTesting = testingTemplateId === tpl.id;
+            const scopeMeta = getTemplateScopeMeta(tpl.template_scope);
 
             return (
               <Card
@@ -167,16 +249,18 @@ export function TemplatesPage() {
               >
                 <CardHeader className="p-4 pb-2">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs text-primary font-medium">
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>Shablon</span>
-                    </div>
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] px-2 py-0.5 font-semibold ${scopeMeta.badgeClass}`}
+                    >
+                      {scopeMeta.shortLabel}
+                    </Badge>
                     <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                       <Tag className="w-3 h-3 text-primary" />
                       <span>{tagsCount} ta teg</span>
                     </div>
                   </div>
-                  <h3 className="font-semibold text-sm mt-2 text-foreground line-clamp-1 leading-snug">
+                  <h3 className="font-semibold text-sm mt-2.5 text-foreground line-clamp-1 leading-snug">
                     {displayTitle}
                   </h3>
                   {tpl.description && (
@@ -187,29 +271,32 @@ export function TemplatesPage() {
                 </CardHeader>
 
                 <CardContent className="p-4 pt-1 pb-3 text-[11px] text-muted-foreground space-y-1">
+                  {tpl.category && (
+                    <div className="flex items-center justify-between">
+                      <span>Toifa:</span>
+                      <span className="font-medium text-foreground/90">{tpl.category}</span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
-                    <span>Fayl:</span>
-                    <span className="font-mono text-foreground/80 truncate max-w-[180px]">
-                      {tpl.file_name}
+                    <span>Alifbo variantlari:</span>
+                    <span className="font-medium text-foreground/85">
+                      {tpl.file_key_krill ? 'Lotin + Kirill' : 'Lotin (Avto-Kirill)'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Hajmi:</span>
-                    <span>{(Number(tpl.file_size) / 1024).toFixed(1)} KB</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span>Versiya:</span>
-                    <span>v{tpl.version}</span>
+                    <span>Hajmi / Versiya:</span>
+                    <span>
+                      {(Number(tpl.file_size) / 1024).toFixed(1)} KB • v{tpl.version}
+                    </span>
                   </div>
                 </CardContent>
 
                 <CardFooter className="p-3 bg-muted/20 border-t border-border/60 flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1">
-                    {/* Test Generate */}
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleTestGenerate(tpl)}
+                      onClick={() => void handleTestGenerate(tpl)}
                       disabled={isTesting}
                       className="h-7 px-2 text-xs text-muted-foreground hover:text-primary gap-1"
                       title="Namunaviy ma’lumotlar bilan to‘ldirilgan Word ni yuklab ko‘rish"
@@ -222,19 +309,19 @@ export function TemplatesPage() {
                       <span className="hidden sm:inline">Sinash</span>
                     </Button>
 
-                    {/* Delete */}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(tpl.id, tpl.title)}
-                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                      title="O‘chirish"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    {isAdmin && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setTemplateToDelete({ id: tpl.id, title: tpl.title })}
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        title="O‘chirish"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
 
-                  {/* Edit in OnlyOffice */}
                   <Button
                     variant="default"
                     size="sm"
@@ -242,7 +329,7 @@ export function TemplatesPage() {
                     className="h-7 px-3 text-xs gap-1.5 shadow-sm"
                   >
                     <Edit3 className="w-3 h-3" />
-                    Tahrirlash
+                    {canWrite ? 'Tahrirlash' : 'Ko‘rish'}
                   </Button>
                 </CardFooter>
               </Card>
@@ -254,10 +341,10 @@ export function TemplatesPage() {
       {/* Create Dialog */}
       <CreateTemplateDialog
         isOpen={isCreateOpen}
+        initialScope={activeScope === 'all' ? 'APPLICATION_SINGLE' : activeScope}
         onClose={() => setIsCreateOpen(false)}
         onSuccess={(newTpl) => {
-          queryClient.invalidateQueries({ queryKey: ['templates'] });
-          // Open editor for newly created blank template immediately
+          void queryClient.invalidateQueries({ queryKey: ['templates'] });
           setEditingTemplateId(newTpl.id);
         }}
       />
@@ -265,14 +352,15 @@ export function TemplatesPage() {
       {/* Template Editor Modal */}
       <TemplateEditorModal
         templateId={editingTemplateId}
+        initialVariant={script}
         isOpen={!!editingTemplateId}
         onClose={() => setEditingTemplateId(null)}
         onSaved={() => {
-          queryClient.invalidateQueries({ queryKey: ['templates'] });
+          void queryClient.invalidateQueries({ queryKey: ['templates'] });
         }}
       />
 
-      {/* Shablonni o'chirish tasdiqlash dialogi */}
+      {/* Confirm Delete */}
       <ConfirmDialog
         open={!!templateToDelete}
         onOpenChange={(open) => !open && setTemplateToDelete(null)}

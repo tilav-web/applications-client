@@ -1,5 +1,5 @@
-import { Check, ChevronDown, Minus, X } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, CheckCheck, ChevronDown, Minus, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   DropdownMenu,
@@ -10,58 +10,275 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-export function useTableSelection<T extends { id: string }>(items: T[] = []) {
+export interface UseTableSelectionOptions {
+  /** Sahifalar (pagination) almashganda ham oldingi sahifada belgilangan ID larni saqlab qolish */
+  persistAcrossPages?: boolean;
+  /** Joriy filtr bo'yicha jami yozuvlar soni ("Barchasini tanlash" banneri uchun) */
+  totalFilteredCount?: number;
+  /** Bir martalik maksimal tanlov chegarasi (default: 500) */
+  maxBulkLimit?: number;
+  /** Filtrlar o'zgarganda tanlovni avtomatik tozalash uchun kalit */
+  resetKey?: string;
+}
+
+export function useTableSelection<T extends { id: string }>(
+  items: T[] = [],
+  options?: UseTableSelectionOptions,
+) {
+  const persistAcrossPages = options?.persistAcrossPages ?? false;
+  const totalFilteredCount = options?.totalFilteredCount ?? items.length;
+  const maxBulkLimit = options?.maxBulkLimit ?? 500;
+  const resetKey = options?.resetKey;
+
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectionScope, setSelectionScope] = useState<'ids' | 'all_filtered'>('ids');
+  const [selectedItemsMap, setSelectedItemsMap] = useState<Record<string, T>>({});
+  const prevResetKeyRef = useRef<string | undefined>(resetKey);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setSelectedIds([]);
+      setSelectedItemsMap({});
+      setSelectionScope('ids');
+    }
+  }, [resetKey]);
 
   const validSelectedIds = useMemo(() => {
     if (selectedIds.length === 0) return [];
+    if (persistAcrossPages) {
+      return selectedIds.slice(0, maxBulkLimit);
+    }
     const currentSet = new Set(items.map((i) => i.id));
     return selectedIds.filter((id) => currentSet.has(id));
-  }, [items, selectedIds]);
+  }, [items, selectedIds, persistAcrossPages, maxBulkLimit]);
 
   const selectedSet = useMemo(() => new Set(validSelectedIds), [validSelectedIds]);
 
-  const selectedItems = useMemo(
-    () => items.filter((item) => selectedSet.has(item.id)),
-    [items, selectedSet],
+  const selectedItems = useMemo(() => {
+    if (!persistAcrossPages) {
+      return items.filter((item) => selectedSet.has(item.id));
+    }
+    const currentMap = new Map(items.map((i) => [i.id, i]));
+    const result: T[] = [];
+    for (const id of validSelectedIds) {
+      const found = currentMap.get(id) ?? selectedItemsMap[id];
+      if (found) result.push(found);
+    }
+    return result;
+  }, [items, selectedSet, persistAcrossPages, validSelectedIds, selectedItemsMap]);
+
+  const effectiveCount =
+    selectionScope === 'all_filtered'
+      ? Math.min(Math.max(totalFilteredCount, validSelectedIds.length), maxBulkLimit)
+      : validSelectedIds.length;
+
+  const singleSelected =
+    selectionScope === 'ids' && validSelectedIds.length === 1 ? (selectedItems[0] ?? null) : null;
+
+  const pageItemIds = useMemo(() => items.map((i) => i.id), [items]);
+  const allPageSelected =
+    pageItemIds.length > 0 &&
+    (selectionScope === 'all_filtered' || pageItemIds.every((id) => selectedSet.has(id)));
+  const somePageSelected =
+    !allPageSelected &&
+    (selectionScope === 'all_filtered' || pageItemIds.some((id) => selectedSet.has(id)));
+
+  const isSelected = useCallback(
+    (id: string) => selectionScope === 'all_filtered' || selectedSet.has(id),
+    [selectedSet, selectionScope],
   );
 
-  const singleSelected = selectedItems.length === 1 ? selectedItems[0] : null;
-  const allSelected = items.length > 0 && validSelectedIds.length === items.length;
-  const someSelected = validSelectedIds.length > 0 && !allSelected;
-
-  const isSelected = useCallback((id: string) => selectedSet.has(id), [selectedSet]);
-
-  const toggleOne = useCallback((id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }, []);
+  const toggleOne = useCallback(
+    (id: string) => {
+      setSelectionScope('ids');
+      const matchedItem = items.find((i) => i.id === id);
+      if (matchedItem) {
+        setSelectedItemsMap((prev) => ({ ...prev, [id]: matchedItem }));
+      }
+      setSelectedIds((prev) => {
+        if (prev.includes(id)) {
+          return prev.filter((item) => item !== id);
+        }
+        if (prev.length >= maxBulkLimit) {
+          return prev;
+        }
+        return [...prev, id];
+      });
+    },
+    [items, maxBulkLimit],
+  );
 
   const toggleAll = useCallback(() => {
+    setSelectionScope('ids');
+    setSelectedItemsMap((prev) => {
+      const next = { ...prev };
+      for (const item of items) {
+        next[item.id] = item;
+      }
+      return next;
+    });
     setSelectedIds((prev) => {
       const itemIds = items.map((i) => i.id);
       const allInPrev = itemIds.length > 0 && itemIds.every((id) => prev.includes(id));
-      return allInPrev ? [] : itemIds;
+      if (!persistAcrossPages) {
+        return allInPrev ? [] : itemIds;
+      }
+      if (allInPrev) {
+        const removeSet = new Set(itemIds);
+        return prev.filter((id) => !removeSet.has(id));
+      }
+      const next = [...prev];
+      const existing = new Set(prev);
+      for (const id of itemIds) {
+        if (!existing.has(id) && next.length < maxBulkLimit) {
+          next.push(id);
+          existing.add(id);
+        }
+      }
+      return next;
     });
-  }, [items]);
+  }, [items, persistAcrossPages, maxBulkLimit]);
+
+  const selectAllFiltered = useCallback(() => {
+    setSelectionScope('all_filtered');
+    setSelectedItemsMap((prev) => {
+      const next = { ...prev };
+      for (const item of items) {
+        next[item.id] = item;
+      }
+      return next;
+    });
+    setSelectedIds((prev) => {
+      const next = [...prev];
+      const existing = new Set(prev);
+      for (const item of items) {
+        if (!existing.has(item.id) && next.length < maxBulkLimit) {
+          next.push(item.id);
+          existing.add(item.id);
+        }
+      }
+      return next;
+    });
+  }, [items, maxBulkLimit]);
 
   const clearSelection = useCallback(() => {
+    setSelectionScope('ids');
     setSelectedIds([]);
+    setSelectedItemsMap({});
   }, []);
 
   return {
     selectedIds: validSelectedIds,
     selectedItems,
     singleSelected,
-    allSelected,
-    someSelected,
+    selectionScope,
+    effectiveCount,
+    effectiveSelectedCount: effectiveCount,
+    allSelected: allPageSelected,
+    someSelected: somePageSelected,
+    canSelectAllFiltered:
+      allPageSelected &&
+      selectionScope !== 'all_filtered' &&
+      totalFilteredCount > items.length &&
+      items.length > 0,
+    totalFilteredCount,
+    maxBulkLimit,
     isSelected,
     toggleOne,
     toggleAll,
+    selectAllFiltered,
     clearSelection,
   };
 }
+
+interface TableSelectAllBannerProps {
+  pageCount: number;
+  selectedCount: number;
+  totalFilteredCount: number;
+  maxBulkLimit?: number;
+  selectionScope: 'ids' | 'all_filtered';
+  allPageSelected?: boolean;
+  canSelectAllFiltered?: boolean;
+  entityPluralLabel?: string;
+  onSelectAllFiltered: () => void;
+  onClear: () => void;
+}
+
+export const TableSelectAllBanner: React.FC<TableSelectAllBannerProps> = ({
+  pageCount,
+  selectedCount,
+  totalFilteredCount,
+  maxBulkLimit = 500,
+  selectionScope,
+  allPageSelected = false,
+  canSelectAllFiltered = false,
+  entityPluralLabel = 'yozuv',
+  onSelectAllFiltered,
+  onClear,
+}) => {
+  if (selectionScope === 'all_filtered') {
+    const targetCount = Math.min(totalFilteredCount, maxBulkLimit);
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-primary/10 border-b border-primary/25 text-xs">
+        <div className="flex items-center gap-2 text-foreground">
+          <CheckCheck className="h-4 w-4 text-primary shrink-0" />
+          <span>
+            Joriy filtr bo‘yicha{' '}
+            <strong className="font-bold text-primary">{targetCount} ta</strong> {entityPluralLabel}{' '}
+            tanlandi
+            {totalFilteredCount > maxBulkLimit
+              ? ` (jami ${totalFilteredCount} tadan dastlabki ${maxBulkLimit} tasi)`
+              : '.'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onClear}
+          className="font-semibold text-primary hover:underline cursor-pointer"
+        >
+          Tanlovni bekor qilish
+        </button>
+      </div>
+    );
+  }
+
+  const showCrossPageBanner =
+    canSelectAllFiltered ||
+    (allPageSelected && totalFilteredCount > pageCount && pageCount > 0) ||
+    selectedCount > pageCount;
+
+  if (!showCrossPageBanner) return null;
+
+  const cappedTotal = Math.min(totalFilteredCount, maxBulkLimit);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-muted/60 border-b border-border text-xs">
+      <div className="flex items-center gap-2 text-muted-foreground">
+        <span>
+          Jami <strong className="text-foreground font-semibold">{selectedCount} ta</strong>{' '}
+          {entityPluralLabel} belgilandi.
+        </span>
+        {totalFilteredCount > selectedCount && (
+          <button
+            type="button"
+            onClick={onSelectAllFiltered}
+            className="font-semibold text-primary hover:underline cursor-pointer"
+          >
+            Joriy filtr bo‘yicha barcha {cappedTotal} ta {entityPluralLabel}ni tanlash
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onClear}
+        className="text-muted-foreground hover:text-foreground cursor-pointer"
+      >
+        Tozalash
+      </button>
+    </div>
+  );
+};
 
 interface TableCheckboxProps {
   checked: boolean;
@@ -109,9 +326,6 @@ interface TableActionSelectProps {
   children: React.ReactNode;
 }
 
-/**
- * Qidiruv (Search) inputining o'ng yonida chiqadigan Select uslubidagi Amallar menyusi
- */
 export const TableActionSelect: React.FC<TableActionSelectProps> = ({
   selectedCount,
   singleLabel,
@@ -151,7 +365,7 @@ export const TableActionSelect: React.FC<TableActionSelectProps> = ({
           </button>
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="start" className="w-60 p-1.5">
+        <DropdownMenuContent align="start" className="w-64 p-1.5">
           <DropdownMenuLabel className="text-[11px] text-muted-foreground flex items-center justify-between py-1 px-2">
             <span>
               {selectedCount === 1

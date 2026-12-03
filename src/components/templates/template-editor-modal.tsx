@@ -1,11 +1,12 @@
 import { DocumentEditor } from '@onlyoffice/document-editor-react';
-import { useQuery } from '@tanstack/react-query';
-import { Check, Eye, FileCode2, Loader2, Save, Sparkles, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, Eye, FileCode2, Loader2, Save, Sparkles, Upload, X } from 'lucide-react';
 import { type ComponentProps, useEffect, useId, useRef, useState } from 'react';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
-import { templatesApi } from '@/lib/api';
+import { getTemplateScopeMeta, templatesApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 
 import { VariablePaletteDrawer } from './variable-palette-drawer';
@@ -28,6 +29,7 @@ interface OnlyOfficeWindow {
 
 interface TemplateEditorModalProps {
   templateId: string | null;
+  initialVariant?: 'lotin' | 'krill';
   isOpen: boolean;
   onClose: () => void;
   onSaved?: () => void;
@@ -35,46 +37,59 @@ interface TemplateEditorModalProps {
 
 export function TemplateEditorModal({
   templateId,
+  initialVariant = 'lotin',
   isOpen,
   onClose,
   onSaved,
 }: TemplateEditorModalProps) {
+  const queryClient = useQueryClient();
+  const [variant, setVariant] = useState<'lotin' | 'krill'>(initialVariant);
   const [showVariablesDrawer, setShowVariablesDrawer] = useState(true);
   const [, setIsEditorReady] = useState(false);
   const [isModified, setIsModified] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [isUploadingVariant, setIsUploadingVariant] = useState(false);
+  const variantFileInputRef = useRef<HTMLInputElement | null>(null);
   const connectorRef = useRef<OnlyOfficeConnector | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const editorInstanceId = useId().replace(/[^a-zA-Z0-9]/g, '_');
-  const editorId = `tpl_editor_${editorInstanceId}`;
+  useEffect(() => {
+    if (isOpen) {
+      setVariant(initialVariant);
+    }
+  }, [isOpen, initialVariant, templateId]);
 
-  // 1. Fetch ONLYOFFICE Config for Template
+  const editorInstanceId = useId().replace(/[^a-zA-Z0-9]/g, '_');
+  const editorId = `tpl_editor_${editorInstanceId}_${variant}`;
+
+  // 1. Fetch ONLYOFFICE Config for Template + Variant
   const {
     data: configData,
     isLoading: isConfigLoading,
     isError: isConfigError,
     error: configError,
+    refetch: refetchConfig,
   } = useQuery({
-    queryKey: ['template-config', templateId],
-    queryFn: () => (templateId ? templatesApi.getConfig(templateId) : null),
+    queryKey: ['template-config', templateId, variant],
+    queryFn: () => (templateId ? templatesApi.getConfig(templateId, variant) : null),
     enabled: !!templateId && isOpen,
   });
 
-  const isReadOnlyMode =
-    (configData as { editorConfig?: { mode?: string } } | null)?.editorConfig?.mode === 'view' ||
-    (configData as { document?: { permissions?: { edit?: boolean } } } | null)?.document
-      ?.permissions?.edit === false;
+  const templateScope = configData?.templateScope;
+  const scopeMeta = getTemplateScopeMeta(templateScope);
 
-  // 2. Fetch Variables Dictionary for Drawer
+  const isReadOnlyMode =
+    configData?.editorConfig?.mode === 'view' || configData?.document?.permissions?.edit === false;
+
+  // 2. Fetch Scope-Aware Variables Dictionary for Drawer
   const { data: variablesCategories = [] } = useQuery({
-    queryKey: ['template-variables'],
-    queryFn: () => templatesApi.getVariables(),
-    enabled: isOpen,
+    queryKey: ['template-variables', templateScope || 'APPLICATION_SINGLE'],
+    queryFn: () => templatesApi.getVariables(templateScope),
+    enabled: isOpen && Boolean(configData),
   });
 
-  // 3. Cleanup on close or unmount
+  // 3. Cleanup on close, template change, or variant switch
   useEffect(() => {
     if (!isOpen) {
       if (connectorRef.current) {
@@ -107,7 +122,7 @@ export function TemplateEditorModal({
         saveTimerRef.current = null;
       }
     };
-  }, [isOpen, templateId]);
+  }, [isOpen, templateId, variant]);
 
   const handleForceSave = () => {
     if (isReadOnlyMode) return;
@@ -206,27 +221,51 @@ export function TemplateEditorModal({
     setIsModified(true);
   };
 
+  const handleUploadVariantFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !templateId) return;
+    if (!file.name.toLowerCase().endsWith('.docx')) {
+      toast.error('Faqat .docx formatidagi fayl qabul qilinadi');
+      return;
+    }
+
+    setIsUploadingVariant(true);
+    try {
+      await templatesApi.uploadVariant(templateId, variant, file);
+      toast.success(
+        `${variant === 'krill' ? 'Kirill' : 'Lotin'} shablon fayli muvaffaqiyatli yangilandi!`,
+      );
+      await queryClient.invalidateQueries({ queryKey: ['templates'] });
+      await refetchConfig();
+      onSaved?.();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Yuklashda xatolik';
+      toast.error(msg);
+    } finally {
+      setIsUploadingVariant(false);
+    }
+  };
+
   const handleTestGenerate = async () => {
     if (!templateId) return;
     setIsTesting(true);
     try {
-      // First force save if modified
       if (isModified) {
         handleForceSave();
         await new Promise((r) => setTimeout(r, 1000));
       }
 
-      const blob = await templatesApi.testGenerate(templateId, { script: 'lotin' });
-      // Trigger browser download of generated sample
+      const blob = await templatesApi.testGenerate(templateId, { script: variant });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `test_sinov_${configData?.title || 'shablon'}.docx`;
+      a.download = `test_sinov_${variant}_${configData?.title || 'shablon'}.docx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-      toast.success('Namunaviy ariza bilan to‘ldirilgan Word hujjati yuklab olindi!');
+      toast.success('Namunaviy ma’lumotlar bilan to‘ldirilgan Word hujjati yuklab olindi!');
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Xatolik';
       toast.error('Sinov generatsiyasida xatolik: ' + msg);
@@ -238,32 +277,88 @@ export function TemplateEditorModal({
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-sm animate-in fade-in duration-200">
       {/* Top Header Bar */}
-      <div className="flex h-14 items-center justify-between border-b border-border bg-card px-4 gap-4 shadow-sm z-20">
+      <div className="flex h-14 items-center justify-between border-b border-border bg-card px-4 gap-3 shadow-sm z-20">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <FileCode2 className="h-5 w-5" />
           </div>
           <div className="truncate">
             <h2 className="text-sm font-semibold truncate text-foreground flex items-center gap-2">
-              <span>{configData?.title || 'Shablon Muharriri'}</span>
-              <span className="text-[11px] font-normal text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                Universal Shablon
-              </span>
+              <span className="truncate">{configData?.title || 'Shablon Muharriri'}</span>
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-semibold px-2 py-0 shrink-0 ${scopeMeta.badgeClass}`}
+              >
+                {scopeMeta.shortLabel}
+              </Badge>
             </h2>
             <p className="text-xs text-muted-foreground truncate">
-              O‘zgaruvchilar kiritish uchun o‘ng tarafdagi katalogdan foydalaning
+              O‘zgaruvchilarni kiritish uchun o‘ng tarafdagi katalogdan foydalaning
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Lotin / Kirill Variant Switcher */}
+          <div className="flex rounded-lg border border-border p-0.5 bg-muted/50">
+            <button
+              type="button"
+              onClick={() => setVariant('lotin')}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                variant === 'lotin'
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Lotin
+            </button>
+            <button
+              type="button"
+              onClick={() => setVariant('krill')}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                variant === 'krill'
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Кирилл
+            </button>
+          </div>
+
+          {!isReadOnlyMode && (
+            <>
+              <input
+                ref={variantFileInputRef}
+                type="file"
+                accept=".docx"
+                className="hidden"
+                onChange={handleUploadVariantFile}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => variantFileInputRef.current?.click()}
+                disabled={isUploadingVariant}
+                className="gap-1.5 h-8 text-xs hidden md:inline-flex cursor-pointer"
+                title={`${variant === 'krill' ? 'Kirill' : 'Lotin'} .docx faylini kompyuterdan yuklab almashtirish`}
+              >
+                {isUploadingVariant ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>.docx yangilash</span>
+              </Button>
+            </>
+          )}
+
           {/* Toggle Variables Palette Button */}
           <Button
             variant={showVariablesDrawer ? 'secondary' : 'outline'}
             size="sm"
             onClick={() => setShowVariablesDrawer((prev) => !prev)}
-            className="gap-1.5 h-8 text-xs"
+            className="gap-1.5 h-8 text-xs cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">O‘zgaruvchilar</span>
@@ -275,7 +370,7 @@ export function TemplateEditorModal({
             size="sm"
             onClick={handleTestGenerate}
             disabled={isTesting}
-            className="gap-1.5 h-8 text-xs border-primary/30 hover:bg-primary/5 text-primary"
+            className="gap-1.5 h-8 text-xs border-primary/30 hover:bg-primary/5 text-primary cursor-pointer"
             title="Namunaviy ma’lumotlar bilan to‘ldirilgan Word ko‘rinishini yuklab olish"
           >
             {isTesting ? (
@@ -283,7 +378,7 @@ export function TemplateEditorModal({
             ) : (
               <Eye className="w-3.5 h-3.5" />
             )}
-            <span className="hidden sm:inline">Sinash (Test)</span>
+            <span className="hidden sm:inline">Sinash</span>
           </Button>
 
           {/* Save Button */}
@@ -293,7 +388,7 @@ export function TemplateEditorModal({
               size="sm"
               onClick={handleForceSave}
               disabled={isSaving}
-              className="gap-1.5 h-8 text-xs min-w-[90px]"
+              className="gap-1.5 h-8 text-xs min-w-[90px] cursor-pointer"
             >
               {isSaving ? (
                 <>
@@ -314,12 +409,11 @@ export function TemplateEditorModal({
             </Button>
           )}
 
-          {/* Close Button */}
           <Button
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
             title="Yopish"
           >
             <X className="h-4 w-4" />
@@ -329,7 +423,6 @@ export function TemplateEditorModal({
 
       {/* Main Workspace Body */}
       <div className="flex-1 flex overflow-hidden relative">
-        {/* Editor Area */}
         <div className="flex-1 h-full w-full relative bg-muted/20">
           {isConfigLoading && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-20 gap-3">
@@ -357,7 +450,7 @@ export function TemplateEditorModal({
           )}
 
           {configData && (
-            <div className="w-full h-full">
+            <div className="w-full h-full" key={configData.document.key}>
               <DocumentEditor
                 id={editorId}
                 documentServerUrl={documentServerUrl}
@@ -375,9 +468,10 @@ export function TemplateEditorModal({
           )}
         </div>
 
-        {/* Right Side: Variable Palette Drawer */}
+        {/* Right Side: Scope-Aware Variable Palette Drawer */}
         <VariablePaletteDrawer
           categories={variablesCategories}
+          templateScope={templateScope}
           isOpen={showVariablesDrawer}
           onInsertTag={handleInsertTag}
           onClose={() => setShowVariablesDrawer(false)}
