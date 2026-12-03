@@ -946,7 +946,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             user-select: none;
             width: 36px;
             height: 36px;
-          " title="${safeDName}: ${Number(stat.count) || 0} ta (Surish uchun 2 marta bosing)">
+          " title="${safeDName}: ${Number(stat.count) || 0} ta">
             <svg width="36" height="36" viewBox="0 0 36 36" style="overflow: visible; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));">
               <circle
                 cx="18"
@@ -1157,9 +1157,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         : isApproxCoord
           ? '1px dashed #f59e0b'
           : '1px solid rgba(255, 255, 255, 0.3)';
-      const titleSuffix = isApproxCoord
-        ? 'Koordinata kiritilmagan — 2 marta bosib aniq joyiga suring'
-        : 'Surish uchun 2 marta bosing';
 
       const MahallaBadgeLayout = ymaps.templateLayoutFactory.createClass(`
         <div style="
@@ -1170,7 +1167,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           align-items: center;
           user-select: none;
           pointer-events: auto;
-        " title="${safeMahallaName}: ${safeCount} ta (${titleSuffix})">
+        " title="${safeMahallaName}: ${safeCount} ta">
           <svg width="30" height="30" viewBox="0 0 30 30" style="overflow: visible; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.5));">
             <circle
               cx="15"
@@ -1208,7 +1205,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const placemark = new ymaps.Placemark(
         currentCoords,
         {
-          hintContent: `<b>${safeMahallaName}</b><br/>${safeEntityLabel}: ${safeCount} ta<br/>Zarar: ${escapeHtml(formatUZS(mahalla.totalLoss))}${isApproxCoord ? '<br/><i>Koordinata kiritilmagan (surib saqlash mumkin)</i>' : ''}`,
+          hintContent: `<b>${safeMahallaName}</b><br/>${safeEntityLabel}: ${safeCount} ta<br/>Zarar: ${escapeHtml(formatUZS(mahalla.totalLoss))}${isApproxCoord ? '<br/><i>Koordinata kiritilmagan</i>' : ''}`,
         },
         {
           iconLayout: MahallaBadgeLayout,
