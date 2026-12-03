@@ -612,22 +612,12 @@ export function ApplicationCreatePage() {
   const allCrimes = crimesData?.items || [];
 
   const sortedCrimes = useMemo(() => {
-    const priorityList = [
-      'фирибгарлик',
-      'ўғрилик',
-      'ҳақорат қилиш',
-      'расм тарқатиш',
-      'бошқа',
-      'адашиб ташлаган',
-    ];
     return [...allCrimes].sort((a, b) => {
+      const aOrder = a.sort_order ?? Number.MAX_SAFE_INTEGER;
+      const bOrder = b.sort_order ?? Number.MAX_SAFE_INTEGER;
+      if (aOrder !== bOrder) return aOrder - bOrder;
       const aText = (a.article || a.title || '').trim().toLowerCase();
       const bText = (b.article || b.title || '').trim().toLowerCase();
-      const aIdx = priorityList.indexOf(aText);
-      const bIdx = priorityList.indexOf(bText);
-      if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
-      if (aIdx !== -1) return -1;
-      if (bIdx !== -1) return 1;
       return aText.localeCompare(bText);
     });
   }, [allCrimes]);

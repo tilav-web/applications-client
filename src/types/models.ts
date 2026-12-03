@@ -161,6 +161,7 @@ export interface Crime {
   category: string | null;
   gravity: CrimeGravity | null;
   description: string | null;
+  sort_order?: number;
   created_at?: string;
   updated_at?: string;
 }

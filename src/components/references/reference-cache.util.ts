@@ -24,6 +24,7 @@ const REFERENCE_TAB_INVALIDATION_KEYS: Record<string, readonly (readonly string[
   crimes: [
     queryKeys.references.crimes,
     queryKeys.references.crimesSelect,
+    ['crimes-all'],
     ['all-crimes-for-method'],
     ['crimes-for-dc-form'],
   ],

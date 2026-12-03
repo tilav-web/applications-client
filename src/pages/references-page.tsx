@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Edit2, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -356,6 +356,10 @@ export function ReferencesPage() {
         return crimesApi.create({
           article: formData.name || formData.title || formData.article || '',
           title: formData.name || formData.title || formData.article || '',
+          sort_order:
+            formData.sort_order !== undefined && formData.sort_order !== null
+              ? Number(formData.sort_order)
+              : 0,
         });
       if (activeTab === 'crime_methods')
         return crimeMethodsApi.create({
@@ -525,6 +529,10 @@ export function ReferencesPage() {
         return crimesApi.update(targetItem.id, {
           article: formData.name || formData.title || formData.article || undefined,
           title: formData.name || formData.title || formData.article || undefined,
+          sort_order:
+            formData.sort_order !== undefined && formData.sort_order !== null
+              ? Number(formData.sort_order)
+              : undefined,
         });
       if (activeTab === 'crime_methods')
         return crimeMethodsApi.update(targetItem.id, {
@@ -701,6 +709,46 @@ export function ReferencesPage() {
     },
   });
 
+  const reorderCrimeMutation = useMutation({
+    mutationFn: async ({ index, direction }: { index: number; direction: -1 | 1 }) => {
+      const items = crimesData?.items || [];
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= items.length) return;
+
+      const current = items[index];
+      const adjacent = items[targetIndex];
+      const currentOrder = current.sort_order ?? 0;
+      const adjacentOrder = adjacent.sort_order ?? 0;
+
+      if (currentOrder !== adjacentOrder) {
+        await Promise.all([
+          crimesApi.update(current.id, { sort_order: adjacentOrder }),
+          crimesApi.update(adjacent.id, { sort_order: currentOrder }),
+        ]);
+        return;
+      }
+
+      const reordered = [...items];
+      const [moved] = reordered.splice(index, 1);
+      reordered.splice(targetIndex, 0, moved);
+      const offset = ((crimesData?.meta?.page ?? 1) - 1) * pageSize + 1;
+      const updates = reordered
+        .map((item, idx) => ({ item, nextOrder: offset + idx }))
+        .filter(({ item, nextOrder }) => (item.sort_order ?? 0) !== nextOrder);
+
+      await Promise.all(
+        updates.map(({ item, nextOrder }) => crimesApi.update(item.id, { sort_order: nextOrder })),
+      );
+    },
+    onSuccess: () => {
+      invalidateReferenceTabCaches(queryClient, 'crimes');
+      toast.success('Jinoyat turi tartibi yangilandi');
+    },
+    onError: (err: unknown) => {
+      toast.error('Tartibni yangilashda xatolik', { description: getErrorMessage(err) });
+    },
+  });
+
   const openCreateModal = () => {
     const initial: ReferenceFormData = {};
     if (activeTab === 'districts') {
@@ -711,6 +759,12 @@ export function ReferencesPage() {
       } else if (defaultRegion) {
         initial.region_id = defaultRegion.id;
       }
+    } else if (activeTab === 'crimes') {
+      const maxOrder = (crimesData?.items || []).reduce(
+        (max, c) => Math.max(max, c.sort_order ?? 0),
+        0,
+      );
+      initial.sort_order = maxOrder + 1;
     }
     setFormData(initial);
     setTargetItem(null);
@@ -929,17 +983,59 @@ export function ReferencesPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Jinoyat Turi</TableHead>
+                      <TableHead className="w-36 text-center whitespace-nowrap">Tartib</TableHead>
                       <TableHead className="text-right">Amallar</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {isCrimesLoading ? (
-                      <TableRowsSkeleton rows={6} columns={2} />
+                      <TableRowsSkeleton rows={6} columns={3} />
                     ) : crimesData?.items?.length ? (
-                      crimesData.items.map((crime: Crime) => (
+                      crimesData.items.map((crime: Crime, index: number) => (
                         <TableRow key={crime.id}>
                           <TableCell className="font-semibold text-foreground">
                             {crime.article || crime.title || '—'}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <div className="inline-flex items-center gap-1">
+                              <span className="inline-block min-w-[2ch] font-mono text-xs text-muted-foreground">
+                                {crime.sort_order ?? 0}
+                              </span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                title="Yuqoriga surish"
+                                aria-label="Yuqoriga surish"
+                                disabled={
+                                  index === 0 ||
+                                  Boolean(crimeSearch.trim()) ||
+                                  reorderCrimeMutation.isPending
+                                }
+                                onClick={() =>
+                                  reorderCrimeMutation.mutate({ index, direction: -1 })
+                                }
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                title="Pastga surish"
+                                aria-label="Pastga surish"
+                                disabled={
+                                  index === crimesData.items.length - 1 ||
+                                  Boolean(crimeSearch.trim()) ||
+                                  reorderCrimeMutation.isPending
+                                }
+                                onClick={() => reorderCrimeMutation.mutate({ index, direction: 1 })}
+                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </TableCell>
                           <TableCell className="text-right space-x-2">
                             <Button
@@ -949,6 +1045,7 @@ export function ReferencesPage() {
                                 openEditModal({
                                   ...crime,
                                   name: crime.article || crime.title || '',
+                                  sort_order: crime.sort_order ?? 0,
                                 })
                               }
                               className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
@@ -968,7 +1065,7 @@ export function ReferencesPage() {
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={2} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
                           Hech qanday jinoyat turi topilmadi
                         </TableCell>
                       </TableRow>

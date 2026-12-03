@@ -137,6 +137,28 @@ export function ReferenceDialogs({
               />
             </div>
 
+            {/* Jinoyat turi (crimes) qo'shimcha maydoni */}
+            {activeTab === 'crimes' && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground">
+                  Tartib raqami (Sort order)
+                </label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={formData.sort_order ?? 0}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    setFormData({
+                      ...formData,
+                      sort_order: Number.isNaN(parsed) || parsed < 0 ? 0 : parsed,
+                    });
+                  }}
+                  className="h-10 text-xs sm:text-sm font-mono"
+                />
+              </div>
+            )}
+
             {/* Viloyat (regions) qo'shimcha maydonlari */}
             {activeTab === 'regions' && (
               <div className="space-y-4">
