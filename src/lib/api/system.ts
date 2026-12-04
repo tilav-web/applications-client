@@ -309,12 +309,16 @@ export interface NotificationAdminSettingsResponse {
 }
 
 export const notificationsApi = {
-  getMine: async (params?: { page?: number; limit?: number }) => {
+  getMine: async (params?: { page?: number; limit?: number; unreadOnly?: boolean }) => {
+    const cleanParams: Record<string, string | number> = {};
+    if (params?.page) cleanParams.page = params.page;
+    if (params?.limit) cleanParams.limit = params.limit;
+    if (params?.unreadOnly) cleanParams.unreadOnly = 'true';
     const res = await apiClient.get<{
       items: NotificationItem[];
       unreadCount: number;
       meta: { total: number; page: number; limit: number; totalPages: number };
-    }>('/notifications', { params });
+    }>('/notifications', { params: cleanParams });
     return res.data;
   },
   markRead: async (id: string) => {
