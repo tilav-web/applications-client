@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   BarChart3,
   Building2,
-  Calendar,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -26,7 +25,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Area,
@@ -52,8 +51,14 @@ import {
   DashboardAnalyticsSkeleton,
   DashboardStatsCardsSkeleton,
 } from '@/components/ui/page-skeletons';
+import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
-import { formatLocalDateISO } from '@/lib/date';
+import {
+  type CalendarPeriodKey,
+  formatLocalDateISO,
+  MONTH_NAMES_UZ,
+  resolveCalendarPeriodParams,
+} from '@/lib/date';
 
 const formatCurrency = (amount?: number | null) => {
   if (amount === undefined || amount === null) return '0 UZS';
@@ -102,8 +107,13 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: 
 export function DashboardPage() {
   const navigate = useNavigate();
 
+  const nowRef = useMemo(() => new Date(), []);
+  const currentYear = nowRef.getFullYear();
+
   // Filter state
-  const [period, setPeriod] = useState<string>('month');
+  const [period, setPeriod] = useState<CalendarPeriodKey>('month');
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
   const [showCustomRange, setShowCustomRange] = useState(false);
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
@@ -111,6 +121,35 @@ export function DashboardPage() {
     return formatLocalDateISO(d);
   });
   const [endDate, setEndDate] = useState(() => formatLocalDateISO());
+
+  const queryParams = useMemo(
+    () =>
+      resolveCalendarPeriodParams({
+        period,
+        selectedYear,
+        selectedMonth,
+        customStartDate: startDate,
+        customEndDate: endDate,
+      }),
+    [period, selectedYear, selectedMonth, startDate, endDate],
+  );
+
+  const displayedDateRange = useMemo(() => {
+    if (queryParams.startDate && queryParams.endDate) {
+      return { startDate: queryParams.startDate, endDate: queryParams.endDate };
+    }
+    if (period === 'today') {
+      const today = formatLocalDateISO();
+      return { startDate: today, endDate: today };
+    }
+    if (period === 'week') {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 7);
+      return { startDate: formatLocalDateISO(start), endDate: formatLocalDateISO(end) };
+    }
+    return { startDate: undefined, endDate: undefined };
+  }, [period, queryParams.startDate, queryParams.endDate]);
 
   // Tab view states (list vs table) for breakdown cards & map layer
   const [mapTab, setMapTab] = useState<'applications' | 'detected_crimes'>('applications');
@@ -140,13 +179,8 @@ export function DashboardPage() {
 
   // Query stats
   const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ['dashboard-statistics', { period, startDate, endDate }],
-    queryFn: () =>
-      applicationsApi.getStatistics({
-        period,
-        startDate: period === 'custom' ? startDate : undefined,
-        endDate: period === 'custom' ? endDate : undefined,
-      }),
+    queryKey: ['dashboard-statistics', queryParams],
+    queryFn: () => applicationsApi.getStatistics(queryParams),
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
@@ -156,30 +190,20 @@ export function DashboardPage() {
     isLoading: isDcMapLoading,
     isFetching: isDcMapFetching,
   } = useQuery({
-    queryKey: ['detected-crimes-map-stats', { period, startDate, endDate }],
-    queryFn: () =>
-      detectedCrimesApi.getMapStats({
-        period,
-        startDate: period === 'custom' ? startDate : undefined,
-        endDate: period === 'custom' ? endDate : undefined,
-      }),
+    queryKey: ['detected-crimes-map-stats', queryParams],
+    queryFn: () => detectedCrimesApi.getMapStats(queryParams),
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
 
   const { data: criminalCasesStats, isLoading: isCcStatsLoading } = useQuery({
-    queryKey: ['dashboard-criminal-cases-stats', { period, startDate, endDate }],
-    queryFn: () =>
-      criminalCasesApi.getStats({
-        period,
-        startDate: period === 'custom' ? startDate : undefined,
-        endDate: period === 'custom' ? endDate : undefined,
-      }),
+    queryKey: ['dashboard-criminal-cases-stats', queryParams],
+    queryFn: () => criminalCasesApi.getStats(queryParams),
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
 
-  const handlePeriodChange = (newPeriod: string) => {
+  const handlePeriodChange = (newPeriod: CalendarPeriodKey) => {
     setPeriod(newPeriod);
     if (newPeriod === 'custom') {
       setShowCustomRange(true);
@@ -266,75 +290,25 @@ export function DashboardPage() {
 
         {/* PERIOD SELECTOR */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center p-1 rounded-xl border border-border bg-card/80 shadow-sm backdrop-blur-sm">
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('today')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                period === 'today'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Bugun
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('week')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                period === 'week'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Haftalik
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('month')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                period === 'month'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Oylik
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('year')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                period === 'year'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Yillik
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                period === 'all'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Barchasi
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePeriodChange('custom')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
-                period === 'custom'
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Calendar className="h-3 w-3" />
-              <span>Sana oralig‘i</span>
-            </button>
-          </div>
+          <PeriodFilterControl
+            period={period}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            currentYear={currentYear}
+            displayedStartDate={displayedDateRange.startDate}
+            displayedEndDate={displayedDateRange.endDate}
+            onPeriodChange={handlePeriodChange}
+            onYearAdjust={setSelectedYear}
+            onSelectMonth={(year, monthIndex) => {
+              setSelectedYear(year);
+              setSelectedMonth(monthIndex);
+              handlePeriodChange('month');
+            }}
+            onSelectYear={(year) => {
+              setSelectedYear(year);
+              handlePeriodChange('year');
+            }}
+          />
 
           <Button
             variant="outline"
@@ -419,11 +393,11 @@ export function DashboardPage() {
                 period === 'today'
                   ? 'Bugun'
                   : period === 'week'
-                    ? 'Haftalik'
+                    ? 'Hafta'
                     : period === 'month'
-                      ? 'Oylik'
+                      ? `${MONTH_NAMES_UZ[selectedMonth]} ${selectedYear}`
                       : period === 'year'
-                        ? 'Yillik'
+                        ? `${selectedYear}-yil`
                         : period === 'custom'
                           ? `${startDate} — ${endDate}`
                           : 'Barcha davr'

@@ -5,7 +5,6 @@ import {
   ArrowUpDown,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
@@ -28,58 +27,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
 import { applicationsApi, type DistrictReportCrimeMeta, type DistrictReportRow } from '@/lib/api';
+import { type CalendarPeriodKey, resolveCalendarPeriodParams } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
-const PERIOD_OPTIONS = [
-  { key: 'today', label: 'Bugun' },
-  { key: 'week', label: 'Hafta' },
-  { key: 'month', label: 'Oy' },
-  { key: 'year', label: 'Yil' },
-  { key: 'all', label: 'Barchasi' },
-  { key: 'custom', label: 'Maxsus sana' },
-] as const;
-
-const MONTH_NAMES_UZ = [
-  'Yanvar',
-  'Fevral',
-  'Mart',
-  'Aprel',
-  'May',
-  'Iyun',
-  'Iyul',
-  'Avgust',
-  'Sentabr',
-  'Oktabr',
-  'Noyabr',
-  'Dekabr',
-] as const;
-
-function getMonthDateRange(
-  year: number,
-  monthIndex: number,
-): { startDate: string; endDate: string } {
-  const mm = String(monthIndex + 1).padStart(2, '0');
-  const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-  const dd = String(lastDay).padStart(2, '0');
-  return {
-    startDate: `${year}-${mm}-01`,
-    endDate: `${year}-${mm}-${dd}`,
-  };
-}
-
-function getYearDateRange(year: number): { startDate: string; endDate: string } {
-  return {
-    startDate: `${year}-01-01`,
-    endDate: `${year}-12-31`,
-  };
-}
-
-type PeriodKey = (typeof PERIOD_OPTIONS)[number]['key'];
+const VALID_STORED_PERIODS: CalendarPeriodKey[] = ['today', 'week', 'month', 'year', 'all'];
 type SortField =
   | 'default'
   | 'districtName'
@@ -101,28 +57,17 @@ function formatCurrency(val?: number | null): string {
   return `${formatNumber(val)} UZS`;
 }
 
-function formatDateBadge(iso?: string): string {
-  if (!iso) return '—';
-  const ymd = iso.slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
-    return ymd;
-  }
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return ymd;
-  return d.toISOString().slice(0, 10);
-}
-
 export function ApplicationsStatisticsPage() {
   const navigate = useNavigate();
 
   const nowRef = useMemo(() => new Date(), []);
   const currentYear = nowRef.getFullYear();
 
-  const [period, setPeriod] = useState<PeriodKey>(() => {
+  const [period, setPeriod] = useState<CalendarPeriodKey>(() => {
     try {
-      const saved = window.localStorage.getItem(PERIOD_STORAGE_KEY);
-      if (saved && PERIOD_OPTIONS.some((o) => o.key === saved && o.key !== 'custom')) {
-        return saved as PeriodKey;
+      const saved = window.localStorage.getItem(PERIOD_STORAGE_KEY) as CalendarPeriodKey | null;
+      if (saved && VALID_STORED_PERIODS.includes(saved)) {
+        return saved;
       }
     } catch {
       // ignore storage failure
@@ -131,8 +76,6 @@ export function ApplicationsStatisticsPage() {
   });
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
-  const [monthPopoverOpen, setMonthPopoverOpen] = useState(false);
-  const [yearPopoverOpen, setYearPopoverOpen] = useState(false);
   const [customStartDate, setCustomStartDate] = useState<string>('');
   const [customEndDate, setCustomEndDate] = useState<string>('');
   const [searchDistrict, setSearchDistrict] = useState('');
@@ -145,38 +88,17 @@ export function ApplicationsStatisticsPage() {
   const [sortField, setSortField] = useState<SortField>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const selectableYears = useMemo(() => {
-    const maxYear = Math.max(currentYear, 2026);
-    const years: number[] = [];
-    for (let y = maxYear; y >= 2020; y -= 1) {
-      years.push(y);
-    }
-    return years;
-  }, [currentYear]);
-
-  const queryParams = useMemo(() => {
-    if (period === 'month') {
-      const { startDate, endDate } = getMonthDateRange(selectedYear, selectedMonth);
-      return {
-        period: 'custom' as const,
-        startDate,
-        endDate,
-      };
-    }
-    if (period === 'year') {
-      const { startDate, endDate } = getYearDateRange(selectedYear);
-      return {
-        period: 'custom' as const,
-        startDate,
-        endDate,
-      };
-    }
-    return {
-      period,
-      startDate: period === 'custom' && customStartDate ? customStartDate : undefined,
-      endDate: period === 'custom' && customEndDate ? customEndDate : undefined,
-    };
-  }, [period, selectedYear, selectedMonth, customStartDate, customEndDate]);
+  const queryParams = useMemo(
+    () =>
+      resolveCalendarPeriodParams({
+        period,
+        selectedYear,
+        selectedMonth,
+        customStartDate,
+        customEndDate,
+      }),
+    [period, selectedYear, selectedMonth, customStartDate, customEndDate],
+  );
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: queryKeys.applications.districtReport(queryParams),
@@ -185,7 +107,7 @@ export function ApplicationsStatisticsPage() {
     staleTime: 30_000,
   });
 
-  const handlePeriodChange = (next: PeriodKey) => {
+  const handlePeriodChange = (next: CalendarPeriodKey) => {
     setPeriod(next);
     if (next !== 'custom') {
       try {
@@ -337,8 +259,6 @@ export function ApplicationsStatisticsPage() {
   const showUnspecifiedCrimeCol = (summary?.unspecifiedCrimeCount || 0) > 0;
   const displayedStartDate = queryParams.startDate || data?.startDate;
   const displayedEndDate = queryParams.endDate || data?.endDate;
-  const maxSelectableYear = selectableYears[0] || currentYear;
-  const minSelectableYear = selectableYears[selectableYears.length - 1] || 2020;
 
   return (
     <div
@@ -351,188 +271,25 @@ export function ApplicationsStatisticsPage() {
       <Card className="p-3 sm:p-4 gap-3 border-border/80 bg-card/95 shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Davr tugmalari (Bugun, Hafta, Oy, Yil, Barchasi, Maxsus sana) */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1 border border-border/60">
-              <button
-                type="button"
-                onClick={() => handlePeriodChange('today')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                  period === 'today'
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                )}
-              >
-                Bugun
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handlePeriodChange('week')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                  period === 'week'
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                )}
-              >
-                Hafta
-              </button>
-
-              <Popover open={monthPopoverOpen} onOpenChange={setMonthPopoverOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => handlePeriodChange('month')}
-                    className={cn(
-                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                      period === 'month'
-                        ? 'bg-primary text-primary-foreground shadow-2xs'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                    )}
-                  >
-                    <span>
-                      {selectedYear !== currentYear
-                        ? `${MONTH_NAMES_UZ[selectedMonth]} ${selectedYear}`
-                        : MONTH_NAMES_UZ[selectedMonth]}
-                    </span>
-                    <ChevronDown className="h-3 w-3 opacity-80" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-72 p-3">
-                  <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
-                    <button
-                      type="button"
-                      disabled={selectedYear <= minSelectableYear}
-                      onClick={() => setSelectedYear((y) => Math.max(minSelectableYear, y - 1))}
-                      className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
-                      aria-label="Oldingi yil"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="text-xs font-bold text-foreground font-mono">
-                      {selectedYear}-yil
-                    </span>
-                    <button
-                      type="button"
-                      disabled={selectedYear >= maxSelectableYear}
-                      onClick={() => setSelectedYear((y) => Math.min(maxSelectableYear, y + 1))}
-                      className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
-                      aria-label="Keyingi yil"
-                    >
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {MONTH_NAMES_UZ.map((monthName, idx) => {
-                      const isActiveMonth = period === 'month' && selectedMonth === idx;
-                      return (
-                        <button
-                          key={monthName}
-                          type="button"
-                          onClick={() => {
-                            setSelectedMonth(idx);
-                            handlePeriodChange('month');
-                            setMonthPopoverOpen(false);
-                          }}
-                          className={cn(
-                            'px-2 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-center',
-                            isActiveMonth
-                              ? 'bg-primary text-primary-foreground font-semibold'
-                              : 'hover:bg-muted text-foreground',
-                          )}
-                        >
-                          {monthName}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </PopoverContent>
-              </Popover>
-
-              <Popover open={yearPopoverOpen} onOpenChange={setYearPopoverOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() => handlePeriodChange('year')}
-                    className={cn(
-                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer font-mono',
-                      period === 'year'
-                        ? 'bg-primary text-primary-foreground shadow-2xs'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                    )}
-                  >
-                    <span>{selectedYear}</span>
-                    <ChevronDown className="h-3 w-3 opacity-80" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-48 p-2.5">
-                  <p className="text-[11px] font-semibold text-muted-foreground mb-2 px-1">
-                    Yilni tanlang
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {selectableYears.map((yr) => {
-                      const isActiveYear = period === 'year' && selectedYear === yr;
-                      return (
-                        <button
-                          key={yr}
-                          type="button"
-                          onClick={() => {
-                            setSelectedYear(yr);
-                            handlePeriodChange('year');
-                            setYearPopoverOpen(false);
-                          }}
-                          className={cn(
-                            'px-2 py-1.5 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer text-center',
-                            isActiveYear
-                              ? 'bg-primary text-primary-foreground font-semibold'
-                              : 'hover:bg-muted text-foreground',
-                          )}
-                        >
-                          {yr}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </PopoverContent>
-              </Popover>
-
-              <button
-                type="button"
-                onClick={() => handlePeriodChange('all')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                  period === 'all'
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                )}
-              >
-                Barchasi
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handlePeriodChange('custom')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                  period === 'custom'
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                )}
-              >
-                Maxsus sana
-              </button>
-            </div>
-
-            {displayedStartDate && displayedEndDate && (
-              <Badge
-                variant="outline"
-                className="font-mono text-[11px] bg-background/70 text-muted-foreground ml-1"
-              >
-                {formatDateBadge(displayedStartDate)} — {formatDateBadge(displayedEndDate)}
-              </Badge>
-            )}
-          </div>
+          <PeriodFilterControl
+            period={period}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            currentYear={currentYear}
+            displayedStartDate={displayedStartDate}
+            displayedEndDate={displayedEndDate}
+            onPeriodChange={handlePeriodChange}
+            onYearAdjust={setSelectedYear}
+            onSelectMonth={(year, monthIndex) => {
+              setSelectedYear(year);
+              setSelectedMonth(monthIndex);
+              handlePeriodChange('month');
+            }}
+            onSelectYear={(year) => {
+              setSelectedYear(year);
+              handlePeriodChange('year');
+            }}
+          />
 
           {/* Qidiruv, Yangilash, Excel, To'liq ekran */}
           <div className="flex flex-wrap items-center gap-2">
