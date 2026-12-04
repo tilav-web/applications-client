@@ -26,9 +26,25 @@ export function AppHeader() {
     navigate('/login', { replace: true });
   };
 
-  const currentItem = navigationConfig.find((item) =>
-    item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path),
-  );
+  const matchedSubRoute = (() => {
+    for (const item of navigationConfig) {
+      if (!item.children?.length) continue;
+      const exactChild = item.children.find((child) => location.pathname === child.path);
+      if (exactChild) {
+        return {
+          title: `${item.title} · ${exactChild.title}`,
+          description: exactChild.description || item.description,
+        };
+      }
+    }
+    return null;
+  })();
+
+  const currentItem =
+    matchedSubRoute ||
+    navigationConfig.find((item) =>
+      item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path),
+    );
 
   const fullName =
     user?.profile?.first_name || user?.profile?.last_name

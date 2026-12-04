@@ -8,8 +8,10 @@ import {
   FileText,
   GitFork,
   LayoutDashboard,
+  Network,
   Radar,
   Settings,
+  Share2,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -80,6 +82,23 @@ export const navigationConfig: NavItem[] = [
     category: 'main',
     allowedRoles: ['*'],
     description: 'Barcha kartalar va to‘lov o‘tkazmalari tarmog‘i',
+    children: [
+      {
+        id: 'financial-flow-network',
+        title: 'Tarmoq Grafigi',
+        path: '/financial-flow',
+        icon: Share2,
+        description: 'Interaktiv fizik tarmoq xaritasi va pul oqimlari',
+      },
+      {
+        id: 'financial-flow-diagram',
+        title: 'Sxema Diagramma',
+        path: '/financial-flow/diagram',
+        icon: Network,
+        badge: 'Yangi',
+        description: 'Kartalar sxemasi, ortogonal ulanishlar va bog‘langan arizalar ro‘yxati',
+      },
+    ],
   },
   {
     id: 'reports',

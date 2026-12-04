@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GraphCanvas } from '@/components/graph/graph-canvas';
 import { GraphFilterBar } from '@/components/graph/graph-filter-bar';
 import { NodeDetailsDrawer } from '@/components/graph/node-details-drawer';
+import { SchemaDiagramCanvas } from '@/components/graph/schema-diagram/schema-diagram-canvas';
 import { TransitTransferDialog } from '@/components/intelligence/transit-transfer-dialog';
 import { Button } from '@/components/ui/button';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -21,7 +22,11 @@ import { financialFlowApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import type { IGraphNode } from '@/types/models';
 
-export function FinancialFlowPage() {
+interface FinancialFlowPageProps {
+  viewMode?: 'network' | 'diagram';
+}
+
+export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPageProps) {
   const { canWrite } = usePermissions();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [searchCard, setSearchCard] = useState('');
@@ -29,6 +34,7 @@ export function FinancialFlowPage() {
   const [riskLevel, setRiskLevel] = useState('ALL');
   const [minAmount, setMinAmount] = useState(0);
   const [clusteringEnabled, setClusteringEnabled] = useState(true);
+  const [cardsOnly, setCardsOnly] = useState(false);
   const [selectedNode, setSelectedNode] = useState<IGraphNode | null>(null);
   const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
   const lastAutoSelectedKeyRef = useRef<string>('');
@@ -206,7 +212,9 @@ export function FinancialFlowPage() {
     lastAutoSelectedKeyRef.current = autoKey;
 
     if (activeSearchResult.exactMatch) {
-      setSelectedNode(activeSearchResult.exactMatch);
+      if (viewMode === 'network') {
+        setSelectedNode(activeSearchResult.exactMatch);
+      }
       setFocusTargetId(activeSearchResult.exactMatch.id);
     } else if (activeSearchResult.matches.length > 0) {
       setSelectedNode(null);
@@ -214,7 +222,7 @@ export function FinancialFlowPage() {
     } else {
       setFocusTargetId(null);
     }
-  }, [normalizedSearch, graphData, activeSearchResult]);
+  }, [normalizedSearch, graphData, activeSearchResult, viewMode]);
 
   const formatSum = (val: number) => {
     return new Intl.NumberFormat('uz-UZ').format(val || 0) + ' UZS';
@@ -227,6 +235,7 @@ export function FinancialFlowPage() {
     setSelectedNode(null);
     setFocusTargetId(null);
     setClusteringEnabled(false);
+    setCardsOnly(false);
   };
 
   return (
@@ -326,8 +335,11 @@ export function FinancialFlowPage() {
           onRiskChange={setRiskLevel}
           minAmount={minAmount}
           onMinAmountChange={setMinAmount}
+          viewMode={viewMode}
           clusteringEnabled={clusteringEnabled}
           onToggleClustering={() => setClusteringEnabled((prev) => !prev)}
+          cardsOnly={cardsOnly}
+          onToggleCardsOnly={() => setCardsOnly((prev) => !prev)}
           onResetFilters={handleResetFilters}
           onRefresh={() => refetch()}
           isFetching={isFetching}
@@ -361,18 +373,29 @@ export function FinancialFlowPage() {
           </div>
         ) : graphData && graphData.nodes.length > 0 ? (
           <>
-            <GraphCanvas
-              nodes={graphData.nodes}
-              edges={graphData.edges}
-              selectedNode={selectedNode}
-              highlightedNodeIds={highlightedNodeIds}
-              focusTargetId={focusTargetId}
-              clusteringEnabled={clusteringEnabled}
-              onSelectNode={(node) => setSelectedNode(node)}
-              onToggleClustering={() => setClusteringEnabled((prev) => !prev)}
-            />
+            {viewMode === 'diagram' ? (
+              <SchemaDiagramCanvas
+                nodes={graphData.nodes}
+                edges={graphData.edges}
+                highlightedNodeIds={highlightedNodeIds}
+                focusTargetId={focusTargetId}
+                cardsOnly={cardsOnly}
+                onOpenDetails={(node) => setSelectedNode(node)}
+              />
+            ) : (
+              <GraphCanvas
+                nodes={graphData.nodes}
+                edges={graphData.edges}
+                selectedNode={selectedNode}
+                highlightedNodeIds={highlightedNodeIds}
+                focusTargetId={focusTargetId}
+                clusteringEnabled={clusteringEnabled}
+                onSelectNode={(node) => setSelectedNode(node)}
+                onToggleClustering={() => setClusteringEnabled((prev) => !prev)}
+              />
+            )}
 
-            {/* Karta bosilganda ochiluvchi Tafsilotlar paneli */}
+            {/* Karta bosilganda / "Batafsil" tugmasida ochiluvchi Tafsilotlar paneli */}
             {selectedNode && (
               <NodeDetailsDrawer node={selectedNode} onClose={() => setSelectedNode(null)} />
             )}

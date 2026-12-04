@@ -1,5 +1,6 @@
 import {
   Boxes,
+  CreditCard,
   Filter,
   Maximize2,
   Minimize2,
@@ -22,8 +23,11 @@ interface Props {
   onRiskChange: (val: string) => void;
   minAmount: number;
   onMinAmountChange: (val: number) => void;
+  viewMode?: 'network' | 'diagram';
   clusteringEnabled: boolean;
   onToggleClustering: () => void;
+  cardsOnly?: boolean;
+  onToggleCardsOnly?: () => void;
   onResetFilters: () => void;
   onRefresh?: () => void;
   isFetching?: boolean;
@@ -40,8 +44,11 @@ export const GraphFilterBar: React.FC<Props> = ({
   onRiskChange,
   minAmount,
   onMinAmountChange,
+  viewMode = 'network',
   clusteringEnabled,
   onToggleClustering,
+  cardsOnly = false,
+  onToggleCardsOnly,
   onResetFilters,
   onRefresh,
   isFetching,
@@ -138,21 +145,39 @@ export const GraphFilterBar: React.FC<Props> = ({
               <span>Oqim qo‘shish</span>
             </Button>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onToggleClustering}
-            className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
-              clusteringEnabled
-                ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
-                : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
-            }`}
-            title="Jabrlanuvchi kartalarini guruhlash/ochish"
-          >
-            <Boxes className="w-3.5 h-3.5 mr-1" />
-            <span>{clusteringEnabled ? 'Guruhlangan' : 'Guruhlash'}</span>
-          </Button>
+          {viewMode === 'diagram' && onToggleCardsOnly ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onToggleCardsOnly}
+              className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
+                cardsOnly
+                  ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
+                  : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
+              }`}
+              title="Faqat 16 xonali plastik kartalarni ko'rsatish (Kripto/ATM/Servislarni yashirish)"
+            >
+              <CreditCard className="w-3.5 h-3.5 mr-1" />
+              <span>{cardsOnly ? 'Faqat kartalar' : 'Barcha tugunlar'}</span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onToggleClustering}
+              className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
+                clusteringEnabled
+                  ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
+                  : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
+              }`}
+              title="Jabrlanuvchi kartalarini guruhlash/ochish"
+            >
+              <Boxes className="w-3.5 h-3.5 mr-1" />
+              <span>{clusteringEnabled ? 'Guruhlangan' : 'Guruhlash'}</span>
+            </Button>
+          )}
 
           {onRefresh && (
             <Button

@@ -190,7 +190,11 @@ export const router = createBrowserRouter([
           },
           {
             path: 'financial-flow',
-            element: <FinancialFlowPage />,
+            element: <FinancialFlowPage viewMode="network" />,
+          },
+          {
+            path: 'financial-flow/diagram',
+            element: <FinancialFlowPage viewMode="diagram" />,
           },
           {
             path: 'reports',

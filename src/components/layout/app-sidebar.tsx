@@ -1,5 +1,6 @@
-import { ChevronRight, LogOut } from 'lucide-react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,12 @@ import type { NavItem } from '@/types/navigation';
 
 export function AppSidebar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuthStore();
+  // Foydalanuvchi qo'lda yopib qo'ygan guruhlar (aktiv bo'lsa default ochiq turadi)
+  const [userToggleState, setUserToggleState] = useState<
+    Record<string, { pathname: string; open: boolean }>
+  >({});
 
   const handleLogout = async () => {
     await logout();
@@ -33,6 +39,47 @@ export function AppSidebar() {
     (i) => i.category === 'management' || i.category === 'system',
   );
 
+  const isGroupExpanded = (item: NavItem, isGroupActive: boolean): boolean => {
+    const manual = userToggleState[item.id];
+    if (manual && manual.pathname === location.pathname) {
+      return manual.open;
+    }
+    return isGroupActive;
+  };
+
+  const handleParentGroupClick = (item: NavItem) => {
+    const isGroupActive =
+      location.pathname === item.path ||
+      Boolean(item.children?.some((child) => location.pathname === child.path));
+
+    if (!isGroupActive) {
+      // Boshqa sahifadan bosilganda default 1-ko'rinishga o'tadi va accordion ochiladi
+      setUserToggleState((prev) => ({
+        ...prev,
+        [item.id]: { pathname: item.path, open: true },
+      }));
+      navigate(item.path);
+      return;
+    }
+
+    if (location.pathname !== item.path) {
+      // 2-ko'rinishdan ota tugma bosilganda default 1-ko'rinishga qaytadi va ochiq qoladi
+      setUserToggleState((prev) => ({
+        ...prev,
+        [item.id]: { pathname: item.path, open: true },
+      }));
+      navigate(item.path);
+      return;
+    }
+
+    // Allaqaqachon default 1-ko'rinishda turganda accordionni ochish/yopish
+    const currentlyOpen = isGroupExpanded(item, isGroupActive);
+    setUserToggleState((prev) => ({
+      ...prev,
+      [item.id]: { pathname: location.pathname, open: !currentlyOpen },
+    }));
+  };
+
   const renderNavGroup = (title: string, items: NavItem[]) => {
     if (items.length === 0) return null;
 
@@ -43,6 +90,112 @@ export function AppSidebar() {
         </div>
         {items.map((item) => {
           const Icon = item.icon;
+          const hasChildren = Boolean(item.children && item.children.length > 0);
+
+          if (hasChildren && item.children) {
+            const isGroupActive =
+              location.pathname === item.path ||
+              item.children.some((child) => location.pathname === child.path);
+            const isExpanded = isGroupExpanded(item, isGroupActive);
+
+            return (
+              <div key={item.id} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleParentGroupClick(item)}
+                  aria-expanded={isExpanded}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group cursor-pointer ${
+                    isGroupActive
+                      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25 font-semibold'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isGroupActive ? 'text-primary-foreground' : 'text-primary'
+                      }`}
+                    />
+                    <span className="truncate">{item.title}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {item.badge && (
+                      <Badge
+                        variant="secondary"
+                        className={`text-[9px] px-1.5 py-0 ${
+                          isGroupActive
+                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            : 'bg-primary/10 text-primary'
+                        }`}
+                      >
+                        {item.badge}
+                      </Badge>
+                    )}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        isExpanded ? 'rotate-180' : 'rotate-0'
+                      } ${isGroupActive ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+                    />
+                  </div>
+                </button>
+
+                {/* Accordion ichki ko'rinishlar (silliq ochiladi) */}
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                    isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="ml-4 pl-2.5 pt-1 pb-0.5 border-l border-border/80 space-y-0.5">
+                      {item.children.map((child) => {
+                        const ChildIcon = child.icon;
+                        return (
+                          <NavLink
+                            key={child.id}
+                            to={child.path}
+                            end
+                            className={({ isActive }) =>
+                              `flex items-center justify-between px-2.5 py-1.5 rounded-md text-[11.5px] font-medium transition-all group ${
+                                isActive
+                                  ? 'bg-primary/12 text-primary font-semibold border border-primary/25 shadow-2xs'
+                                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent'
+                              }`
+                            }
+                          >
+                            {({ isActive }) => (
+                              <>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <ChildIcon
+                                    className={`h-3.5 w-3.5 shrink-0 ${
+                                      isActive ? 'text-primary' : 'text-muted-foreground'
+                                    }`}
+                                  />
+                                  <span className="truncate">{child.title}</span>
+                                </div>
+                                {child.badge && (
+                                  <Badge
+                                    variant="secondary"
+                                    className={`text-[8.5px] px-1.5 py-0 shrink-0 ${
+                                      isActive
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-primary/10 text-primary'
+                                    }`}
+                                  >
+                                    {child.badge}
+                                  </Badge>
+                                )}
+                              </>
+                            )}
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
           return (
             <NavLink
               key={item.id}
