@@ -47,6 +47,7 @@ export const applicationsApi = {
     external_system_status?: 'not_entered' | 'entered';
     missing_external_system_id?: string;
     row_color?: string;
+    has_criminal_case?: string;
   }) => {
     const res = await apiClient.get<PaginatedResponse<Application>>('/applications', { params });
     return res.data;
@@ -503,6 +504,7 @@ export interface DistrictReportRow {
   rejectedCount: number;
   resolutionRate: number;
   criminalCaseCount: number;
+  criminalCaseRate?: number;
   primaryCount: number;
   repeatCount: number;
   slaOverdueCount: number;
@@ -512,9 +514,12 @@ export interface DistrictReportRow {
   resolvedLoss: number;
   avgLoss: number;
   unspecifiedCrimeCount: number;
+  unspecifiedCrimeCriminalCaseCount?: number;
   crimeCounts: Record<string, number>;
+  crimeCriminalCaseCounts?: Record<string, number>;
   crimeLoss: Record<string, number>;
   methodCounts: Record<string, Record<string, number>>;
+  methodCriminalCaseCounts?: Record<string, Record<string, number>>;
 }
 
 export interface DistrictReportResponse {

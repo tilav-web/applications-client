@@ -237,6 +237,9 @@ export function ApplicationsPage() {
     'not_entered' | 'entered'
   >('not_entered');
   const [rowColorFilter, setRowColorFilter] = useState<string>('');
+  const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useState<string>(
+    () => searchParams.get('has_criminal_case') || '',
+  );
   const [dateFromFilter, setDateFromFilter] = useState<string>(
     () => searchParams.get('date_from') || '',
   );
@@ -501,6 +504,7 @@ export function ApplicationsPage() {
     Boolean(awarenessStatusFilter),
     Boolean(externalSystemFilter),
     Boolean(rowColorFilter),
+    Boolean(hasCriminalCaseFilter),
     Boolean(dateFromFilter),
     Boolean(dateToFilter),
     Boolean(minAmountFilter.trim()),
@@ -525,6 +529,7 @@ export function ApplicationsPage() {
     setExternalSystemFilter('');
     setExternalSystemStatusFilter('not_entered');
     setRowColorFilter('');
+    setHasCriminalCaseFilter('');
     setDateFromFilter('');
     setDateToFilter('');
     setMinAmountFilter('');
@@ -532,12 +537,14 @@ export function ApplicationsPage() {
     if (
       searchParams.has('sla_filter') ||
       searchParams.has('crime_id') ||
-      searchParams.has('crime_method_id')
+      searchParams.has('crime_method_id') ||
+      searchParams.has('has_criminal_case')
     ) {
       const next = new URLSearchParams(searchParams);
       next.delete('sla_filter');
       next.delete('crime_id');
       next.delete('crime_method_id');
+      next.delete('has_criminal_case');
       setSearchParams(next, { replace: true });
     }
     setPage(1);
@@ -1025,6 +1032,7 @@ export function ApplicationsPage() {
     external_system_id: externalSystemFilter || undefined,
     external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
     row_color: rowColorFilter || undefined,
+    has_criminal_case: hasCriminalCaseFilter || undefined,
   };
 
   // 1. Fetch Applications Query (Pagination + Infinite Scroll 100 tadan)
@@ -1063,6 +1071,7 @@ export function ApplicationsPage() {
         external_system_id: externalSystemFilter,
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : '',
         row_color: rowColorFilter,
+        has_criminal_case: hasCriminalCaseFilter,
       },
     ],
     page,

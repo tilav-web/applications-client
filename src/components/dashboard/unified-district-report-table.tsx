@@ -31,19 +31,14 @@ type SortField =
   | 'default'
   | 'districtName'
   | 'appTotal'
-  | 'appRepeat'
-  | 'appSlaOverdue'
-  | 'appInformed'
-  | 'appLoss'
+  | 'appCriminalCase'
+  | 'appCriminalCaseRate'
   | 'ccTotal'
   | 'ccSolved'
   | 'ccSolvedRate'
-  | 'ccSentToCourt'
-  | 'ccInInvestigation'
   | 'ccLinked'
-  | 'ccLoss'
-  | `appCrime:${string}`
-  | `ccCrime:${string}`;
+  | 'appLoss'
+  | `appCrime:${string}`;
 
 interface UnifiedDistrictReportTableProps {
   queryParams: {
@@ -104,7 +99,6 @@ export function UnifiedDistrictReportTable({
   const ccSummary = ccData?.summary;
 
   const showAppUnspecifiedCrimeCol = (appSummary?.unspecifiedCrimeCount || 0) > 0;
-  const showCcUnspecifiedCrimeCol = (ccSummary?.unspecifiedCrimeCount || 0) > 0;
 
   const mergedRows = useMemo<MergedDistrictRow[]>(() => {
     const appRows = appData?.rows || [];
@@ -161,10 +155,9 @@ export function UnifiedDistrictReportTable({
     );
   };
 
-  const filteredSortedRows = useMemo(() => {
-    const filtered = [...mergedRows];
-
-    if (sortField === 'default') return filtered;
+  const sortedRows = useMemo(() => {
+    const rows = [...mergedRows];
+    if (sortField === 'default') return rows;
 
     const getVal = (row: MergedDistrictRow): number | string => {
       if (sortField === 'districtName') return row.districtName.toLowerCase();
@@ -172,41 +165,29 @@ export function UnifiedDistrictReportTable({
         const cid = sortField.slice('appCrime:'.length);
         return row.app?.crimeCounts[cid] || 0;
       }
-      if (sortField.startsWith('ccCrime:')) {
-        const cid = sortField.slice('ccCrime:'.length);
-        return row.cc?.crimeCounts[cid] || 0;
-      }
       switch (sortField) {
         case 'appTotal':
           return row.app?.totalCount || 0;
-        case 'appRepeat':
-          return row.app?.repeatCount || 0;
-        case 'appSlaOverdue':
-          return row.app?.slaOverdueCount || 0;
-        case 'appInformed':
-          return row.app?.informedCount || 0;
-        case 'appLoss':
-          return row.app?.totalLoss || 0;
+        case 'appCriminalCase':
+          return row.app?.criminalCaseCount || 0;
+        case 'appCriminalCaseRate':
+          return row.app?.criminalCaseRate || 0;
         case 'ccTotal':
           return row.cc?.totalCount || 0;
         case 'ccSolved':
           return row.cc?.solvedCount || 0;
         case 'ccSolvedRate':
           return row.cc?.solvedRate || 0;
-        case 'ccSentToCourt':
-          return row.cc?.sentToCourtCount || 0;
-        case 'ccInInvestigation':
-          return row.cc?.inInvestigationCount || 0;
         case 'ccLinked':
           return row.cc?.linkedCount || 0;
-        case 'ccLoss':
-          return row.cc?.totalLoss || 0;
+        case 'appLoss':
+          return row.app?.totalLoss || 0;
         default:
           return 0;
       }
     };
 
-    return filtered.sort((a, b) => {
+    return rows.sort((a, b) => {
       const va = getVal(a);
       const vb = getVal(b);
       if (typeof va === 'string' && typeof vb === 'string') {
@@ -237,8 +218,7 @@ export function UnifiedDistrictReportTable({
     districtId?: string;
     crimeId?: string;
     crimeMethodId?: string;
-    repeatType?: string;
-    slaFilter?: string;
+    hasCriminalCase?: boolean;
   }) => {
     const params = new URLSearchParams();
     if (extra.districtId && extra.districtId !== '__UNASSIGNED__') {
@@ -246,8 +226,7 @@ export function UnifiedDistrictReportTable({
     }
     if (extra.crimeId) params.set('crime_id', extra.crimeId);
     if (extra.crimeMethodId) params.set('crime_method_id', extra.crimeMethodId);
-    if (extra.repeatType) params.set('repeat_type', extra.repeatType);
-    if (extra.slaFilter) params.set('sla_filter', extra.slaFilter);
+    if (extra.hasCriminalCase) params.set('has_criminal_case', 'true');
     applyDateParams(params);
     const qs = params.toString();
     navigate(qs ? `/applications?${qs}` : '/applications');
@@ -257,7 +236,6 @@ export function UnifiedDistrictReportTable({
     districtId?: string;
     crimeId?: string;
     crimeMethodId?: string;
-    proceduralStage?: string;
     isSolved?: 'true' | 'false';
     linkState?: 'linked' | 'unlinked';
   }) => {
@@ -267,7 +245,6 @@ export function UnifiedDistrictReportTable({
     }
     if (extra.crimeId) params.set('crime_id', extra.crimeId);
     if (extra.crimeMethodId) params.set('crime_method_id', extra.crimeMethodId);
-    if (extra.proceduralStage) params.set('procedural_stage', extra.proceduralStage);
     if (extra.isSolved) params.set('is_solved', extra.isSolved);
     if (extra.linkState) params.set('link_state', extra.linkState);
     applyDateParams(params);
@@ -275,9 +252,8 @@ export function UnifiedDistrictReportTable({
     navigate(qs ? `/criminal-cases?${qs}` : '/criminal-cases');
   };
 
-  const appColSpan = 5 + appCrimeCatalog.length + (showAppUnspecifiedCrimeCol ? 1 : 0);
-  const ccColSpan = 6 + ccCrimeCatalog.length + (showCcUnspecifiedCrimeCol ? 1 : 0);
-  const totalColSpan = 2 + appColSpan + ccColSpan;
+  const crimeColsSpan = appCrimeCatalog.length + (showAppUnspecifiedCrimeCol ? 1 : 0);
+  const totalColSpan = 2 + 3 + crimeColsSpan + 4;
   const isInitialLoading = (isAppLoading && !appData) || (isCcLoading && !ccData);
 
   return (
@@ -296,7 +272,7 @@ export function UnifiedDistrictReportTable({
                 <th
                   rowSpan={2}
                   className="sticky left-0 z-40 bg-muted/95 border-r border-border w-9 px-1"
-                  title="Tumanning jinoyat usullarini ochish"
+                  title="Tumanning jinoyat usullari va bog‘liqligini ochish"
                 />
                 <th
                   rowSpan={2}
@@ -311,173 +287,124 @@ export function UnifiedDistrictReportTable({
                 </th>
 
                 <th
-                  colSpan={appColSpan}
-                  className="border-r-2 border-border bg-blue-500/10 text-blue-700 dark:text-blue-300 py-1.5 px-2 whitespace-nowrap"
+                  colSpan={3}
+                  className="border-r border-border bg-blue-500/10 text-blue-700 dark:text-blue-300 py-1.5 px-2 whitespace-nowrap"
                 >
-                  Arizalar & Murojaatlar
+                  Murojaat → Jinoyat Ishi Bog‘liqligi
                 </th>
 
                 <th
-                  colSpan={ccColSpan}
-                  className="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
+                  colSpan={crimeColsSpan}
+                  className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
                 >
-                  Qo‘zg‘atilgan Jinoyatlar (1-Shakl)
+                  Jinoyat Turlari Kesimida (Murojaat / J/I)
+                </th>
+
+                <th
+                  colSpan={4}
+                  className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 py-1.5 px-2 whitespace-nowrap"
+                >
+                  1-Shakl J/I va Zarar
                 </th>
               </tr>
 
               {/* 2-sarlavha qatori */}
               <tr className="border-b border-border bg-muted/40 text-[11px] font-semibold text-foreground">
-                {/* Arizalar ustunlari */}
                 <th
                   onClick={() => handleSort('appTotal')}
                   className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Jami {renderSortIcon('appTotal')}
+                    Murojaatlar {renderSortIcon('appTotal')}
                   </span>
                 </th>
+                <th
+                  onClick={() => handleSort('appCriminalCase')}
+                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    J/I qo‘zg‘atildi {renderSortIcon('appCriminalCase')}
+                  </span>
+                </th>
+                <th
+                  onClick={() => handleSort('appCriminalCaseRate')}
+                  className="border-r border-border px-2 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    Qo‘zg‘atish % {renderSortIcon('appCriminalCaseRate')}
+                  </span>
+                </th>
+
                 {appCrimeCatalog.map((crime) => (
                   <th
                     key={`app-sub-${crime.id}`}
                     onClick={() => handleSort(`appCrime:${crime.id}`)}
-                    className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
+                    className="border-r border-border px-3 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                   >
                     <span className="inline-flex items-center gap-1">
                       {crime.label} {renderSortIcon(`appCrime:${crime.id}`)}
                     </span>
                   </th>
                 ))}
+
                 {showAppUnspecifiedCrimeCol && (
-                  <th className="border-r border-border px-2 py-2 whitespace-nowrap text-muted-foreground">
+                  <th className="border-r border-border px-2.5 py-2 whitespace-nowrap text-muted-foreground">
                     Belgilanmagan
                   </th>
                 )}
-                <th
-                  onClick={() => handleSort('appRepeat')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Takroriy {renderSortIcon('appRepeat')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('appSlaOverdue')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    SLA {renderSortIcon('appSlaOverdue')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('appInformed')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Targ‘ibot {renderSortIcon('appInformed')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('appLoss')}
-                  className="border-r-2 border-border px-3 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Zarar (UZS) {renderSortIcon('appLoss')}
-                  </span>
-                </th>
 
-                {/* Qo'zg'atilgan jinoyatlar ustunlari */}
                 <th
                   onClick={() => handleSort('ccTotal')}
                   className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Jami J/I {renderSortIcon('ccTotal')}
+                    1-Shakl J/I {renderSortIcon('ccTotal')}
                   </span>
                 </th>
-                {ccCrimeCatalog.map((crime) => (
-                  <th
-                    key={`cc-sub-${crime.id}`}
-                    onClick={() => handleSort(`ccCrime:${crime.id}`)}
-                    title={
-                      crime.title && crime.title !== crime.article
-                        ? `${crime.article} — ${crime.title}`
-                        : crime.article
-                    }
-                    className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      {crime.article} {renderSortIcon(`ccCrime:${crime.id}`)}
-                    </span>
-                  </th>
-                ))}
-                {showCcUnspecifiedCrimeCol && (
-                  <th className="border-r border-border px-2 py-2 whitespace-nowrap text-muted-foreground">
-                    Belgilanmagan
-                  </th>
-                )}
                 <th
                   onClick={() => handleSort('ccSolved')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Fosh {renderSortIcon('ccSolved')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('ccSolvedRate')}
-                  className="border-r border-border px-2 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Fosh % {renderSortIcon('ccSolvedRate')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('ccSentToCourt')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Sudga {renderSortIcon('ccSentToCourt')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('ccInInvestigation')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Tergovda {renderSortIcon('ccInInvestigation')}
+                    Fosh etilgan {renderSortIcon('ccSolved')}
                   </span>
                 </th>
                 <th
                   onClick={() => handleSort('ccLinked')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                 >
                   <span className="inline-flex items-center gap-1">
-                    Bog‘langan {renderSortIcon('ccLinked')}
+                    Ariza bog‘l. {renderSortIcon('ccLinked')}
                   </span>
                 </th>
                 <th
-                  onClick={() => handleSort('ccLoss')}
-                  className="px-3 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  onClick={() => handleSort('appLoss')}
+                  className="px-3 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                 >
                   <span className="inline-flex items-center gap-1">
-                    J/I Zarar {renderSortIcon('ccLoss')}
+                    Zarar (UZS) {renderSortIcon('appLoss')}
                   </span>
                 </th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-border/70">
-              {filteredSortedRows.length === 0 ? (
+              {sortedRows.length === 0 ? (
                 <tr>
                   <td colSpan={totalColSpan} className="py-10 text-center text-muted-foreground">
-                    Mos tuman topilmadi
+                    Ma’lumot topilmadi
                   </td>
                 </tr>
               ) : (
-                filteredSortedRows.map((row) => {
+                sortedRows.map((row) => {
                   const isRowExpanded = expandedRowIds.includes(row.districtId);
                   const app = row.app;
                   const cc = row.cc;
+                  const appTotal = app?.totalCount || 0;
+                  const appCcCount = app?.criminalCaseCount || 0;
+                  const appCcRate =
+                    app?.criminalCaseRate ??
+                    (appTotal > 0 ? Math.round((appCcCount / appTotal) * 1000) / 10 : 0);
 
                   return (
                     <Fragment key={row.districtId}>
@@ -512,165 +439,35 @@ export function UnifiedDistrictReportTable({
                           </button>
                         </td>
 
-                        {/* Arizalar kataklari */}
+                        {/* Umumiy Bog'liqlik: Murojaatlar -> J/I qo'zg'atilgani -> % */}
                         <td className="border-r border-border px-2.5 py-2 font-mono font-bold">
-                          {(app?.totalCount || 0) > 0 ? (
+                          {appTotal > 0 ? (
                             <button
                               type="button"
                               onClick={() => navigateToApplications({ districtId: row.districtId })}
                               className="text-primary hover:underline cursor-pointer"
                             >
-                              {formatNumber(app?.totalCount)}
+                              {formatNumber(appTotal)}
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40">0</span>
                           )}
                         </td>
 
-                        {appCrimeCatalog.map((crime) => {
-                          const cnt = app?.crimeCounts[crime.id] || 0;
-                          return (
-                            <td
-                              key={`app-${row.districtId}-${crime.id}`}
-                              className="border-r border-border px-2.5 py-2 font-mono font-semibold"
-                            >
-                              {cnt > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    navigateToApplications({
-                                      districtId: row.districtId,
-                                      crimeId: crime.id,
-                                    })
-                                  }
-                                  className="text-foreground hover:text-primary hover:underline cursor-pointer"
-                                >
-                                  {formatNumber(cnt)}
-                                </button>
-                              ) : (
-                                <span className="text-muted-foreground/40">0</span>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        {showAppUnspecifiedCrimeCol && (
-                          <td className="border-r border-border px-2 py-2 font-mono text-muted-foreground">
-                            {formatNumber(app?.unspecifiedCrimeCount || 0)}
-                          </td>
-                        )}
-
-                        <td className="border-r border-border px-2.5 py-2 font-mono">
-                          {(app?.repeatCount || 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigateToApplications({
-                                  districtId: row.districtId,
-                                  repeatType: 'REPEAT',
-                                })
-                              }
-                              className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
-                            >
-                              {formatNumber(app?.repeatCount)}
-                            </button>
-                          ) : (
-                            <span className="text-muted-foreground/40">0</span>
-                          )}
-                        </td>
-
-                        <td className="border-r border-border px-2.5 py-2 font-mono">
-                          {(app?.slaOverdueCount || 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigateToApplications({
-                                  districtId: row.districtId,
-                                  slaFilter: 'overdue',
-                                })
-                              }
-                              className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
-                            >
-                              {formatNumber(app?.slaOverdueCount)}
-                            </button>
-                          ) : (
-                            <span className="text-muted-foreground/40">0</span>
-                          )}
-                        </td>
-
-                        <td className="border-r border-border px-2.5 py-2 font-mono text-muted-foreground whitespace-nowrap">
-                          {(app?.informedCount || 0) > 0
-                            ? `${app?.informedCount} (${app?.awarenessRate || 0}%)`
-                            : '0'}
-                        </td>
-
-                        <td className="border-r-2 border-border px-3 py-2 font-mono font-semibold text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
-                          {(app?.totalLoss || 0) > 0 ? formatNumber(app?.totalLoss) : '0'}
-                        </td>
-
-                        {/* Qo'zg'atilgan jinoyatlar kataklari */}
                         <td className="border-r border-border px-2.5 py-2 font-mono font-bold">
-                          {(cc?.totalCount || 0) > 0 ? (
+                          {appCcCount > 0 ? (
                             <button
                               type="button"
                               onClick={() =>
-                                navigateToCriminalCases({ districtId: row.districtId })
+                                navigateToApplications({
+                                  districtId: row.districtId,
+                                  hasCriminalCase: true,
+                                })
                               }
+                              title="Shu tuman murojaatlaridan jinoyat ishi qo‘zg‘atilgan arizalarni ko‘rish"
                               className="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                             >
-                              {formatNumber(cc?.totalCount)}
-                            </button>
-                          ) : (
-                            <span className="text-muted-foreground/40">0</span>
-                          )}
-                        </td>
-
-                        {ccCrimeCatalog.map((crime) => {
-                          const cnt = cc?.crimeCounts[crime.id] || 0;
-                          return (
-                            <td
-                              key={`cc-${row.districtId}-${crime.id}`}
-                              className="border-r border-border px-2.5 py-2 font-mono font-semibold"
-                            >
-                              {cnt > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    navigateToCriminalCases({
-                                      districtId: row.districtId,
-                                      crimeId: crime.id,
-                                    })
-                                  }
-                                  className="text-foreground hover:text-primary hover:underline cursor-pointer"
-                                >
-                                  {formatNumber(cnt)}
-                                </button>
-                              ) : (
-                                <span className="text-muted-foreground/40">0</span>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        {showCcUnspecifiedCrimeCol && (
-                          <td className="border-r border-border px-2 py-2 font-mono text-muted-foreground">
-                            {formatNumber(cc?.unspecifiedCrimeCount || 0)}
-                          </td>
-                        )}
-
-                        <td className="border-r border-border px-2.5 py-2 font-mono font-semibold">
-                          {(cc?.solvedCount || 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigateToCriminalCases({
-                                  districtId: row.districtId,
-                                  isSolved: 'true',
-                                })
-                              }
-                              className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
-                            >
-                              {formatNumber(cc?.solvedCount)}
+                              {formatNumber(appCcCount)}
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40">0</span>
@@ -681,49 +478,119 @@ export function UnifiedDistrictReportTable({
                           <span
                             className={cn(
                               'px-1.5 py-0.5 rounded text-[10px] font-semibold',
-                              (cc?.solvedRate || 0) >= 50
-                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                                : (cc?.solvedRate || 0) > 0
-                                  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
-                                  : 'text-muted-foreground/60',
+                              appCcRate >= 25
+                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                : appCcRate > 0
+                                  ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                                  : 'text-muted-foreground/50',
                             )}
                           >
-                            {cc?.solvedRate || 0}%
+                            {appCcRate}%
                           </span>
                         </td>
 
-                        <td className="border-r border-border px-2.5 py-2 font-mono">
-                          {(cc?.sentToCourtCount || 0) > 0 ? (
+                        {/* Jinoyat Turlari Kesimida (Murojaat / J/I) */}
+                        {appCrimeCatalog.map((crime) => {
+                          const cnt = app?.crimeCounts[crime.id] || 0;
+                          const ccCnt = app?.crimeCriminalCaseCounts?.[crime.id] || 0;
+                          return (
+                            <td
+                              key={`corr-${row.districtId}-${crime.id}`}
+                              className="border-r border-border px-2.5 py-2 font-mono whitespace-nowrap"
+                            >
+                              {cnt > 0 ? (
+                                <span className="inline-flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      navigateToApplications({
+                                        districtId: row.districtId,
+                                        crimeId: crime.id,
+                                      })
+                                    }
+                                    title={`${crime.label}: ${cnt} ta murojaat`}
+                                    className="font-bold text-foreground hover:text-primary hover:underline cursor-pointer"
+                                  >
+                                    {formatNumber(cnt)}
+                                  </button>
+                                  <span className="text-muted-foreground/40">/</span>
+                                  {ccCnt > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        navigateToApplications({
+                                          districtId: row.districtId,
+                                          crimeId: crime.id,
+                                          hasCriminalCase: true,
+                                        })
+                                      }
+                                      title={`${cnt} ta ${crime.label} murojaatidan ${ccCnt} tasiga jinoyat qo‘zg‘atilgan`}
+                                      className="px-1.5 py-0.5 rounded bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold hover:underline cursor-pointer"
+                                    >
+                                      {formatNumber(ccCnt)} J/I
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-muted-foreground/45">
+                                      0 J/I
+                                    </span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/40">0</span>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        {showAppUnspecifiedCrimeCol && (
+                          <td className="border-r border-border px-2.5 py-2 font-mono whitespace-nowrap">
+                            {(app?.unspecifiedCrimeCount || 0) > 0 ? (
+                              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                                <span>{formatNumber(app?.unspecifiedCrimeCount || 0)}</span>
+                                <span className="text-muted-foreground/40">/</span>
+                                <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                  {formatNumber(app?.unspecifiedCrimeCriminalCaseCount || 0)} J/I
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/40">0</span>
+                            )}
+                          </td>
+                        )}
+
+                        {/* 1-Shakl J/I va Zarar */}
+                        <td className="border-r border-border px-2.5 py-2 font-mono font-bold">
+                          {(cc?.totalCount || 0) > 0 ? (
                             <button
                               type="button"
                               onClick={() =>
-                                navigateToCriminalCases({
-                                  districtId: row.districtId,
-                                  proceduralStage: 'SENT_TO_COURT',
-                                })
+                                navigateToCriminalCases({ districtId: row.districtId })
                               }
-                              className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                              className="text-foreground hover:text-primary hover:underline cursor-pointer"
                             >
-                              {formatNumber(cc?.sentToCourtCount)}
+                              {formatNumber(cc?.totalCount)}
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40">0</span>
                           )}
                         </td>
 
-                        <td className="border-r border-border px-2.5 py-2 font-mono">
-                          {(cc?.inInvestigationCount || 0) > 0 ? (
+                        <td className="border-r border-border px-2.5 py-2 font-mono whitespace-nowrap">
+                          {(cc?.solvedCount || 0) > 0 ? (
                             <button
                               type="button"
                               onClick={() =>
                                 navigateToCriminalCases({
                                   districtId: row.districtId,
-                                  proceduralStage: 'IN_INVESTIGATION',
+                                  isSolved: 'true',
                                 })
                               }
-                              className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
                             >
-                              {formatNumber(cc?.inInvestigationCount)}
+                              <span>{formatNumber(cc?.solvedCount)}</span>
+                              <span className="text-[10px] opacity-80">
+                                ({cc?.solvedRate || 0}%)
+                              </span>
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40">0</span>
@@ -740,7 +607,7 @@ export function UnifiedDistrictReportTable({
                                   linkState: 'linked',
                                 })
                               }
-                              className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline cursor-pointer"
+                              className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
                             >
                               {formatNumber(cc?.linkedCount)}
                             </button>
@@ -750,11 +617,11 @@ export function UnifiedDistrictReportTable({
                         </td>
 
                         <td className="px-3 py-2 font-mono font-semibold text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
-                          {(cc?.totalLoss || 0) > 0 ? formatNumber(cc?.totalLoss) : '0'}
+                          {(app?.totalLoss || 0) > 0 ? formatNumber(app?.totalLoss) : '0'}
                         </td>
                       </tr>
 
-                      {/* Kengaytirilgan qator: Arizalar + Qo'zg'atilgan jinoyatlar usullari kesimi */}
+                      {/* Kengaytirilgan qator: Usullar kesimidagi Murojaat -> J/I bog'liqligi */}
                       {isRowExpanded && (
                         <tr className="bg-muted/25">
                           <td colSpan={totalColSpan} className="p-0 text-left">
@@ -765,11 +632,12 @@ export function UnifiedDistrictReportTable({
                               ccRow={cc}
                               appCrimeCatalog={appCrimeCatalog}
                               ccCrimeCatalog={ccCrimeCatalog}
-                              onOpenApplication={(crimeId, crimeMethodId) =>
+                              onOpenApplication={(crimeId, crimeMethodId, hasCriminalCase) =>
                                 navigateToApplications({
                                   districtId: row.districtId,
                                   crimeId,
                                   crimeMethodId,
+                                  hasCriminalCase,
                                 })
                               }
                               onOpenCriminalCase={(crimeId, crimeMethodId) =>
@@ -797,70 +665,61 @@ export function UnifiedDistrictReportTable({
                     JAMI (Viloyat)
                   </td>
 
-                  {/* Arizalar jami */}
                   <td className="border-r border-border px-2.5 py-2.5 font-mono text-primary">
                     {formatNumber(appSummary?.totalCount || 0)}
                   </td>
-                  {appCrimeCatalog.map((crime) => (
-                    <td
-                      key={`sum-app-${crime.id}`}
-                      className="border-r border-border px-2.5 py-2.5 font-mono"
-                    >
-                      {formatNumber(appSummary?.crimeCounts[crime.id] || 0)}
-                    </td>
-                  ))}
-                  {showAppUnspecifiedCrimeCol && (
-                    <td className="border-r border-border px-2 py-2.5 font-mono">
-                      {formatNumber(appSummary?.unspecifiedCrimeCount || 0)}
-                    </td>
-                  )}
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono">
-                    {formatNumber(appSummary?.repeatCount || 0)}
-                  </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-rose-600 dark:text-rose-400">
-                    {formatNumber(appSummary?.slaOverdueCount || 0)}
-                  </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono whitespace-nowrap">
-                    {appSummary?.informedCount || 0} ({appSummary?.awarenessRate || 0}%)
-                  </td>
-                  <td className="border-r-2 border-border px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
-                    {formatNumber(appSummary?.totalLoss || 0)}
-                  </td>
-
-                  {/* Qo'zg'atilgan jinoyatlar jami */}
                   <td className="border-r border-border px-2.5 py-2.5 font-mono text-indigo-600 dark:text-indigo-400">
-                    {formatNumber(ccSummary?.totalCount || 0)}
-                  </td>
-                  {ccCrimeCatalog.map((crime) => (
-                    <td
-                      key={`sum-cc-${crime.id}`}
-                      className="border-r border-border px-2.5 py-2.5 font-mono"
-                    >
-                      {formatNumber(ccSummary?.crimeCounts[crime.id] || 0)}
-                    </td>
-                  ))}
-                  {showCcUnspecifiedCrimeCol && (
-                    <td className="border-r border-border px-2 py-2.5 font-mono">
-                      {formatNumber(ccSummary?.unspecifiedCrimeCount || 0)}
-                    </td>
-                  )}
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-emerald-600 dark:text-emerald-400">
-                    {formatNumber(ccSummary?.solvedCount || 0)}
+                    {formatNumber(appSummary?.criminalCaseCount || 0)}
                   </td>
                   <td className="border-r border-border px-2 py-2.5 font-mono">
-                    {ccSummary?.solvedRate || 0}%
+                    {appSummary?.criminalCaseRate ??
+                      ((appSummary?.totalCount || 0) > 0
+                        ? Math.round(
+                            ((appSummary?.criminalCaseCount || 0) / (appSummary?.totalCount || 1)) *
+                              1000,
+                          ) / 10
+                        : 0)}
+                    %
+                  </td>
+
+                  {appCrimeCatalog.map((crime) => {
+                    const cnt = appSummary?.crimeCounts[crime.id] || 0;
+                    const ccCnt = appSummary?.crimeCriminalCaseCounts?.[crime.id] || 0;
+                    return (
+                      <td
+                        key={`sum-app-${crime.id}`}
+                        className="border-r border-border px-2.5 py-2.5 font-mono whitespace-nowrap"
+                      >
+                        <span>{formatNumber(cnt)}</span>
+                        <span className="text-muted-foreground/40 mx-1">/</span>
+                        <span className="text-indigo-600 dark:text-indigo-400 text-[10px]">
+                          {formatNumber(ccCnt)} J/I
+                        </span>
+                      </td>
+                    );
+                  })}
+
+                  {showAppUnspecifiedCrimeCol && (
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono whitespace-nowrap">
+                      <span>{formatNumber(appSummary?.unspecifiedCrimeCount || 0)}</span>
+                      <span className="text-muted-foreground/40 mx-1">/</span>
+                      <span className="text-indigo-600 dark:text-indigo-400 text-[10px]">
+                        {formatNumber(appSummary?.unspecifiedCrimeCriminalCaseCount || 0)} J/I
+                      </span>
+                    </td>
+                  )}
+
+                  <td className="border-r border-border px-2.5 py-2.5 font-mono">
+                    {formatNumber(ccSummary?.totalCount || 0)}
+                  </td>
+                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                    {formatNumber(ccSummary?.solvedCount || 0)} ({ccSummary?.solvedRate || 0}%)
                   </td>
                   <td className="border-r border-border px-2.5 py-2.5 font-mono text-blue-600 dark:text-blue-400">
-                    {formatNumber(ccSummary?.sentToCourtCount || 0)}
-                  </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-amber-600 dark:text-amber-400">
-                    {formatNumber(ccSummary?.inInvestigationCount || 0)}
-                  </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-indigo-600 dark:text-indigo-400">
                     {formatNumber(ccSummary?.linkedCount || 0)}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
-                    {formatNumber(ccSummary?.totalLoss || 0)}
+                    {formatNumber(appSummary?.totalLoss || 0)}
                   </td>
                 </tr>
               </tfoot>
@@ -879,7 +738,7 @@ interface UnifiedExpandedMethodsDrawerProps {
   ccRow: CriminalCaseDistrictReportRow | null;
   appCrimeCatalog: DistrictReportCrimeMeta[];
   ccCrimeCatalog: CriminalCaseDistrictReportCrimeMeta[];
-  onOpenApplication: (crimeId: string, crimeMethodId?: string) => void;
+  onOpenApplication: (crimeId: string, crimeMethodId?: string, hasCriminalCase?: boolean) => void;
   onOpenCriminalCase: (crimeId: string, crimeMethodId?: string) => void;
 }
 
@@ -893,73 +752,81 @@ function UnifiedExpandedMethodsDrawer({
   onOpenApplication,
   onOpenCriminalCase,
 }: UnifiedExpandedMethodsDrawerProps) {
-  const buildBlocks = <
-    TCatalog extends {
-      id: string;
-      label: string;
-      methods: Array<{ id: string; name: string }>;
-    },
-  >(
-    catalog: TCatalog[],
-    counts?: Record<string, number>,
-    losses?: Record<string, number>,
-    methodCounts?: Record<string, Record<string, number>>,
-  ) =>
-    catalog
-      .map((crime) => {
-        const total = counts?.[crime.id] || 0;
-        const distMethods = methodCounts?.[crime.id] || {};
-        const activeMethods = crime.methods
-          .map((m) => ({
-            id: m.id,
-            name: m.name,
-            count: distMethods[m.id] || 0,
-          }))
-          .filter((m) => m.count > 0)
-          .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-        return {
-          crime,
-          total,
-          loss: losses?.[crime.id] || 0,
-          activeMethods,
-          unspecifiedCount: distMethods.__unspecified || 0,
-        };
-      })
-      .filter((b) => b.total > 0 || b.activeMethods.length > 0);
+  const appBlocks = appCrimeCatalog
+    .map((crime) => {
+      const total = appRow?.crimeCounts[crime.id] || 0;
+      const ccTotal = appRow?.crimeCriminalCaseCounts?.[crime.id] || 0;
+      const distMethods = appRow?.methodCounts[crime.id] || {};
+      const distCcMethods = appRow?.methodCriminalCaseCounts?.[crime.id] || {};
 
-  const appBlocks = buildBlocks(
-    appCrimeCatalog,
-    appRow?.crimeCounts,
-    appRow?.crimeLoss,
-    appRow?.methodCounts,
-  );
-  const ccBlocks = buildBlocks(
-    ccCrimeCatalog,
-    ccRow?.crimeCounts,
-    ccRow?.crimeLoss,
-    ccRow?.methodCounts,
-  );
+      const activeMethods = crime.methods
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          count: distMethods[m.id] || 0,
+          ccCount: distCcMethods[m.id] || 0,
+        }))
+        .filter((m) => m.count > 0)
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+      return {
+        crime,
+        total,
+        ccTotal,
+        loss: appRow?.crimeLoss[crime.id] || 0,
+        activeMethods,
+        unspecifiedCount: distMethods.__unspecified || 0,
+        unspecifiedCcCount: distCcMethods.__unspecified || 0,
+      };
+    })
+    .filter((b) => b.total > 0 || b.activeMethods.length > 0);
+
+  const ccBlocks = ccCrimeCatalog
+    .map((crime) => {
+      const total = ccRow?.crimeCounts[crime.id] || 0;
+      const distMethods = ccRow?.methodCounts[crime.id] || {};
+      const activeMethods = crime.methods
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          count: distMethods[m.id] || 0,
+        }))
+        .filter((m) => m.count > 0)
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+      return {
+        crime,
+        total,
+        loss: ccRow?.crimeLoss[crime.id] || 0,
+        activeMethods,
+        unspecifiedCount: distMethods.__unspecified || 0,
+      };
+    })
+    .filter((b) => b.total > 0 || b.activeMethods.length > 0);
 
   return (
     <div className="px-6 py-4 border-y border-border/70 bg-gradient-to-r from-muted/30 via-card/60 to-muted/30 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="font-semibold text-xs bg-card">
-            {districtName} — Usullar va Moddalar Kesimi
+            {districtName} — Murojaat va Jinoyat Ishi Bog‘liqligi
           </Badge>
           <span className="text-[11px] text-muted-foreground font-mono">
-            Arizalar: {formatNumber(appRow?.totalCount || 0)} ({formatCurrency(appRow?.totalLoss)})
-            · J/I: {formatNumber(ccRow?.totalCount || 0)} ({formatCurrency(ccRow?.totalLoss)})
+            {formatNumber(appRow?.totalCount || 0)} ta murojaatdan{' '}
+            <strong className="text-indigo-600 dark:text-indigo-400">
+              {formatNumber(appRow?.criminalCaseCount || 0)}
+            </strong>{' '}
+            tasiga J/I qo‘zg‘atilgan ({formatCurrency(appRow?.totalLoss)})
           </span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Arizalar usullari */}
+        {/* Arizalar -> J/I usullari kesimi */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-              Arizalar bo‘yicha usullar
+              Murojaat turlari va usullari (Ariza / J/I)
             </span>
             <Button
               type="button"
@@ -978,55 +845,83 @@ function UnifiedExpandedMethodsDrawer({
             </div>
           ) : (
             <div className="space-y-2">
-              {appBlocks.map(({ crime, total, loss, activeMethods, unspecifiedCount }) => (
-                <div
-                  key={`u-app-${districtId}-${crime.id}`}
-                  className="rounded-lg border border-border/80 bg-card p-2.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs text-foreground">{crime.label}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono text-muted-foreground">
-                        {formatCurrency(loss)}
-                      </span>
-                      <Badge
-                        variant="secondary"
-                        className="font-mono text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300"
-                      >
-                        {formatNumber(total)}
-                      </Badge>
+              {appBlocks.map(
+                ({
+                  crime,
+                  total,
+                  ccTotal,
+                  loss,
+                  activeMethods,
+                  unspecifiedCount,
+                  unspecifiedCcCount,
+                }) => (
+                  <div
+                    key={`u-app-${districtId}-${crime.id}`}
+                    className="rounded-lg border border-border/80 bg-card p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-xs text-foreground">{crime.label}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          {formatCurrency(loss)}
+                        </span>
+                        <Badge
+                          variant="secondary"
+                          className="font-mono text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                        >
+                          {formatNumber(total)} ariza · {formatNumber(ccTotal)} J/I
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeMethods.map((m) => (
+                        <span
+                          key={m.id}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border/80 bg-muted/40 text-[11px]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onOpenApplication(crime.id, m.id)}
+                            className="hover:text-primary hover:underline cursor-pointer"
+                          >
+                            {m.name}: <strong className="font-mono">{m.count}</strong>
+                          </button>
+                          {m.ccCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenApplication(crime.id, m.id, true)}
+                              className="px-1 py-0 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-bold hover:underline cursor-pointer"
+                              title="Shu usul bo‘yicha jinoyat ishi qo‘zg‘atilgan arizalar"
+                            >
+                              {m.ccCount} J/I
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                      {unspecifiedCount > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-dashed border-border text-[11px] text-muted-foreground">
+                          Usul belgilanmagan:{' '}
+                          <strong className="font-mono">{unspecifiedCount}</strong>
+                          {unspecifiedCcCount > 0 && (
+                            <span className="text-indigo-600 dark:text-indigo-400 font-mono font-bold">
+                              / {unspecifiedCcCount} J/I
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeMethods.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => onOpenApplication(crime.id, m.id)}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-border/80 bg-muted/40 hover:bg-primary/10 hover:border-primary/40 text-[11px] transition-colors cursor-pointer"
-                      >
-                        <span>{m.name}</span>
-                        <span className="font-mono font-bold text-primary">{m.count}</span>
-                      </button>
-                    ))}
-                    {unspecifiedCount > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-dashed border-border text-[11px] text-muted-foreground">
-                        Usul belgilanmagan:{' '}
-                        <strong className="font-mono">{unspecifiedCount}</strong>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
+                ),
+              )}
             </div>
           )}
         </div>
 
-        {/* Qo'zg'atilgan jinoyatlar usullari */}
+        {/* 1-Shakl Qo'zg'atilgan jinoyatlar */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              Qo‘zg‘atilgan jinoyatlar (JK modda va usullar)
+              1-Shakl Jinoyat Ishlari (JK Moddalar va Usullar)
             </span>
             <Button
               type="button"
@@ -1041,7 +936,7 @@ function UnifiedExpandedMethodsDrawer({
           </div>
           {ccBlocks.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border/70 p-3 text-xs text-muted-foreground">
-              Tanlangan davrda qo‘zg‘atilgan jinoyat ishlari qayd etilmagan.
+              Tanlangan davrda 1-Shakl jinoyat ishlari qayd etilmagan.
             </div>
           ) : (
             <div className="space-y-2">
@@ -1063,7 +958,7 @@ function UnifiedExpandedMethodsDrawer({
                         variant="secondary"
                         className="font-mono text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
                       >
-                        {formatNumber(total)}
+                        {formatNumber(total)} ta
                       </Badge>
                     </div>
                   </div>
