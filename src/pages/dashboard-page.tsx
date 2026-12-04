@@ -1,10 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  BarChart3,
   Building2,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -21,7 +17,6 @@ import {
   ShieldAlert,
   Table as TableIcon,
   TrendingUp,
-  Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -39,24 +34,24 @@ import {
   YAxis,
 } from 'recharts';
 
+import { DashboardStatsPanel } from '@/components/dashboard/dashboard-stats-panel';
+import { buildDashboardStatsPanelSummary } from '@/components/dashboard/dashboard-stats-summary';
 import { QashqadaryoYandexMap } from '@/components/dashboard/qashqadaryo-yandex-map';
 import { UnifiedDistrictReportTable } from '@/components/dashboard/unified-district-report-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  DashboardAnalyticsSkeleton,
-  DashboardStatsCardsSkeleton,
-} from '@/components/ui/page-skeletons';
+import { DashboardAnalyticsSkeleton } from '@/components/ui/page-skeletons';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
-import { applicationsApi, detectedCrimesApi } from '@/lib/api';
+import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
 import {
   type CalendarPeriodKey,
   formatLocalDateISO,
   MONTH_NAMES_UZ,
   resolveCalendarPeriodParams,
 } from '@/lib/date';
+import { queryKeys } from '@/lib/query-keys';
 
 const formatCurrency = (amount?: number | null) => {
   if (amount === undefined || amount === null) return '0 UZS';
@@ -151,6 +146,7 @@ export function DashboardPage() {
 
   // Tab view states (list vs table) for breakdown cards & map layer
   const [mapTab, setMapTab] = useState<'applications' | 'detected_crimes'>('applications');
+  const [selectedDistrictName, setSelectedDistrictName] = useState<string | null>(null);
   const [isStatsPanelOpen, setIsStatsPanelOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -187,12 +183,52 @@ export function DashboardPage() {
     data: dcMapStats,
     isLoading: isDcMapLoading,
     isFetching: isDcMapFetching,
+    refetch: refetchDcMap,
   } = useQuery({
     queryKey: ['detected-crimes-map-stats', queryParams],
     queryFn: () => detectedCrimesApi.getMapStats(queryParams),
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
+
+  const {
+    data: appDistrictReport,
+    isLoading: isAppReportLoading,
+    isFetching: isAppReportFetching,
+    refetch: refetchAppReport,
+  } = useQuery({
+    queryKey: queryKeys.applications.districtReport(queryParams),
+    queryFn: () => applicationsApi.getDistrictReport(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 45_000,
+  });
+
+  const {
+    data: ccDistrictReport,
+    isLoading: isCcReportLoading,
+    isFetching: isCcReportFetching,
+    refetch: refetchCcReport,
+  } = useQuery({
+    queryKey: queryKeys.criminalCases.districtReport(queryParams),
+    queryFn: () => criminalCasesApi.getDistrictReport(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 45_000,
+  });
+
+  const statsPanelSummary = useMemo(
+    () =>
+      buildDashboardStatsPanelSummary({
+        selectedDistrictName,
+        statsData: data,
+        appDistrictReport,
+        ccDistrictReport,
+      }),
+    [selectedDistrictName, data, appDistrictReport, ccDistrictReport],
+  );
+
+  const handleRefreshAll = () => {
+    void Promise.all([refetch(), refetchDcMap(), refetchAppReport(), refetchCcReport()]);
+  };
 
   const handlePeriodChange = (newPeriod: CalendarPeriodKey) => {
     setPeriod(newPeriod);
@@ -304,13 +340,19 @@ export function DashboardPage() {
           <Button
             variant="outline"
             size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
+            onClick={handleRefreshAll}
+            disabled={isFetching || isAppReportFetching || isCcReportFetching}
             className="h-9 w-9 p-0 shadow-sm shrink-0"
             title="Ma‘lumotlarni yangilash"
             aria-label="Ma‘lumotlarni yangilash"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin text-primary' : ''}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${
+                isFetching || isAppReportFetching || isCcReportFetching
+                  ? 'animate-spin text-primary'
+                  : ''
+              }`}
+            />
           </Button>
         </div>
       </div>
@@ -376,6 +418,8 @@ export function DashboardPage() {
                 mapTab === 'applications' ? mahallaData : dcMapStats?.byNeighborhood || []
               }
               allowedDistrictNames={data?.scopedDistrictNames ?? undefined}
+              selectedDistrict={selectedDistrictName}
+              onDistrictSelect={setSelectedDistrictName}
               isLoading={
                 mapTab === 'applications' ? isLoading && !data : isDcMapLoading && !dcMapStats
               }
@@ -415,163 +459,18 @@ export function DashboardPage() {
 
           {/* O'NG TOMONDAGI STATISTIKA PANELI (Faqat ochilganda ko'rinadi) */}
           {isStatsPanelOpen && (
-            <aside className="w-full lg:w-[315px] xl:w-[350px] 2xl:w-[380px] shrink-0 flex flex-col gap-3 lg:h-[640px] animate-in fade-in slide-in-from-right-4 duration-200">
-              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-border/80 bg-card/80 backdrop-blur-sm shadow-2xs shrink-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <BarChart3 className="h-4 w-4 text-primary shrink-0" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-foreground truncate">
-                    Asosiy Statistika
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleToggleStatsPanel}
-                  title="Panelni yopish"
-                  className="inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer shrink-0"
-                >
-                  <span>Yopish</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              {isLoading && !data ? (
-                <DashboardStatsCardsSkeleton />
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 flex-1 lg:overflow-y-auto lg:pr-0.5">
-                  {/* Card 1: Jami arizalar */}
-                  <Card className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-primary/40 transition flex flex-col justify-center">
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                          Jami Arizalar
-                        </p>
-                        <div className="flex items-baseline gap-2">
-                          <h3 className="text-2xl font-black tracking-tight text-foreground font-mono">
-                            {isLoading ? '...' : summary.totalApplications}
-                          </h3>
-                          {summary.comparison.totalPercentChange !== 0 && (
-                            <Badge
-                              variant="outline"
-                              className={`text-[10px] py-0 px-1.5 font-mono ${
-                                summary.comparison.totalPercentChange > 0
-                                  ? 'border-emerald-500/30 text-emerald-500 bg-emerald-500/10'
-                                  : 'border-rose-500/30 text-rose-500 bg-rose-500/10'
-                              }`}
-                            >
-                              {summary.comparison.totalPercentChange > 0 ? (
-                                <ArrowUpRight className="h-3 w-3 inline mr-0.5" />
-                              ) : (
-                                <ArrowDownRight className="h-3 w-3 inline mr-0.5" />
-                              )}
-                              {Math.abs(summary.comparison.totalPercentChange)}%
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">O‘tgan davrga nisbatan</p>
-                        {data?.byRepeatType &&
-                          (data.byRepeatType.repeat > 0 ||
-                            data.byRepeatType.duplicate > 0 ||
-                            data.byRepeatType.supplemental > 0) && (
-                            <div className="flex flex-wrap items-center gap-1 pt-1">
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
-                                Birlamchi: {data.byRepeatType.primary}
-                              </span>
-                              {data.byRepeatType.repeat > 0 && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold">
-                                  Takroriy: {data.byRepeatType.repeat}
-                                </span>
-                              )}
-                              {data.byRepeatType.duplicate > 0 && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 font-semibold">
-                                  Dublikat: {data.byRepeatType.duplicate}
-                                </span>
-                              )}
-                              {data.byRepeatType.supplemental > 0 && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">
-                                  Qo‘shimcha: {data.byRepeatType.supplemental}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                      </div>
-                      <div className="h-11 w-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-                        <FileText className="h-5 w-5" />
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Card 2: Hal qilinganlar (Fosh etish) */}
-                  <Card className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-emerald-500/40 transition flex flex-col justify-center">
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                          Hal Qilingan (Fosh etilgan)
-                        </p>
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <h3 className="text-2xl font-black tracking-tight text-emerald-500 font-mono">
-                            {isLoading ? '...' : summary.resolvedApplications}
-                          </h3>
-                          <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-mono">
-                            {summary.resolutionRate}% samaradorlik
-                          </Badge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Tergov yakunlangan ishlar
-                        </p>
-                      </div>
-                      <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 shrink-0">
-                        <CheckCircle2 className="h-5 w-5" />
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Card 3: Jarayonda & Yangi */}
-                  <Card className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-amber-500/40 transition flex flex-col justify-center">
-                    <CardContent className="p-4 flex items-center justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                          Jarayonda (Tergovda)
-                        </p>
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <h3 className="text-2xl font-black tracking-tight text-amber-500 font-mono">
-                            {isLoading ? '...' : summary.inProgressApplications}
-                          </h3>
-                          <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px] font-mono">
-                            +{summary.newApplications} yangi
-                          </Badge>
-                        </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Ko‘rib chiqilayotgan holatlar
-                        </p>
-                      </div>
-                      <div className="h-11 w-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
-                        <Clock className="h-5 w-5" />
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Card 4: Jami Moliyaviy Zarar */}
-                  <Card className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-rose-500/40 transition flex flex-col justify-center">
-                    <CardContent className="p-4 flex items-center justify-between gap-2">
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                          Yetkazilgan Zarar
-                        </p>
-                        <h3 className="text-lg sm:text-xl font-black tracking-tight text-rose-500 font-mono break-words">
-                          {isLoading ? '...' : formatCurrency(summary.totalLoss)}
-                        </h3>
-                        <p className="text-[11px] text-muted-foreground">
-                          O‘rtacha: {formatCurrency(summary.avgLoss)}
-                        </p>
-                      </div>
-                      <div className="h-11 w-11 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shrink-0">
-                        <Wallet className="h-5 w-5" />
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
-            </aside>
+            <DashboardStatsPanel
+              stats={statsPanelSummary}
+              isLoading={
+                (isLoading && !data) ||
+                (isAppReportLoading && !appDistrictReport && isCcReportLoading && !ccDistrictReport)
+              }
+              isFetching={isFetching || isAppReportFetching || isCcReportFetching}
+              period={period}
+              dateRange={displayedDateRange}
+              onClearDistrict={() => setSelectedDistrictName(null)}
+              onClosePanel={handleToggleStatsPanel}
+            />
           )}
         </div>
       </div>

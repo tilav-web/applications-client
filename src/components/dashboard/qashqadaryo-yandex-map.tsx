@@ -186,6 +186,7 @@ interface Props {
   districtsData: DistrictStat[];
   neighborhoodsData?: NeighborhoodStat[];
   allowedDistrictNames?: string[];
+  selectedDistrict?: string | null;
   isLoading?: boolean;
   periodLabel?: string;
   entityLabel?: string;
@@ -248,6 +249,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   districtsData,
   neighborhoodsData = [],
   allowedDistrictNames,
+  selectedDistrict,
   isLoading = false,
   entityLabel = 'Arizalar',
   onDistrictSelect,
@@ -263,7 +265,9 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const mahallaPlacemarksRef = useRef<YMapsGeoObject[]>([]);
 
   const [isYmapsReady, setIsYmapsReady] = useState(false);
-  const [selectedDistrictName, setSelectedDistrictName] = useState<string | null>(null);
+  const [internalSelectedDistrict, setInternalSelectedDistrict] = useState<string | null>(null);
+  const isControlledSelection = selectedDistrict !== undefined;
+  const selectedDistrictName = isControlledSelection ? selectedDistrict : internalSelectedDistrict;
   const selectedDistrictNameRef = useRef<string | null>(null);
   const onDistrictSelectRef = useRef(onDistrictSelect);
   useEffect(() => {
@@ -552,7 +556,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     const map = new Map<string, DistrictStat>();
     districtsData.forEach((d) => {
       map.set(d.name, d);
-      const clean = d.name.toLowerCase().replace(/['`‘]/g, '');
+      const clean = d.name.toLowerCase().replace(/['`‘’ʻʼ]/g, '');
       map.set(clean, d);
     });
     return map;
@@ -561,13 +565,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   // Tanlangan tumandagi mahallalar ro'yxati
   const districtNeighborhoods = useMemo(() => {
     if (!selectedDistrictName) return [];
+    const targetClean = selectedDistrictName.replace(/['`‘’ʻʼ]/g, '').toLowerCase();
     return neighborhoodsData
       .filter((m) => {
         if (!m.district_name) return false;
         return (
           m.district_name.toLowerCase() === selectedDistrictName.toLowerCase() ||
-          m.district_name.replace(/['`‘]/g, '').toLowerCase() ===
-            selectedDistrictName.replace(/['`‘]/g, '').toLowerCase()
+          m.district_name.replace(/['`‘’ʻʼ]/g, '').toLowerCase() === targetClean
         );
       })
       .sort((a, b) => b.count - a.count);
@@ -682,13 +686,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   }, []);
 
   // 3. Tuman tanlash va yaqinlashish (Zoom in)
-  const handleSelectDistrict = useCallback(
+  const zoomToDistrict = useCallback(
     (districtName: string | null) => {
-      setSelectedDistrictName(districtName);
-      if (onDistrictSelectRef.current) {
-        onDistrictSelectRef.current(districtName);
-      }
-
       const map = mapInstanceRef.current;
       if (!map || !window.ymaps) return;
 
@@ -745,6 +744,29 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     },
     [defaultMapBounds, allowedDistrictNames, visibleDistrictFeatures],
   );
+
+  const prevControlledDistrictRef = useRef<string | null | undefined>(selectedDistrict);
+
+  const handleSelectDistrict = useCallback(
+    (districtName: string | null) => {
+      if (!isControlledSelection) {
+        setInternalSelectedDistrict(districtName);
+      }
+      prevControlledDistrictRef.current = districtName;
+      if (onDistrictSelectRef.current) {
+        onDistrictSelectRef.current(districtName);
+      }
+      zoomToDistrict(districtName);
+    },
+    [isControlledSelection, zoomToDistrict],
+  );
+
+  useEffect(() => {
+    if (!isControlledSelection) return;
+    if (prevControlledDistrictRef.current === selectedDistrict) return;
+    prevControlledDistrictRef.current = selectedDistrict;
+    zoomToDistrict(selectedDistrict ?? null);
+  }, [isControlledSelection, selectedDistrict, zoomToDistrict]);
 
   const handleZoomIn = () => {
     if (mapInstanceRef.current) {
@@ -1300,6 +1322,30 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           : 'h-[580px] md:h-[640px]'
       }`}
     >
+      {/* 0. TANLANGAN TUMAN INDIKATORI (Barcha tumanlarga qaytish bilan) */}
+      {selectedDistrictName && !isMoveMode && (
+        <div className="absolute top-4 left-4 z-30 flex items-center gap-2 bg-card/95 border border-primary/40 px-3 py-1.5 rounded-xl text-xs text-foreground shadow-lg backdrop-blur-md pointer-events-auto animate-in fade-in duration-150">
+          <span className="font-bold text-primary">{selectedDistrictName}</span>
+          <span className="text-muted-foreground font-mono text-[11px]">
+            (
+            {(
+              districtStatsMap.get(selectedDistrictName) ||
+              districtStatsMap.get(selectedDistrictName.toLowerCase().replace(/['`‘’ʻʼ]/g, ''))
+            )?.count || 0}{' '}
+            ta)
+          </span>
+          <button
+            type="button"
+            onClick={() => handleSelectDistrict(null)}
+            className="ml-1 inline-flex items-center gap-1 rounded-lg bg-muted/80 hover:bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            title="Viloyat umumiy ko‘rinishiga qaytish"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Barcha tumanlar</span>
+          </button>
+        </div>
+      )}
+
       {/* 1. MAHALLA SOZLASH PANELI (Faqat tuman tanlanganda va "Surish" yoqilganda chiqadi) */}
       {selectedDistrictName && isMoveMode && (
         <div className="absolute top-4 left-4 z-30 flex flex-wrap items-center gap-2 pointer-events-auto">
@@ -1521,27 +1567,34 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       </div>
 
       {/* 6. HOVER TOOLTIP (Sichqoncha tuman chegarasi ustiga kelganda) */}
-      {hoveredDistrict && !selectedDistrictName && (
-        <div className="absolute top-16 left-4 z-30 bg-card/95 text-foreground p-3 rounded-xl border border-border shadow-2xl pointer-events-none backdrop-blur-md animate-in fade-in duration-150 min-w-[210px]">
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-2">
-            <span className="font-extrabold text-sm text-primary">{hoveredDistrict}</span>
-            <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
-              {districtStatsMap.get(hoveredDistrict)?.count || 0} ta ariza
-            </Badge>
-          </div>
-          <div className="space-y-1 text-[11px]">
-            <div className="flex justify-between text-muted-foreground">
-              <span>Yetkazilgan zarar:</span>
-              <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                {formatUZS(districtStatsMap.get(hoveredDistrict)?.totalLoss)}
-              </span>
+      {hoveredDistrict &&
+        !selectedDistrictName &&
+        (() => {
+          const hoveredStat =
+            districtStatsMap.get(hoveredDistrict) ||
+            districtStatsMap.get(hoveredDistrict.toLowerCase().replace(/['`‘’ʻʼ]/g, ''));
+          return (
+            <div className="absolute top-16 left-4 z-30 bg-card/95 text-foreground p-3 rounded-xl border border-border shadow-2xl pointer-events-none backdrop-blur-md animate-in fade-in duration-150 min-w-[210px]">
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-2">
+                <span className="font-extrabold text-sm text-primary">{hoveredDistrict}</span>
+                <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
+                  {hoveredStat?.count || 0} ta {entityLabel.toLowerCase()}
+                </Badge>
+              </div>
+              <div className="space-y-1 text-[11px]">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Yetkazilgan zarar:</span>
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    {formatUZS(hoveredStat?.totalLoss)}
+                  </span>
+                </div>
+                <div className="text-[10px] text-muted-foreground mt-1">
+                  Bosganda ushbu tumanning statistikasi va mahallalari ko‘rinadi
+                </div>
+              </div>
             </div>
-            <div className="text-[10px] text-muted-foreground mt-1">
-              Bosganda ushbu tumanning mahallalari yaqinlashadi
-            </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
     </div>
   );
 };
