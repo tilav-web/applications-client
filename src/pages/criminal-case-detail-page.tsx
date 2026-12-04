@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowLeft,
+  Banknote,
   Calendar,
   CheckCircle2,
   Copy,
@@ -9,19 +11,28 @@ import {
   ExternalLink,
   FileText,
   Gavel,
+  Globe,
   History,
+  Layers,
   Link2,
   Loader2,
   MapPin,
+  Phone,
   Plus,
   ShieldAlert,
   Unlink,
+  User,
   UserCheck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import {
+  formatCriminalCaseDamage,
+  PLATFORM_LABELS,
+  PROCEDURAL_STAGE_META,
+} from '@/components/criminal-cases/criminal-case-badges';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -120,6 +131,11 @@ export function CriminalCaseDetailPage() {
   const applications = cc.applications || [];
   const prevNumbers = cc.previous_case_numbers || [];
   const extractedCards = cc.extracted_card_numbers || [];
+  const linkedCards = cc.case_cards || [];
+  const linkedPhones = cc.case_phones || [];
+  const stageMeta = cc.procedural_stage ? PROCEDURAL_STAGE_META[cc.procedural_stage] : null;
+  const damageText = formatCriminalCaseDamage(cc.damage_amount, cc.damage_currency);
+  const platformLabel = cc.platform ? PLATFORM_LABELS[cc.platform] || cc.platform : null;
   const statFlagEntries = Object.entries(cc.stat_flags || {}).filter(([, v]) => Boolean(v));
   const articleFull = [
     cc.crime?.article || cc.crime_article_raw,
@@ -192,13 +208,24 @@ export function CriminalCaseDetailPage() {
                     1-Shakl ID: {cc.external_stat_id}
                   </Badge>
                 )}
-                {cc.is_solved ? (
+                {stageMeta ? (
+                  <Badge variant="outline" className={`gap-1 ${stageMeta.badgeClass}`}>
+                    {cc.is_solved && <CheckCircle2 className="h-3.5 w-3.5" />}
+                    {stageMeta.label}
+                  </Badge>
+                ) : cc.is_solved ? (
                   <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Fosh etilgan
                   </Badge>
                 ) : (
                   <Badge variant="secondary">Fosh etilmagan</Badge>
+                )}
+                {damageText && (
+                  <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 gap-1 font-mono font-bold">
+                    <Banknote className="h-3.5 w-3.5" />
+                    {damageText}
+                  </Badge>
                 )}
               </div>
 
@@ -241,6 +268,80 @@ export function CriminalCaseDetailPage() {
               </span>
             </Badge>
           </div>
+
+          {/* Data quality warning */}
+          {cc.has_data_quality_warning && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                <strong>Ma’lumot sifati ogohlantirishi:</strong>{' '}
+                {cc.data_quality_notes ||
+                  'Ushbu jinoyat ishida takroriy karta anomaliyasi aniqlandi.'}
+              </span>
+            </div>
+          )}
+
+          {/* Structured Fabula Insights Bar */}
+          {(cc.victim_full_name ||
+            cc.crime_method?.name ||
+            platformLabel ||
+            cc.appeal_channel ||
+            cc.appeal_number_raw) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+              {cc.victim_full_name && (
+                <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                    <User className="h-3 w-3" />
+                    <span>Jabrlanuvchi (fabuladan)</span>
+                  </div>
+                  <div className="font-semibold text-foreground mt-0.5 truncate">
+                    {cc.victim_full_name}
+                  </div>
+                  {cc.victim_birth_date && (
+                    <div className="text-[10px] text-muted-foreground font-mono">
+                      Tug‘ilgan: {formatDate(cc.victim_birth_date)}
+                    </div>
+                  )}
+                </div>
+              )}
+              {cc.crime_method?.name && (
+                <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                    <Layers className="h-3 w-3" />
+                    <span>Kiber-jinoyat usuli</span>
+                  </div>
+                  <div className="font-semibold text-foreground mt-0.5 line-clamp-2">
+                    {cc.crime_method.name}
+                  </div>
+                </div>
+              )}
+              {platformLabel && (
+                <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                    <Globe className="h-3 w-3" />
+                    <span>Platforma</span>
+                  </div>
+                  <div className="font-semibold text-foreground mt-0.5">{platformLabel}</div>
+                </div>
+              )}
+              {(cc.appeal_channel || cc.appeal_number_raw) && (
+                <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase text-muted-foreground">
+                    <Phone className="h-3 w-3" />
+                    <span>Murojaat kanali</span>
+                  </div>
+                  <div className="font-semibold text-foreground mt-0.5 font-mono">
+                    {[
+                      cc.appeal_channel ? `${cc.appeal_channel} tarmog‘i` : null,
+                      cc.appeal_number_raw,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Previous case numbers history */}
           {prevNumbers.length > 0 && (
@@ -416,25 +517,96 @@ export function CriminalCaseDetailPage() {
             {cc.fabula || 'Jinoyat matni kiritilmagan'}
           </div>
 
-          {extractedCards.length > 0 && (
+          {(linkedCards.length > 0 || extractedCards.length > 0) && (
             <div className="space-y-2">
               <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <CreditCard className="h-3.5 w-3.5 text-primary" />
-                Matndan ajratib olingan 16 xonali karta raqamlari ({extractedCards.length} ta):
+                Master bazaga bog‘langan 16 xonali kartalar (
+                {linkedCards.length || extractedCards.length} ta):
               </p>
               <div className="flex flex-wrap gap-2">
-                {extractedCards.map((card) => (
-                  <button
-                    key={card}
-                    type="button"
-                    onClick={() => copyText(card, 'Karta raqami')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 px-2.5 py-1 text-xs font-mono font-semibold text-primary transition cursor-pointer"
-                    title="Nusxalash"
-                  >
-                    <span>{formatCard(card)}</span>
-                    <Copy className="h-3 w-3 opacity-70" />
-                  </button>
-                ))}
+                {linkedCards.length > 0
+                  ? linkedCards.map((lc) => {
+                      const num = lc.card?.card_number || '';
+                      const roleLabel =
+                        lc.role === 'VICTIM'
+                          ? 'Jabrlanuvchi'
+                          : lc.role === 'SUSPECT'
+                            ? 'Gumonlanuvchi'
+                            : null;
+                      return (
+                        <div
+                          key={lc.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-mono"
+                        >
+                          <button
+                            type="button"
+                            data-nav-to={`/cards/${lc.card_id}`}
+                            onClick={() => navigate(`/cards/${lc.card_id}`)}
+                            className="font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            title="Karta 360° dosyesini ochish"
+                          >
+                            <span>{formatCard(num)}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                          {roleLabel && (
+                            <Badge variant="outline" className="text-[9px] px-1.5 py-0">
+                              {roleLabel}
+                            </Badge>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => copyText(num, 'Karta raqami')}
+                            className="text-muted-foreground hover:text-foreground cursor-pointer"
+                            title="Nusxalash"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    })
+                  : extractedCards.map((card) => (
+                      <button
+                        key={card}
+                        type="button"
+                        onClick={() => copyText(card, 'Karta raqami')}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 px-2.5 py-1 text-xs font-mono font-semibold text-primary transition cursor-pointer"
+                        title="Nusxalash"
+                      >
+                        <span>{formatCard(card)}</span>
+                        <Copy className="h-3 w-3 opacity-70" />
+                      </button>
+                    ))}
+              </div>
+            </div>
+          )}
+
+          {linkedPhones.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                <Phone className="h-3.5 w-3.5 text-primary" />
+                Bog‘langan telefon raqamlari ({linkedPhones.length} ta):
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {linkedPhones.map((lp) => {
+                  const display = lp.phone?.formatted_number || lp.phone?.phone_number || '';
+                  return (
+                    <button
+                      key={lp.id}
+                      type="button"
+                      onClick={() => copyText(display, 'Telefon raqami')}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background hover:border-primary/50 hover:bg-primary/5 px-2.5 py-1 text-xs font-mono font-semibold transition cursor-pointer"
+                    >
+                      <span>{display}</span>
+                      {lp.phone?.operator && (
+                        <span className="text-[10px] font-sans text-muted-foreground">
+                          ({lp.phone.operator})
+                        </span>
+                      )}
+                      <Copy className="h-3 w-3 opacity-70" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

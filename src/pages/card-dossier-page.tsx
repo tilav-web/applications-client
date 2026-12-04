@@ -806,6 +806,74 @@ export function CardDossierPage() {
             </div>
           </Card>
 
+          {dossier.criminalCases && dossier.criminalCases.length > 0 && (
+            <div className="space-y-2.5 pt-2">
+              <SectionTitle
+                title="Ushbu karta qatnashgan Qo‘zg‘atilgan Jinoyat Ishlari (1-Shakl)"
+                count={dossier.criminalCases.length}
+              />
+              <Card className="py-0 gap-0 border-border/80 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/20">
+                        <TableHead>ЖИ рақами</TableHead>
+                        <TableHead>Jabrlanuvchi</TableHead>
+                        <TableHead>Roli</TableHead>
+                        <TableHead>JK Moddasi</TableHead>
+                        <TableHead>Zarar</TableHead>
+                        <TableHead>Tuman</TableHead>
+                        <TableHead>Sana</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {dossier.criminalCases.map((cc) => (
+                        <TableRow
+                          key={cc.id}
+                          data-nav-to={`/criminal-cases/${cc.id}`}
+                          onClick={() => navigateWithTrail(`/criminal-cases/${cc.id}`)}
+                          className="cursor-pointer hover:bg-muted/40 text-xs"
+                        >
+                          <TableCell className="font-mono font-bold text-primary whitespace-nowrap">
+                            {cc.case_number || cc.external_stat_id || '—'}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {cc.victim_full_name || '—'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px]">
+                              {cc.role === 'VICTIM'
+                                ? 'Jabrlanuvchi'
+                                : cc.role === 'SUSPECT'
+                                  ? 'Gumonlanuvchi'
+                                  : 'Noma’lum'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {cc.crime_article || '—'}
+                          </TableCell>
+                          <TableCell className="font-mono whitespace-nowrap">
+                            {cc.damage_amount
+                              ? `${Math.round(cc.damage_amount).toLocaleString()} ${cc.damage_currency || 'UZS'}`
+                              : '—'}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {cc.district_name || '—'}
+                          </TableCell>
+                          <TableCell className="font-mono whitespace-nowrap">
+                            {cc.initiated_at
+                              ? new Date(cc.initiated_at).toLocaleDateString('uz-UZ')
+                              : '—'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </Card>
+            </div>
+          )}
+
           {dossier.multiHopChains.length > 0 && (
             <div className="space-y-2.5 pt-1">
               <SectionTitle

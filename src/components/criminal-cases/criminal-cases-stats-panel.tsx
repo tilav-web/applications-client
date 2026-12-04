@@ -1,5 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { BarChart3, Gavel, Link2, Link2Off, MapPin, Scale, ShieldCheck } from 'lucide-react';
+import {
+  AlertTriangle,
+  Banknote,
+  BarChart3,
+  Gavel,
+  Globe,
+  Layers,
+  Link2,
+  Link2Off,
+  MapPin,
+  Scale,
+  ShieldCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -13,6 +25,9 @@ import {
 } from '@/components/ui/page-stats-sheet';
 import { criminalCasesApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import type { CriminalCasePlatform, CriminalCaseProceduralStage } from '@/types/models';
+
+import { formatCompactUzs, PLATFORM_LABELS, PROCEDURAL_STAGE_META } from './criminal-case-badges';
 
 const STATS_PERIOD_KEY = 'uvd_criminal_cases_stats_period';
 
@@ -38,6 +53,14 @@ interface CriminalCasesStatsPanelProps {
   onSelectLinkState?: (state: 'all' | 'linked' | 'unlinked') => void;
   activeSolvedFilter?: '' | 'true' | 'false';
   onSelectSolved?: (solved: '' | 'true' | 'false') => void;
+  activeStageFilter?: string;
+  onSelectStage?: (stage: string) => void;
+  activeCrimeMethodId?: string;
+  onSelectCrimeMethod?: (methodId: string) => void;
+  activePlatform?: string;
+  onSelectPlatform?: (platform: string) => void;
+  activeDqWarning?: '' | 'true' | 'false';
+  onSelectDqWarning?: (val: '' | 'true' | 'false') => void;
 }
 
 export function CriminalCasesStatsPanel({
@@ -54,6 +77,14 @@ export function CriminalCasesStatsPanel({
   onSelectLinkState,
   activeSolvedFilter = '',
   onSelectSolved,
+  activeStageFilter = '',
+  onSelectStage,
+  activeCrimeMethodId = '',
+  onSelectCrimeMethod,
+  activePlatform = '',
+  onSelectPlatform,
+  activeDqWarning = '',
+  onSelectDqWarning,
 }: CriminalCasesStatsPanelProps) {
   const [period, setPeriod] = useState<string>(() => {
     if (typeof window === 'undefined') return 'all';
@@ -100,11 +131,16 @@ export function CriminalCasesStatsPanel({
 
   const totalCases = data?.totalCases ?? 0;
   const linkedCases = data?.linkedCases ?? 0;
-  const unlinkedCases = data?.unlinkedCases ?? 0;
   const solvedCases = data?.solvedCases ?? 0;
+  const totalDamageUzs = data?.totalDamageUzs ?? 0;
+  const casesWithDamageCount = data?.casesWithDamageCount ?? 0;
+  const dqWarningsCount = data?.dataQualityWarningsCount ?? 0;
   const linkedPercent = totalCases > 0 ? Math.round((linkedCases / totalCases) * 100) : 0;
-  const solvedPercent = totalCases > 0 ? Math.round((solvedCases / totalCases) * 100) : 0;
-  const topDistricts = (data?.byDistrict || []).slice(0, 6);
+  const solvedPercent = totalCases > 0 ? Math.round((solvedCases / totalCases) * 1000) / 10 : 0;
+  const topDistricts = (data?.byDistrict || []).slice(0, 8);
+  const topMethods = (data?.byCrimeMethod || []).slice(0, 8);
+  const topPlatforms = (data?.byPlatform || []).slice(0, 6);
+  const stages = data?.byProceduralStage || [];
 
   return (
     <PageStatsSheet
@@ -112,10 +148,10 @@ export function CriminalCasesStatsPanel({
       onOpen={onOpen}
       onClose={onClose}
       title="Qo‘zg‘atilgan Jinoyatlar Statistikasi"
-      subtitle="1-Shakl ko‘rsatkichlari va kesimlar"
+      subtitle="1-Shakl ko‘rsatkichlari, zarar va kiber-sxemalar"
       badgeText={
         hasActiveTableFilters && typeof filteredTotal === 'number'
-          ? `Filtr: ${filteredTotal}`
+          ? `Filtr: ${filteredTotal.toLocaleString()}`
           : undefined
       }
       icon={<BarChart3 className="h-4 w-4" />}
@@ -165,112 +201,177 @@ export function CriminalCasesStatsPanel({
               />
 
               <StatsMetricTile
-                label="Ariza Biriktirilgan"
-                value={linkedCases}
+                label="Fosh Etilgan"
+                value={solvedCases}
                 accent="emerald"
-                icon={<Link2 className="h-3.5 w-3.5" />}
+                icon={<ShieldCheck className="h-3.5 w-3.5" />}
                 pill={
                   <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                    {solvedPercent}%
+                  </span>
+                }
+                active={activeSolvedFilter === 'true'}
+                onClick={() => onSelectSolved?.(activeSolvedFilter === 'true' ? '' : 'true')}
+                subtext="Sud / tugatilgan / qidiruv"
+              />
+
+              <StatsMetricTile
+                label="Ariza Biriktirilgan"
+                value={linkedCases}
+                accent="blue"
+                icon={<Link2 className="h-3.5 w-3.5" />}
+                pill={
+                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-blue-500/12 text-blue-600 dark:text-blue-400">
                     {linkedPercent}%
                   </span>
                 }
+                active={activeLinkState === 'linked'}
+                onClick={() => onSelectLinkState?.(activeLinkState === 'linked' ? 'all' : 'linked')}
                 subtext="Arizalar bilan bog‘langan"
               />
 
               <StatsMetricTile
-                label="Biriktirilmagan"
-                value={unlinkedCases}
+                label="Sifat Ogohlantirishi"
+                value={dqWarningsCount}
                 accent="amber"
-                icon={<Link2Off className="h-3.5 w-3.5" />}
-                subtext="Ariza kutilmoqda"
-              />
-
-              <StatsMetricTile
-                label="Fosh Etilgan"
-                value={solvedCases}
-                accent="slate"
-                icon={<ShieldCheck className="h-3.5 w-3.5" />}
-                pill={
-                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-blue-500/12 text-blue-600 dark:text-blue-400">
-                    {solvedPercent}%
-                  </span>
-                }
-                subtext="Jinoyat fosh etilgan"
+                icon={<AlertTriangle className="h-3.5 w-3.5" />}
+                active={activeDqWarning === 'true'}
+                onClick={() => onSelectDqWarning?.(activeDqWarning === 'true' ? '' : 'true')}
+                subtext="Takroriy karta / tekshiruv"
               />
             </div>
+
+            {totalDamageUzs > 0 && (
+              <StatsHeroBanner
+                label="Fabuladan Aniqlangan Jami Zarar (UZS)"
+                value={formatCompactUzs(totalDamageUzs)}
+                subtext={`${casesWithDamageCount.toLocaleString()} ta jinoyat ishida summa aniqlangan`}
+                accent="rose"
+                icon={<Banknote className="h-4 w-4" />}
+              />
+            )}
 
             <StatsHeroBanner
               label="Arizalardan Jinoyat Ishi Qo‘zg‘atilgani"
               value={`${data?.applicationsLinkedToCriminalCase ?? 0} / ${data?.totalApplicationsInPeriod ?? 0}`}
               subtext={`Arizalarning ${data?.applicationsLinkedPercent ?? 0}% qismi jinoyat ishiga biriktirilgan`}
               accent="emerald"
-              icon={<Link2 className="h-4 w-4" />}
+              icon={<Link2Off className="h-4 w-4" />}
             />
           </StatsSection>
 
-          {/* Bog'lanish ulushi */}
-          {totalCases > 0 && (
+          {/* Protsessual bosqichlar */}
+          {stages.length > 0 && (
             <StatsSection
-              title="Ariza biriktirilish holati"
+              title="Protsessual holat (Tergov natijasi)"
               icon={<Scale className="h-3.5 w-3.5 text-primary" />}
               hint="Bosib filtrlang"
             >
               <StatsDistributionBar
                 total={totalCases}
-                segments={[
-                  {
-                    key: 'linked',
-                    label: 'Biriktirilgan',
-                    count: linkedCases,
-                    colorClass: 'bg-emerald-500',
-                    dotColorClass: 'bg-emerald-500',
-                  },
-                  {
-                    key: 'unlinked',
-                    label: 'Biriktirilmagan',
-                    count: unlinkedCases,
-                    colorClass: 'bg-amber-500',
-                    dotColorClass: 'bg-amber-500',
-                  },
-                ]}
+                segments={stages.map((s) => {
+                  const meta = PROCEDURAL_STAGE_META[s.stage as CriminalCaseProceduralStage];
+                  return {
+                    key: s.stage,
+                    label: meta?.shortLabel || s.stage,
+                    count: s.count,
+                    colorClass:
+                      s.stage === 'SENT_TO_COURT'
+                        ? 'bg-emerald-500'
+                        : s.stage === 'TERMINATED'
+                          ? 'bg-blue-500'
+                          : s.stage === 'WANTED'
+                            ? 'bg-purple-500'
+                            : s.stage === 'IN_INVESTIGATION'
+                              ? 'bg-sky-500'
+                              : 'bg-amber-500',
+                    dotColorClass:
+                      s.stage === 'SENT_TO_COURT'
+                        ? 'bg-emerald-500'
+                        : s.stage === 'TERMINATED'
+                          ? 'bg-blue-500'
+                          : s.stage === 'WANTED'
+                            ? 'bg-purple-500'
+                            : s.stage === 'IN_INVESTIGATION'
+                              ? 'bg-sky-500'
+                              : 'bg-amber-500',
+                  };
+                })}
               />
               <div className="space-y-0.5 pt-1">
-                <StatsFilterRow
-                  label="Ariza biriktirilgan"
-                  count={linkedCases}
-                  percent={linkedPercent}
-                  colorHex="#10b981"
-                  active={activeLinkState === 'linked'}
-                  onClick={() =>
-                    onSelectLinkState?.(activeLinkState === 'linked' ? 'all' : 'linked')
-                  }
-                />
-                <StatsFilterRow
-                  label="Biriktirilmagan"
-                  count={unlinkedCases}
-                  percent={100 - linkedPercent}
-                  colorHex="#f59e0b"
-                  active={activeLinkState === 'unlinked'}
-                  onClick={() =>
-                    onSelectLinkState?.(activeLinkState === 'unlinked' ? 'all' : 'unlinked')
-                  }
-                />
-                <StatsFilterRow
-                  label="Fosh etilgan (Ҳа)"
-                  count={solvedCases}
-                  percent={solvedPercent}
-                  colorHex="#3b82f6"
-                  active={activeSolvedFilter === 'true'}
-                  onClick={() => onSelectSolved?.(activeSolvedFilter === 'true' ? '' : 'true')}
-                />
-                <StatsFilterRow
-                  label="Fosh etilmagan (Йўқ)"
-                  count={Math.max(0, totalCases - solvedCases)}
-                  percent={100 - solvedPercent}
-                  colorHex="#64748b"
-                  active={activeSolvedFilter === 'false'}
-                  onClick={() => onSelectSolved?.(activeSolvedFilter === 'false' ? '' : 'false')}
-                />
+                {stages.map((s) => {
+                  const meta = PROCEDURAL_STAGE_META[s.stage as CriminalCaseProceduralStage];
+                  const pct = totalCases > 0 ? Math.round((s.count / totalCases) * 1000) / 10 : 0;
+                  const isActive = activeStageFilter === s.stage;
+                  return (
+                    <StatsFilterRow
+                      key={s.stage}
+                      label={meta?.label || s.stage}
+                      count={s.count}
+                      percent={pct}
+                      colorHex={meta?.colorHex || '#64748b'}
+                      active={isActive}
+                      onClick={() => onSelectStage?.(isActive ? '' : s.stage)}
+                    />
+                  );
+                })}
+              </div>
+            </StatsSection>
+          )}
+
+          {/* Top kiber-jinoyat usullari */}
+          {topMethods.length > 0 && (
+            <StatsSection
+              title="Top kiber-jinoyat usullari"
+              icon={<Layers className="h-3.5 w-3.5 text-primary" />}
+              hint="Bosib filtrlang"
+            >
+              <div className="space-y-0.5">
+                {topMethods.map((m) => {
+                  const isActive = Boolean(
+                    activeCrimeMethodId && m.crime_method_id === activeCrimeMethodId,
+                  );
+                  const pct = totalCases > 0 ? Math.round((m.count / totalCases) * 1000) / 10 : 0;
+                  return (
+                    <StatsFilterRow
+                      key={m.crime_method_id || m.name}
+                      label={m.name}
+                      count={m.count}
+                      percent={pct}
+                      active={isActive}
+                      onClick={() => {
+                        if (!m.crime_method_id) return;
+                        onSelectCrimeMethod?.(isActive ? '' : m.crime_method_id);
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </StatsSection>
+          )}
+
+          {/* Platformalar */}
+          {topPlatforms.length > 0 && (
+            <StatsSection
+              title="Platformalar kesimi"
+              icon={<Globe className="h-3.5 w-3.5 text-primary" />}
+              hint="Bosib filtrlang"
+            >
+              <div className="space-y-0.5">
+                {topPlatforms.map((p) => {
+                  const isActive = activePlatform === p.platform;
+                  const pct = totalCases > 0 ? Math.round((p.count / totalCases) * 1000) / 10 : 0;
+                  return (
+                    <StatsFilterRow
+                      key={p.platform}
+                      label={PLATFORM_LABELS[p.platform as CriminalCasePlatform] || p.platform}
+                      count={p.count}
+                      percent={pct}
+                      active={isActive}
+                      onClick={() => onSelectPlatform?.(isActive ? '' : p.platform)}
+                    />
+                  );
+                })}
               </div>
             </StatsSection>
           )}

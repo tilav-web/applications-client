@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Edit2,
   Eye,
@@ -17,6 +18,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import {
+  formatCriminalCaseDamage,
+  PLATFORM_LABELS,
+  PROCEDURAL_STAGE_META,
+} from '@/components/criminal-cases/criminal-case-badges';
 import { CriminalCasesStatsPanel } from '@/components/criminal-cases/criminal-cases-stats-panel';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -53,7 +59,7 @@ import {
 } from '@/components/ui/table-selection-bar';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
-import { crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
+import { crimeMethodsApi, crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
@@ -69,11 +75,14 @@ function formatDate(iso?: string | null): string {
 const CRIMINAL_CASE_COLUMNS: readonly TableColumnDef[] = [
   { id: 'case_number', label: 'ЖИ рақами / 1-Shakl ID', defaultVisible: true, locked: true },
   { id: 'crime', label: 'JK Moddasi', defaultVisible: true },
+  { id: 'damage', label: 'Zarar summasi', defaultVisible: true },
+  { id: 'method_platform', label: 'Usul / Platforma', defaultVisible: true },
   { id: 'location', label: 'Hudud (Tuman / MFY)', defaultVisible: true },
   { id: 'initiated_at', label: 'Qo‘zg‘atilgan sana', defaultVisible: true },
   { id: 'investigator', label: 'Tergovchi / Organ', defaultVisible: true },
   { id: 'applications', label: 'Biriktirilgan arizalar', defaultVisible: true },
-  { id: 'status', label: 'Holati (Fosh etilganlik)', defaultVisible: true },
+  { id: 'status', label: 'Protsessual holat', defaultVisible: true },
+  { id: 'victim', label: 'Jabrlanuvchi', defaultVisible: false },
   { id: 'cyber_district', label: 'Kiber jinoyat tumani', defaultVisible: false },
   { id: 'cards', label: 'Matndagi kartalar', defaultVisible: false },
   { id: 'fabula', label: 'Жиноят матни (qisqa)', defaultVisible: false },
@@ -83,8 +92,12 @@ const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
   { id: 'search', label: 'Umumiy qidiruv', defaultVisible: true },
   { id: 'district', label: 'Tuman / Shahar', defaultVisible: true },
   { id: 'crime', label: 'JK Moddasi', defaultVisible: true },
-  { id: 'link_state', label: 'Ariza bog‘lanishi', defaultVisible: true },
-  { id: 'is_solved', label: 'Fosh etilganlik', defaultVisible: true },
+  { id: 'procedural_stage', label: 'Protsessual holat', defaultVisible: true },
+  { id: 'crime_method', label: 'Jinoyat usuli', defaultVisible: true },
+  { id: 'platform', label: 'Platforma', defaultVisible: false },
+  { id: 'link_state', label: 'Ariza bog‘lanishi', defaultVisible: false },
+  { id: 'is_solved', label: 'Fosh etilganlik', defaultVisible: false },
+  { id: 'dq_warning', label: 'Ma’lumot sifati', defaultVisible: false },
   { id: 'date_from', label: 'Qo‘zg‘atilgan (dan)', defaultVisible: false },
   { id: 'date_to', label: 'Qo‘zg‘atilgan (gacha)', defaultVisible: false },
 ];
@@ -101,6 +114,10 @@ export function CriminalCasesPage() {
   const debouncedSearch = useDebounce(search, 300);
   const [districtId, setDistrictId] = useState('');
   const [crimeId, setCrimeId] = useState('');
+  const [crimeMethodId, setCrimeMethodId] = useState('');
+  const [proceduralStage, setProceduralStage] = useState('');
+  const [platform, setPlatform] = useState('');
+  const [dqWarning, setDqWarning] = useState<'' | 'true' | 'false'>('');
   const [linkState, setLinkState] = useState<'all' | 'linked' | 'unlinked'>('all');
   const [isSolved, setIsSolved] = useState<'' | 'true' | 'false'>('');
   const [dateFrom, setDateFrom] = useState('');
@@ -111,8 +128,8 @@ export function CriminalCasesPage() {
   const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
 
   const statsSheet = useStatsSheetState('uvd_criminal_cases_stats_open', false);
-  const tableColumns = useTableColumns('criminal_cases_v1', CRIMINAL_CASE_COLUMNS);
-  const tableFilters = useTableFilters('criminal_cases_filters_v1', CRIMINAL_CASE_FILTERS);
+  const tableColumns = useTableColumns('criminal_cases_v2', CRIMINAL_CASE_COLUMNS);
+  const tableFilters = useTableFilters('criminal_cases_filters_v2', CRIMINAL_CASE_FILTERS);
 
   const { data: districtsRes } = useQuery({
     queryKey: ['districts-filter-all'],
@@ -128,10 +145,21 @@ export function CriminalCasesPage() {
   });
   const crimes = crimesRes?.items || [];
 
+  const { data: crimeMethodsRes } = useQuery({
+    queryKey: ['crime-methods-filter-all'],
+    queryFn: () => crimeMethodsApi.getAllActive(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const crimeMethods = crimeMethodsRes || [];
+
   const currentFilters = {
     search: debouncedSearch || undefined,
     district_id: districtId || undefined,
     crime_id: crimeId || undefined,
+    crime_method_id: crimeMethodId || undefined,
+    procedural_stage: proceduralStage || undefined,
+    platform: platform || undefined,
+    has_data_quality_warning: dqWarning || undefined,
     link_state: linkState,
     is_solved: isSolved || undefined,
     date_from: dateFrom || undefined,
@@ -154,6 +182,10 @@ export function CriminalCasesPage() {
       debouncedSearch,
       districtId,
       crimeId,
+      crimeMethodId,
+      proceduralStage,
+      platform,
+      dqWarning,
       linkState,
       isSolved,
       dateFrom,
@@ -168,6 +200,10 @@ export function CriminalCasesPage() {
         search: debouncedSearch || undefined,
         district_id: districtId || undefined,
         crime_id: crimeId || undefined,
+        crime_method_id: crimeMethodId || undefined,
+        procedural_stage: proceduralStage || undefined,
+        platform: platform || undefined,
+        has_data_quality_warning: dqWarning,
         link_state: linkState,
         is_solved: isSolved,
         date_from: dateFrom || undefined,
@@ -181,13 +217,17 @@ export function CriminalCasesPage() {
     search.trim(),
     districtId,
     crimeId,
+    crimeMethodId,
+    proceduralStage,
+    platform,
+    dqWarning,
     linkState !== 'all' ? linkState : '',
     isSolved,
     dateFrom,
     dateTo,
   ].filter(Boolean).length;
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${linkState}|${isSolved}|${dateFrom}|${dateTo}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -247,6 +287,10 @@ export function CriminalCasesPage() {
     setSearch('');
     setDistrictId('');
     setCrimeId('');
+    setCrimeMethodId('');
+    setProceduralStage('');
+    setPlatform('');
+    setDqWarning('');
     setLinkState('all');
     setIsSolved('');
     setDateFrom('');
@@ -259,6 +303,10 @@ export function CriminalCasesPage() {
       if (id === 'search') setSearch('');
       else if (id === 'district') setDistrictId('');
       else if (id === 'crime') setCrimeId('');
+      else if (id === 'crime_method') setCrimeMethodId('');
+      else if (id === 'procedural_stage') setProceduralStage('');
+      else if (id === 'platform') setPlatform('');
+      else if (id === 'dq_warning') setDqWarning('');
       else if (id === 'link_state') setLinkState('all');
       else if (id === 'is_solved') setIsSolved('');
       else if (id === 'date_from') setDateFrom('');
@@ -320,6 +368,81 @@ export function CriminalCasesPage() {
                 {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
               </option>
             ))}
+          </FilterSelect>
+        );
+      case 'procedural_stage':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Protsessual holat"
+            value={proceduralStage}
+            onChange={(val) => {
+              setProceduralStage(val);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha holatlar</option>
+            <option value="SENT_TO_COURT">Sudga yuborildi</option>
+            <option value="TERMINATED">Tugatilgan / Yarashuv</option>
+            <option value="WANTED">Qidiruvda</option>
+            <option value="IN_INVESTIGATION">Faol tergovda</option>
+            <option value="SUSPENDED_UNKNOWN">To‘xtatilgan (noma’lum)</option>
+          </FilterSelect>
+        );
+      case 'crime_method':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Kiber-jinoyat usuli"
+            value={crimeMethodId}
+            onChange={(val) => {
+              setCrimeMethodId(val);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha usullar</option>
+            {crimeMethods.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'platform':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Platforma"
+            value={platform}
+            onChange={(val) => {
+              setPlatform(val);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha platformalar</option>
+            <option value="TELEGRAM">Telegram</option>
+            <option value="BANK_APP">Bank / To‘lov</option>
+            <option value="INSTAGRAM">Instagram</option>
+            <option value="SMS_CALL">SMS / Qo‘ng‘iroq</option>
+            <option value="GAME">O‘yin (PUBG)</option>
+            <option value="OLX">OLX / Savdo</option>
+            <option value="WEBSITE">Veb / Havola</option>
+          </FilterSelect>
+        );
+      case 'dq_warning':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Ma’lumot sifati"
+            value={dqWarning}
+            onChange={(val) => {
+              setDqWarning(val as '' | 'true' | 'false');
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="true">Ogohlantirishli (Copy-paste tekshiruvi)</option>
+            <option value="false">Ogohlantirishsiz</option>
           </FilterSelect>
         );
       case 'link_state':
@@ -402,8 +525,18 @@ export function CriminalCasesPage() {
       case 'case_number':
         return (
           <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
-            <div className="font-mono font-bold text-primary text-xs">
-              {item.case_number || 'Raqamsiz'}
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono font-bold text-primary text-xs">
+                {item.case_number || 'Raqamsiz'}
+              </span>
+              {item.has_data_quality_warning && (
+                <span
+                  title={item.data_quality_notes || 'Takroriy karta / ma’lumot sifati tekshiruvi'}
+                  className="inline-flex items-center text-amber-600 dark:text-amber-400"
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                </span>
+              )}
             </div>
             {item.external_stat_id && (
               <div className="font-mono text-[10px] text-muted-foreground">
@@ -417,6 +550,52 @@ export function CriminalCasesPage() {
               >
                 <History className="h-2.5 w-2.5" />
                 <span>eski: {prevNumbers[prevNumbers.length - 1].number}</span>
+              </div>
+            )}
+          </TableCell>
+        );
+
+      case 'damage': {
+        const dmg = formatCriminalCaseDamage(item.damage_amount, item.damage_currency);
+        return (
+          <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
+            {dmg ? (
+              <span className="font-mono text-xs font-semibold text-foreground">{dmg}</span>
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+          </TableCell>
+        );
+      }
+
+      case 'method_platform': {
+        const pLabel = item.platform ? PLATFORM_LABELS[item.platform] || item.platform : null;
+        return (
+          <TableCell key={colId} className="px-3 py-2.5 align-top max-w-[210px]">
+            <div
+              className="text-xs font-medium text-foreground truncate"
+              title={item.crime_method?.name || ''}
+            >
+              {item.crime_method?.name || '—'}
+            </div>
+            {pLabel && (
+              <Badge variant="outline" className="mt-0.5 text-[10px] px-1.5 py-0">
+                {pLabel}
+              </Badge>
+            )}
+          </TableCell>
+        );
+      }
+
+      case 'victim':
+        return (
+          <TableCell key={colId} className="px-3 py-2.5 align-top max-w-[190px]">
+            <div className="text-xs font-medium text-foreground truncate">
+              {item.victim_full_name || '—'}
+            </div>
+            {item.victim_birth_date && (
+              <div className="text-[10px] text-muted-foreground font-mono">
+                {formatDate(item.victim_birth_date)}
               </div>
             )}
           </TableCell>
@@ -495,11 +674,17 @@ export function CriminalCasesPage() {
           </TableCell>
         );
 
-      case 'status':
+      case 'status': {
+        const stMeta = item.procedural_stage ? PROCEDURAL_STAGE_META[item.procedural_stage] : null;
         return (
           <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             <div className="flex flex-col gap-1">
-              {item.is_solved ? (
+              {stMeta ? (
+                <Badge variant="outline" className={`w-fit gap-1 text-[10px] ${stMeta.badgeClass}`}>
+                  {item.is_solved && <CheckCircle2 className="h-3 w-3" />}
+                  <span>{stMeta.label}</span>
+                </Badge>
+              ) : item.is_solved ? (
                 <Badge className="w-fit bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   <span>Fosh etilgan</span>
@@ -517,6 +702,7 @@ export function CriminalCasesPage() {
             </div>
           </TableCell>
         );
+      }
 
       case 'cyber_district':
         return (
@@ -900,6 +1086,26 @@ export function CriminalCasesPage() {
         activeSolvedFilter={isSolved}
         onSelectSolved={(val) => {
           setIsSolved(val);
+          setPage(1);
+        }}
+        activeStageFilter={proceduralStage}
+        onSelectStage={(st) => {
+          setProceduralStage(st);
+          setPage(1);
+        }}
+        activeCrimeMethodId={crimeMethodId}
+        onSelectCrimeMethod={(mId) => {
+          setCrimeMethodId(mId);
+          setPage(1);
+        }}
+        activePlatform={platform}
+        onSelectPlatform={(p) => {
+          setPlatform(p);
+          setPage(1);
+        }}
+        activeDqWarning={dqWarning}
+        onSelectDqWarning={(val) => {
+          setDqWarning(val);
           setPage(1);
         }}
       />

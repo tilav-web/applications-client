@@ -1431,6 +1431,21 @@ export interface FullDossierResponse {
   ownedPhones: PhoneRecord[];
   ownedIdentifiers: DigitalIdentifierRecord[];
   cardPhones?: CardPhoneLink[];
+  criminalCases?: Array<{
+    id: string;
+    case_number: string | null;
+    external_stat_id: string | null;
+    role: string;
+    crime_article: string | null;
+    district_name: string | null;
+    procedural_stage: CriminalCaseProceduralStage | null;
+    is_solved: boolean;
+    damage_amount: number | null;
+    damage_currency: string | null;
+    victim_full_name: string | null;
+    initiated_at: string | null;
+    has_data_quality_warning: boolean;
+  }>;
   stats: DossierMicroStats;
   directApplications: DossierApplicationItem[];
   multiHopChains: MultiHopChainItem[];
@@ -1543,6 +1558,33 @@ export interface CriminalCaseStatFlags {
   iio_flag?: string | null;
 }
 
+export type CriminalCaseProceduralStage =
+  'SENT_TO_COURT' | 'TERMINATED' | 'WANTED' | 'IN_INVESTIGATION' | 'SUSPENDED_UNKNOWN';
+
+export type CriminalCasePlatform =
+  'TELEGRAM' | 'INSTAGRAM' | 'OLX' | 'BANK_APP' | 'SMS_CALL' | 'GAME' | 'WEBSITE' | 'OTHER';
+
+export interface CriminalCaseLinkedCard {
+  id: string;
+  card_id: string;
+  role: 'VICTIM' | 'SUSPECT' | 'TRANSIT' | 'UNKNOWN';
+  source: 'FABULA' | 'MANUAL';
+  card?: Card | null;
+}
+
+export interface CriminalCaseLinkedPhone {
+  id: string;
+  phone_id: string;
+  role: 'VICTIM' | 'SUSPECT' | 'TRANSIT' | 'UNKNOWN';
+  source: 'FABULA' | 'MANUAL';
+  phone?: {
+    id: string;
+    phone_number: string;
+    formatted_number?: string | null;
+    operator?: string | null;
+  } | null;
+}
+
 export interface CriminalCase {
   id: string;
   external_stat_id?: string | null;
@@ -1579,10 +1621,23 @@ export interface CriminalCase {
   investigator_raw?: string | null;
   fabula?: string | null;
   extracted_card_numbers?: string[];
+  extracted_phone_numbers?: string[];
   stat_flags?: CriminalCaseStatFlags | null;
   refusal_organ?: string | null;
   is_solved: boolean;
   solved_raw?: string | null;
+  procedural_stage?: CriminalCaseProceduralStage | null;
+  damage_amount?: string | number | null;
+  damage_currency?: string | null;
+  crime_method_id?: string | null;
+  crime_method?: CrimeMethod | null;
+  platform?: CriminalCasePlatform | null;
+  appeal_channel?: string | null;
+  appeal_number_raw?: string | null;
+  victim_full_name?: string | null;
+  victim_birth_date?: string | null;
+  has_data_quality_warning?: boolean;
+  data_quality_notes?: string | null;
   officer_notes?: string | null;
   created_by_id?: string | null;
   created_by?: UserViewItem | null;
@@ -1590,6 +1645,8 @@ export interface CriminalCase {
   updated_by?: UserViewItem | null;
   last_imported_at?: string | null;
   applications?: Application[];
+  case_cards?: CriminalCaseLinkedCard[];
+  case_phones?: CriminalCaseLinkedPhone[];
   linked_applications_count?: number;
   created_at?: string;
   updated_at?: string;
@@ -1626,9 +1683,26 @@ export interface CriminalCaseStats {
   linkedCases: number;
   unlinkedCases: number;
   solvedCases: number;
+  totalDamageUzs?: number;
+  casesWithDamageCount?: number;
+  dataQualityWarningsCount?: number;
   totalApplicationsInPeriod: number;
   applicationsLinkedToCriminalCase: number;
   applicationsLinkedPercent: number;
+  byProceduralStage?: Array<{
+    stage: string;
+    count: number;
+  }>;
+  byCrimeMethod?: Array<{
+    crime_method_id: string | null;
+    name: string;
+    count: number;
+    total_damage: number;
+  }>;
+  byPlatform?: Array<{
+    platform: string;
+    count: number;
+  }>;
   byDistrict: Array<{
     district_id: string | null;
     district_name: string;
@@ -1636,5 +1710,6 @@ export interface CriminalCaseStats {
     linked: number;
     unlinked: number;
     solved: number;
+    total_damage?: number;
   }>;
 }

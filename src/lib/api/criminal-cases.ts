@@ -16,6 +16,10 @@ export interface CriminalCaseListParams {
   search?: string;
   district_id?: string;
   crime_id?: string;
+  crime_method_id?: string;
+  procedural_stage?: string;
+  platform?: string;
+  has_data_quality_warning?: 'true' | 'false' | '';
   link_state?: 'all' | 'linked' | 'unlinked';
   is_solved?: 'true' | 'false' | '';
   date_from?: string;
@@ -152,6 +156,22 @@ export const criminalCasesApi = {
       '/criminal-cases/bulk-solved',
       body,
     );
+    return res.data;
+  },
+
+  reanalyzeAll: async () => {
+    const res = await apiClient.post<{
+      totalAnalyzed: number;
+      solvedCount: number;
+      withDamageCount: number;
+      withMethodCount: number;
+      withVictimCount: number;
+      linkedCardsCount: number;
+      linkedPhonesCount: number;
+      cleanedInvestigatorsCount: number;
+      removedBogusInvestigatorsCount: number;
+      dataQualityWarningsCount: number;
+    }>('/criminal-cases/reanalyze', {}, { timeout: 180000 });
     return res.data;
   },
 
