@@ -638,7 +638,7 @@ export function AuditPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" debounce={80}>
                 <AreaChart data={traffic?.timeline || []}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                   <XAxis dataKey="time" tick={{ fontSize: 10 }} interval={5} />

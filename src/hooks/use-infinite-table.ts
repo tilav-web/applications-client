@@ -90,7 +90,13 @@ export function useInfiniteTableData<T extends { id: string }>({
     return merged;
   }, [isInfiniteMode, infiniteQuery.data]);
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = infiniteQuery;
+  const {
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch: infiniteRefetch,
+  } = infiniteQuery;
+  const { refetch: paginatedRefetch } = paginatedQuery;
 
   useEffect(() => {
     if (!isInfiniteMode || !sentinelNode || !hasNextPage || isFetchingNextPage) {
@@ -139,14 +145,14 @@ export function useInfiniteTableData<T extends { id: string }>({
   ]);
 
   const refetch = useCallback(() => {
-    return isInfiniteMode ? infiniteQuery.refetch() : paginatedQuery.refetch();
-  }, [isInfiniteMode, infiniteQuery, paginatedQuery]);
+    return isInfiniteMode ? infiniteRefetch() : paginatedRefetch();
+  }, [isInfiniteMode, infiniteRefetch, paginatedRefetch]);
 
   const loadMore = useCallback(() => {
-    if (isInfiniteMode && infiniteQuery.hasNextPage && !infiniteQuery.isFetchingNextPage) {
-      void infiniteQuery.fetchNextPage();
+    if (isInfiniteMode && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
     }
-  }, [isInfiniteMode, infiniteQuery]);
+  }, [isInfiniteMode, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return {
     items,

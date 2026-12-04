@@ -32,7 +32,7 @@ interface Props {
 }
 
 export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Props) {
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const isDistrictScoped = user?.role === 'DISTRICT_OFFICER' || user?.role === 'OPERATOR';
   const fileInputRef = useRef<HTMLInputElement>(null);
 

@@ -1,5 +1,5 @@
 import { useIsFetching, useIsMutating } from '@tanstack/react-query';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { GlobalImportTracker } from '@/components/import/global-import-tracker';
@@ -33,6 +33,7 @@ function GlobalTopLoadingBar() {
 export function AppLayout() {
   const theme = useAppStore((state) => state.theme);
   const location = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
   const isDashboard = location.pathname === '/';
   const isFinancialFlow = location.pathname.startsWith('/financial-flow');
   const isReferences = location.pathname.startsWith('/references');
@@ -56,6 +57,10 @@ export function AppLayout() {
     };
   }, [theme]);
 
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
   return (
     <div className="h-screen w-screen max-h-screen max-w-full overflow-hidden flex flex-row bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
       {/* 1. SIDEBAR (Fixed window, scrollable nav list, fixed bottom logout) */}
@@ -73,6 +78,7 @@ export function AppLayout() {
 
         {/* 3. MAIN: FULL WIDTH OCCUPATION (Financial Flow / References bo'lsa ichki mustaqil scroll) */}
         <main
+          ref={mainRef}
           className={cn(
             'flex-1 min-w-0 w-full',
             isFinancialFlow
@@ -89,6 +95,7 @@ export function AppLayout() {
             )}
           >
             <Suspense
+              key={location.pathname}
               fallback={
                 isDashboard ? (
                   <DashboardSkeleton includeToolbar showStatsPanel={dashboardStatsPanelPref} />

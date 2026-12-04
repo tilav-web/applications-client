@@ -105,7 +105,7 @@ const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
 export function CriminalCasesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const canWrite = user?.role !== 'BOSS';
 
   const [page, setPage] = useState(1);

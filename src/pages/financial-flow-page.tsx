@@ -36,7 +36,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
   const [clusteringEnabled, setClusteringEnabled] = useState(true);
   const [cardsOnly, setCardsOnly] = useState(false);
   const [showIsolated, setShowIsolated] = useState(false);
-  const [selectedNode, setSelectedNode] = useState<IGraphNode | null>(null);
+  const [rawSelectedNode, setSelectedNode] = useState<IGraphNode | null>(null);
   const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
   const lastAutoSelectedKeyRef = useRef<string>('');
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -224,13 +224,11 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
     blacklistedCount: 0,
   };
 
-  useEffect(() => {
-    if (!graphData) return;
-    setSelectedNode((prev) => {
-      if (!prev) return null;
-      return graphData.nodes.find((n) => n.id === prev.id) ?? null;
-    });
-  }, [graphData]);
+  const selectedNode = useMemo(() => {
+    if (!rawSelectedNode) return null;
+    if (!graphData) return rawSelectedNode;
+    return graphData.nodes.find((n) => n.id === rawSelectedNode.id) ?? null;
+  }, [rawSelectedNode, graphData]);
 
   // Qidiruv o'zgarganda topilgan kartani avtomatik tanlash (huddi bosib tanlangandek) va fokuslash
   useEffect(() => {

@@ -818,7 +818,7 @@ export function DashboardPage() {
                   </div>
                 ) : (
                   <div className="h-72 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" debounce={80}>
                       <AreaChart
                         data={timelineData}
                         margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
@@ -912,7 +912,7 @@ export function DashboardPage() {
                 ) : (
                   <>
                     <div className="h-48 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" debounce={80}>
                         <PieChart>
                           <Pie
                             data={statusData}

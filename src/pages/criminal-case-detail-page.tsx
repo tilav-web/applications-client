@@ -73,7 +73,7 @@ export function CriminalCaseDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const canWrite = user?.role !== 'BOSS';
 
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);

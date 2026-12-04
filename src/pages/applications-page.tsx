@@ -391,6 +391,7 @@ export function ApplicationsPage() {
   const { data: statusesData } = useQuery({
     queryKey: ['application-statuses-all'],
     queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
   const allApplicationStatuses = statusesData?.items || [];
 
@@ -398,6 +399,7 @@ export function ApplicationsPage() {
   const { data: districtsData } = useQuery({
     queryKey: ['districts-all'],
     queryFn: () => districtsApi.getAll({ limit: 500 }),
+    staleTime: 5 * 60_000,
   });
   const allDistricts = districtsData?.items || [];
 
@@ -405,6 +407,7 @@ export function ApplicationsPage() {
   const { data: crimesData } = useQuery({
     queryKey: ['crimes-all'],
     queryFn: () => crimesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
   const allCrimes = crimesData?.items || [];
 
@@ -412,6 +415,7 @@ export function ApplicationsPage() {
   const { data: crimeMethodsData } = useQuery({
     queryKey: ['crime-methods-active', crimeFilter],
     queryFn: () => crimeMethodsApi.getAllActive(crimeFilter || undefined),
+    staleTime: 5 * 60_000,
   });
   const allCrimeMethods = crimeMethodsData || [];
 
@@ -419,6 +423,7 @@ export function ApplicationsPage() {
   const { data: awarenessStatusesData } = useQuery({
     queryKey: ['awareness-statuses-active'],
     queryFn: () => awarenessStatusesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allAwarenessStatuses = awarenessStatusesData || [];
 
@@ -426,6 +431,7 @@ export function ApplicationsPage() {
   const { data: externalSystemsData } = useQuery({
     queryKey: ['external-systems-active'],
     queryFn: () => externalSystemsApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allExternalSystems = externalSystemsData || [];
 
@@ -433,6 +439,7 @@ export function ApplicationsPage() {
   const { data: rowColorsData } = useQuery({
     queryKey: queryKeys.references.rowColorsAll,
     queryFn: () => rowColorsApi.getAll(true),
+    staleTime: 5 * 60_000,
   });
   const allRowColorOptions = useMemo(() => buildRowColorOptions(rowColorsData), [rowColorsData]);
   const activeRowColorOptions = useMemo(() => {

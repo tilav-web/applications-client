@@ -609,8 +609,9 @@ export function ApplicationCreatePage() {
   const { data: crimesData } = useQuery({
     queryKey: ['crimes-autocomplete'],
     queryFn: () => crimesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
-  const allCrimes = crimesData?.items || [];
+  const allCrimes = useMemo(() => crimesData?.items ?? [], [crimesData?.items]);
 
   const sortedCrimes = useMemo(() => {
     return [...allCrimes].sort((a, b) => {
@@ -626,8 +627,9 @@ export function ApplicationCreatePage() {
   const { data: crimeMethodsData } = useQuery({
     queryKey: ['crime-methods-active', selectedCrimeId],
     queryFn: () => crimeMethodsApi.getAllActive(selectedCrimeId || undefined),
+    staleTime: 5 * 60_000,
   });
-  const allCrimeMethods = crimeMethodsData || [];
+  const allCrimeMethods = useMemo(() => crimeMethodsData ?? [], [crimeMethodsData]);
 
   const [methodFieldValues, setMethodFieldValues] = useState<Record<string, string>>(
     () => restoredDraft?.methodFieldValues || {},
@@ -1175,11 +1177,24 @@ export function ApplicationCreatePage() {
     externalSystemIds.length > 0,
   );
 
-  // Yangi ariza yaratishda (!id) kiritilgan ma'lumotlarni avtomatik localStorage ga saqlash
-  // Reload yoki boshqa sahifaga o'tib qaytganda saqlanib qoladi; faqat Saqlash yoki Bekor qilishda o'chadi
+  // Yangi ariza yaratishda (!id) kiritilgan ma'lumotlarni avtomatik localStorage ga saqlash (500ms debounce + unmount flush)
+  const pendingDraftRef = useRef<{
+    userId: string | null | undefined;
+    payload: ApplicationCreateDraft;
+  } | null>(null);
+  useEffect(() => {
+    return () => {
+      if (pendingDraftRef.current && !draftClearedRef.current) {
+        saveApplicationDraft(pendingDraftRef.current.userId, pendingDraftRef.current.payload);
+        pendingDraftRef.current = null;
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (id || draftClearedRef.current) return;
     if (!hasUnsavedData) {
+      pendingDraftRef.current = null;
       clearApplicationDraft(currentUserId);
       return;
     }
@@ -1233,7 +1248,14 @@ export function ApplicationCreatePage() {
       evidenceFiles,
       customFields,
     };
-    saveApplicationDraft(currentUserId, draftPayload);
+    pendingDraftRef.current = { userId: currentUserId, payload: draftPayload };
+    const timer = window.setTimeout(() => {
+      if (!draftClearedRef.current) {
+        saveApplicationDraft(currentUserId, draftPayload);
+      }
+      pendingDraftRef.current = null;
+    }, 500);
+    return () => window.clearTimeout(timer);
   }, [
     id,
     currentUserId,

@@ -2,6 +2,7 @@ import { AlertCircle, Eye, EyeOff, Loader2, Lock, Moon, Sun, User } from 'lucide
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +14,9 @@ import type { LoginResponse } from '@/types/auth';
 export function LoginPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((state) => state.setAuth);
-  const { theme, toggleTheme } = useAppStore();
+  const { theme, toggleTheme } = useAppStore(
+    useShallow((s) => ({ theme: s.theme, toggleTheme: s.toggleTheme })),
+  );
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

@@ -17,6 +17,7 @@ import {
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
 
 import { TelegramAdminSettingsPanel } from '@/components/notifications/telegram-admin-settings-panel';
 import { TelegramProfileCard } from '@/components/notifications/telegram-profile-card';
@@ -412,7 +413,14 @@ function PasswordChangeForm({ onSuccess }: { onSuccess: (updated: AuthUser) => v
 }
 
 export function ProfilePage() {
-  const { user, setUser, fetchProfile, isLoading } = useAuthStore();
+  const { user, setUser, fetchProfile, isLoading } = useAuthStore(
+    useShallow((s) => ({
+      user: s.user,
+      setUser: s.setUser,
+      fetchProfile: s.fetchProfile,
+      isLoading: s.isLoading,
+    })),
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 

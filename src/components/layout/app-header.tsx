@@ -1,6 +1,7 @@
 import { ChevronDown, LogOut, Moon, RefreshCw, Search, Sun, User as UserIcon } from 'lucide-react';
 import { memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
 
 import { openGlobalSearchModal } from '@/components/intelligence/global-search-modal';
 import { NotificationBell } from '@/components/layout/notification-bell';
@@ -19,8 +20,17 @@ import { useAppStore, useAuthStore } from '@/store';
 export const AppHeader = memo(function AppHeader() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { theme, toggleTheme } = useAppStore();
-  const { user, logout, fetchProfile, isLoading } = useAuthStore();
+  const { theme, toggleTheme } = useAppStore(
+    useShallow((s) => ({ theme: s.theme, toggleTheme: s.toggleTheme })),
+  );
+  const { user, logout, fetchProfile, isLoading } = useAuthStore(
+    useShallow((s) => ({
+      user: s.user,
+      logout: s.logout,
+      fetchProfile: s.fetchProfile,
+      isLoading: s.isLoading,
+    })),
+  );
 
   const handleLogout = async () => {
     await logout();

@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
 import { memo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import type { NavItem } from '@/types/navigation';
 export const AppSidebar = memo(function AppSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuthStore();
+  const { user, logout } = useAuthStore(useShallow((s) => ({ user: s.user, logout: s.logout })));
   // Foydalanuvchi qo'lda yopib qo'ygan guruhlar (aktiv bo'lsa default ochiq turadi)
   const [userToggleState, setUserToggleState] = useState<
     Record<string, { pathname: string; open: boolean }>

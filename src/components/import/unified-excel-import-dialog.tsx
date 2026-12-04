@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -96,19 +97,29 @@ function downloadBase64Xlsx(base64: string, fileName: string) {
 }
 
 export function UnifiedExcelImportDialog() {
-  const { user } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
   const isDistrictScoped = user?.role === 'DISTRICT_OFFICER' || user?.role === 'OPERATOR';
 
   const {
-    jobs,
     dialogOpen,
     dialogEntityType,
-    activeJobId,
     closeDialog,
     upsertJob,
     openJobDialog,
     startNewUploadInDialog,
-  } = useImportJobsStore();
+  } = useImportJobsStore(
+    useShallow((s) => ({
+      dialogOpen: s.dialogOpen,
+      dialogEntityType: s.dialogEntityType,
+      closeDialog: s.closeDialog,
+      upsertJob: s.upsertJob,
+      openJobDialog: s.openJobDialog,
+      startNewUploadInDialog: s.startNewUploadInDialog,
+    })),
+  );
+  const activeJob = useImportJobsStore((s) =>
+    s.dialogOpen && s.activeJobId ? (s.jobs.find((j) => j.jobId === s.activeJobId) ?? null) : null,
+  );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -116,7 +127,6 @@ export function UnifiedExcelImportDialog() {
   const [uploadPercent, setUploadPercent] = useState(0);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
 
-  const activeJob = activeJobId ? jobs.find((j) => j.jobId === activeJobId) || null : null;
   const effectiveType: ImportJobEntityType = activeJob?.entityType || dialogEntityType;
   const config = ENTITY_CONFIG[effectiveType];
 
