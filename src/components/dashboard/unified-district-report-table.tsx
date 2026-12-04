@@ -8,8 +8,6 @@ import {
   ExternalLink,
   Loader2,
   MapPin,
-  Search,
-  X,
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -17,7 +15,6 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import {
   applicationsApi,
   type CriminalCaseDistrictReportCrimeMeta,
@@ -83,7 +80,6 @@ export function UnifiedDistrictReportTable({
   dateRange,
 }: UnifiedDistrictReportTableProps) {
   const navigate = useNavigate();
-  const [searchDistrict, setSearchDistrict] = useState('');
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
   const [sortField, setSortField] = useState<SortField>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -166,10 +162,7 @@ export function UnifiedDistrictReportTable({
   };
 
   const filteredSortedRows = useMemo(() => {
-    const q = searchDistrict.trim().toLowerCase();
-    const filtered = q
-      ? mergedRows.filter((r) => r.districtName.toLowerCase().includes(q))
-      : [...mergedRows];
+    const filtered = [...mergedRows];
 
     if (sortField === 'default') return filtered;
 
@@ -223,7 +216,7 @@ export function UnifiedDistrictReportTable({
       const nb = Number(vb || 0);
       return sortDir === 'asc' ? na - nb : nb - na;
     });
-  }, [mergedRows, searchDistrict, sortField, sortDir]);
+  }, [mergedRows, sortField, sortDir]);
 
   const toggleExpandRow = (districtId: string) => {
     setExpandedRowIds((prev) =>
@@ -289,82 +282,6 @@ export function UnifiedDistrictReportTable({
 
   return (
     <Card className="p-0 gap-0 border-border/80 bg-card shadow-sm overflow-hidden">
-      {/* Compact Header Toolbar */}
-      <div className="px-4 py-3 border-b border-border/70 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-card/80">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-bold text-foreground">
-            Shahar va Tumanlar Kesimida Yagona Hisobot (Arizalar & Qo‘zg‘atilgan Jinoyatlar)
-          </h3>
-          {appSummary && ccSummary && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                variant="secondary"
-                className="font-mono text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25"
-              >
-                Arizalar: {formatNumber(appSummary.totalCount)}
-              </Badge>
-              <Badge
-                variant="secondary"
-                className="font-mono text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25"
-              >
-                Jinoyat ishlari: {formatNumber(ccSummary.totalCount)}
-              </Badge>
-              <Badge
-                variant="secondary"
-                className="font-mono text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
-              >
-                Fosh: {ccSummary.solvedRate}%
-              </Badge>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-52">
-            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <Input
-              id="dashboard-unified-district-search"
-              aria-label="Tuman nomi bo‘yicha qidirish"
-              value={searchDistrict}
-              onChange={(e) => setSearchDistrict(e.target.value)}
-              placeholder="Tuman / shahar qidirish..."
-              className="h-8 pl-8 pr-7 text-xs"
-            />
-            {searchDistrict && (
-              <button
-                type="button"
-                onClick={() => setSearchDistrict('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                aria-label="Qidiruvni tozalash"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigate('/applications/statistics')}
-            className="h-8 gap-1 text-xs cursor-pointer"
-          >
-            <span>Arizalar hisoboti</span>
-            <ExternalLink className="h-3 w-3" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigate('/criminal-cases/statistics')}
-            className="h-8 gap-1 text-xs cursor-pointer"
-          >
-            <span>J/I hisoboti</span>
-            <ExternalLink className="h-3 w-3" />
-          </Button>
-        </div>
-      </div>
-
       {isInitialLoading ? (
         <div className="py-14 flex flex-col items-center justify-center gap-2 text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
