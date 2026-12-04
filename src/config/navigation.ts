@@ -64,7 +64,25 @@ export const navigationConfig: NavItem[] = [
     icon: Gavel,
     category: 'main',
     allowedRoles: ['*'],
-    description: '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va ularga biriktirilgan arizalar',
+    description: '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va hududiy statistika',
+    children: [
+      {
+        id: 'criminal-cases-list',
+        title: 'Jinoyat Ishlari Ro‘yxati',
+        path: '/criminal-cases',
+        icon: ListFilter,
+        description:
+          '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va ularga biriktirilgan arizalar',
+      },
+      {
+        id: 'criminal-cases-statistics',
+        title: 'Hisobot & Statistika',
+        path: '/criminal-cases/statistics',
+        icon: BarChart3,
+        badge: 'Yangi',
+        description: 'Shahar va tumanlar kesimida jinoyat ishlari statistikasi va usullar tahlili',
+      },
+    ],
   },
   {
     id: 'detected-crimes',

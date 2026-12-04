@@ -52,7 +52,7 @@ export const AppSidebar = memo(function AppSidebar() {
   const isItemGroupActive = (item: NavItem): boolean =>
     location.pathname === item.path ||
     Boolean(item.children?.some((child) => location.pathname === child.path)) ||
-    (item.path === '/applications' && location.pathname.startsWith('/applications/'));
+    (item.path !== '/' && location.pathname.startsWith(`${item.path}/`));
 
   const handleParentGroupClick = (item: NavItem) => {
     const isGroupActive = isItemGroupActive(item);

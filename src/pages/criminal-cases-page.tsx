@@ -108,23 +108,33 @@ export function CriminalCasesPage() {
   const user = useAuthStore((s) => s.user);
   const canWrite = user?.role !== 'BOSS';
 
+  const initialParams =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
-  const [districtId, setDistrictId] = useState('');
-  const [crimeId, setCrimeId] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return new URLSearchParams(window.location.search).get('crime_id') || '';
-  });
-  const [crimeMethodId, setCrimeMethodId] = useState('');
-  const [proceduralStage, setProceduralStage] = useState('');
-  const [platform, setPlatform] = useState('');
+  const [districtId, setDistrictId] = useState(() => initialParams?.get('district_id') || '');
+  const [crimeId, setCrimeId] = useState(() => initialParams?.get('crime_id') || '');
+  const [crimeMethodId, setCrimeMethodId] = useState(
+    () => initialParams?.get('crime_method_id') || '',
+  );
+  const [proceduralStage, setProceduralStage] = useState(
+    () => initialParams?.get('procedural_stage') || '',
+  );
+  const [platform, setPlatform] = useState(() => initialParams?.get('platform') || '');
   const [dqWarning, setDqWarning] = useState<'' | 'true' | 'false'>('');
-  const [linkState, setLinkState] = useState<'all' | 'linked' | 'unlinked'>('all');
-  const [isSolved, setIsSolved] = useState<'' | 'true' | 'false'>('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [linkState, setLinkState] = useState<'all' | 'linked' | 'unlinked'>(() => {
+    const ls = initialParams?.get('link_state');
+    return ls === 'linked' || ls === 'unlinked' ? ls : 'all';
+  });
+  const [isSolved, setIsSolved] = useState<'' | 'true' | 'false'>(() => {
+    const s = initialParams?.get('is_solved');
+    return s === 'true' || s === 'false' ? s : '';
+  });
+  const [dateFrom, setDateFrom] = useState(() => initialParams?.get('date_from') || '');
+  const [dateTo, setDateTo] = useState(() => initialParams?.get('date_to') || '');
 
   const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -299,6 +309,9 @@ export function CriminalCasesPage() {
     setDateFrom('');
     setDateTo('');
     setPage(1);
+    if (typeof window !== 'undefined' && window.location.search) {
+      navigate('/criminal-cases', { replace: true });
+    }
   };
 
   const handleToggleFilterField = (id: string) => {

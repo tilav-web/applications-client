@@ -14,6 +14,11 @@ export const queryKeys = {
     districtReport: (params: { period?: string; startDate?: string; endDate?: string }) =>
       ['applications-district-report', params] as const,
   },
+  criminalCases: {
+    all: ['criminal-cases'] as const,
+    districtReport: (params: { period?: string; startDate?: string; endDate?: string }) =>
+      ['criminal-cases-district-report', params] as const,
+  },
   detectedCrimes: {
     all: ['detected-crimes'] as const,
     stats: ['detected-crimes-stats'] as const,

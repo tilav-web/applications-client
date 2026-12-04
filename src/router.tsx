@@ -55,6 +55,11 @@ const CriminalCaseFormPage = lazy(() =>
 const CriminalCasesPage = lazy(() =>
   import('@/pages/criminal-cases-page').then((m) => ({ default: m.CriminalCasesPage })),
 );
+const CriminalCasesStatisticsPage = lazy(() =>
+  import('@/pages/criminal-cases-statistics-page').then((m) => ({
+    default: m.CriminalCasesStatisticsPage,
+  })),
+);
 const DashboardPage = lazy(() =>
   import('@/pages/dashboard-page').then((m) => ({ default: m.DashboardPage })),
 );
@@ -166,6 +171,10 @@ export const router = createBrowserRouter([
           {
             path: 'criminal-cases',
             element: <CriminalCasesPage />,
+          },
+          {
+            path: 'criminal-cases/statistics',
+            element: <CriminalCasesStatisticsPage />,
           },
           {
             path: 'criminal-cases/create',

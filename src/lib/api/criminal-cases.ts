@@ -10,6 +10,60 @@ import type {
 
 import { apiClient } from '../axios';
 
+export interface CriminalCaseDistrictReportMethodMeta {
+  id: string;
+  name: string;
+  group_name: string | null;
+  sort_order: number;
+  count: number;
+  totalLoss: number;
+}
+
+export interface CriminalCaseDistrictReportCrimeMeta {
+  id: string;
+  article: string;
+  title: string | null;
+  label: string;
+  sort_order: number;
+  count: number;
+  totalLoss: number;
+  unspecifiedMethodCount: number;
+  methods: CriminalCaseDistrictReportMethodMeta[];
+}
+
+export interface CriminalCaseDistrictReportRow {
+  districtId: string;
+  districtName: string;
+  totalCount: number;
+  sharePercent: number;
+  solvedCount: number;
+  solvedRate: number;
+  sentToCourtCount: number;
+  inInvestigationCount: number;
+  wantedCount: number;
+  suspendedCount: number;
+  terminatedCount: number;
+  linkedCount: number;
+  unlinkedCount: number;
+  linkedPercent: number;
+  totalLoss: number;
+  resolvedLoss: number;
+  avgLoss: number;
+  unspecifiedCrimeCount: number;
+  crimeCounts: Record<string, number>;
+  crimeLoss: Record<string, number>;
+  methodCounts: Record<string, Record<string, number>>;
+}
+
+export interface CriminalCaseDistrictReportResponse {
+  period: string;
+  startDate: string;
+  endDate: string;
+  summary: Omit<CriminalCaseDistrictReportRow, 'districtId' | 'districtName' | 'sharePercent'>;
+  crimeCatalog: CriminalCaseDistrictReportCrimeMeta[];
+  rows: CriminalCaseDistrictReportRow[];
+}
+
 export interface CriminalCaseListParams {
   page?: number;
   limit?: number;
@@ -83,6 +137,26 @@ export const criminalCasesApi = {
     district_id?: string;
   }) => {
     const res = await apiClient.get<CriminalCaseStats>('/criminal-cases/stats', { params });
+    return res.data;
+  },
+
+  getDistrictReport: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+    const res = await apiClient.get<CriminalCaseDistrictReportResponse>(
+      '/criminal-cases/district-report',
+      { params },
+    );
+    return res.data;
+  },
+
+  exportDistrictReportExcel: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    const res = await apiClient.get<Blob>('/criminal-cases/district-report/export', {
+      params,
+      responseType: 'blob',
+    });
     return res.data;
   },
 
