@@ -11,6 +11,7 @@ import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { PhoneInput } from '@/components/ui/phone-input';
 import { useDebounce } from '@/hooks/use-debounce';
 import { citizensApi, neighborhoodsApi } from '@/lib/api';
+import { isCrossScriptMatch } from '@/lib/transliterate';
 import { cn } from '@/lib/utils';
 import type { Citizen, District, InlineCitizenPayload } from '@/types/models';
 
@@ -275,8 +276,15 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
                       className="w-full text-left px-3 py-2 hover:bg-primary/8 transition-colors cursor-pointer flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-foreground truncate">
-                          {cit.full_name || 'Ismsiz fuqaro'}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-semibold text-foreground truncate">
+                            {cit.full_name || 'Ismsiz fuqaro'}
+                          </span>
+                          {isCrossScriptMatch(debouncedSearch, cit.full_name) && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 shrink-0">
+                              Bazada mavjud (boshqa alifboda)
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10.5px] text-muted-foreground flex flex-wrap items-center gap-x-2">
                           {cit.passport && <span className="font-mono">{cit.passport}</span>}

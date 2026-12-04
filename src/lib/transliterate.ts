@@ -152,12 +152,105 @@ export function toLatinNormalized(text?: string | null): string {
   return out.join('').replace(APOSTROPHE_REGEX, "'");
 }
 
+const DUAL_CYR_SINGLE: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ж: 'j',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'x',
+  ҳ: 'x',
+  қ: 'q',
+  э: 'e',
+  ы: 'i',
+};
+
+const HAS_LATIN_REGEX = /[A-Za-z]/;
+
+/**
+ * Backend `uz_search_norm(text)` bilan 1:1 mos ikki alifboli (Kirill <-> Lotin)
+ * yumshoq o'zbekcha qidiruv normalizatsiyasi:
+ * - Apostroflar va `ъ/ь` olib tashlanadi (`Qo'zg'atilgan == Qozgatilgan == Қўзғатилган`)
+ * - `sh`/`ch` digraflarini buzmagan holda `h` -> `x` (`Hasanov == Xasanov == Ҳасанов == Хасанов`)
+ * - So'z boshidagi `ye` -> `e` (`Ешонқудуқ == Yeshonquduq == Eshonquduq`)
+ */
+export function normalizeForDualScriptSearch(input?: string | null): string {
+  if (!input) return '';
+  let s = input
+    .toLowerCase()
+    .replace(/ш/g, 'sh')
+    .replace(/щ/g, 'sh')
+    .replace(/ч/g, 'ch')
+    .replace(/ё/g, 'yo')
+    .replace(/ю/g, 'yu')
+    .replace(/я/g, 'ya')
+    .replace(/ц/g, 'ts')
+    .replace(/ў/g, 'o')
+    .replace(/ғ/g, 'g');
+
+  let translated = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    translated += DUAL_CYR_SINGLE[ch] ?? ch;
+  }
+  s = translated
+    .replace(/[ъь'‘’ʻʼ`´]/g, '')
+    .replace(/(^|[^a-z])ye/g, '$1e')
+    .replace(/sh/g, '\u0001')
+    .replace(/ch/g, '\u0002')
+    .replace(/h/g, 'x')
+    .replaceAll('\u0001', 'sh')
+    .replaceAll('\u0002', 'ch');
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Kiritilgan qidiruv matni va bazadagi yozuv boshqa alifbolarda (Kirill <-> Lotin) bo'lib,
+ * yumshoq o'zbekcha normalizatsiya bo'yicha mos kelishini aniqlaydi.
+ */
+export function isCrossScriptMatch(query?: string | null, candidate?: string | null): boolean {
+  if (!query || !candidate) return false;
+  const qHasCyr = HAS_CYRILLIC_REGEX.test(query);
+  const cHasCyr = HAS_CYRILLIC_REGEX.test(candidate);
+  const qHasLat = HAS_LATIN_REGEX.test(query);
+  const cHasLat = HAS_LATIN_REGEX.test(candidate);
+
+  const differentScripts = (qHasCyr && !cHasCyr && cHasLat) || (!qHasCyr && qHasLat && cHasCyr);
+  if (!differentScripts) return false;
+
+  const qNorm = normalizeForDualScriptSearch(query);
+  if (qNorm.length < 2) return false;
+  return normalizeForDualScriptSearch(candidate).includes(qNorm);
+}
+
 /**
  * Qidiruv matni (krill yoki lotin) berilgan qiymat ichida bor-yo'qligini tekshiradi.
  */
 export function matchesLatinSearch(target?: string | null, query?: string | null): boolean {
-  const q = toLatinNormalized(query).trim().toLowerCase();
-  if (!q) return true;
+  const qRaw = (query || '').trim();
+  if (!qRaw) return true;
   if (!target) return false;
+  const qNorm = normalizeForDualScriptSearch(qRaw);
+  if (qNorm && normalizeForDualScriptSearch(target).includes(qNorm)) {
+    return true;
+  }
+  const q = toLatinNormalized(qRaw).toLowerCase();
   return toLatinNormalized(target).toLowerCase().includes(q);
 }

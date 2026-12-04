@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchesLatinSearch, toLatinNormalized } from './transliterate';
+import {
+  isCrossScriptMatch,
+  matchesLatinSearch,
+  normalizeForDualScriptSearch,
+  toLatinNormalized,
+} from './transliterate';
 
 describe('transliterate', () => {
   it('converts Uzbek Cyrillic text to normalized Latin consistently with backend rules', () => {
@@ -27,5 +32,18 @@ describe('transliterate', () => {
     expect(matchesLatinSearch('Qarshi', '   ')).toBe(true);
     expect(matchesLatinSearch(null, 'qarshi')).toBe(false);
     expect(matchesLatinSearch('Qarshi', 'Toshkent')).toBe(false);
+    expect(matchesLatinSearch('Ҳасанов Шоҳруҳ', 'Xasanov Shoxrux')).toBe(true);
+    expect(matchesLatinSearch('Қўзғатилган', 'Qozgatilgan')).toBe(true);
+    expect(matchesLatinSearch('Ешонқудуқ', 'Eshonquduq')).toBe(true);
+  });
+
+  it('detects cross-script citizen matches accurately without false positives in same script', () => {
+    expect(normalizeForDualScriptSearch('Шаҳрисабз')).toBe(
+      normalizeForDualScriptSearch('Shahrisabz'),
+    );
+    expect(isCrossScriptMatch('Safarova Shaxlo', 'Сафарова Шахло Фахриддин қизи')).toBe(true);
+    expect(isCrossScriptMatch('Ҳасанов', 'Xasanov Sardor')).toBe(true);
+    expect(isCrossScriptMatch('Safarova', 'Safarova Shahlo')).toBe(false);
+    expect(isCrossScriptMatch('Сафарова', 'Сафарова Шахло')).toBe(false);
   });
 });

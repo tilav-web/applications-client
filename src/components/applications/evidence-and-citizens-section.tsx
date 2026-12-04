@@ -38,6 +38,7 @@ import {
   neighborhoodsApi,
   type UploadedFile,
 } from '@/lib/api';
+import { isCrossScriptMatch } from '@/lib/transliterate';
 import type { Citizen, CustomFieldType, District, EntityLinkRole } from '@/types/models';
 
 import type { AppCustomFieldState } from './application-form.types';
@@ -148,9 +149,16 @@ function ExtraCitizenAutocompleteInput({
               }}
               className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-muted text-xs flex items-center justify-between gap-2 cursor-pointer"
             >
-              <span className="font-semibold text-foreground truncate">
-                {c.full_name || 'Ism kiritilmagan'}
-              </span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-semibold text-foreground truncate">
+                  {c.full_name || 'Ism kiritilmagan'}
+                </span>
+                {isCrossScriptMatch(debounced, c.full_name) && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 shrink-0">
+                    Bazada mavjud (boshqa alifboda)
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] font-mono text-muted-foreground shrink-0">
                 {[c.phone_number, c.passport].filter(Boolean).join(' · ')}
               </span>

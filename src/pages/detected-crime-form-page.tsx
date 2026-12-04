@@ -62,6 +62,7 @@ import {
 } from '@/lib/api';
 import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
+import { isCrossScriptMatch } from '@/lib/transliterate';
 import type {
   Citizen,
   CrimeGravity,
@@ -1361,12 +1362,17 @@ export function DetectedCrimeFormPage() {
                         onClick={() => void handleAddSuspect(c)}
                         className="px-3 py-2 rounded-lg hover:bg-muted cursor-pointer flex items-center justify-between text-xs"
                       >
-                        <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-semibold">
                             {c.full_name?.trim() || 'Ismsiz fuqaro'}
                           </span>
+                          {isCrossScriptMatch(debouncedCitizenSearch, c.full_name) && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
+                              Bazada mavjud (boshqa alifboda)
+                            </span>
+                          )}
                           {c.passport && (
-                            <span className="ml-2 font-mono text-[11px] text-primary">
+                            <span className="ml-1 font-mono text-[11px] text-primary">
                               {c.passport}
                             </span>
                           )}

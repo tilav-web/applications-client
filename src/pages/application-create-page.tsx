@@ -95,6 +95,7 @@ import {
 import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/formatters';
+import { isCrossScriptMatch } from '@/lib/transliterate';
 import { useAuthStore } from '@/store';
 import type {
   AppealType,
@@ -2640,10 +2641,15 @@ export function ApplicationCreatePage() {
                     className="p-2.5 rounded-lg hover:bg-muted/80 cursor-pointer transition flex items-center justify-between gap-3 text-xs border border-transparent hover:border-primary/20 mb-1"
                   >
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-foreground">
                           {c.full_name?.trim() || 'Ismsiz fuqaro'}
                         </span>
+                        {isCrossScriptMatch(debouncedCitizenForm.full_name, c.full_name) ? (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
+                            Bazada mavjud (boshqa alifboda)
+                          </span>
+                        ) : null}
                         {c.gender ? (
                           <span
                             className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
