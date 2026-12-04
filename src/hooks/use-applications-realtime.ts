@@ -3,7 +3,34 @@ import { useEffect, useRef, useState } from 'react';
 
 import { applicationsApi } from '@/lib/api';
 import { useAuthStore } from '@/store';
-import type { Application, ApplicationRowColor, PaginatedResponse } from '@/types/models';
+import type { Application, ApplicationRowColor } from '@/types/models';
+
+export function patchApplicationsCacheItems(
+  old: unknown,
+  updater: (app: Application) => Application,
+): unknown {
+  if (!old || typeof old !== 'object') return old;
+  const obj = old as Record<string, unknown>;
+  if (Array.isArray(obj.pages)) {
+    let anyTouched = false;
+    const nextPages = obj.pages.map((p) => {
+      const patched = patchApplicationsCacheItems(p, updater);
+      if (patched !== p) anyTouched = true;
+      return patched;
+    });
+    return anyTouched ? { ...obj, pages: nextPages } : old;
+  }
+  const key = Array.isArray(obj.data) ? 'data' : Array.isArray(obj.items) ? 'items' : null;
+  if (!key) return old;
+  const list = obj[key] as Application[];
+  let touched = false;
+  const nextList = list.map((app) => {
+    const next = updater(app);
+    if (next !== app) touched = true;
+    return next;
+  });
+  return touched ? { ...obj, [key]: nextList } : old;
+}
 
 interface RowColorUpdatedItem {
   id: string;
@@ -99,25 +126,18 @@ export function useApplicationsRealtime(options?: UseApplicationsRealtimeOptions
           updateMap.set(item.id, item);
         }
 
-        // Barcha keshlangan ['applications', ...] sahifalarini joyida yangilaymiz
-        queryClient.setQueriesData<PaginatedResponse<Application>>(
-          { queryKey: ['applications'] },
-          (old) => {
-            if (!old || !Array.isArray(old.items)) return old;
-            let touched = false;
-            const nextItems = old.items.map((app) => {
-              const patch = updateMap.get(app.id);
-              if (!patch) return app;
-              touched = true;
-              return {
-                ...app,
-                row_color: patch.row_color,
-                row_color_by: patch.row_color_by,
-                row_color_updated_at: patch.row_color_updated_at,
-              };
-            });
-            return touched ? { ...old, items: nextItems } : old;
-          },
+        // Barcha keshlangan ['applications', ...] sahifalarini (paginated va infinite) joyida yangilaymiz
+        queryClient.setQueriesData({ queryKey: ['applications'] }, (old) =>
+          patchApplicationsCacheItems(old, (app) => {
+            const patch = updateMap.get(app.id);
+            if (!patch) return app;
+            return {
+              ...app,
+              row_color: patch.row_color,
+              row_color_by: patch.row_color_by,
+              row_color_updated_at: patch.row_color_updated_at,
+            };
+          }),
         );
 
         // Yakka ariza keshini ham (agar ochilgan bo'lsa) sinxronlaymiz

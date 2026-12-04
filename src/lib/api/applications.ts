@@ -114,7 +114,20 @@ export const applicationsApi = {
     }>(`/applications/${id}/row-color`, { row_color });
     return res.data;
   },
-  bulkUpdateRowColor: async (ids: string[], row_color: ApplicationRowColor | null) => {
+  bulkUpdateRowColor: async (
+    selection:
+      | string[]
+      | {
+          mode?: 'ids' | 'filter';
+          ids?: string[];
+          excluded_ids?: string[];
+          filters?: Record<string, string | number | undefined>;
+        },
+    row_color: ApplicationRowColor | null,
+  ) => {
+    const body = Array.isArray(selection)
+      ? { mode: 'ids' as const, ids: selection, row_color }
+      : { ...selection, row_color };
     const res = await apiClient.patch<{
       updatedCount: number;
       items: Array<{
@@ -123,7 +136,24 @@ export const applicationsApi = {
         row_color_by: string | null;
         row_color_updated_at: string | null;
       }>;
-    }>('/applications/bulk/row-color', { ids, row_color });
+    }>('/applications/bulk/row-color', body);
+    return res.data;
+  },
+  bulkDelete: async (
+    selection:
+      | string[]
+      | {
+          mode?: 'ids' | 'filter';
+          ids?: string[];
+          excluded_ids?: string[];
+          filters?: Record<string, string | number | undefined>;
+        },
+  ) => {
+    const body = Array.isArray(selection) ? { mode: 'ids' as const, ids: selection } : selection;
+    const res = await apiClient.post<{ success: boolean; affected: number }>(
+      '/applications/bulk/delete',
+      body,
+    );
     return res.data;
   },
   getEventsStreamUrl: () => {

@@ -18,7 +18,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApplicationsStatsPanel } from '@/components/applications/applications-stats-panel';
@@ -64,13 +64,18 @@ import {
 } from '@/components/ui/table-columns-manager';
 import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
 import {
+  type BulkSelectionPayload,
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
-import { useApplicationsRealtime } from '@/hooks/use-applications-realtime';
+import {
+  patchApplicationsCacheItems,
+  useApplicationsRealtime,
+} from '@/hooks/use-applications-realtime';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
   applicationsApi,
@@ -94,7 +99,6 @@ import type {
   ApplicationRowColor,
   ApplicationStatus,
   ApplicationStatusItem,
-  PaginatedResponse,
 } from '@/types/models';
 
 const APPLICATION_TABLE_COLUMNS: readonly TableColumnDef[] = [
@@ -965,191 +969,6 @@ export function ApplicationsPage() {
     }
   };
 
-  // 1. Fetch Applications Query
-  const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: [
-      'applications',
-      {
-        page,
-        limit,
-        status: statusFilter,
-        district_id: districtFilter,
-        crime_id: crimeFilter,
-        crime_method_id: crimeMethodFilter,
-        application_number: debouncedAppNumber,
-        citizen_name: debouncedCitizenName,
-        card_number: debouncedCardNumber,
-        phone_number: debouncedPhoneNumber,
-        description: debouncedDesc,
-        date_from: dateFromFilter,
-        date_to: dateToFilter,
-        min_amount: debouncedMinAmount,
-        max_amount: debouncedMaxAmount,
-        relations_filter: relationsFilter,
-        sla_filter: slaFilter,
-        repeat_type: repeatTypeFilter,
-        appeal_type: appealTypeFilter,
-        awareness_status_id: awarenessStatusFilter,
-        external_system_id: externalSystemFilter,
-        external_system_status: externalSystemFilter ? externalSystemStatusFilter : '',
-        row_color: rowColorFilter,
-      },
-    ],
-    queryFn: () =>
-      applicationsApi.getAll({
-        page,
-        limit,
-        status: statusFilter || undefined,
-        district_id: districtFilter || undefined,
-        crime_id: crimeFilter || undefined,
-        crime_method_id: crimeMethodFilter || undefined,
-        application_number: debouncedAppNumber.trim() || undefined,
-        citizen_name: debouncedCitizenName.trim() || undefined,
-        card_number: debouncedCardNumber.trim() || undefined,
-        phone_number: debouncedPhoneNumber.trim() || undefined,
-        description: debouncedDesc.trim() || undefined,
-        date_from: dateFromFilter || undefined,
-        date_to: dateToFilter || undefined,
-        min_amount: parseAmountParam(debouncedMinAmount),
-        max_amount: parseAmountParam(debouncedMaxAmount),
-        relations_filter: relationsFilter || undefined,
-        sla_filter: slaFilter || undefined,
-        repeat_type: repeatTypeFilter || undefined,
-        appeal_type: appealTypeFilter || undefined,
-        awareness_status_id: awarenessStatusFilter || undefined,
-        external_system_id: externalSystemFilter || undefined,
-        external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
-        row_color: rowColorFilter || undefined,
-      }),
-    placeholderData: (prev) => prev,
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
-
-  // 2. React Query Prefetching: Keyingi sahifani oldindan yuklash (Prefetch)
-  useEffect(() => {
-    if (data?.meta?.hasNextPage) {
-      const nextPage = page + 1;
-      queryClient.prefetchQuery({
-        queryKey: [
-          'applications',
-          {
-            page: nextPage,
-            limit,
-            status: statusFilter,
-            district_id: districtFilter,
-            crime_id: crimeFilter,
-            crime_method_id: crimeMethodFilter,
-            application_number: debouncedAppNumber,
-            citizen_name: debouncedCitizenName,
-            card_number: debouncedCardNumber,
-            phone_number: debouncedPhoneNumber,
-            description: debouncedDesc,
-            date_from: dateFromFilter,
-            date_to: dateToFilter,
-            min_amount: debouncedMinAmount,
-            max_amount: debouncedMaxAmount,
-            relations_filter: relationsFilter,
-            sla_filter: slaFilter,
-            repeat_type: repeatTypeFilter,
-            appeal_type: appealTypeFilter,
-            awareness_status_id: awarenessStatusFilter,
-            external_system_id: externalSystemFilter,
-            external_system_status: externalSystemFilter ? externalSystemStatusFilter : '',
-            row_color: rowColorFilter,
-          },
-        ],
-        queryFn: () =>
-          applicationsApi.getAll({
-            page: nextPage,
-            limit,
-            status: statusFilter || undefined,
-            district_id: districtFilter || undefined,
-            crime_id: crimeFilter || undefined,
-            crime_method_id: crimeMethodFilter || undefined,
-            application_number: debouncedAppNumber.trim() || undefined,
-            citizen_name: debouncedCitizenName.trim() || undefined,
-            card_number: debouncedCardNumber.trim() || undefined,
-            phone_number: debouncedPhoneNumber.trim() || undefined,
-            description: debouncedDesc.trim() || undefined,
-            date_from: dateFromFilter || undefined,
-            date_to: dateToFilter || undefined,
-            min_amount: parseAmountParam(debouncedMinAmount),
-            max_amount: parseAmountParam(debouncedMaxAmount),
-            relations_filter: relationsFilter || undefined,
-            sla_filter: slaFilter || undefined,
-            repeat_type: repeatTypeFilter || undefined,
-            appeal_type: appealTypeFilter || undefined,
-            awareness_status_id: awarenessStatusFilter || undefined,
-            external_system_id: externalSystemFilter || undefined,
-            external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
-            row_color: rowColorFilter || undefined,
-          }),
-      });
-    }
-  }, [
-    data,
-    page,
-    limit,
-    statusFilter,
-    districtFilter,
-    crimeFilter,
-    crimeMethodFilter,
-    debouncedAppNumber,
-    debouncedCitizenName,
-    debouncedCardNumber,
-    debouncedPhoneNumber,
-    debouncedDesc,
-    dateFromFilter,
-    dateToFilter,
-    debouncedMinAmount,
-    debouncedMaxAmount,
-    relationsFilter,
-    slaFilter,
-    repeatTypeFilter,
-    appealTypeFilter,
-    awarenessStatusFilter,
-    externalSystemFilter,
-    externalSystemStatusFilter,
-    rowColorFilter,
-    queryClient,
-  ]);
-
-  // 3. Ariza Yaratish UX Mantiqi:
-  const selection = useTableSelection(data?.items || [], {
-    persistAcrossPages: true,
-    totalFilteredCount: data?.meta?.total || 0,
-    maxBulkLimit: 500,
-  });
-
-  // Filtrlar o'zgarganda tanlovni tozalash
-  useEffect(() => {
-    selection.clearSelection();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    statusFilter,
-    districtFilter,
-    crimeFilter,
-    crimeMethodFilter,
-    debouncedAppNumber,
-    debouncedCitizenName,
-    debouncedCardNumber,
-    debouncedPhoneNumber,
-    debouncedDesc,
-    dateFromFilter,
-    dateToFilter,
-    debouncedMinAmount,
-    debouncedMaxAmount,
-    relationsFilter,
-    slaFilter,
-    repeatTypeFilter,
-    appealTypeFilter,
-    awarenessStatusFilter,
-    externalSystemFilter,
-    externalSystemStatusFilter,
-    rowColorFilter,
-  ]);
-
   const currentFiltersPayload = {
     status: statusFilter || undefined,
     district_id: districtFilter || undefined,
@@ -1173,6 +992,66 @@ export function ApplicationsPage() {
     external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
     row_color: rowColorFilter || undefined,
   };
+
+  // 1. Fetch Applications Query (Pagination + Infinite Scroll 100 tadan)
+  const {
+    items: applicationsItems,
+    meta: applicationsMeta,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+    sentinelRef,
+  } = useInfiniteTableData<Application>({
+    queryKey: [
+      'applications',
+      {
+        status: statusFilter,
+        district_id: districtFilter,
+        crime_id: crimeFilter,
+        crime_method_id: crimeMethodFilter,
+        application_number: debouncedAppNumber,
+        citizen_name: debouncedCitizenName,
+        card_number: debouncedCardNumber,
+        phone_number: debouncedPhoneNumber,
+        description: debouncedDesc,
+        date_from: dateFromFilter,
+        date_to: dateToFilter,
+        min_amount: debouncedMinAmount,
+        max_amount: debouncedMaxAmount,
+        relations_filter: relationsFilter,
+        sla_filter: slaFilter,
+        repeat_type: repeatTypeFilter,
+        appeal_type: appealTypeFilter,
+        awareness_status_id: awarenessStatusFilter,
+        external_system_id: externalSystemFilter,
+        external_system_status: externalSystemFilter ? externalSystemStatusFilter : '',
+        row_color: rowColorFilter,
+      },
+    ],
+    page,
+    limit,
+    staleTime: 0,
+    queryFn: async ({ page: p, limit: l }) => {
+      const res = await applicationsApi.getAll({
+        page: p,
+        limit: l,
+        ...currentFiltersPayload,
+      });
+      return { data: res.items || [], meta: res.meta };
+    },
+  });
+
+  // 2. Ariza tanlash UX Mantiqi (Gmail-style excludedIds + all_filtered)
+  const filterResetKey = JSON.stringify(currentFiltersPayload);
+  const selection = useTableSelection(applicationsItems, {
+    persistAcrossPages: true,
+    totalFilteredCount: applicationsMeta.total,
+    maxBulkLimit: 500,
+    resetKey: filterResetKey,
+  });
 
   const [isExportingCyberControl, setIsExportingCyberControl] = useState(false);
 
@@ -1213,15 +1092,15 @@ export function ApplicationsPage() {
   };
 
   const handleBulkDelete = async () => {
-    if (selection.selectedIds.length === 0) return;
+    if (selection.effectiveSelectedCount === 0) return;
     try {
       setIsBulkDeleting(true);
-      await Promise.all(selection.selectedIds.map((id) => applicationsApi.delete(id)));
+      const res = await applicationsApi.bulkDelete(selection.getBulkPayload(currentFiltersPayload));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
       ]);
-      toast.success(`${selection.selectedIds.length} ta ariza o‘chirildi`);
+      toast.success(`${res.affected.toLocaleString()} ta ariza o‘chirildi`);
       selection.clearSelection();
       setIsBulkDeleteOpen(false);
     } catch (err) {
@@ -1257,29 +1136,22 @@ export function ApplicationsPage() {
       applicationsApi.updateRowColor(id, row_color),
     onMutate: async ({ id, row_color }) => {
       await queryClient.cancelQueries({ queryKey: ['applications'] });
-      const previous = queryClient.getQueriesData<PaginatedResponse<Application>>({
+      const previous = queryClient.getQueriesData({
         queryKey: ['applications'],
       });
       const optimisticTime = row_color ? new Date().toISOString() : null;
       const optimisticBy = row_color ? currentActorName : null;
-      queryClient.setQueriesData<PaginatedResponse<Application>>(
-        { queryKey: ['applications'] },
-        (old) => {
-          if (!old || !Array.isArray(old.items)) return old;
-          return {
-            ...old,
-            items: old.items.map((app) =>
-              app.id === id
-                ? {
-                    ...app,
-                    row_color,
-                    row_color_by: optimisticBy,
-                    row_color_updated_at: optimisticTime,
-                  }
-                : app,
-            ),
-          };
-        },
+      queryClient.setQueriesData({ queryKey: ['applications'] }, (old) =>
+        patchApplicationsCacheItems(old, (app) =>
+          app.id === id
+            ? {
+                ...app,
+                row_color,
+                row_color_by: optimisticBy,
+                row_color_updated_at: optimisticTime,
+              }
+            : app,
+        ),
       );
       return { previous };
     },
@@ -1294,24 +1166,17 @@ export function ApplicationsPage() {
       });
     },
     onSuccess: (updated) => {
-      queryClient.setQueriesData<PaginatedResponse<Application>>(
-        { queryKey: ['applications'] },
-        (old) => {
-          if (!old || !Array.isArray(old.items)) return old;
-          return {
-            ...old,
-            items: old.items.map((app) =>
-              app.id === updated.id
-                ? {
-                    ...app,
-                    row_color: updated.row_color,
-                    row_color_by: updated.row_color_by,
-                    row_color_updated_at: updated.row_color_updated_at,
-                  }
-                : app,
-            ),
-          };
-        },
+      queryClient.setQueriesData({ queryKey: ['applications'] }, (old) =>
+        patchApplicationsCacheItems(old, (app) =>
+          app.id === updated.id
+            ? {
+                ...app,
+                row_color: updated.row_color,
+                row_color_by: updated.row_color_by,
+                row_color_updated_at: updated.row_color_updated_at,
+              }
+            : app,
+        ),
       );
       if (rowColorFilter) {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
@@ -1319,36 +1184,37 @@ export function ApplicationsPage() {
     },
   });
 
-  // Bir nechta tanlangan arizalarning rangini birdan o'zgartirish
+  // Bir nechta tanlangan (yoki barcha filtrlangan) arizalarning rangini birdan o'zgartirish
   const bulkRowColorMutation = useMutation({
-    mutationFn: ({ ids, row_color }: { ids: string[]; row_color: ApplicationRowColor | null }) =>
-      applicationsApi.bulkUpdateRowColor(ids, row_color),
-    onMutate: async ({ ids, row_color }) => {
+    mutationFn: ({
+      payload,
+      row_color,
+    }: {
+      payload: BulkSelectionPayload<Record<string, string | number | undefined>>;
+      row_color: ApplicationRowColor | null;
+    }) => applicationsApi.bulkUpdateRowColor(payload, row_color),
+    onMutate: async ({ payload, row_color }) => {
       await queryClient.cancelQueries({ queryKey: ['applications'] });
-      const previous = queryClient.getQueriesData<PaginatedResponse<Application>>({
+      const previous = queryClient.getQueriesData({
         queryKey: ['applications'],
       });
-      const idSet = new Set(ids);
       const optimisticTime = row_color ? new Date().toISOString() : null;
       const optimisticBy = row_color ? currentActorName : null;
-      queryClient.setQueriesData<PaginatedResponse<Application>>(
-        { queryKey: ['applications'] },
-        (old) => {
-          if (!old || !Array.isArray(old.items)) return old;
-          return {
-            ...old,
-            items: old.items.map((app) =>
-              idSet.has(app.id)
-                ? {
-                    ...app,
-                    row_color,
-                    row_color_by: optimisticBy,
-                    row_color_updated_at: optimisticTime,
-                  }
-                : app,
-            ),
-          };
-        },
+      const idSet = payload.mode === 'ids' ? new Set(payload.ids) : null;
+      const excludedSet = payload.mode === 'filter' ? new Set(payload.excluded_ids) : null;
+
+      queryClient.setQueriesData({ queryKey: ['applications'] }, (old) =>
+        patchApplicationsCacheItems(old, (app) => {
+          const matches = idSet ? idSet.has(app.id) : !excludedSet?.has(app.id);
+          return matches
+            ? {
+                ...app,
+                row_color,
+                row_color_by: optimisticBy,
+                row_color_updated_at: optimisticTime,
+              }
+            : app;
+        }),
       );
       return { previous };
     },
@@ -1363,27 +1229,24 @@ export function ApplicationsPage() {
       });
     },
     onSuccess: (res, vars) => {
-      const map = new Map(res.items.map((i) => [i.id, i]));
-      queryClient.setQueriesData<PaginatedResponse<Application>>(
-        { queryKey: ['applications'] },
-        (old) => {
-          if (!old || !Array.isArray(old.items)) return old;
-          return {
-            ...old,
-            items: old.items.map((app) => {
-              const patch = map.get(app.id);
-              return patch
-                ? {
-                    ...app,
-                    row_color: patch.row_color,
-                    row_color_by: patch.row_color_by,
-                    row_color_updated_at: patch.row_color_updated_at,
-                  }
-                : app;
-            }),
-          };
-        },
-      );
+      if (res.items.length > 0 && vars.payload.mode === 'ids') {
+        const map = new Map(res.items.map((i) => [i.id, i]));
+        queryClient.setQueriesData({ queryKey: ['applications'] }, (old) =>
+          patchApplicationsCacheItems(old, (app) => {
+            const patch = map.get(app.id);
+            return patch
+              ? {
+                  ...app,
+                  row_color: patch.row_color,
+                  row_color_by: patch.row_color_by,
+                  row_color_updated_at: patch.row_color_updated_at,
+                }
+              : app;
+          }),
+        );
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ['applications'] });
+      }
       selection.clearSelection();
       if (rowColorFilter) {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
@@ -1391,8 +1254,8 @@ export function ApplicationsPage() {
       const meta = getRowColorMeta(vars.row_color, allRowColorOptions);
       toast.success(
         meta
-          ? `${res.updatedCount} ta ariza "${meta.meaning || meta.label}" rangga belgilandi`
-          : `${res.updatedCount} ta arizadan rang olib tashlandi`,
+          ? `${res.updatedCount.toLocaleString()} ta ariza "${meta.meaning || meta.label}" rangga belgilandi`
+          : `${res.updatedCount.toLocaleString()} ta arizadan rang olib tashlandi`,
       );
     },
   });
@@ -1678,14 +1541,16 @@ export function ApplicationsPage() {
                   </DropdownMenuItem>
                 )}
 
-                {canWrite && selection.selectionScope === 'ids' && (
+                {canWrite && (
                   <>
                     <DropdownMenuSeparator />
 
                     <div className="px-2 py-1.5 space-y-1.5">
                       <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                         <Palette className="h-3 w-3 text-primary" />
-                        <span>Rang berish ({selection.selectedIds.length} ta)</span>
+                        <span>
+                          Rang berish ({selection.effectiveSelectedCount.toLocaleString()} ta)
+                        </span>
                       </div>
                       <RowColorSwatchRow
                         size="sm"
@@ -1694,7 +1559,7 @@ export function ApplicationsPage() {
                         disabled={bulkRowColorMutation.isPending}
                         onSelect={(color) =>
                           bulkRowColorMutation.mutate({
-                            ids: selection.selectedIds,
+                            payload: selection.getBulkPayload(currentFiltersPayload),
                             row_color: color,
                           })
                         }
@@ -1708,7 +1573,10 @@ export function ApplicationsPage() {
                       className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                      <span>
+                        Tanlanganlarni o‘chirish (
+                        {selection.effectiveSelectedCount.toLocaleString()} ta)
+                      </span>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -1723,12 +1591,15 @@ export function ApplicationsPage() {
       {/* 2. ALOHIDA AJRATILGAN ARIZALAR JADVALI */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden shadow-2xs">
         <TableSelectAllBanner
-          pageCount={data?.items?.length || 0}
-          selectedCount={selection.selectedIds.length}
-          totalFilteredCount={data?.meta?.total || 0}
+          pageCount={applicationsItems.length}
+          selectedCount={selection.effectiveSelectedCount}
+          excludedCount={selection.excludedIds.length}
+          totalFilteredCount={applicationsMeta.total}
           maxBulkLimit={selection.maxBulkLimit}
           selectionScope={selection.selectionScope}
+          allPageSelected={selection.allSelected}
           canSelectAllFiltered={selection.canSelectAllFiltered}
+          entityPluralLabel="ariza"
           onSelectAllFiltered={selection.selectAllFiltered}
           onClear={selection.clearSelection}
         />
@@ -1784,8 +1655,8 @@ export function ApplicationsPage() {
           <TableBody className="divide-y divide-border">
             {isLoading ? (
               <TableRowsSkeleton rows={8} columns={tableColumns.visibleColumns.length + 1} />
-            ) : data?.items?.length ? (
-              data.items.map((app: Application) => {
+            ) : applicationsItems.length ? (
+              applicationsItems.map((app: Application) => {
                 const selected = selection.isSelected(app.id);
                 const colorMeta = getRowColorMeta(app.row_color, allRowColorOptions);
                 const isRemoteUpdated = recentlyUpdatedIds.has(app.id);
@@ -2301,20 +2172,25 @@ export function ApplicationsPage() {
           </TableBody>
         </Table>
 
-        {data?.meta && (
+        {applicationsMeta.total > 0 && (
           <PaginationBar
-            page={data.meta.page}
-            totalPages={data.meta.totalPages}
-            total={data.meta.total}
+            page={applicationsMeta.page}
+            totalPages={applicationsMeta.totalPages}
+            total={applicationsMeta.total}
             limit={limit}
-            hasNextPage={data.meta.hasNextPage}
-            hasPreviousPage={data.meta.hasPreviousPage}
+            hasNextPage={hasNextPage}
+            hasPreviousPage={applicationsMeta.hasPreviousPage}
             onPageChange={(p) => setPage(p)}
             onLimitChange={(newLimit) => {
               setLimit(newLimit);
               setPage(1);
             }}
             isLoading={isLoading}
+            supportsInfiniteScroll
+            loadedCount={applicationsItems.length}
+            isFetchingNextPage={isFetchingNextPage}
+            onLoadMore={fetchNextPage}
+            sentinelRef={sentinelRef}
           />
         )}
       </Card>
@@ -2326,7 +2202,7 @@ export function ApplicationsPage() {
         onClose={statsSheet.close}
         dateFromFilter={dateFromFilter}
         dateToFilter={dateToFilter}
-        filteredTotal={data?.meta?.total}
+        filteredTotal={applicationsMeta.total}
         hasActiveTableFilters={activeFiltersCount > 0}
         activeDistrictId={districtFilter}
         onSelectDistrict={(dId) => {
@@ -2354,12 +2230,17 @@ export function ApplicationsPage() {
       <ConfirmDialog
         open={isBulkDeleteOpen}
         onOpenChange={setIsBulkDeleteOpen}
-        title={`${selection.selectedIds.length} ta arizani o‘chirish`}
+        title={`${selection.effectiveSelectedCount.toLocaleString()} ta arizani o‘chirish`}
         description="Tanlangan barcha arizalarni o‘chirishni tasdiqlaysizmi?"
         confirmText="Ha, barchasini o‘chirish"
         cancelText="Bekor qilish"
         variant="destructive"
         isLoading={isBulkDeleting}
+        requireConfirmText={
+          selection.selectionScope === 'all_filtered' || selection.effectiveSelectedCount >= 50
+            ? String(selection.effectiveSelectedCount)
+            : undefined
+        }
         onConfirm={handleBulkDelete}
       />
 
@@ -2417,7 +2298,9 @@ export function ApplicationsPage() {
         selectedIds={selection.selectedIds}
         filters={currentFiltersPayload}
         estimatedCount={
-          bulkDocxModal.mode === 'ids' ? selection.selectedIds.length : data?.meta?.total || 0
+          bulkDocxModal.mode === 'ids'
+            ? selection.selectedIds.length
+            : selection.effectiveSelectedCount || applicationsMeta.total
         }
       />
 

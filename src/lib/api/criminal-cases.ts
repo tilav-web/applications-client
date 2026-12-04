@@ -116,18 +116,41 @@ export const criminalCasesApi = {
     return res.data;
   },
 
-  bulkDelete: async (ids: string[]) => {
+  bulkDelete: async (
+    selection:
+      | string[]
+      | {
+          mode?: 'ids' | 'filter';
+          ids?: string[];
+          excluded_ids?: string[];
+          filters?: Record<string, string | undefined>;
+        },
+  ) => {
+    const body = Array.isArray(selection) ? { mode: 'ids' as const, ids: selection } : selection;
     const res = await apiClient.post<{ success: boolean; affected: number }>(
       '/criminal-cases/bulk-delete',
-      { ids },
+      body,
     );
     return res.data;
   },
 
-  bulkUpdateSolved: async (ids: string[], is_solved: boolean) => {
+  bulkUpdateSolved: async (
+    selection:
+      | string[]
+      | {
+          mode?: 'ids' | 'filter';
+          ids?: string[];
+          excluded_ids?: string[];
+          filters?: Record<string, string | undefined>;
+        },
+    is_solved: boolean,
+  ) => {
+    const body = Array.isArray(selection)
+      ? { mode: 'ids' as const, ids: selection, is_solved }
+      : { ...selection, is_solved };
     const res = await apiClient.patch<{ success: boolean; affected: number }>(
       '/criminal-cases/bulk-solved',
-      { ids, is_solved },
+      body,
     );
     return res.data;
   },

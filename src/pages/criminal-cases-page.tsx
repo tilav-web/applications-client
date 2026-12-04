@@ -45,12 +45,14 @@ import {
 } from '@/components/ui/table-columns-manager';
 import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
 import {
+  type BulkSelectionPayload,
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
@@ -126,11 +128,29 @@ export function CriminalCasesPage() {
   });
   const crimes = crimesRes?.items || [];
 
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const currentFilters = {
+    search: debouncedSearch || undefined,
+    district_id: districtId || undefined,
+    crime_id: crimeId || undefined,
+    link_state: linkState,
+    is_solved: isSolved || undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+  };
+
+  const {
+    items,
+    meta,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+    sentinelRef,
+  } = useInfiniteTableData<CriminalCase>({
     queryKey: [
       'criminal-cases',
-      page,
-      limit,
       debouncedSearch,
       districtId,
       crimeId,
@@ -139,10 +159,12 @@ export function CriminalCasesPage() {
       dateFrom,
       dateTo,
     ],
-    queryFn: () =>
-      criminalCasesApi.getAll({
-        page,
-        limit,
+    page,
+    limit,
+    queryFn: async ({ page: p, limit: l }) => {
+      const res = await criminalCasesApi.getAll({
+        page: p,
+        limit: l,
         search: debouncedSearch || undefined,
         district_id: districtId || undefined,
         crime_id: crimeId || undefined,
@@ -150,18 +172,10 @@ export function CriminalCasesPage() {
         is_solved: isSolved,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
-      }),
+      });
+      return { data: res.items || [], meta: res.meta };
+    },
   });
-
-  const items = data?.items || [];
-  const meta = data?.meta || {
-    total: 0,
-    page: 1,
-    limit,
-    totalPages: 1,
-    hasNextPage: false,
-    hasPreviousPage: false,
-  };
 
   const activeFiltersCount = [
     search.trim(),
@@ -181,9 +195,10 @@ export function CriminalCasesPage() {
   });
 
   const bulkDeleteMutation = useMutation({
-    mutationFn: (ids: string[]) => criminalCasesApi.bulkDelete(ids),
+    mutationFn: (payload: BulkSelectionPayload<Record<string, string | undefined>>) =>
+      criminalCasesApi.bulkDelete(payload),
     onSuccess: (res) => {
-      toast.success(`${res.affected} ta qo‘zg‘atilgan jinoyat ishi o‘chirildi`);
+      toast.success(`${res.affected.toLocaleString()} ta qo‘zg‘atilgan jinoyat ishi o‘chirildi`);
       setIsBulkDeleteOpen(false);
       selection.clearSelection();
       queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
@@ -199,11 +214,16 @@ export function CriminalCasesPage() {
   });
 
   const bulkSolvedMutation = useMutation({
-    mutationFn: ({ ids, solved }: { ids: string[]; solved: boolean }) =>
-      criminalCasesApi.bulkUpdateSolved(ids, solved),
+    mutationFn: ({
+      payload,
+      solved,
+    }: {
+      payload: BulkSelectionPayload<Record<string, string | undefined>>;
+      solved: boolean;
+    }) => criminalCasesApi.bulkUpdateSolved(payload, solved),
     onSuccess: (res, vars) => {
       toast.success(
-        `${res.affected} ta jinoyat ishi «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
+        `${res.affected.toLocaleString()} ta jinoyat ishi «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
       );
       selection.clearSelection();
       queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
@@ -657,7 +677,7 @@ export function CriminalCasesPage() {
                       disabled={bulkSolvedMutation.isPending}
                       onClick={() =>
                         bulkSolvedMutation.mutate({
-                          ids: [selection.singleSelected!.id],
+                          payload: { mode: 'ids', ids: [selection.singleSelected!.id] },
                           solved: !selection.singleSelected!.is_solved,
                         })
                       }
@@ -688,34 +708,40 @@ export function CriminalCasesPage() {
                   </>
                 )}
               </>
-            ) : canWrite && selection.selectionScope === 'ids' ? (
+            ) : canWrite ? (
               <>
                 <DropdownMenuItem
                   disabled={bulkSolvedMutation.isPending}
                   onClick={() =>
                     bulkSolvedMutation.mutate({
-                      ids: selection.selectedIds,
+                      payload: selection.getBulkPayload(currentFilters),
                       solved: true,
                     })
                   }
                   className="gap-2 cursor-pointer text-xs py-2 font-medium text-blue-600 dark:text-blue-400"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Fosh etilgan deb belgilash ({selection.selectedIds.length} ta)</span>
+                  <span>
+                    Fosh etilgan deb belgilash ({selection.effectiveSelectedCount.toLocaleString()}{' '}
+                    ta)
+                  </span>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
                   disabled={bulkSolvedMutation.isPending}
                   onClick={() =>
                     bulkSolvedMutation.mutate({
-                      ids: selection.selectedIds,
+                      payload: selection.getBulkPayload(currentFilters),
                       solved: false,
                     })
                   }
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
                   <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Fosh etilmagan deb belgilash ({selection.selectedIds.length} ta)</span>
+                  <span>
+                    Fosh etilmagan deb belgilash (
+                    {selection.effectiveSelectedCount.toLocaleString()} ta)
+                  </span>
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
@@ -725,14 +751,15 @@ export function CriminalCasesPage() {
                   className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                  <span>
+                    Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
+                    ta)
+                  </span>
                 </DropdownMenuItem>
               </>
             ) : (
               <div className="px-2 py-2 text-[11px] text-muted-foreground">
-                {canWrite
-                  ? 'Ommaviy o‘zgartirish va o‘chirish uchun qatorlarni alohida belgilang.'
-                  : 'Sizda faqat ko‘rish huquqi mavjud.'}
+                Sizda faqat ko‘rish huquqi mavjud.
               </div>
             )}
           </TableActionSelect>
@@ -745,7 +772,8 @@ export function CriminalCasesPage() {
       <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden shadow-2xs">
         <TableSelectAllBanner
           pageCount={items.length}
-          selectedCount={selection.selectedIds.length}
+          selectedCount={selection.effectiveSelectedCount}
+          excludedCount={selection.excludedIds.length}
           totalFilteredCount={meta.total}
           maxBulkLimit={selection.maxBulkLimit}
           selectionScope={selection.selectionScope}
@@ -834,7 +862,7 @@ export function CriminalCasesPage() {
           totalPages={meta.totalPages}
           total={meta.total}
           limit={limit}
-          hasNextPage={meta.hasNextPage ?? meta.page < meta.totalPages}
+          hasNextPage={hasNextPage}
           hasPreviousPage={meta.hasPreviousPage ?? meta.page > 1}
           onPageChange={(p) => setPage(p)}
           onLimitChange={(newLimit) => {
@@ -842,6 +870,11 @@ export function CriminalCasesPage() {
             setPage(1);
           }}
           isLoading={isLoading}
+          supportsInfiniteScroll
+          loadedCount={items.length}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={fetchNextPage}
+          sentinelRef={sentinelRef}
         />
       </Card>
 
@@ -893,9 +926,9 @@ export function CriminalCasesPage() {
         open={isBulkDeleteOpen}
         onOpenChange={setIsBulkDeleteOpen}
         title={
-          selection.selectedIds.length === 1
+          selection.effectiveSelectedCount === 1
             ? 'Jinoyat ishini o‘chirish'
-            : `${selection.selectedIds.length} ta jinoyat ishini o‘chirish`
+            : `${selection.effectiveSelectedCount.toLocaleString()} ta jinoyat ishini o‘chirish`
         }
         description={
           selection.singleSelected ? (
@@ -909,15 +942,21 @@ export function CriminalCasesPage() {
             </>
           ) : (
             <>
-              Tanlangan <strong>{selection.selectedIds.length} ta</strong> jinoyat ishini
-              o‘chirmoqchimisiz? Ularga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish uziladi.
+              Tanlangan <strong>{selection.effectiveSelectedCount.toLocaleString()} ta</strong>{' '}
+              jinoyat ishini o‘chirmoqchimisiz? Ularga bog‘langan arizalar o‘chmaydi, faqat
+              bog‘lanish uziladi.
             </>
           )
         }
         confirmText="Ha, o‘chirish"
         variant="destructive"
         isLoading={bulkDeleteMutation.isPending}
-        onConfirm={() => bulkDeleteMutation.mutate(selection.selectedIds)}
+        requireConfirmText={
+          selection.selectionScope === 'all_filtered' || selection.effectiveSelectedCount >= 50
+            ? String(selection.effectiveSelectedCount)
+            : undefined
+        }
+        onConfirm={() => bulkDeleteMutation.mutate(selection.getBulkPayload(currentFilters))}
       />
     </div>
   );

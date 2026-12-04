@@ -54,7 +54,7 @@ function createSelectionHarness(
   };
 }
 
-describe('useTableSelection & TableSelectAllBanner (cross-page bulk selection)', () => {
+describe('useTableSelection & TableSelectAllBanner (cross-page & Gmail-style excludedIds)', () => {
   it('retains selected IDs and cached items across pagination when persistAcrossPages=true', () => {
     const page1: MockRow[] = [
       { id: 'r1', label: 'Ariza 1' },
@@ -71,20 +71,22 @@ describe('useTableSelection & TableSelectAllBanner (cross-page bulk selection)',
       maxBulkLimit: 500,
     });
 
-    // Select all on Page 1
     act(() => {
       harness.state.toggleAll();
     });
     expect(harness.state.selectedIds).toEqual(['r1', 'r2']);
     expect(harness.state.allSelected).toBe(true);
     expect(harness.state.canSelectAllFiltered).toBe(true);
+    expect(harness.state.getBulkPayload({ district_id: 'd1' })).toEqual({
+      mode: 'ids',
+      ids: ['r1', 'r2'],
+    });
 
-    // Navigate to Page 2 -> Page 1 selections remain intact!
+    // Navigate to Page 2 -> Page 1 selections remain intact
     harness.rerender(page2);
     expect(harness.state.selectedIds).toEqual(['r1', 'r2']);
     expect(harness.state.allSelected).toBe(false);
 
-    // Select one row on Page 2 -> total 3 rows across both pages
     act(() => {
       harness.state.toggleOne('r3');
     });
@@ -99,15 +101,15 @@ describe('useTableSelection & TableSelectAllBanner (cross-page bulk selection)',
     harness.unmount();
   });
 
-  it('activates all_filtered mode capped at maxBulkLimit and resets cleanly on clearSelection', () => {
-    const page1: MockRow[] = [
+  it('supports unlimited all_filtered mode with Gmail-style excludedIds and infinite-scroll additions', () => {
+    const batch1: MockRow[] = [
       { id: 'r1', label: 'Jinoyat 1' },
       { id: 'r2', label: 'Jinoyat 2' },
     ];
 
-    const harness = createSelectionHarness(page1, {
+    const harness = createSelectionHarness(batch1, {
       persistAcrossPages: true,
-      totalFilteredCount: 720,
+      totalFilteredCount: 5319,
       maxBulkLimit: 500,
     });
 
@@ -121,23 +123,46 @@ describe('useTableSelection & TableSelectAllBanner (cross-page bulk selection)',
     });
 
     expect(harness.state.selectionScope).toBe('all_filtered');
-    expect(harness.state.effectiveCount).toBe(500);
-    expect(harness.state.effectiveSelectedCount).toBe(500);
+    expect(harness.state.effectiveCount).toBe(5319);
+    expect(harness.state.excludedIds).toEqual([]);
     expect(harness.state.singleSelected).toBeNull();
     expect(harness.state.isSelected('unseen-row-id')).toBe(true);
 
+    // Unchecking one row excludes it without dropping all_filtered mode
+    act(() => {
+      harness.state.toggleOne('r2');
+    });
+    expect(harness.state.selectionScope).toBe('all_filtered');
+    expect(harness.state.excludedIds).toEqual(['r2']);
+    expect(harness.state.effectiveCount).toBe(5318);
+    expect(harness.state.isSelected('r1')).toBe(true);
+    expect(harness.state.isSelected('r2')).toBe(false);
+    expect(harness.state.allSelected).toBe(false);
+    expect(harness.state.someSelected).toBe(true);
+
+    // Infinite scroll appends r3 -> r3 is automatically checked
+    harness.rerender([...batch1, { id: 'r3', label: 'Jinoyat 3' }]);
+    expect(harness.state.isSelected('r3')).toBe(true);
+    expect(harness.state.isSelected('r2')).toBe(false);
+    expect(harness.state.getBulkPayload({ is_solved: 'false' })).toEqual({
+      mode: 'filter',
+      filters: { is_solved: 'false' },
+      excluded_ids: ['r2'],
+    });
+
+    // Clear selection resets everything
     act(() => {
       harness.state.clearSelection();
     });
-
     expect(harness.state.selectionScope).toBe('ids');
     expect(harness.state.selectedIds).toEqual([]);
+    expect(harness.state.excludedIds).toEqual([]);
     expect(harness.state.effectiveCount).toBe(0);
 
     harness.unmount();
   });
 
-  it('renders TableSelectAllBanner prompt and triggers onSelectAllFiltered / onClear callbacks', () => {
+  it('renders TableSelectAllBanner with full filtered count and excluded count', () => {
     const onSelectAll = vi.fn();
     const onClear = vi.fn();
     const container = document.createElement('div');
@@ -146,21 +171,20 @@ describe('useTableSelection & TableSelectAllBanner (cross-page bulk selection)',
     act(() => {
       root.render(
         <TableSelectAllBanner
-          pageCount={25}
-          selectedCount={25}
-          totalFilteredCount={120}
-          maxBulkLimit={500}
+          pageCount={100}
+          selectedCount={100}
+          totalFilteredCount={5319}
           selectionScope="ids"
           canSelectAllFiltered={true}
-          entityPluralLabel="ariza"
+          entityPluralLabel="jinoyat ishi"
           onSelectAllFiltered={onSelectAll}
           onClear={onClear}
         />,
       );
     });
 
-    expect(container.textContent).toContain('25 ta');
-    expect(container.textContent).toContain('120 ta arizani tanlash');
+    expect(container.textContent).toContain('100 ta');
+    expect(container.textContent).toContain('5,319');
 
     const buttons = container.querySelectorAll('button');
     expect(buttons.length).toBe(2);
@@ -172,20 +196,20 @@ describe('useTableSelection & TableSelectAllBanner (cross-page bulk selection)',
     act(() => {
       root.render(
         <TableSelectAllBanner
-          pageCount={25}
-          selectedCount={25}
-          totalFilteredCount={650}
-          maxBulkLimit={500}
+          pageCount={100}
+          selectedCount={5317}
+          excludedCount={2}
+          totalFilteredCount={5319}
           selectionScope="all_filtered"
-          entityPluralLabel="ariza"
+          entityPluralLabel="jinoyat ishi"
           onSelectAllFiltered={onSelectAll}
           onClear={onClear}
         />,
       );
     });
 
-    expect(container.textContent).toContain('500 ta');
-    expect(container.textContent).toContain('650 tadan dastlabki 500 tasi');
+    expect(container.textContent).toContain('5,317 ta');
+    expect(container.textContent).toContain('2 tasi chiqarib tashlandi');
 
     const clearBtn = container.querySelector('button')!;
     act(() => {

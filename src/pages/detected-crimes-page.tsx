@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,16 +15,20 @@ import {
   Scale,
   Search,
   ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { BulkTemplateGeneratorModal } from '@/components/documents/bulk-template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
 import {
@@ -46,12 +50,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  type BulkSelectionPayload,
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
   detectedCrimesApi,
@@ -94,6 +100,7 @@ function formatCrimeFullArticle(item: DetectedCrime): string {
 
 export function DetectedCrimesPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
   const statsSheet = useStatsSheetState('uvd_stats_sheet_open:detected-crimes', false);
 
@@ -109,40 +116,48 @@ export function DetectedCrimesPage() {
   const [investigatorId, setInvestigatorId] = useState('');
   const [exporting, setExporting] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
   const [bulkDocxModal, setBulkDocxModal] = useState<{
     isOpen: boolean;
     mode: 'ids' | 'filter';
   }>({ isOpen: false, mode: 'ids' });
 
-  const { data, isLoading } = useQuery({
-    queryKey: [
-      'detected-crimes',
-      {
-        page,
-        limit,
-        search: debouncedSearch,
-        districtId,
-        sourceId,
-        crimeStatusId,
-        qualType,
-        isSolvedFilter,
-        investigatorId,
+  const currentFiltersPayload = {
+    search: debouncedSearch || undefined,
+    district_id: districtId || undefined,
+    detection_source_id: sourceId || undefined,
+    crime_status_id: crimeStatusId || undefined,
+    qualification_type: qualType || undefined,
+    is_solved: isSolvedFilter || undefined,
+    investigator_id: investigatorId || undefined,
+  };
+
+  const { items, meta, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, sentinelRef } =
+    useInfiniteTableData<DetectedCrime>({
+      queryKey: [
+        'detected-crimes',
+        {
+          search: debouncedSearch,
+          districtId,
+          sourceId,
+          crimeStatusId,
+          qualType,
+          isSolvedFilter,
+          investigatorId,
+        },
+      ],
+      page,
+      limit,
+      queryFn: async ({ page: p, limit: l }) => {
+        const res = await detectedCrimesApi.getAll({
+          page: p,
+          limit: l,
+          ...currentFiltersPayload,
+        });
+        return { data: res.items || [], meta: res.meta };
       },
-    ],
-    queryFn: () =>
-      detectedCrimesApi.getAll({
-        page,
-        limit,
-        search: debouncedSearch || undefined,
-        district_id: districtId || undefined,
-        detection_source_id: sourceId || undefined,
-        crime_status_id: crimeStatusId || undefined,
-        qualification_type: qualType || undefined,
-        is_solved: isSolvedFilter || undefined,
-        investigator_id: investigatorId || undefined,
-      }),
-  });
+    });
 
   const {
     data: stats,
@@ -182,34 +197,49 @@ export function DetectedCrimesPage() {
     sublabel: [inv.position, inv.district?.name].filter(Boolean).join(' • ') || null,
   }));
 
-  const selection = useTableSelection(data?.items || [], {
+  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${isSolvedFilter}|${investigatorId}`;
+  const selection = useTableSelection(items, {
     persistAcrossPages: true,
-    totalFilteredCount: data?.meta?.total || 0,
+    totalFilteredCount: meta.total,
     maxBulkLimit: 500,
+    resetKey: filterResetKey,
   });
 
-  useEffect(() => {
-    selection.clearSelection();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    debouncedSearch,
-    districtId,
-    sourceId,
-    crimeStatusId,
-    qualType,
-    isSolvedFilter,
-    investigatorId,
-  ]);
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (payload: BulkSelectionPayload<Record<string, string | undefined>>) =>
+      detectedCrimesApi.bulkDelete(payload),
+    onSuccess: (res) => {
+      toast.success(`${res.affected.toLocaleString()} ta aniqlangan jinoyat o‘chirildi`);
+      setIsBulkDeleteOpen(false);
+      selection.clearSelection();
+      void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
+      void queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] });
+    },
+    onError: (err) => {
+      toast.error('O‘chirishda xatolik', { description: getErrorMessage(err) });
+    },
+  });
 
-  const currentFiltersPayload = {
-    search: debouncedSearch || undefined,
-    district_id: districtId || undefined,
-    detection_source_id: sourceId || undefined,
-    crime_status_id: crimeStatusId || undefined,
-    qualification_type: qualType || undefined,
-    is_solved: isSolvedFilter || undefined,
-    investigator_id: investigatorId || undefined,
-  };
+  const bulkSolvedMutation = useMutation({
+    mutationFn: ({
+      payload,
+      solved,
+    }: {
+      payload: BulkSelectionPayload<Record<string, string | undefined>>;
+      solved: boolean;
+    }) => detectedCrimesApi.bulkUpdateSolved(payload, solved),
+    onSuccess: (res, vars) => {
+      toast.success(
+        `${res.affected.toLocaleString()} ta yozuv «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
+      );
+      selection.clearSelection();
+      void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
+      void queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] });
+    },
+    onError: (err) => {
+      toast.error('Holatni yangilashda xatolik', { description: getErrorMessage(err) });
+    },
+  });
 
   const handleExport = async () => {
     try {
@@ -324,9 +354,63 @@ export function DetectedCrimesPage() {
             >
               <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
               <span>
-                Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
+                Shablon asosida Word (.docx) yuklash (
+                {selection.effectiveSelectedCount.toLocaleString()} ta)
               </span>
             </DropdownMenuItem>
+
+            {canWrite && (
+              <>
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  disabled={bulkSolvedMutation.isPending}
+                  onClick={() =>
+                    bulkSolvedMutation.mutate({
+                      payload: selection.getBulkPayload(currentFiltersPayload),
+                      solved: true,
+                    })
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-emerald-600 dark:text-emerald-400"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>
+                    Fosh etilgan deb belgilash ({selection.effectiveSelectedCount.toLocaleString()}{' '}
+                    ta)
+                  </span>
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  disabled={bulkSolvedMutation.isPending}
+                  onClick={() =>
+                    bulkSolvedMutation.mutate({
+                      payload: selection.getBulkPayload(currentFiltersPayload),
+                      solved: false,
+                    })
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                  <span>
+                    Fosh etilmagan deb belgilash (
+                    {selection.effectiveSelectedCount.toLocaleString()} ta)
+                  </span>
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  onClick={() => setIsBulkDeleteOpen(true)}
+                  className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>
+                    Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
+                    ta)
+                  </span>
+                </DropdownMenuItem>
+              </>
+            )}
           </TableActionSelect>
 
           <Button
@@ -504,12 +588,15 @@ export function DetectedCrimesPage() {
       {/* Jadval */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 overflow-hidden">
         <TableSelectAllBanner
-          pageCount={data?.items?.length || 0}
-          selectedCount={selection.selectedIds.length}
-          totalFilteredCount={data?.meta?.total || 0}
+          pageCount={items.length}
+          selectedCount={selection.effectiveSelectedCount}
+          excludedCount={selection.excludedIds.length}
+          totalFilteredCount={meta.total}
           maxBulkLimit={selection.maxBulkLimit}
           selectionScope={selection.selectionScope}
+          allPageSelected={selection.allSelected}
           canSelectAllFiltered={selection.canSelectAllFiltered}
+          entityPluralLabel="aniqlangan jinoyat"
           onSelectAllFiltered={selection.selectAllFiltered}
           onClear={selection.clearSelection}
         />
@@ -541,8 +628,8 @@ export function DetectedCrimesPage() {
                   Yuklanmoqda...
                 </TableCell>
               </TableRow>
-            ) : data?.items?.length ? (
-              data.items.map((item) => {
+            ) : items.length ? (
+              items.map((item) => {
                 const qMeta = QUAL_LABELS[item.qualification_type] || QUAL_LABELS.PRE_INVESTIGATION;
                 const prevJiCount = item.previous_decision_numbers?.length || 0;
                 const selected = selection.isSelected(item.id);
@@ -696,21 +783,53 @@ export function DetectedCrimesPage() {
         </Table>
       </Card>
 
-      {data?.meta && (
+      {meta.total > 0 && (
         <PaginationBar
-          page={data.meta.page}
-          totalPages={data.meta.totalPages}
-          total={data.meta.total}
+          page={meta.page}
+          totalPages={meta.totalPages}
+          total={meta.total}
           limit={limit}
-          hasNextPage={data.meta.hasNextPage}
-          hasPreviousPage={data.meta.hasPreviousPage}
+          hasNextPage={hasNextPage}
+          hasPreviousPage={meta.hasPreviousPage}
           onPageChange={setPage}
           onLimitChange={(newLimit) => {
             setLimit(newLimit);
             setPage(1);
           }}
+          isLoading={isLoading}
+          supportsInfiniteScroll
+          loadedCount={items.length}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadMore={fetchNextPage}
+          sentinelRef={sentinelRef}
         />
       )}
+
+      {/* OMMAVIY O'CHIRISHNI TASDIQLASH */}
+      <ConfirmDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={setIsBulkDeleteOpen}
+        title={
+          selection.effectiveSelectedCount === 1
+            ? 'Aniqlangan jinoyatni o‘chirish'
+            : `${selection.effectiveSelectedCount.toLocaleString()} ta aniqlangan jinoyatni o‘chirish`
+        }
+        description={
+          <>
+            Tanlangan <strong>{selection.effectiveSelectedCount.toLocaleString()} ta</strong>{' '}
+            aniqlangan jinoyat yozuvini o‘chirishni tasdiqlaysizmi?
+          </>
+        }
+        confirmText="Ha, o‘chirish"
+        variant="destructive"
+        isLoading={bulkDeleteMutation.isPending}
+        requireConfirmText={
+          selection.selectionScope === 'all_filtered' || selection.effectiveSelectedCount >= 50
+            ? String(selection.effectiveSelectedCount)
+            : undefined
+        }
+        onConfirm={() => bulkDeleteMutation.mutate(selection.getBulkPayload(currentFiltersPayload))}
+      />
 
       {/* YIG'MA SHABLONDAN WORD (.DOCX) TAHLIL YUKLAB OLISH MODALI */}
       <BulkTemplateGeneratorModal
@@ -721,7 +840,9 @@ export function DetectedCrimesPage() {
         selectedIds={selection.selectedIds}
         filters={currentFiltersPayload}
         estimatedCount={
-          bulkDocxModal.mode === 'ids' ? selection.selectedIds.length : data?.meta?.total || 0
+          bulkDocxModal.mode === 'ids'
+            ? selection.selectedIds.length
+            : selection.effectiveSelectedCount || meta.total
         }
       />
 

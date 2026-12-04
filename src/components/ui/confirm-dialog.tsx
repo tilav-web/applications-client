@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 export interface ConfirmDialogProps {
@@ -24,6 +25,8 @@ export interface ConfirmDialogProps {
   variant?: 'destructive' | 'default';
   onConfirm: () => void;
   isLoading?: boolean;
+  /** Katta ommaviy o'chirishlarda aniq matn/sonni kiritishni talab qilish (masalan: "5319") */
+  requireConfirmText?: string;
 }
 
 export function ConfirmDialog({
@@ -36,11 +39,26 @@ export function ConfirmDialog({
   variant = 'default',
   onConfirm,
   isLoading = false,
+  requireConfirmText,
 }: ConfirmDialogProps) {
   const isDestructive = variant === 'destructive';
+  const [typedText, setTypedText] = React.useState('');
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen) {
+        setTypedText('');
+      }
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange],
+  );
+
+  const expected = requireConfirmText?.trim();
+  const isConfirmLocked = Boolean(expected) && typedText.trim() !== expected;
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent className="sm:max-w-[500px]">
         <AlertDialogHeader className="gap-3">
           <div className="flex items-start gap-3.5">
@@ -70,18 +88,38 @@ export function ConfirmDialog({
           </div>
         </AlertDialogHeader>
 
+        {expected && (
+          <div className="mt-1 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/20 p-3 space-y-2">
+            <p className="text-xs text-red-800 dark:text-red-300 leading-relaxed">
+              Ommaviy amalni tasdiqlash uchun quyidagi maydonga{' '}
+              <strong className="font-mono font-bold select-all px-1 py-0.5 rounded bg-red-100 dark:bg-red-900/50">
+                {expected}
+              </strong>{' '}
+              qiymatini aynan kiriting:
+            </p>
+            <Input
+              value={typedText}
+              onChange={(e) => setTypedText(e.target.value)}
+              placeholder={expected}
+              autoComplete="off"
+              className="h-9 text-sm font-mono bg-background"
+            />
+          </div>
+        )}
+
         <AlertDialogFooter className="mt-3">
           <AlertDialogCancel
             disabled={isLoading}
             className="text-xs sm:text-sm h-10 px-4 font-medium cursor-pointer"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
           >
             {cancelText}
           </AlertDialogCancel>
           <AlertDialogAction
-            disabled={isLoading}
+            disabled={isLoading || isConfirmLocked}
             onClick={(e) => {
               e.preventDefault();
+              if (isConfirmLocked) return;
               onConfirm();
             }}
             className={cn(
