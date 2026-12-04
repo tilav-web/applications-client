@@ -49,12 +49,6 @@ type SortField =
   | 'default'
   | 'districtName'
   | 'totalCount'
-  | 'newCount'
-  | 'inProgressCount'
-  | 'resolvedCount'
-  | 'resolutionRate'
-  | 'rejectedCount'
-  | 'criminalCaseCount'
   | 'repeatCount'
   | 'slaOverdueCount'
   | 'informedCount'
@@ -101,7 +95,6 @@ export function ApplicationsStatisticsPage() {
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
 
   // Qo'shimcha ustun guruhlari ko'rinishi
-  const [showStatuses, setShowStatuses] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const [showFinancials, setShowFinancials] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -421,18 +414,6 @@ export function ApplicationsStatisticsPage() {
             </span>
             <button
               type="button"
-              onClick={() => setShowStatuses((v) => !v)}
-              className={cn(
-                'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
-                showStatuses
-                  ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
-                  : 'border-border text-muted-foreground',
-              )}
-            >
-              Holatlar & J/I
-            </button>
-            <button
-              type="button"
               onClick={() => setShowControls((v) => !v)}
               className={cn(
                 'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
@@ -631,15 +612,6 @@ export function ApplicationsStatisticsPage() {
                     </th>
                   )}
 
-                  {showStatuses && (
-                    <th
-                      colSpan={6}
-                      className="border-r border-border bg-sky-500/10 text-sky-700 dark:text-sky-300 py-1.5 px-2 whitespace-nowrap"
-                    >
-                      Holatlar va J/I
-                    </th>
-                  )}
-
                   {showControls && (
                     <th
                       colSpan={4}
@@ -689,59 +661,6 @@ export function ApplicationsStatisticsPage() {
                     <th className="border-r border-border px-2.5 py-2 whitespace-nowrap text-muted-foreground">
                       Belgilanmagan
                     </th>
-                  )}
-
-                  {showStatuses && (
-                    <>
-                      <th
-                        onClick={() => handleSort('newCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Yangi {renderSortIcon('newCount')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('inProgressCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Jarayonda {renderSortIcon('inProgressCount')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('resolvedCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Hal qilindi {renderSortIcon('resolvedCount')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('resolutionRate')}
-                        className="border-r border-border px-2 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Hal % {renderSortIcon('resolutionRate')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('rejectedCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Rad {renderSortIcon('rejectedCount')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('criminalCaseCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Qo‘zg‘atilgan J/I {renderSortIcon('criminalCaseCount')}
-                        </span>
-                      </th>
-                    </>
                   )}
 
                   {showControls && (
@@ -811,7 +730,6 @@ export function ApplicationsStatisticsPage() {
                       4 +
                       crimeCatalog.length +
                       (showUnspecifiedCrimeCol ? 1 : 0) +
-                      (showStatuses ? 6 : 0) +
                       (showControls ? 4 : 0) +
                       (showFinancials ? 3 : 0);
 
@@ -907,43 +825,6 @@ export function ApplicationsStatisticsPage() {
                                 ? formatNumber(row.unspecifiedCrimeCount)
                                 : '0'}
                             </td>
-                          )}
-
-                          {/* Holatlar & J/I */}
-                          {showStatuses && (
-                            <>
-                              <td className="border-r border-border px-2.5 py-2 font-mono text-blue-600 dark:text-blue-400">
-                                {row.newCount > 0 ? formatNumber(row.newCount) : '0'}
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono text-amber-600 dark:text-amber-400">
-                                {row.inProgressCount > 0 ? formatNumber(row.inProgressCount) : '0'}
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-                                {row.resolvedCount > 0 ? formatNumber(row.resolvedCount) : '0'}
-                              </td>
-                              <td className="border-r border-border px-2 py-2 font-mono">
-                                <span
-                                  className={cn(
-                                    'px-1.5 py-0.5 rounded text-[10px] font-semibold',
-                                    row.resolutionRate >= 50
-                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                                      : row.resolutionRate > 0
-                                        ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
-                                        : 'text-muted-foreground/60',
-                                  )}
-                                >
-                                  {row.resolutionRate}%
-                                </span>
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono text-muted-foreground">
-                                {row.rejectedCount > 0 ? formatNumber(row.rejectedCount) : '0'}
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono font-semibold text-foreground">
-                                {row.criminalCaseCount > 0
-                                  ? formatNumber(row.criminalCaseCount)
-                                  : '0'}
-                              </td>
-                            </>
                           )}
 
                           {/* Nazorat & Tasnif */}
@@ -1062,29 +943,6 @@ export function ApplicationsStatisticsPage() {
                       <td className="border-r border-border px-2.5 py-2.5 font-mono">
                         {formatNumber(summary.unspecifiedCrimeCount)}
                       </td>
-                    )}
-
-                    {showStatuses && (
-                      <>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono text-blue-600 dark:text-blue-400">
-                          {formatNumber(summary.newCount)}
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono text-amber-600 dark:text-amber-400">
-                          {formatNumber(summary.inProgressCount)}
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono text-emerald-600 dark:text-emerald-400">
-                          {formatNumber(summary.resolvedCount)}
-                        </td>
-                        <td className="border-r border-border px-2 py-2.5 font-mono">
-                          {summary.resolutionRate}%
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono">
-                          {formatNumber(summary.rejectedCount)}
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono">
-                          {formatNumber(summary.criminalCaseCount)}
-                        </td>
-                      </>
                     )}
 
                     {showControls && (
