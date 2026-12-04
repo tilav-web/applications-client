@@ -9,6 +9,12 @@ import {
   SCHEMA_NODE_HEADER_HEIGHT,
   SCHEMA_NODE_WIDTH,
 } from './schema-diagram-layout';
+import {
+  clearPersistedSchemaPositions,
+  loadPersistedSchemaLayout,
+  savePersistedSchemaLayout,
+  SCHEMA_DIAGRAM_STORAGE_KEY,
+} from './schema-diagram-storage';
 
 const makeNode = (overrides: Partial<IGraphNode> & { id: string }): IGraphNode => ({
   cardNumber: '8600120011112222',
@@ -154,5 +160,45 @@ describe('filterDiagramGraph', () => {
     const cardsOnly = filterDiagramGraph(nodes, edges, { cardsOnly: true });
     expect(cardsOnly.nodes.map((n) => n.id)).toEqual(['card-1', 'card-2']);
     expect(cardsOnly.edges.map((e) => e.id)).toEqual(['e-card']);
+  });
+});
+
+describe('schema diagram localStorage persistence', () => {
+  it('saves, reloads, and clears dragged positions and camera transform safely', () => {
+    window.localStorage.removeItem(SCHEMA_DIAGRAM_STORAGE_KEY);
+    expect(loadPersistedSchemaLayout()).toEqual({ positions: {} });
+
+    savePersistedSchemaLayout({
+      positions: {
+        'card-1': { x: 140, y: 260 },
+        'card-2': { x: 520, y: 310 },
+      },
+      transform: { x: -45, y: 12, k: 0.85 },
+      showAllEdgeLabels: true,
+      sidebarOpen: false,
+    });
+
+    expect(loadPersistedSchemaLayout()).toEqual({
+      positions: {
+        'card-1': { x: 140, y: 260 },
+        'card-2': { x: 520, y: 310 },
+      },
+      transform: { x: -45, y: 12, k: 0.85 },
+      showAllEdgeLabels: true,
+      sidebarOpen: false,
+    });
+
+    clearPersistedSchemaPositions({ showAllEdgeLabels: true, sidebarOpen: false });
+    expect(loadPersistedSchemaLayout()).toEqual({
+      positions: {},
+      transform: undefined,
+      showAllEdgeLabels: true,
+      sidebarOpen: false,
+    });
+  });
+
+  it('recovers cleanly from corrupted localStorage JSON', () => {
+    window.localStorage.setItem(SCHEMA_DIAGRAM_STORAGE_KEY, '{invalid-json');
+    expect(loadPersistedSchemaLayout()).toEqual({ positions: {} });
   });
 });

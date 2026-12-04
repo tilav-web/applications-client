@@ -24,6 +24,11 @@ import {
 } from './schema-diagram-layout';
 import { SchemaDiagramNodeCard } from './schema-diagram-node-card';
 import { SchemaDiagramSidebar } from './schema-diagram-sidebar';
+import {
+  clearPersistedSchemaPositions,
+  loadPersistedSchemaLayout,
+  savePersistedSchemaLayout,
+} from './schema-diagram-storage';
 import { formatCompactSum, getRoleVisualConfig } from './schema-diagram-theme';
 
 interface SchemaDiagramCanvasProps {
@@ -47,20 +52,29 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   onOpenDetails,
 }) => {
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [showAllEdgeLabels, setShowAllEdgeLabels] = useState(false);
+  const initialPersisted = useMemo(() => loadPersistedSchemaLayout(), []);
+  const [sidebarOpen, setSidebarOpen] = useState(() => initialPersisted.sidebarOpen ?? true);
+  const [showAllEdgeLabels, setShowAllEdgeLabels] = useState(
+    () => initialPersisted.showAllEdgeLabels ?? false,
+  );
 
   const { nodes, edges } = useMemo(
     () => filterDiagramGraph(rawNodes, rawEdges, { cardsOnly }),
     [rawNodes, rawEdges, cardsOnly],
   );
 
-  // Avtomatik qatlamli joylashtirish + foydalanuvchi sudrab o'zgartirgan koordinatalar
+  // Avtomatik qatlamli joylashtirish + localStorage dan yuklangan surilgan koordinatalar
   const baseLayout = useMemo(() => computeLayeredSchemaLayout(nodes, edges), [nodes, edges]);
-  const [manualPositions, setManualPositions] = useState<Record<string, Point2D>>({});
+  const [manualPositions, setManualPositions] = useState<Record<string, Point2D>>(
+    () => initialPersisted.positions,
+  );
 
-  // Kamera (Pan + Zoom)
-  const [transform, setTransform] = useState({ x: 32, y: 32, k: 0.92 });
+  // Kamera (Pan + Zoom) — avval saqlangan holat bo'lsa o'shandan tiklanadi
+  const [transform, setTransform] = useState(
+    () => initialPersisted.transform ?? { x: 32, y: 32, k: 0.92 },
+  );
+  const hasRestoredCameraRef = useRef(Boolean(initialPersisted.transform));
+  const hasUserInteractedRef = useRef(false);
   const transformRef = useRef(transform);
   useEffect(() => {
     transformRef.current = transform;
@@ -167,7 +181,8 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     [nodePositions],
   );
 
-  // Ma'lumotlar to'plami o'zgarganda yangi joylashuvni ekranga moslash
+  // Ma'lumotlar to'plami birinchi marta yuklanganda (agar saqlangan kamera bo'lmasa) ekranga moslash
+  // Foydalanuvchi sudrab saqlagan manualPositions hech qachon avtomatik o'chirilmaydi!
   const layoutSignature = useMemo(() => {
     const first = nodes[0]?.id || '';
     const last = nodes[nodes.length - 1]?.id || '';
@@ -178,18 +193,41 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   useEffect(() => {
     if (nodes.length === 0) return;
     if (lastFittedSigRef.current === layoutSignature) return;
+    const isInitialLoad = lastFittedSigRef.current === '';
     lastFittedSigRef.current = layoutSignature;
-    setManualPositions({});
-    setPinnedNodeIds(new Set());
-    const freshPositions: Record<string, Point2D> = {};
-    for (const n of nodes) {
-      freshPositions[n.id] = baseLayout[n.id]
-        ? { x: baseLayout[n.id].x, y: baseLayout[n.id].y }
-        : { x: 64, y: 64 };
+
+    // Agar oldin saqlangan kamera holati tiklangan bo'lsa, birinchi yuklanishda joylashuvni buzmaymiz
+    if (isInitialLoad && hasRestoredCameraRef.current) {
+      return;
     }
-    const raf = window.requestAnimationFrame(() => fitToView(freshPositions));
+
+    const mergedPositions: Record<string, Point2D> = {};
+    for (const n of nodes) {
+      if (manualPositions[n.id]) {
+        mergedPositions[n.id] = manualPositions[n.id];
+      } else if (baseLayout[n.id]) {
+        mergedPositions[n.id] = { x: baseLayout[n.id].x, y: baseLayout[n.id].y };
+      } else {
+        mergedPositions[n.id] = { x: 64, y: 64 };
+      }
+    }
+    const raf = window.requestAnimationFrame(() => fitToView(mergedPositions));
     return () => window.cancelAnimationFrame(raf);
-  }, [layoutSignature, nodes, baseLayout, fitToView]);
+  }, [layoutSignature, nodes, baseLayout, manualPositions, fitToView]);
+
+  // Joylashuv, kamera va panel sozlamalarini shu kompyuterning localStorage xotirasida saqlash (250ms debounce)
+  useEffect(() => {
+    if (!hasUserInteractedRef.current) return;
+    const timer = window.setTimeout(() => {
+      savePersistedSchemaLayout({
+        positions: manualPositions,
+        transform,
+        showAllEdgeLabels,
+        sidebarOpen,
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [manualPositions, transform, showAllEdgeLabels, sidebarOpen]);
 
   // Berilgan tugunga kamerani silliq markazlash
   const focusOnNode = useCallback(
@@ -284,6 +322,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
       setHoveredNodeId(null);
 
       const handleMove = (ev: PointerEvent) => {
+        hasUserInteractedRef.current = true;
         const k = transformRef.current.k || 1;
         const dx = (ev.clientX - startClientX) / k;
         const dy = (ev.clientY - startClientY) / k;
@@ -321,6 +360,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     const origY = transformRef.current.y;
 
     const handleMove = (ev: PointerEvent) => {
+      hasUserInteractedRef.current = true;
       setTransform((prev) => ({
         ...prev,
         x: origX + (ev.clientX - startX),
@@ -347,6 +387,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     const my = e.clientY - rect.top;
 
     const factor = e.deltaY < 0 ? 1.1 : 0.91;
+    hasUserInteractedRef.current = true;
     setTransform((prev) => {
       const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
       const ratio = nextK / prev.k;
@@ -363,6 +404,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     if (!el) return;
     const cx = el.clientWidth / 2;
     const cy = el.clientHeight / 2;
+    hasUserInteractedRef.current = true;
     setTransform((prev) => {
       const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev.k * factor));
       const ratio = nextK / prev.k;
@@ -375,7 +417,10 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   };
 
   const handleResetLayout = () => {
+    hasUserInteractedRef.current = false;
+    hasRestoredCameraRef.current = false;
     setManualPositions({});
+    clearPersistedSchemaPositions({ showAllEdgeLabels, sidebarOpen });
     const fresh: Record<string, Point2D> = {};
     for (const n of nodes) {
       fresh[n.id] = baseLayout[n.id]
@@ -384,6 +429,8 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     }
     fitToView(fresh);
   };
+
+  const hasSavedCustomPositions = Object.keys(manualPositions).length > 0;
 
   // Parallel qirralar uchun lane offset va ortogonal geometriya
   const renderedEdges = useMemo(() => {
@@ -467,7 +514,10 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
         <div className="absolute top-3 left-3 z-30 flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setSidebarOpen((prev) => !prev)}
+            onClick={() => {
+              hasUserInteractedRef.current = true;
+              setSidebarOpen((prev) => !prev);
+            }}
             className="h-8 w-8 bg-white dark:bg-card border border-[#d2d6de] dark:border-border shadow-xs flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-sm cursor-pointer transition-colors"
             title={sidebarOpen ? 'Kartalar panelini yashirish' : 'Kartalar panelini ochish'}
           >
@@ -696,11 +746,26 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
           <button
             type="button"
             onClick={handleResetLayout}
-            className="h-7 px-2 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-xs cursor-pointer transition-colors"
-            title="Kartalarni qaytadan tartiblash (Auto-layout)"
+            className={cn(
+              'h-7 px-2 inline-flex items-center gap-1 text-[11px] font-medium rounded-xs cursor-pointer transition-colors',
+              hasSavedCustomPositions
+                ? 'text-primary hover:bg-primary/10'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted',
+            )}
+            title={
+              hasSavedCustomPositions
+                ? 'Saqlangan joylashuvni tozalab, avtomatik tartibga qaytarish'
+                : 'Kartalarni qaytadan tartiblash (Auto-layout)'
+            }
           >
             <LayoutGrid className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Tartiblash</span>
+            {hasSavedCustomPositions && (
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-primary shrink-0"
+                title="Joylashuv ushbu kompyuterda saqlangan"
+              />
+            )}
           </button>
 
           {pinnedNodeIds.size > 0 && (
@@ -717,7 +782,10 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowAllEdgeLabels((prev) => !prev)}
+            onClick={() => {
+              hasUserInteractedRef.current = true;
+              setShowAllEdgeLabels((prev) => !prev);
+            }}
             className={cn(
               'h-7 px-2 inline-flex items-center gap-1 text-[11px] font-medium rounded-xs cursor-pointer transition-colors',
               showAllEdgeLabels
@@ -734,7 +802,10 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
 
           <button
             type="button"
-            onClick={() => fitToView()}
+            onClick={() => {
+              hasUserInteractedRef.current = true;
+              fitToView();
+            }}
             className="h-7 w-7 inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted rounded-xs cursor-pointer transition-colors"
             title="Ekranga moslash (Fit to view)"
           >
