@@ -151,7 +151,7 @@ export const AppSidebar = memo(function AppSidebar() {
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="ml-4 pl-2.5 pt-1 pb-0.5 border-l border-border/80 space-y-0.5">
+                    <div className="ml-3 pl-2.5 pt-1 pb-0.5 border-l border-border/80 space-y-0.5">
                       {item.children.map((child) => {
                         const ChildIcon = child.icon;
                         return (
@@ -162,7 +162,7 @@ export const AppSidebar = memo(function AppSidebar() {
                             onMouseEnter={() => preloadRouteChunk(child.path)}
                             onFocus={() => preloadRouteChunk(child.path)}
                             className={({ isActive }) =>
-                              `flex items-center justify-between px-2.5 py-1.5 rounded-md text-[11.5px] font-medium transition-all group ${
+                              `flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-all group ${
                                 isActive
                                   ? 'bg-primary/12 text-primary font-semibold border border-primary/25 shadow-2xs'
                                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent'
@@ -173,7 +173,7 @@ export const AppSidebar = memo(function AppSidebar() {
                               <>
                                 <div className="flex items-center gap-2 min-w-0">
                                   <ChildIcon
-                                    className={`h-3.5 w-3.5 shrink-0 ${
+                                    className={`h-4 w-4 shrink-0 ${
                                       isActive ? 'text-primary' : 'text-muted-foreground'
                                     }`}
                                   />
@@ -182,7 +182,7 @@ export const AppSidebar = memo(function AppSidebar() {
                                 {child.badge && (
                                   <Badge
                                     variant="secondary"
-                                    className={`text-[8.5px] px-1.5 py-0 shrink-0 ${
+                                    className={`text-[9px] px-1.5 py-0 shrink-0 ${
                                       isActive
                                         ? 'bg-primary text-primary-foreground'
                                         : 'bg-primary/10 text-primary'

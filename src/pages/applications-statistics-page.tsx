@@ -181,18 +181,6 @@ export function ApplicationsStatisticsPage() {
     });
   }, [data?.rows, searchDistrict, sortField, sortDir]);
 
-  const allRowsExpanded =
-    filteredSortedRows.length > 0 &&
-    filteredSortedRows.every((r) => expandedRowIds.includes(r.districtId));
-
-  const handleToggleAllRows = () => {
-    if (allRowsExpanded) {
-      setExpandedRowIds([]);
-    } else {
-      setExpandedRowIds(filteredSortedRows.map((r) => r.districtId));
-    }
-  };
-
   const navigateToApplications = (extra: {
     districtId?: string;
     crimeId?: string;
@@ -314,23 +302,6 @@ export function ApplicationsStatisticsPage() {
                 </button>
               )}
             </div>
-
-            {filteredSortedRows.length > 0 && (
-              <Button
-                type="button"
-                variant={allRowsExpanded ? 'default' : 'outline'}
-                size="sm"
-                onClick={handleToggleAllRows}
-                className="h-8 gap-1 text-xs cursor-pointer"
-              >
-                {allRowsExpanded ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                )}
-                <span>{allRowsExpanded ? 'Usullarni yopish' : 'Usullarni ochish'}</span>
-              </Button>
-            )}
 
             <Button
               type="button"
