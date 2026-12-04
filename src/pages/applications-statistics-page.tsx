@@ -31,12 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
-import {
-  applicationsApi,
-  type DistrictReportCrimeMeta,
-  type DistrictReportMethodMeta,
-  type DistrictReportRow,
-} from '@/lib/api';
+import { applicationsApi, type DistrictReportCrimeMeta, type DistrictReportRow } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -65,8 +60,7 @@ type SortField =
   | 'slaOverdueCount'
   | 'informedCount'
   | 'totalLoss'
-  | `crime:${string}`
-  | `method:${string}:${string}`;
+  | `crime:${string}`;
 
 const PERIOD_STORAGE_KEY = 'uvd_app_district_report_period';
 
@@ -104,16 +98,13 @@ export function ApplicationsStatisticsPage() {
   const [customEndDate, setCustomEndDate] = useState<string>('');
   const [searchDistrict, setSearchDistrict] = useState('');
 
-  // Qaysi jinoyat turlari (masalan: Firibgarlik, O'g'rilik) ustun sifatida kengaytirilgan
-  const [expandedCrimeIds, setExpandedCrimeIds] = useState<string[]>([]);
-  // Qaysi tuman qatori pastga kengaytirilgan (batafsil usullar ko'rinishi)
+  // Qaysi tuman qatori pastga kengaytirilgan (accordion ichidagi usullar tahlili)
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
 
   // Qo'shimcha ustun guruhlari ko'rinishi
   const [showStatuses, setShowStatuses] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const [showFinancials, setShowFinancials] = useState(true);
-  const [hideZeroMethods, setHideZeroMethods] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -147,12 +138,6 @@ export function ApplicationsStatisticsPage() {
     }
   };
 
-  const toggleExpandCrime = (crimeId: string) => {
-    setExpandedCrimeIds((prev) =>
-      prev.includes(crimeId) ? prev.filter((id) => id !== crimeId) : [...prev, crimeId],
-    );
-  };
-
   const toggleExpandRow = (districtId: string) => {
     setExpandedRowIds((prev) =>
       prev.includes(districtId) ? prev.filter((id) => id !== districtId) : [...prev, districtId],
@@ -160,28 +145,6 @@ export function ApplicationsStatisticsPage() {
   };
 
   const crimeCatalog = useMemo(() => data?.crimeCatalog || [], [data?.crimeCatalog]);
-
-  const visibleMethodsByCrime = useMemo(() => {
-    const map = new Map<string, DistrictReportMethodMeta[]>();
-    for (const c of crimeCatalog) {
-      const methods = hideZeroMethods ? c.methods.filter((m) => m.count > 0) : c.methods;
-      map.set(c.id, methods);
-    }
-    return map;
-  }, [crimeCatalog, hideZeroMethods]);
-
-  const allCrimeIdsExpanded = useMemo(
-    () => crimeCatalog.length > 0 && crimeCatalog.every((c) => expandedCrimeIds.includes(c.id)),
-    [crimeCatalog, expandedCrimeIds],
-  );
-
-  const handleToggleAllCrimes = () => {
-    if (allCrimeIdsExpanded) {
-      setExpandedCrimeIds([]);
-    } else {
-      setExpandedCrimeIds(crimeCatalog.map((c) => c.id));
-    }
-  };
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -223,10 +186,6 @@ export function ApplicationsStatisticsPage() {
         const cid = sortField.slice('crime:'.length);
         return row.crimeCounts[cid] || 0;
       }
-      if (sortField.startsWith('method:')) {
-        const [, cid, mid] = sortField.split(':');
-        return row.methodCounts[cid]?.[mid] || 0;
-      }
       return row[sortField as keyof DistrictReportRow] as number;
     };
 
@@ -241,6 +200,18 @@ export function ApplicationsStatisticsPage() {
       return sortDir === 'asc' ? na - nb : nb - na;
     });
   }, [data?.rows, searchDistrict, sortField, sortDir]);
+
+  const allRowsExpanded =
+    filteredSortedRows.length > 0 &&
+    filteredSortedRows.every((r) => expandedRowIds.includes(r.districtId));
+
+  const handleToggleAllRows = () => {
+    if (allRowsExpanded) {
+      setExpandedRowIds([]);
+    } else {
+      setExpandedRowIds(filteredSortedRows.map((r) => r.districtId));
+    }
+  };
 
   const navigateToApplications = (extra: {
     districtId?: string;
@@ -273,7 +244,6 @@ export function ApplicationsStatisticsPage() {
       toast.info('Excel hisoboti shakllantirilmoqda...');
       const blob = await applicationsApi.exportDistrictReportExcel({
         ...queryParams,
-        expandedCrimeIds,
       });
       const url = window.URL.createObjectURL(
         new Blob([blob], {
@@ -308,7 +278,7 @@ export function ApplicationsStatisticsPage() {
       )}
     >
       {/* 1. YUQORI BOSHQARUV PANELI: DAVR FILTRI, QIDIRUV VA EKSPORT */}
-      <Card className="p-3 sm:p-4 border-border/80 bg-card/95 shadow-2xs space-y-3">
+      <Card className="p-3 sm:p-4 gap-3 border-border/80 bg-card/95 shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Davr tugmalari (Bugun, Hafta, Oy, Yil, Barchasi, Maxsus) */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -443,60 +413,18 @@ export function ApplicationsStatisticsPage() {
           </div>
         )}
 
-        {/* Jadvalni kengaytirish va ustunlar boshqaruvi */}
+        {/* Accordion va ustun guruhlari boshqaruvi */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1 mr-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <Layers className="h-3.5 w-3.5 text-primary" />
-              Kengaytirish:
+              Ustun guruhlari:
             </span>
-
-            {crimeCatalog.map((crime) => {
-              const isExpanded = expandedCrimeIds.includes(crime.id);
-              const methodCount = (visibleMethodsByCrime.get(crime.id) || []).length;
-              return (
-                <button
-                  key={crime.id}
-                  type="button"
-                  onClick={() => toggleExpandCrime(crime.id)}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-all cursor-pointer',
-                    isExpanded
-                      ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
-                      : 'bg-background border-border hover:border-primary/50 text-foreground',
-                  )}
-                >
-                  <span>{isExpanded ? '−' : '+'}</span>
-                  <span>{crime.label} usullari</span>
-                  <span
-                    className={cn(
-                      'px-1 py-0 rounded text-[10px] font-mono',
-                      isExpanded ? 'bg-primary-foreground/20' : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {methodCount}
-                  </span>
-                </button>
-              );
-            })}
-
-            {crimeCatalog.length > 1 && (
-              <button
-                type="button"
-                onClick={handleToggleAllCrimes}
-                className="px-2.5 py-1 rounded-md border border-dashed border-border text-[11px] font-medium text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors cursor-pointer"
-              >
-                {allCrimeIdsExpanded ? 'Usullarni yig‘ish' : 'Barcha usullarni ochish'}
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <button
               type="button"
               onClick={() => setShowStatuses((v) => !v)}
               className={cn(
-                'px-2 py-1 rounded border font-medium transition-colors cursor-pointer',
+                'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
                 showStatuses
                   ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400'
                   : 'border-border text-muted-foreground',
@@ -508,7 +436,7 @@ export function ApplicationsStatisticsPage() {
               type="button"
               onClick={() => setShowControls((v) => !v)}
               className={cn(
-                'px-2 py-1 rounded border font-medium transition-colors cursor-pointer',
+                'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
                 showControls
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400'
                   : 'border-border text-muted-foreground',
@@ -520,7 +448,7 @@ export function ApplicationsStatisticsPage() {
               type="button"
               onClick={() => setShowFinancials((v) => !v)}
               className={cn(
-                'px-2 py-1 rounded border font-medium transition-colors cursor-pointer',
+                'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
                 showFinancials
                   ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
                   : 'border-border text-muted-foreground',
@@ -528,16 +456,31 @@ export function ApplicationsStatisticsPage() {
             >
               Zarar summasi
             </button>
-            {expandedCrimeIds.length > 0 && (
-              <label className="inline-flex items-center gap-1.5 pl-2 ml-1 border-l border-border/70 text-muted-foreground cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={hideZeroMethods}
-                  onChange={(e) => setHideZeroMethods(e.target.checked)}
-                  className="rounded border-border accent-primary cursor-pointer"
-                />
-                <span>Bo‘sh (0) usullarni yashirish</span>
-              </label>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {filteredSortedRows.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleAllRows}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer',
+                  allRowsExpanded
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background border-border text-foreground hover:border-primary/50',
+                )}
+              >
+                {allRowsExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {allRowsExpanded
+                    ? 'Barcha tuman accordionlarini yopish'
+                    : 'Barcha tumanlar ichki usullarini ochish'}
+                </span>
+              </button>
             )}
           </div>
         </div>
@@ -545,7 +488,7 @@ export function ApplicationsStatisticsPage() {
 
       {/* 2. QISQACHA VILOYAT KPI KARTALARI */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card className="p-3.5 border-border/80 bg-card shadow-2xs space-y-2">
+        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Jami Murojaatlar
@@ -573,7 +516,7 @@ export function ApplicationsStatisticsPage() {
           </div>
         </Card>
 
-        <Card className="p-3.5 border-border/80 bg-card shadow-2xs space-y-2">
+        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Ijro va Hal Qilinishi
@@ -597,7 +540,7 @@ export function ApplicationsStatisticsPage() {
           </div>
         </Card>
 
-        <Card className="p-3.5 border-border/80 bg-card shadow-2xs space-y-2">
+        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Nazorat va Qo‘zg‘atilgan J/I
@@ -624,7 +567,7 @@ export function ApplicationsStatisticsPage() {
           </div>
         </Card>
 
-        <Card className="p-3.5 border-border/80 bg-card shadow-2xs space-y-2">
+        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Yetkazilgan Zarar (UZS)
@@ -642,7 +585,7 @@ export function ApplicationsStatisticsPage() {
       </div>
 
       {/* 3. ASOSIY TUMANLAR STATISTIKASI JADVALI (1-USTUN TUMANLAR, CHAPDAN O'NGGA STATISTIKA) */}
-      <Card className="overflow-hidden border-border/80 bg-card shadow-2xs">
+      <Card className="p-0 gap-0 overflow-hidden border-border/80 bg-card shadow-2xs">
         <div className="px-4 py-2.5 border-b border-border/70 bg-muted/30 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 font-semibold text-foreground">
             <BarChart3 className="h-4 w-4 text-primary" />
@@ -653,7 +596,7 @@ export function ApplicationsStatisticsPage() {
           </div>
           <span className="text-[11px] text-muted-foreground">
             Qatordagi <strong className="text-foreground">▶</strong> belgisini bosib tumanning ichki
-            usullarini oching, yoki raqam ustiga bosib ro‘yxatga o‘ting
+            usullarini (Firibgarlik / O‘g‘rilik / Boshqa) oching
           </span>
         </div>
 
@@ -694,52 +637,12 @@ export function ApplicationsStatisticsPage() {
                     Umumiy
                   </th>
 
-                  {crimeCatalog.map((crime) => {
-                    const isExpanded = expandedCrimeIds.includes(crime.id);
-                    const methods = isExpanded ? visibleMethodsByCrime.get(crime.id) || [] : [];
-                    const hasExtraUnspecified =
-                      isExpanded &&
-                      (filteredSortedRows.some(
-                        (r) => (r.methodCounts[crime.id]?.__unspecified || 0) > 0,
-                      ) ||
-                        (summary?.methodCounts[crime.id]?.__unspecified || 0) > 0);
-                    const span = 1 + methods.length + (hasExtraUnspecified ? 1 : 0);
-                    return (
-                      <th
-                        key={`grp-${crime.id}`}
-                        colSpan={span}
-                        className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
-                      >
-                        <div className="inline-flex items-center gap-1.5">
-                          <span>{crime.label}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleExpandCrime(crime.id)}
-                            className={cn(
-                              'px-1.5 py-0.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer',
-                              isExpanded
-                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                : 'bg-background/80 text-indigo-700 dark:text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/15',
-                            )}
-                            title={
-                              isExpanded
-                                ? `${crime.label} usullarini yopish`
-                                : `${crime.label} ichidagi usullarni yoyish`
-                            }
-                          >
-                            {isExpanded ? '− Yig‘ish' : '+ Usullar'}
-                          </button>
-                        </div>
-                      </th>
-                    );
-                  })}
-
-                  {showUnspecifiedCrimeCol && (
+                  {(crimeCatalog.length > 0 || showUnspecifiedCrimeCol) && (
                     <th
-                      rowSpan={2}
-                      className="border-r border-border bg-muted/50 px-2.5 py-2 whitespace-nowrap"
+                      colSpan={crimeCatalog.length + (showUnspecifiedCrimeCol ? 1 : 0)}
+                      className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
                     >
-                      Tur belgilanmagan
+                      Jinoyat Turlari
                     </th>
                   )}
 
@@ -785,49 +688,23 @@ export function ApplicationsStatisticsPage() {
                     Ulush %
                   </th>
 
-                  {crimeCatalog.map((crime) => {
-                    const isExpanded = expandedCrimeIds.includes(crime.id);
-                    const methods = isExpanded ? visibleMethodsByCrime.get(crime.id) || [] : [];
-                    const hasExtraUnspecified =
-                      isExpanded &&
-                      (filteredSortedRows.some(
-                        (r) => (r.methodCounts[crime.id]?.__unspecified || 0) > 0,
-                      ) ||
-                        (summary?.methodCounts[crime.id]?.__unspecified || 0) > 0);
-                    return (
-                      <Fragment key={`sub-${crime.id}`}>
-                        <th
-                          onClick={() => handleSort(`crime:${crime.id}`)}
-                          className={cn(
-                            'border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none',
-                            isExpanded && 'bg-indigo-500/5 font-bold',
-                          )}
-                        >
-                          <span className="inline-flex items-center gap-1">
-                            Jami {renderSortIcon(`crime:${crime.id}`)}
-                          </span>
-                        </th>
-                        {methods.map((m) => (
-                          <th
-                            key={`mh-${crime.id}-${m.id}`}
-                            onClick={() => handleSort(`method:${crime.id}:${m.id}`)}
-                            className="border-r border-border px-2 py-2 whitespace-nowrap text-[10.5px] font-medium text-muted-foreground hover:text-foreground cursor-pointer hover:bg-muted/70 select-none max-w-[150px] truncate"
-                            title={m.name}
-                          >
-                            <span className="inline-flex items-center gap-1">
-                              <span className="truncate max-w-[120px]">{m.name}</span>
-                              {renderSortIcon(`method:${crime.id}:${m.id}`)}
-                            </span>
-                          </th>
-                        ))}
-                        {hasExtraUnspecified && (
-                          <th className="border-r border-border px-2 py-2 whitespace-nowrap text-[10.5px] font-medium text-muted-foreground">
-                            Usulsiz
-                          </th>
-                        )}
-                      </Fragment>
-                    );
-                  })}
+                  {crimeCatalog.map((crime) => (
+                    <th
+                      key={`sub-${crime.id}`}
+                      onClick={() => handleSort(`crime:${crime.id}`)}
+                      className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        {crime.label} {renderSortIcon(`crime:${crime.id}`)}
+                      </span>
+                    </th>
+                  ))}
+
+                  {showUnspecifiedCrimeCol && (
+                    <th className="border-r border-border px-2.5 py-2 whitespace-nowrap text-muted-foreground">
+                      Belgilanmagan
+                    </th>
+                  )}
 
                   {showStatuses && (
                     <>
@@ -947,15 +824,7 @@ export function ApplicationsStatisticsPage() {
                     const isRowExpanded = expandedRowIds.includes(row.districtId);
                     const totalColSpan =
                       4 +
-                      crimeCatalog.reduce((acc, c) => {
-                        if (!expandedCrimeIds.includes(c.id)) return acc + 1;
-                        const mCount = (visibleMethodsByCrime.get(c.id) || []).length;
-                        const hasUnspec =
-                          filteredSortedRows.some(
-                            (r) => (r.methodCounts[c.id]?.__unspecified || 0) > 0,
-                          ) || (summary?.methodCounts[c.id]?.__unspecified || 0) > 0;
-                        return acc + 1 + mCount + (hasUnspec ? 1 : 0);
-                      }, 0) +
+                      crimeCatalog.length +
                       (showUnspecifiedCrimeCol ? 1 : 0) +
                       (showStatuses ? 6 : 0) +
                       (showControls ? 4 : 0) +
@@ -1019,81 +888,31 @@ export function ApplicationsStatisticsPage() {
                             {row.sharePercent.toFixed(1)}%
                           </td>
 
-                          {/* Jinoyat turlari (va kengaytirilganda ichki usullar) */}
+                          {/* Jinoyat turlari */}
                           {crimeCatalog.map((crime) => {
                             const count = row.crimeCounts[crime.id] || 0;
-                            const isExpanded = expandedCrimeIds.includes(crime.id);
-                            const methods = isExpanded
-                              ? visibleMethodsByCrime.get(crime.id) || []
-                              : [];
-                            const hasExtraUnspecified =
-                              isExpanded &&
-                              (filteredSortedRows.some(
-                                (r) => (r.methodCounts[crime.id]?.__unspecified || 0) > 0,
-                              ) ||
-                                (summary?.methodCounts[crime.id]?.__unspecified || 0) > 0);
-                            const unspecCount = row.methodCounts[crime.id]?.__unspecified || 0;
-
                             return (
-                              <Fragment key={`${row.districtId}-${crime.id}`}>
-                                <td
-                                  className={cn(
-                                    'border-r border-border px-2.5 py-2 font-mono',
-                                    isExpanded && 'bg-indigo-500/[0.04] font-bold',
-                                  )}
-                                >
-                                  {count > 0 ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        navigateToApplications({
-                                          districtId: row.districtId,
-                                          crimeId: crime.id,
-                                        })
-                                      }
-                                      className="font-semibold text-foreground hover:text-primary hover:underline cursor-pointer"
-                                    >
-                                      {formatNumber(count)}
-                                    </button>
-                                  ) : (
-                                    <span className="text-muted-foreground/40">0</span>
-                                  )}
-                                </td>
-
-                                {methods.map((m) => {
-                                  const mc = row.methodCounts[crime.id]?.[m.id] || 0;
-                                  return (
-                                    <td
-                                      key={`${row.districtId}-${crime.id}-${m.id}`}
-                                      className="border-r border-border px-2 py-2 font-mono text-[11px]"
-                                    >
-                                      {mc > 0 ? (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            navigateToApplications({
-                                              districtId: row.districtId,
-                                              crimeId: crime.id,
-                                              crimeMethodId: m.id,
-                                            })
-                                          }
-                                          className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline cursor-pointer"
-                                        >
-                                          {formatNumber(mc)}
-                                        </button>
-                                      ) : (
-                                        <span className="text-muted-foreground/35">0</span>
-                                      )}
-                                    </td>
-                                  );
-                                })}
-
-                                {hasExtraUnspecified && (
-                                  <td className="border-r border-border px-2 py-2 font-mono text-[11px] text-muted-foreground">
-                                    {unspecCount > 0 ? formatNumber(unspecCount) : '0'}
-                                  </td>
+                              <td
+                                key={`${row.districtId}-${crime.id}`}
+                                className="border-r border-border px-2.5 py-2 font-mono"
+                              >
+                                {count > 0 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      navigateToApplications({
+                                        districtId: row.districtId,
+                                        crimeId: crime.id,
+                                      })
+                                    }
+                                    className="font-semibold text-foreground hover:text-primary hover:underline cursor-pointer"
+                                  >
+                                    {formatNumber(count)}
+                                  </button>
+                                ) : (
+                                  <span className="text-muted-foreground/40">0</span>
                                 )}
-                              </Fragment>
+                              </td>
                             );
                           })}
 
@@ -1245,41 +1064,14 @@ export function ApplicationsStatisticsPage() {
                     </td>
                     <td className="border-r border-border px-2 py-2.5 font-mono">100%</td>
 
-                    {crimeCatalog.map((crime) => {
-                      const isExpanded = expandedCrimeIds.includes(crime.id);
-                      const methods = isExpanded ? visibleMethodsByCrime.get(crime.id) || [] : [];
-                      const hasExtraUnspecified =
-                        isExpanded &&
-                        (filteredSortedRows.some(
-                          (r) => (r.methodCounts[crime.id]?.__unspecified || 0) > 0,
-                        ) ||
-                          (summary.methodCounts[crime.id]?.__unspecified || 0) > 0);
-                      return (
-                        <Fragment key={`sum-${crime.id}`}>
-                          <td
-                            className={cn(
-                              'border-r border-border px-2.5 py-2.5 font-mono',
-                              isExpanded && 'bg-indigo-500/10',
-                            )}
-                          >
-                            {formatNumber(summary.crimeCounts[crime.id] || 0)}
-                          </td>
-                          {methods.map((m) => (
-                            <td
-                              key={`sum-m-${crime.id}-${m.id}`}
-                              className="border-r border-border px-2 py-2.5 font-mono text-[11px] text-indigo-700 dark:text-indigo-300"
-                            >
-                              {formatNumber(summary.methodCounts[crime.id]?.[m.id] || 0)}
-                            </td>
-                          ))}
-                          {hasExtraUnspecified && (
-                            <td className="border-r border-border px-2 py-2.5 font-mono text-[11px]">
-                              {formatNumber(summary.methodCounts[crime.id]?.__unspecified || 0)}
-                            </td>
-                          )}
-                        </Fragment>
-                      );
-                    })}
+                    {crimeCatalog.map((crime) => (
+                      <td
+                        key={`sum-${crime.id}`}
+                        className="border-r border-border px-2.5 py-2.5 font-mono"
+                      >
+                        {formatNumber(summary.crimeCounts[crime.id] || 0)}
+                      </td>
+                    ))}
 
                     {showUnspecifiedCrimeCol && (
                       <td className="border-r border-border px-2.5 py-2.5 font-mono">
@@ -1412,9 +1204,16 @@ function DistrictExpandedMethodsDrawer({
                   <span>{crime.label}</span>
                   <ExternalLink className="h-3 w-3 opacity-60" />
                 </button>
-                <Badge variant="secondary" className="font-mono text-[11px] font-bold">
-                  {formatNumber(crimeTotal)} ta
-                </Badge>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {(row.crimeLoss[crime.id] || 0) > 0 && (
+                    <span className="text-[10px] font-mono text-rose-600 dark:text-rose-400 font-semibold">
+                      {formatCurrency(row.crimeLoss[crime.id])}
+                    </span>
+                  )}
+                  <Badge variant="secondary" className="font-mono text-[11px] font-bold">
+                    {formatNumber(crimeTotal)} ta
+                  </Badge>
+                </div>
               </div>
 
               {crimeTotal === 0 ? (
@@ -1422,7 +1221,7 @@ function DistrictExpandedMethodsDrawer({
                   Ushbu davrda murojaat qayd etilmagan
                 </div>
               ) : (
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-1.5">
                   {methodEntries.map(({ method, count }) => {
                     const pct = Math.round((count / crimeTotal) * 100);
                     return (
