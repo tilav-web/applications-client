@@ -101,8 +101,8 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
   const neighborhoods = neighborhoodsRes?.items || [];
 
   const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-form-all'],
-    queryFn: () => crimesApi.getAll({ limit: 500 }),
+    queryKey: ['crimes-form-all', 'CRIMINAL_CODE'],
+    queryFn: () => crimesApi.getAll({ limit: 500, scope: 'CRIMINAL_CODE' }),
     staleTime: 5 * 60 * 1000,
   });
   const crimes = crimesRes?.items || [];

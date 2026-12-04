@@ -113,7 +113,10 @@ export function CriminalCasesPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [districtId, setDistrictId] = useState('');
-  const [crimeId, setCrimeId] = useState('');
+  const [crimeId, setCrimeId] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('crime_id') || '';
+  });
   const [crimeMethodId, setCrimeMethodId] = useState('');
   const [proceduralStage, setProceduralStage] = useState('');
   const [platform, setPlatform] = useState('');
@@ -139,8 +142,8 @@ export function CriminalCasesPage() {
   const districts = districtsRes?.items || [];
 
   const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-filter-all'],
-    queryFn: () => crimesApi.getAll({ limit: 500 }),
+    queryKey: ['crimes-filter-all', 'CRIMINAL_CODE'],
+    queryFn: () => crimesApi.getAll({ limit: 500, scope: 'CRIMINAL_CODE' }),
     staleTime: 5 * 60 * 1000,
   });
   const crimes = crimesRes?.items || [];
@@ -1076,6 +1079,11 @@ export function CriminalCasesPage() {
         activeDistrictId={districtId}
         onSelectDistrict={(dId) => {
           setDistrictId(dId);
+          setPage(1);
+        }}
+        activeCrimeId={crimeId}
+        onSelectCrime={(cId) => {
+          setCrimeId(cId);
           setPage(1);
         }}
         activeLinkState={linkState}

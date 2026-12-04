@@ -257,7 +257,12 @@ export const suspectFieldConfigsApi = {
 
 // 6. Crimes API
 export const crimesApi = {
-  getAll: async (params?: { page?: number; limit?: number; search?: string }) => {
+  getAll: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    scope?: 'APPLICATION' | 'CRIMINAL_CODE' | 'ALL';
+  }) => {
     const res = await apiClient.get<PaginatedResponse<Crime>>('/crimes', {
       params,
     });

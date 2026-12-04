@@ -203,8 +203,8 @@ export function DetectedCrimeFormPage() {
   });
 
   const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-for-dc-form'],
-    queryFn: () => crimesApi.getAll({ page: 1, limit: 200 }),
+    queryKey: ['crimes-for-dc-form', 'CRIMINAL_CODE'],
+    queryFn: () => crimesApi.getAll({ page: 1, limit: 200, scope: 'CRIMINAL_CODE' }),
   });
 
   const { data: crimeMethodsRes } = useQuery({

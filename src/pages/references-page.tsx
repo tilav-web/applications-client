@@ -107,6 +107,7 @@ export function ReferencesPage() {
 
   const [crimeSearch, setCrimeSearch] = useState('');
   const [crimePage, setCrimePage] = useState(1);
+  const [crimeScope, setCrimeScope] = useState<'APPLICATION' | 'CRIMINAL_CODE'>('APPLICATION');
 
   const [crimeMethodSearch, setCrimeMethodSearch] = useState('');
   const [crimeMethodPage, setCrimeMethodPage] = useState(1);
@@ -204,8 +205,17 @@ export function ReferencesPage() {
 
   // 2. Crimes Query
   const { data: crimesData, isLoading: isCrimesLoading } = useQuery({
-    queryKey: ['crimes', { page: crimePage, limit: pageSize, search: crimeSearch }],
-    queryFn: () => crimesApi.getAll({ page: crimePage, limit: pageSize, search: crimeSearch }),
+    queryKey: [
+      'crimes',
+      { page: crimePage, limit: pageSize, search: crimeSearch, scope: crimeScope },
+    ],
+    queryFn: () =>
+      crimesApi.getAll({
+        page: crimePage,
+        limit: pageSize,
+        search: crimeSearch,
+        scope: crimeScope,
+      }),
     enabled: activeTab === 'crimes',
   });
 
@@ -357,6 +367,7 @@ export function ReferencesPage() {
         return crimesApi.create({
           article: formData.name || formData.title || formData.article || '',
           title: formData.name || formData.title || formData.article || '',
+          scope: crimeScope,
           sort_order:
             formData.sort_order !== undefined && formData.sort_order !== null
               ? Number(formData.sort_order)
@@ -981,11 +992,45 @@ export function ReferencesPage() {
             {/* 2. CRIMES TAB */}
             <TabsContent value="crimes" className="space-y-4 mt-0">
               <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm">
-                <CardContent className="p-4">
-                  <div className="relative max-w-md lg:max-w-lg">
+                <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="inline-flex items-center rounded-lg border border-border/80 bg-muted/40 p-0.5 gap-0.5 w-fit">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCrimeScope('APPLICATION');
+                        setCrimePage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                        crimeScope === 'APPLICATION'
+                          ? 'bg-background text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Ariza jinoyat turlari (1-bosqich)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCrimeScope('CRIMINAL_CODE');
+                        setCrimePage(1);
+                      }}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                        crimeScope === 'CRIMINAL_CODE'
+                          ? 'bg-background text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      JK moddalari — Qo‘zg‘atilgan jinoyatlar (2-bosqich)
+                    </button>
+                  </div>
+                  <div className="relative flex-1 max-w-md lg:max-w-lg">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Jinoyat turi bo'yicha qidiruv..."
+                      placeholder={
+                        crimeScope === 'APPLICATION'
+                          ? "Ariza jinoyat turi bo'yicha qidiruv..."
+                          : "JK moddasi bo'yicha qidiruv (168, 169, 278)..."
+                      }
                       value={crimeSearch}
                       onChange={(e) => {
                         setCrimeSearch(e.target.value);

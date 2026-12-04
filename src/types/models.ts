@@ -154,6 +154,8 @@ export interface Neighborhood {
   updated_at?: string;
 }
 
+export type CrimeScope = 'APPLICATION' | 'CRIMINAL_CODE';
+
 export interface Crime {
   id: string;
   article: string | null;
@@ -162,6 +164,7 @@ export interface Crime {
   gravity: CrimeGravity | null;
   description: string | null;
   sort_order?: number;
+  scope?: CrimeScope;
   created_at?: string;
   updated_at?: string;
 }
@@ -1689,6 +1692,15 @@ export interface CriminalCaseStats {
   totalApplicationsInPeriod: number;
   applicationsLinkedToCriminalCase: number;
   applicationsLinkedPercent: number;
+  byArticle?: Array<{
+    crime_id: string | null;
+    article: string;
+    count: number;
+    solved: number;
+    linked: number;
+    total_damage: number;
+    parts: Array<{ part: string; count: number }>;
+  }>;
   byProceduralStage?: Array<{
     stage: string;
     count: number;

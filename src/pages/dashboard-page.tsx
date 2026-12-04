@@ -703,6 +703,71 @@ export function DashboardPage() {
                   </p>
                 </div>
               </div>
+
+              {/* JK moddalari kesimi (2-bosqich: qo'zg'atilgan jinoyatlar qaysi moddalar bilan qo'zg'atilmoqda) */}
+              {(criminalCasesStats?.byArticle?.length ?? 0) > 0 && (
+                <div className="lg:col-span-12 pt-3 border-t border-border/50 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      JK moddalari bo‘yicha qo‘zg‘atilgan jinoyatlar (2-bosqich):
+                    </span>
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      {criminalCasesStats!.byArticle!.length} ta modda
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                    {criminalCasesStats!.byArticle!.slice(0, 10).map((art) => {
+                      const pct =
+                        (criminalCasesStats?.totalCases ?? 0) > 0
+                          ? Math.round((art.count / criminalCasesStats!.totalCases) * 1000) / 10
+                          : 0;
+                      return (
+                        <button
+                          key={art.crime_id || art.article}
+                          type="button"
+                          onClick={() =>
+                            navigate(
+                              art.crime_id
+                                ? `/criminal-cases?crime_id=${encodeURIComponent(art.crime_id)}`
+                                : '/criminal-cases',
+                            )
+                          }
+                          className="text-left rounded-lg border border-border/70 hover:border-primary/40 bg-background/70 hover:bg-muted/40 p-2.5 transition cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-xs font-bold text-foreground truncate">
+                              {art.article}
+                            </span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold shrink-0">
+                              {pct}%
+                            </span>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                            <span className="font-mono font-extrabold text-sm text-foreground">
+                              {art.count.toLocaleString()} ta
+                            </span>
+                            <span className="text-muted-foreground text-[10px]">
+                              Fosh: {art.solved}
+                            </span>
+                          </div>
+                          {art.parts.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {art.parts.slice(0, 3).map((pt) => (
+                                <span
+                                  key={pt.part}
+                                  className="text-[9.5px] font-mono px-1 py-0.5 rounded bg-muted text-muted-foreground"
+                                >
+                                  {pt.part}: {pt.count}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </CardContent>

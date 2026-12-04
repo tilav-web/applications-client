@@ -49,6 +49,8 @@ interface CriminalCasesStatsPanelProps {
   hasActiveTableFilters?: boolean;
   activeDistrictId?: string;
   onSelectDistrict?: (districtId: string) => void;
+  activeCrimeId?: string;
+  onSelectCrime?: (crimeId: string) => void;
   activeLinkState?: 'all' | 'linked' | 'unlinked';
   onSelectLinkState?: (state: 'all' | 'linked' | 'unlinked') => void;
   activeSolvedFilter?: '' | 'true' | 'false';
@@ -73,6 +75,8 @@ export function CriminalCasesStatsPanel({
   hasActiveTableFilters = false,
   activeDistrictId,
   onSelectDistrict,
+  activeCrimeId = '',
+  onSelectCrime,
   activeLinkState = 'all',
   onSelectLinkState,
   activeSolvedFilter = '',
@@ -137,6 +141,7 @@ export function CriminalCasesStatsPanel({
   const dqWarningsCount = data?.dataQualityWarningsCount ?? 0;
   const linkedPercent = totalCases > 0 ? Math.round((linkedCases / totalCases) * 100) : 0;
   const solvedPercent = totalCases > 0 ? Math.round((solvedCases / totalCases) * 1000) / 10 : 0;
+  const topArticles = (data?.byArticle || []).slice(0, 12);
   const topDistricts = (data?.byDistrict || []).slice(0, 8);
   const topMethods = (data?.byCrimeMethod || []).slice(0, 8);
   const topPlatforms = (data?.byPlatform || []).slice(0, 6);
@@ -259,6 +264,49 @@ export function CriminalCasesStatsPanel({
               icon={<Link2Off className="h-4 w-4" />}
             />
           </StatsSection>
+
+          {/* JK moddalari va qismlari bo'yicha (2-bosqich) */}
+          {topArticles.length > 0 && (
+            <StatsSection
+              title="JK moddalari bo‘yicha taqsimot"
+              icon={<Gavel className="h-3.5 w-3.5 text-primary" />}
+              hint="Bosib filtrlang"
+            >
+              <div className="space-y-1.5">
+                {topArticles.map((art) => {
+                  const isActive = Boolean(activeCrimeId && art.crime_id === activeCrimeId);
+                  const pct = totalCases > 0 ? Math.round((art.count / totalCases) * 1000) / 10 : 0;
+                  return (
+                    <div key={art.crime_id || art.article} className="space-y-1">
+                      <StatsFilterRow
+                        label={art.article}
+                        count={art.count}
+                        percent={pct}
+                        active={isActive}
+                        onClick={() => {
+                          if (!art.crime_id) return;
+                          onSelectCrime?.(isActive ? '' : art.crime_id);
+                        }}
+                      />
+                      {art.parts.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pl-2 pb-0.5">
+                          {art.parts.map((pt) => (
+                            <span
+                              key={pt.part}
+                              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono bg-muted/70 text-muted-foreground border border-border/60"
+                            >
+                              <span>{pt.part}</span>
+                              <span className="font-bold text-foreground">{pt.count}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </StatsSection>
+          )}
 
           {/* Protsessual bosqichlar */}
           {stages.length > 0 && (
