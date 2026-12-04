@@ -37,6 +37,7 @@ interface SchemaDiagramCanvasProps {
   highlightedNodeIds?: string[];
   focusTargetId?: string | null;
   cardsOnly?: boolean;
+  hideIsolated?: boolean;
   onOpenDetails: (node: IGraphNode) => void;
 }
 
@@ -49,6 +50,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   highlightedNodeIds = [],
   focusTargetId = null,
   cardsOnly = false,
+  hideIsolated = true,
   onOpenDetails,
 }) => {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -58,9 +60,16 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     () => initialPersisted.showAllEdgeLabels ?? false,
   );
 
+  const searchMatchSet = useMemo(() => new Set(highlightedNodeIds), [highlightedNodeIds]);
+
   const { nodes, edges } = useMemo(
-    () => filterDiagramGraph(rawNodes, rawEdges, { cardsOnly }),
-    [rawNodes, rawEdges, cardsOnly],
+    () =>
+      filterDiagramGraph(rawNodes, rawEdges, {
+        cardsOnly,
+        hideIsolated,
+        keepNodeIds: searchMatchSet.size > 0 ? searchMatchSet : undefined,
+      }),
+    [rawNodes, rawEdges, cardsOnly, hideIsolated, searchMatchSet],
   );
 
   // Avtomatik qatlamli joylashtirish + localStorage dan yuklangan surilgan koordinatalar
@@ -90,8 +99,6 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   // Drag holatlari
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
   const [isPanning, setIsPanning] = useState(false);
-
-  const searchMatchSet = useMemo(() => new Set(highlightedNodeIds), [highlightedNodeIds]);
 
   const nodePositions = useMemo(() => {
     const map: Record<string, Point2D> = {};
@@ -196,9 +203,24 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     const isInitialLoad = lastFittedSigRef.current === '';
     lastFittedSigRef.current = layoutSignature;
 
-    // Agar oldin saqlangan kamera holati tiklangan bo'lsa, birinchi yuklanishda joylashuvni buzmaymiz
+    // Agar oldin saqlangan kamera holati tiklangan bo'lsa, hech bo'lmasa 1 ta tugun ekranda ko'rinayotganini tekshiramiz
     if (isInitialLoad && hasRestoredCameraRef.current) {
-      return;
+      const el = viewportRef.current;
+      const t = transformRef.current;
+      const vw = el?.clientWidth || 900;
+      const vh = el?.clientHeight || 600;
+      const anyVisibleInViewport = nodes.some((n) => {
+        const p = manualPositions[n.id] ?? baseLayout[n.id];
+        if (!p) return false;
+        const sx = p.x * t.k + t.x;
+        const sy = p.y * t.k + t.y;
+        const ex = (p.x + SCHEMA_NODE_WIDTH) * t.k + t.x;
+        const ey = (p.y + SCHEMA_NODE_HEADER_HEIGHT) * t.k + t.y;
+        return ex > 0 && sx < vw && ey > 0 && sy < vh;
+      });
+      if (anyVisibleInViewport) {
+        return;
+      }
     }
 
     const mergedPositions: Record<string, Point2D> = {};

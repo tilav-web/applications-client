@@ -35,6 +35,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
   const [minAmount, setMinAmount] = useState(0);
   const [clusteringEnabled, setClusteringEnabled] = useState(true);
   const [cardsOnly, setCardsOnly] = useState(false);
+  const [showIsolated, setShowIsolated] = useState(false);
   const [selectedNode, setSelectedNode] = useState<IGraphNode | null>(null);
   const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
   const lastAutoSelectedKeyRef = useRef<string>('');
@@ -178,6 +179,43 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
     [activeSearchResult.matches],
   );
 
+  // Bog'liqligi yo'q (hech qanday o'tkazmaga ulanmagan) tugunlarni ajratish — default ko'rinmaydi, tugma bilan yoqiladi
+  const { visibleNodes, visibleEdges, isolatedNodesCount } = useMemo(() => {
+    const allNodes = graphData?.nodes ?? [];
+    const allEdges = graphData?.edges ?? [];
+    const connectedIds = new Set<string>();
+    for (const e of allEdges) {
+      if (e.from !== e.to) {
+        connectedIds.add(e.from);
+        connectedIds.add(e.to);
+      }
+    }
+
+    let isolatedCount = 0;
+    for (const n of allNodes) {
+      if (!connectedIds.has(n.id)) isolatedCount += 1;
+    }
+
+    if (showIsolated) {
+      return {
+        visibleNodes: allNodes,
+        visibleEdges: allEdges,
+        isolatedNodesCount: isolatedCount,
+      };
+    }
+
+    // Qidiruv berilganda, foydalanuvchi qidirayotgan aniq yakka karta bo'lsa u ham topilsin
+    const searchKeepSet = normalizedSearch ? new Set(highlightedNodeIds) : null;
+    const filteredNodes = allNodes.filter(
+      (n) => connectedIds.has(n.id) || Boolean(searchKeepSet?.has(n.id)),
+    );
+    return {
+      visibleNodes: filteredNodes,
+      visibleEdges: allEdges,
+      isolatedNodesCount: isolatedCount,
+    };
+  }, [graphData, showIsolated, normalizedSearch, highlightedNodeIds]);
+
   const summary = graphData?.summary || {
     totalCards: 0,
     totalFlowAmount: 0,
@@ -236,6 +274,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
     setFocusTargetId(null);
     setClusteringEnabled(false);
     setCardsOnly(false);
+    setShowIsolated(false);
   };
 
   return (
@@ -340,6 +379,9 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
           onToggleClustering={() => setClusteringEnabled((prev) => !prev)}
           cardsOnly={cardsOnly}
           onToggleCardsOnly={() => setCardsOnly((prev) => !prev)}
+          showIsolated={showIsolated}
+          isolatedCount={isolatedNodesCount}
+          onToggleShowIsolated={() => setShowIsolated((prev) => !prev)}
           onResetFilters={handleResetFilters}
           onRefresh={() => refetch()}
           isFetching={isFetching}
@@ -371,21 +413,22 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
               Qayta urinish
             </Button>
           </div>
-        ) : graphData && graphData.nodes.length > 0 ? (
+        ) : graphData && visibleNodes.length > 0 ? (
           <>
             {viewMode === 'diagram' ? (
               <SchemaDiagramCanvas
-                nodes={graphData.nodes}
-                edges={graphData.edges}
+                nodes={visibleNodes}
+                edges={visibleEdges}
                 highlightedNodeIds={highlightedNodeIds}
                 focusTargetId={focusTargetId}
                 cardsOnly={cardsOnly}
+                hideIsolated={!showIsolated}
                 onOpenDetails={(node) => setSelectedNode(node)}
               />
             ) : (
               <GraphCanvas
-                nodes={graphData.nodes}
-                edges={graphData.edges}
+                nodes={visibleNodes}
+                edges={visibleEdges}
                 selectedNode={selectedNode}
                 highlightedNodeIds={highlightedNodeIds}
                 focusTargetId={focusTargetId}
@@ -400,6 +443,25 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
               <NodeDetailsDrawer node={selectedNode} onClose={() => setSelectedNode(null)} />
             )}
           </>
+        ) : graphData && graphData.nodes.length > 0 && isolatedNodesCount > 0 && !showIsolated ? (
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-gray-500 p-8 text-center">
+            <CreditCard className="w-12 h-12 text-gray-300" />
+            <span className="text-sm font-semibold text-gray-700">
+              Bog‘langan moliyaviy oqimlar topilmadi
+            </span>
+            <p className="text-xs text-gray-500 max-w-sm">
+              Hozircha o‘tkazma orqali o‘zaro bog‘langan kartalar yo‘q. Hech bir o‘tkazmaga
+              ulanmagan <strong>{isolatedNodesCount} ta</strong> yakka karta yashirilgan.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowIsolated(true)}
+              className="mt-2 text-xs border-blue-300 text-[#2874a6] hover:bg-blue-50 cursor-pointer"
+            >
+              Bog‘lanmagan kartalarni ko‘rsatish ({isolatedNodesCount})
+            </Button>
+          </div>
         ) : (
           <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-gray-400 p-8 text-center">
             <CreditCard className="w-12 h-12 text-gray-300" />

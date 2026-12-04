@@ -37,28 +37,44 @@ const EXIT_CHANNEL_ROLES = new Set<GraphCardRole>([
 ]);
 
 /**
- * "Faqat kartalar" filtri yoqilganda kartasiz tugunlarni (Kripto/ATM/Servis/Arizachi)
- * va ular bilan bog'liq qirralarni toza ajratib oladi.
+ * "Faqat kartalar" va "Bog'lanmaganlarni yashirish" filtrlarini qo'llaydi.
+ * - cardsOnly: kartasiz tugunlarni (Kripto/ATM/Servis/Arizachi) va ular bilan bog'liq qirralarni ajratib tashlaydi
+ * - hideIsolated: hech bir qirraga ulanmagan yakka tugunlarni yashiradi (keepNodeIds istisno qilinishi mumkin)
  */
 export function filterDiagramGraph(
   nodes: readonly IGraphNode[],
   edges: readonly IGraphEdge[],
-  opts: { cardsOnly: boolean },
-): { nodes: IGraphNode[]; edges: IGraphEdge[] } {
-  if (!opts.cardsOnly) {
-    return {
-      nodes: [...nodes],
-      edges: [...edges],
-    };
+  opts: {
+    cardsOnly: boolean;
+    hideIsolated?: boolean;
+    keepNodeIds?: ReadonlySet<string>;
+  },
+): { nodes: IGraphNode[]; edges: IGraphEdge[]; hiddenIsolatedCount: number } {
+  let keptNodes = opts.cardsOnly ? nodes.filter((node) => isPlasticCardNode(node)) : [...nodes];
+  const nodeIdSet = new Set(keptNodes.map((n) => n.id));
+  const keptEdges = edges.filter(
+    (e) => e.from !== e.to && nodeIdSet.has(e.from) && nodeIdSet.has(e.to),
+  );
+
+  const connectedIds = new Set<string>();
+  for (const e of keptEdges) {
+    connectedIds.add(e.from);
+    connectedIds.add(e.to);
   }
 
-  const keptNodes = nodes.filter((node) => isPlasticCardNode(node));
-  const keptIdSet = new Set(keptNodes.map((n) => n.id));
-  const keptEdges = edges.filter((e) => keptIdSet.has(e.from) && keptIdSet.has(e.to));
+  let hiddenIsolatedCount = 0;
+  if (opts.hideIsolated) {
+    const beforeLen = keptNodes.length;
+    keptNodes = keptNodes.filter(
+      (n) => connectedIds.has(n.id) || Boolean(opts.keepNodeIds?.has(n.id)),
+    );
+    hiddenIsolatedCount = beforeLen - keptNodes.length;
+  }
 
   return {
     nodes: keptNodes,
     edges: keptEdges,
+    hiddenIsolatedCount,
   };
 }
 

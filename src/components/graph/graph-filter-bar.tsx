@@ -8,6 +8,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Unlink,
   X,
 } from 'lucide-react';
 import React from 'react';
@@ -28,6 +29,9 @@ interface Props {
   onToggleClustering: () => void;
   cardsOnly?: boolean;
   onToggleCardsOnly?: () => void;
+  showIsolated?: boolean;
+  isolatedCount?: number;
+  onToggleShowIsolated?: () => void;
   onResetFilters: () => void;
   onRefresh?: () => void;
   isFetching?: boolean;
@@ -49,6 +53,9 @@ export const GraphFilterBar: React.FC<Props> = ({
   onToggleClustering,
   cardsOnly = false,
   onToggleCardsOnly,
+  showIsolated = false,
+  isolatedCount = 0,
+  onToggleShowIsolated,
   onResetFilters,
   onRefresh,
   isFetching,
@@ -145,6 +152,31 @@ export const GraphFilterBar: React.FC<Props> = ({
               <span>Oqim qo‘shish</span>
             </Button>
           )}
+          {onToggleShowIsolated && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onToggleShowIsolated}
+              className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
+                showIsolated
+                  ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
+                  : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
+              }`}
+              title={
+                showIsolated
+                  ? "Hech bir o'tkazmaga bog'lanmagan yakka kartalarni yashirish"
+                  : "Hech bir o'tkazmaga bog'lanmagan yakka kartalarni ko'rsatish"
+              }
+            >
+              <Unlink className="w-3.5 h-3.5 mr-1" />
+              <span>
+                {showIsolated ? 'Bog‘lanmaganlar yoqilgan' : 'Bog‘lanmaganlar'}
+                {isolatedCount > 0 ? ` (${isolatedCount})` : ''}
+              </span>
+            </Button>
+          )}
+
           {viewMode === 'diagram' && onToggleCardsOnly ? (
             <Button
               type="button"

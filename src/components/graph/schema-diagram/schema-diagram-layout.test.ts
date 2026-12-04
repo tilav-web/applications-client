@@ -161,6 +161,28 @@ describe('filterDiagramGraph', () => {
     expect(cardsOnly.nodes.map((n) => n.id)).toEqual(['card-1', 'card-2']);
     expect(cardsOnly.edges.map((e) => e.id)).toEqual(['e-card']);
   });
+
+  it('hides isolated nodes with no edges when hideIsolated is true, while preserving keepNodeIds', () => {
+    const nodes: IGraphNode[] = [
+      makeNode({ id: 'card-1', cardNumber: '8600120011112222' }),
+      makeNode({ id: 'card-2', cardNumber: '9860030033334444' }),
+      makeNode({ id: 'isolated-1', cardNumber: '8600480099990001' }),
+      makeNode({ id: 'isolated-2', cardNumber: '8600480099990002' }),
+    ];
+    const edges: IGraphEdge[] = [makeEdge('e-1-2', 'card-1', 'card-2')];
+
+    const hidden = filterDiagramGraph(nodes, edges, { cardsOnly: false, hideIsolated: true });
+    expect(hidden.nodes.map((n) => n.id)).toEqual(['card-1', 'card-2']);
+    expect(hidden.hiddenIsolatedCount).toBe(2);
+
+    const withSearchKeep = filterDiagramGraph(nodes, edges, {
+      cardsOnly: false,
+      hideIsolated: true,
+      keepNodeIds: new Set(['isolated-1']),
+    });
+    expect(withSearchKeep.nodes.map((n) => n.id)).toEqual(['card-1', 'card-2', 'isolated-1']);
+    expect(withSearchKeep.hiddenIsolatedCount).toBe(1);
+  });
 });
 
 describe('schema diagram localStorage persistence', () => {
