@@ -12,7 +12,9 @@ import {
   CreditCard,
   FileText,
   Filter,
+  Gavel,
   LayoutList,
+  Link2,
   Loader2,
   MapPin,
   Megaphone,
@@ -50,7 +52,7 @@ import {
   DashboardAnalyticsSkeleton,
   DashboardStatsCardsSkeleton,
 } from '@/components/ui/page-skeletons';
-import { applicationsApi, detectedCrimesApi } from '@/lib/api';
+import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
 import { formatLocalDateISO } from '@/lib/date';
 
 const formatCurrency = (amount?: number | null) => {
@@ -158,6 +160,19 @@ export function DashboardPage() {
     queryKey: ['detected-crimes-map-stats', { period, startDate, endDate }],
     queryFn: () =>
       detectedCrimesApi.getMapStats({
+        period,
+        startDate: period === 'custom' ? startDate : undefined,
+        endDate: period === 'custom' ? endDate : undefined,
+      }),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+  const { data: criminalCasesStats, isLoading: isCcStatsLoading } = useQuery({
+    queryKey: ['dashboard-criminal-cases-stats', { period, startDate, endDate }],
+    queryFn: () =>
+      criminalCasesApi.getStats({
         period,
         startDate: period === 'custom' ? startDate : undefined,
         endDate: period === 'custom' ? endDate : undefined,
@@ -598,6 +613,99 @@ export function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* 2.4. QO'ZG'ATILGAN JINOYATLAR VA ARIZALAR NISBATI */}
+      <Card className="border-border/80 bg-card/70 backdrop-blur-sm shadow-sm">
+        <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <CardTitle className="text-base font-bold flex items-center gap-2">
+              <Gavel className="h-4 w-4 text-primary" />
+              <span>Qo‘zg‘atilgan Jinoyatlar va Arizalar Nisbati</span>
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Tanlangan davr bo‘yicha kelib tushgan arizalardan nechta arizaga jinoyat ishi
+              biriktirilganligi va 1-Shakl ko‘rsatkichlari
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/criminal-cases')}
+            className="h-8 text-xs gap-1.5 shrink-0"
+          >
+            <span>Batafsil ko‘rish</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          {isCcStatsLoading && !criminalCasesStats ? (
+            <div className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <span>Statistika yuklanmoqda...</span>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+              {/* Left: Applications -> Criminal Case ratio with progress bar */}
+              <div className="lg:col-span-5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                    <Link2 className="h-3.5 w-3.5 text-emerald-500" />
+                    Arizalardan jinoyat ishi qo‘zg‘atilgani
+                  </span>
+                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono text-xs font-bold">
+                    {criminalCasesStats?.applicationsLinkedPercent ?? 0}%
+                  </Badge>
+                </div>
+                <div className="flex items-baseline gap-2 font-mono">
+                  <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                    {criminalCasesStats?.applicationsLinkedToCriminalCase ?? 0}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    / {criminalCasesStats?.totalApplicationsInPeriod ?? 0} ta arizadan
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                    style={{
+                      width: `${Math.min(100, criminalCasesStats?.applicationsLinkedPercent ?? 0)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Right: 4 compact metrics */}
+              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-border/70 bg-background/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Jami ЖИ (1-Shakl)</p>
+                  <p className="text-xl font-extrabold font-mono mt-1">
+                    {criminalCasesStats?.totalCases ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.03] p-3">
+                  <p className="text-[11px] text-muted-foreground">Ariza biriktirilgan</p>
+                  <p className="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                    {criminalCasesStats?.linkedCases ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.03] p-3">
+                  <p className="text-[11px] text-muted-foreground">Biriktirilmagan</p>
+                  <p className="text-xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1">
+                    {criminalCasesStats?.unlinkedCases ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-blue-500/25 bg-blue-500/[0.03] p-3">
+                  <p className="text-[11px] text-muted-foreground">Fosh etilgan</p>
+                  <p className="text-xl font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-1">
+                    {criminalCasesStats?.solvedCases ?? 0}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* 2.5. JINOYAT TURLARI VA SODIR ETISH USULLARI STATISTIKASI */}
       <CrimeMethodStatsWidget

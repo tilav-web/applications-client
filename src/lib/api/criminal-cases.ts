@@ -1,0 +1,142 @@
+import type {
+  Application,
+  CriminalCase,
+  CriminalCaseImportResult,
+  CriminalCaseStatFlags,
+  CriminalCaseStats,
+  CriminalCaseSuggestedApplication,
+  PaginatedResponse,
+} from '@/types/models';
+
+import { apiClient } from '../axios';
+
+export interface CriminalCaseListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  district_id?: string;
+  crime_id?: string;
+  link_state?: 'all' | 'linked' | 'unlinked';
+  is_solved?: 'true' | 'false' | '';
+  date_from?: string;
+  date_to?: string;
+}
+
+export interface SaveCriminalCasePayload {
+  external_stat_id?: string | null;
+  account_type?: string | null;
+  case_number?: string | null;
+  is_attempt_jk25?: string | null;
+  crime_id?: string | null;
+  crime_article_raw?: string | null;
+  crime_part?: string | null;
+  crime_band?: string | null;
+  committed_at?: string | null;
+  committed_time_note?: string | null;
+  decision_label?: string | null;
+  initiated_at?: string | null;
+  registered_at?: string | null;
+  region_name?: string | null;
+  district_id?: string | null;
+  neighborhood_id?: string | null;
+  cyber_district_id?: string | null;
+  sector?: string | null;
+  card_approval_status?: string | null;
+  investigation_result?: string | null;
+  crime_gravity?: string | null;
+  classification?: string | null;
+  investigating_organ_id?: string | null;
+  investigator_id?: string | null;
+  investigator_raw?: string | null;
+  fabula?: string | null;
+  stat_flags?: CriminalCaseStatFlags | null;
+  refusal_organ?: string | null;
+  is_solved?: boolean;
+  solved_raw?: string | null;
+  officer_notes?: string | null;
+}
+
+export const criminalCasesApi = {
+  getAll: async (params?: CriminalCaseListParams) => {
+    const cleanParams: Record<string, string | number> = {};
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== '' && v !== 'all') {
+          cleanParams[k] = v;
+        }
+      }
+    }
+    const res = await apiClient.get<PaginatedResponse<CriminalCase>>('/criminal-cases', {
+      params: cleanParams,
+    });
+    return res.data;
+  },
+
+  getStats: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    district_id?: string;
+  }) => {
+    const res = await apiClient.get<CriminalCaseStats>('/criminal-cases/stats', { params });
+    return res.data;
+  },
+
+  getById: async (id: string) => {
+    const res = await apiClient.get<CriminalCase>(`/criminal-cases/${id}`);
+    return res.data;
+  },
+
+  getSuggestedApplications: async (id: string) => {
+    const res = await apiClient.get<CriminalCaseSuggestedApplication[]>(
+      `/criminal-cases/${id}/suggested-applications`,
+    );
+    return res.data;
+  },
+
+  searchApplications: async (id: string, search?: string) => {
+    const res = await apiClient.get<Application[]>(`/criminal-cases/${id}/search-applications`, {
+      params: search?.trim() ? { search: search.trim() } : undefined,
+    });
+    return res.data;
+  },
+
+  create: async (payload: SaveCriminalCasePayload) => {
+    const res = await apiClient.post<CriminalCase>('/criminal-cases', payload);
+    return res.data;
+  },
+
+  update: async (id: string, payload: SaveCriminalCasePayload) => {
+    const res = await apiClient.patch<CriminalCase>(`/criminal-cases/${id}`, payload);
+    return res.data;
+  },
+
+  delete: async (id: string) => {
+    const res = await apiClient.delete<{ success: boolean }>(`/criminal-cases/${id}`);
+    return res.data;
+  },
+
+  importExcel: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<CriminalCaseImportResult>('/criminal-cases/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
+    });
+    return res.data;
+  },
+
+  linkApplications: async (id: string, applicationIds: string[]) => {
+    const res = await apiClient.post<CriminalCase>(`/criminal-cases/${id}/applications`, {
+      application_ids: applicationIds,
+    });
+    return res.data;
+  },
+
+  unlinkApplication: async (id: string, applicationId: string) => {
+    const res = await apiClient.delete<CriminalCase>(
+      `/criminal-cases/${id}/applications/${applicationId}`,
+    );
+    return res.data;
+  },
+};

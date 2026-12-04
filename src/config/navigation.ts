@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileCode2,
   FileText,
+  Gavel,
   GitFork,
   LayoutDashboard,
   Network,
@@ -37,6 +38,15 @@ export const navigationConfig: NavItem[] = [
     category: 'main',
     allowedRoles: ['*'],
     description: 'Kelib tushgan fuqarolar arizalari ro‘yxati',
+  },
+  {
+    id: 'criminal-cases',
+    title: 'Qo‘zg‘atilgan Jinoyatlar',
+    path: '/criminal-cases',
+    icon: Gavel,
+    category: 'main',
+    allowedRoles: ['*'],
+    description: '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va ularga biriktirilgan arizalar',
   },
   {
     id: 'detected-crimes',

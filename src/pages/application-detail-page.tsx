@@ -10,6 +10,7 @@ import {
   Edit2,
   Eye,
   FileText,
+  Gavel,
   Landmark,
   Link2,
   Loader2,
@@ -741,6 +742,81 @@ export function ApplicationDetailPage() {
           )}
         </div>
       </div>
+
+      {/* QO'ZG'ATILGAN JINOYAT ISHI (1:N BOG'LANGAN BO'LSA) */}
+      {app.criminal_case && (
+        <Card className="border-emerald-500/40 bg-emerald-500/[0.04] shadow-2xs">
+          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Gavel className="h-5 w-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                    Qo‘zg‘atilgan jinoyat ishi biriktirilgan
+                  </span>
+                  <Badge className="bg-emerald-600 text-white font-mono text-xs">
+                    ЖИ № {app.criminal_case.case_number || app.criminal_case.external_stat_id}
+                  </Badge>
+                  {app.criminal_case.is_solved && (
+                    <Badge
+                      variant="outline"
+                      className="border-blue-500/40 text-blue-600 dark:text-blue-400 text-[10px]"
+                    >
+                      Fosh etilgan
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  {(app.criminal_case.crime?.article || app.criminal_case.crime_article_raw) && (
+                    <span>
+                      Modda:{' '}
+                      <strong className="text-foreground">
+                        {[
+                          app.criminal_case.crime?.article || app.criminal_case.crime_article_raw,
+                          app.criminal_case.crime_part,
+                          app.criminal_case.crime_band
+                            ? `${app.criminal_case.crime_band}-b.`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      </strong>
+                    </span>
+                  )}
+                  {app.criminal_case.initiated_at && (
+                    <span>
+                      Qo‘zg‘atilgan:{' '}
+                      <strong className="text-foreground font-mono">
+                        {formatDate(app.criminal_case.initiated_at)}
+                      </strong>
+                    </span>
+                  )}
+                  {app.criminal_case.investigator?.full_name && (
+                    <span>
+                      Tergovchi:{' '}
+                      <strong className="text-foreground">
+                        {app.criminal_case.investigator.full_name}
+                      </strong>
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => navigate(`/criminal-cases/${app.criminal_case!.id}`)}
+              className="shrink-0 gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+            >
+              <span>Jinoyat ishini ochish</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* ===================================================================== */}
       {/* 2.5. PROTSESSUAL MUDDAT NAZORATI (JPK 329-MODDA SLA) */}

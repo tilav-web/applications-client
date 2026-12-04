@@ -1,4 +1,5 @@
 export * from './applications';
+export * from './criminal-cases';
 export * from './detected-crimes';
 export * from './documents';
 export * from './intelligence';

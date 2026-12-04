@@ -1,0 +1,558 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Gavel, Loader2, Save } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  crimesApi,
+  criminalCasesApi,
+  districtsApi,
+  investigatingOrgansApi,
+  investigatorsApi,
+  neighborhoodsApi,
+  type SaveCriminalCasePayload,
+} from '@/lib/api';
+import type { CriminalCase } from '@/types/models';
+
+function toDateInput(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
+interface FormState {
+  external_stat_id: string;
+  case_number: string;
+  account_type: string;
+  crime_id: string;
+  crime_part: string;
+  crime_band: string;
+  committed_at: string;
+  initiated_at: string;
+  registered_at: string;
+  region_name: string;
+  district_id: string;
+  neighborhood_id: string;
+  cyber_district_id: string;
+  sector: string;
+  card_approval_status: string;
+  investigation_result: string;
+  crime_gravity: string;
+  classification: string;
+  investigating_organ_id: string;
+  investigator_id: string;
+  is_solved: boolean;
+  fabula: string;
+  officer_notes: string;
+}
+
+function buildInitialState(cc?: CriminalCase | null): FormState {
+  return {
+    external_stat_id: cc?.external_stat_id || '',
+    case_number: cc?.case_number || '',
+    account_type: cc?.account_type || 'Асосий',
+    crime_id: cc?.crime_id || '',
+    crime_part: cc?.crime_part || '',
+    crime_band: cc?.crime_band || '',
+    committed_at: toDateInput(cc?.committed_at),
+    initiated_at: toDateInput(cc?.initiated_at),
+    registered_at: toDateInput(cc?.registered_at),
+    region_name: cc?.region_name || 'Қашқадарё вилояти',
+    district_id: cc?.district_id || '',
+    neighborhood_id: cc?.neighborhood_id || '',
+    cyber_district_id: cc?.cyber_district_id || '',
+    sector: cc?.sector || '',
+    card_approval_status: cc?.card_approval_status || '',
+    investigation_result: cc?.investigation_result || '',
+    crime_gravity: cc?.crime_gravity || '',
+    classification: cc?.classification || '',
+    investigating_organ_id: cc?.investigating_organ_id || '',
+    investigator_id: cc?.investigator_id || '',
+    is_solved: Boolean(cc?.is_solved),
+    fabula: cc?.fabula || '',
+    officer_notes: cc?.officer_notes || '',
+  };
+}
+
+function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | null }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const isEdit = Boolean(initialData?.id);
+
+  const [form, setForm] = useState<FormState>(() => buildInitialState(initialData));
+
+  const { data: districtsRes } = useQuery({
+    queryKey: ['districts-form-all'],
+    queryFn: () => districtsApi.getAll({ limit: 500 }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const districts = districtsRes?.items || [];
+
+  const { data: neighborhoodsRes } = useQuery({
+    queryKey: ['neighborhoods-by-district', form.district_id],
+    queryFn: () => neighborhoodsApi.getAll({ district_id: form.district_id, limit: 500 }),
+    enabled: Boolean(form.district_id),
+  });
+  const neighborhoods = neighborhoodsRes?.items || [];
+
+  const { data: crimesRes } = useQuery({
+    queryKey: ['crimes-form-all'],
+    queryFn: () => crimesApi.getAll({ limit: 500 }),
+    staleTime: 5 * 60 * 1000,
+  });
+  const crimes = crimesRes?.items || [];
+
+  const { data: organs = [] } = useQuery({
+    queryKey: ['investigating-organs-all'],
+    queryFn: () => investigatingOrgansApi.getAll(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: investigators = [] } = useQuery({
+    queryKey: ['investigators-all'],
+    queryFn: () => investigatorsApi.getAll(),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (payload: SaveCriminalCasePayload) =>
+      isEdit ? criminalCasesApi.update(initialData!.id, payload) : criminalCasesApi.create(payload),
+    onSuccess: (saved) => {
+      toast.success(
+        isEdit ? 'Jinoyat ishi ma’lumotlari yangilandi' : 'Yangi jinoyat ishi yaratildi',
+      );
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-case', saved.id] });
+      navigate(`/criminal-cases/${saved.id}`);
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Saqlashda xatolik yuz berdi';
+      toast.error(msg);
+    },
+  });
+
+  const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((prev) => ({
+      ...prev,
+      [key]: value,
+      ...(key === 'district_id' ? { neighborhood_id: '' } : {}),
+    }));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.case_number.trim() && !form.external_stat_id.trim()) {
+      toast.error('Kamida ЖИ рақами yoki 1-Shakl ID kiritilishi shart');
+      return;
+    }
+
+    const payload: SaveCriminalCasePayload = {
+      external_stat_id: form.external_stat_id.trim() || null,
+      case_number: form.case_number.trim() || null,
+      account_type: form.account_type.trim() || null,
+      crime_id: form.crime_id || null,
+      crime_part: form.crime_part.trim() || null,
+      crime_band: form.crime_band.trim() || null,
+      committed_at: form.committed_at ? `${form.committed_at}T00:00:00+05:00` : null,
+      initiated_at: form.initiated_at ? `${form.initiated_at}T00:00:00+05:00` : null,
+      registered_at: form.registered_at ? `${form.registered_at}T00:00:00+05:00` : null,
+      region_name: form.region_name.trim() || null,
+      district_id: form.district_id || null,
+      neighborhood_id: form.neighborhood_id || null,
+      cyber_district_id: form.cyber_district_id || null,
+      sector: form.sector.trim() || null,
+      card_approval_status: form.card_approval_status.trim() || null,
+      investigation_result: form.investigation_result.trim() || null,
+      crime_gravity: form.crime_gravity.trim() || null,
+      classification: form.classification.trim() || null,
+      investigating_organ_id: form.investigating_organ_id || null,
+      investigator_id: form.investigator_id || null,
+      is_solved: form.is_solved,
+      fabula: form.fabula.trim() || null,
+      officer_notes: form.officer_notes.trim() || null,
+    };
+
+    saveMutation.mutate(payload);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5 max-w-5xl mx-auto">
+      <div className="flex items-center justify-between gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            navigate(isEdit ? `/criminal-cases/${initialData!.id}` : '/criminal-cases')
+          }
+          className="gap-1.5"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Orqaga</span>
+        </Button>
+
+        <Button type="submit" disabled={saveMutation.isPending} className="gap-2">
+          {saveMutation.isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Saqlanmoqda...</span>
+            </>
+          ) : (
+            <>
+              <Save className="h-4 w-4" />
+              <span>{isEdit ? 'O‘zgarishlarni saqlash' : 'Saqlash'}</span>
+            </>
+          )}
+        </Button>
+      </div>
+
+      <Card className="border-border/80 bg-card/80">
+        <CardHeader className="p-5 pb-3 border-b border-border/40">
+          <CardTitle className="text-base font-bold flex items-center gap-2">
+            <Gavel className="h-4 w-4 text-primary" />
+            <span>
+              {isEdit
+                ? `Qo‘zg‘atilgan jinoyat ishini tahrirlash (ЖИ № ${initialData?.case_number || ''})`
+                : 'Yangi qo‘zg‘atilgan jinoyat ishi kiritish'}
+            </span>
+          </CardTitle>
+        </CardHeader>
+
+        <CardContent className="p-5 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="cc-case-number" className="text-xs font-medium text-foreground">
+                ЖИ рақами *
+              </label>
+              <Input
+                id="cc-case-number"
+                value={form.case_number}
+                onChange={(e) => setField('case_number', e.target.value)}
+                placeholder="M0011/2026-232 yoki ID998740"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-ext-id" className="text-xs font-medium text-foreground">
+                1-Shakl ID (ixtiyoriy)
+              </label>
+              <Input
+                id="cc-ext-id"
+                value={form.external_stat_id}
+                onChange={(e) => setField('external_stat_id', e.target.value)}
+                placeholder="5877663"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-account" className="text-xs font-medium text-foreground">
+                Hisob turi
+              </label>
+              <Input
+                id="cc-account"
+                value={form.account_type}
+                onChange={(e) => setField('account_type', e.target.value)}
+                placeholder="Асосий"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="cc-crime" className="text-xs font-medium text-foreground">
+                JK Moddasi
+              </label>
+              <select
+                id="cc-crime"
+                value={form.crime_id}
+                onChange={(e) => setField('crime_id', e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Tanlang...</option>
+                {crimes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-part" className="text-xs font-medium text-foreground">
+                Qismi
+              </label>
+              <Input
+                id="cc-part"
+                value={form.crime_part}
+                onChange={(e) => setField('crime_part', e.target.value)}
+                placeholder="3-қисми"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-band" className="text-xs font-medium text-foreground">
+                Bandi
+              </label>
+              <Input
+                id="cc-band"
+                value={form.crime_band}
+                onChange={(e) => setField('crime_band', e.target.value)}
+                placeholder="г"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="cc-committed" className="text-xs font-medium text-foreground">
+                Sodir etilgan sana
+              </label>
+              <Input
+                id="cc-committed"
+                type="date"
+                value={form.committed_at}
+                onChange={(e) => setField('committed_at', e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-initiated" className="text-xs font-medium text-foreground">
+                Qo‘zg‘atilgan sana
+              </label>
+              <Input
+                id="cc-initiated"
+                type="date"
+                value={form.initiated_at}
+                onChange={(e) => setField('initiated_at', e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-registered" className="text-xs font-medium text-foreground">
+                Ro‘yxatga olingan sana
+              </label>
+              <Input
+                id="cc-registered"
+                type="date"
+                value={form.registered_at}
+                onChange={(e) => setField('registered_at', e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="cc-district" className="text-xs font-medium text-foreground">
+                Tuman / Shahar
+              </label>
+              <select
+                id="cc-district"
+                value={form.district_id}
+                onChange={(e) => setField('district_id', e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Tanlang...</option>
+                {districts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-neighborhood" className="text-xs font-medium text-foreground">
+                Mahalla (MFY)
+              </label>
+              <select
+                id="cc-neighborhood"
+                value={form.neighborhood_id}
+                disabled={!form.district_id}
+                onChange={(e) => setField('neighborhood_id', e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60"
+              >
+                <option value="">Tanlang...</option>
+                {neighborhoods.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-cyber-district" className="text-xs font-medium text-foreground">
+                Kiber jinoyat tumani
+              </label>
+              <select
+                id="cc-cyber-district"
+                value={form.cyber_district_id}
+                onChange={(e) => setField('cyber_district_id', e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Tanlang...</option>
+                {districts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-sector" className="text-xs font-medium text-foreground">
+                Sektor
+              </label>
+              <Input
+                id="cc-sector"
+                value={form.sector}
+                onChange={(e) => setField('sector', e.target.value)}
+                placeholder="1, 2, 3, 4"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="cc-organ" className="text-xs font-medium text-foreground">
+                Tergov organi
+              </label>
+              <select
+                id="cc-organ"
+                value={form.investigating_organ_id}
+                onChange={(e) => setField('investigating_organ_id', e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Tanlang...</option>
+                {organs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-investigator" className="text-xs font-medium text-foreground">
+                Tergovchi / Surishtiruvchi
+              </label>
+              <select
+                id="cc-investigator"
+                value={form.investigator_id}
+                onChange={(e) => setField('investigator_id', e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">Tanlang...</option>
+                {investigators.map((inv) => (
+                  <option key={inv.id} value={inv.id}>
+                    {inv.full_name} {inv.position ? `(${inv.position})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label htmlFor="cc-gravity" className="text-xs font-medium text-foreground">
+                Og‘irlik tavsifi
+              </label>
+              <Input
+                id="cc-gravity"
+                value={form.crime_gravity}
+                onChange={(e) => setField('crime_gravity', e.target.value)}
+                placeholder="Оғир"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-card-status" className="text-xs font-medium text-foreground">
+                Kartochka statusi
+              </label>
+              <Input
+                id="cc-card-status"
+                value={form.card_approval_status}
+                onChange={(e) => setField('card_approval_status', e.target.value)}
+                placeholder="Раҳбар тасдиқлаган"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="cc-solved" className="text-xs font-medium text-foreground">
+                Fosh etilganlik
+              </label>
+              <label className="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm cursor-pointer">
+                <input
+                  id="cc-solved"
+                  type="checkbox"
+                  checked={form.is_solved}
+                  onChange={(e) => setField('is_solved', e.target.checked)}
+                  className="h-4 w-4 rounded"
+                />
+                <span>Jinoyat fosh etilgan (Ҳа)</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="cc-fabula" className="text-xs font-medium text-foreground">
+              Жиноят матни (Fabula)
+            </label>
+            <textarea
+              id="cc-fabula"
+              rows={5}
+              value={form.fabula}
+              onChange={(e) => setField('fabula', e.target.value)}
+              placeholder="Jinoyat holatlari, jabrlanuvchi va karta ma’lumotlari..."
+              className="flex min-h-[110px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="cc-notes" className="text-xs font-medium text-foreground">
+              Hodim izohi (re-importda saqlanib qoladi)
+            </label>
+            <textarea
+              id="cc-notes"
+              rows={2}
+              value={form.officer_notes}
+              onChange={(e) => setField('officer_notes', e.target.value)}
+              placeholder="Qo‘shimcha eslatma..."
+              className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+        </CardContent>
+      </Card>
+    </form>
+  );
+}
+
+export function CriminalCaseFormPage() {
+  const { id } = useParams<{ id: string }>();
+  const isEdit = Boolean(id);
+
+  const { data: existing, isLoading } = useQuery({
+    queryKey: ['criminal-case', id],
+    queryFn: () => criminalCasesApi.getById(id!),
+    enabled: isEdit,
+  });
+
+  if (isEdit && isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20 text-sm text-muted-foreground gap-2">
+        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        <span>Yuklanmoqda...</span>
+      </div>
+    );
+  }
+
+  return <CriminalCaseFormInner key={existing?.id || 'new'} initialData={existing} />;
+}

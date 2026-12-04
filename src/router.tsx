@@ -39,6 +39,17 @@ const CitizensPage = lazy(() =>
 const ClueDossierPage = lazy(() =>
   import('@/pages/clue-dossier-page').then((m) => ({ default: m.ClueDossierPage })),
 );
+const CriminalCaseDetailPage = lazy(() =>
+  import('@/pages/criminal-case-detail-page').then((m) => ({
+    default: m.CriminalCaseDetailPage,
+  })),
+);
+const CriminalCaseFormPage = lazy(() =>
+  import('@/pages/criminal-case-form-page').then((m) => ({ default: m.CriminalCaseFormPage })),
+);
+const CriminalCasesPage = lazy(() =>
+  import('@/pages/criminal-cases-page').then((m) => ({ default: m.CriminalCasesPage })),
+);
 const DashboardPage = lazy(() =>
   import('@/pages/dashboard-page').then((m) => ({ default: m.DashboardPage })),
 );
@@ -142,6 +153,30 @@ export const router = createBrowserRouter([
           {
             path: 'applications/:id',
             element: <ApplicationDetailPage />,
+          },
+          {
+            path: 'criminal-cases',
+            element: <CriminalCasesPage />,
+          },
+          {
+            path: 'criminal-cases/create',
+            element: (
+              <RoleRoute disallowedRoles={['BOSS']}>
+                <CriminalCaseFormPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'criminal-cases/:id/edit',
+            element: (
+              <RoleRoute disallowedRoles={['BOSS']}>
+                <CriminalCaseFormPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'criminal-cases/:id',
+            element: <CriminalCaseDetailPage />,
           },
           {
             path: 'detected-crimes',

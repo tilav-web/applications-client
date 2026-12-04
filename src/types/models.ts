@@ -959,6 +959,22 @@ export interface Application {
   rejection_reason?: RejectionReason | null;
   decision_type_id?: string | null;
   decision_type?: DecisionType | null;
+  criminal_case_id?: string | null;
+  criminal_case?: Pick<
+    CriminalCase,
+    | 'id'
+    | 'external_stat_id'
+    | 'case_number'
+    | 'crime_article_raw'
+    | 'crime_part'
+    | 'crime_band'
+    | 'initiated_at'
+    | 'is_solved'
+    | 'crime'
+    | 'district'
+    | 'investigating_organ'
+    | 'investigator'
+  > | null;
   workplace_id?: string | null;
   workplace?: Workplace | null;
   work_position?: string | null;
@@ -1502,4 +1518,123 @@ export interface IGraphData {
   nodes: IGraphNode[];
   edges: IGraphEdge[];
   summary: IGraphSummary;
+}
+
+// =============================================================================
+// QO'ZG'ATILGAN JINOYATLAR (1-Shakl / Criminal Cases)
+// =============================================================================
+
+export interface PreviousCaseNumberEntry {
+  number: string;
+  replaced_by: string;
+  replaced_at: string;
+}
+
+export interface CriminalCaseStatFlags {
+  in_mahalla?: string | null;
+  public_place?: string | null;
+  special_flag?: string | null;
+  ng_area_type?: string | null;
+  ng_area_name?: string | null;
+  special_object_jiem?: string | null;
+  iib_flag?: string | null;
+  cyber_flag?: string | null;
+  market_area?: string | null;
+  iio_flag?: string | null;
+}
+
+export interface CriminalCase {
+  id: string;
+  external_stat_id?: string | null;
+  account_type?: string | null;
+  case_number?: string | null;
+  previous_case_numbers?: PreviousCaseNumberEntry[];
+  is_attempt_jk25?: string | null;
+  crime_id?: string | null;
+  crime?: Crime | null;
+  crime_article_raw?: string | null;
+  crime_part?: string | null;
+  crime_band?: string | null;
+  committed_at?: string | null;
+  committed_time_note?: string | null;
+  decision_label?: string | null;
+  initiated_at?: string | null;
+  registered_at?: string | null;
+  region_name?: string | null;
+  district_id?: string | null;
+  district?: District | null;
+  neighborhood_id?: string | null;
+  neighborhood?: Neighborhood | null;
+  cyber_district_id?: string | null;
+  cyber_district?: District | null;
+  sector?: string | null;
+  card_approval_status?: string | null;
+  investigation_result?: string | null;
+  crime_gravity?: string | null;
+  classification?: string | null;
+  investigating_organ_id?: string | null;
+  investigating_organ?: InvestigatingOrgan | null;
+  investigator_id?: string | null;
+  investigator?: Investigator | null;
+  investigator_raw?: string | null;
+  fabula?: string | null;
+  extracted_card_numbers?: string[];
+  stat_flags?: CriminalCaseStatFlags | null;
+  refusal_organ?: string | null;
+  is_solved: boolean;
+  solved_raw?: string | null;
+  officer_notes?: string | null;
+  created_by_id?: string | null;
+  created_by?: UserViewItem | null;
+  updated_by_id?: string | null;
+  updated_by?: UserViewItem | null;
+  last_imported_at?: string | null;
+  applications?: Application[];
+  linked_applications_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CriminalCaseImportChangedItem {
+  id: string;
+  external_stat_id: string | null;
+  old_case_number: string;
+  new_case_number: string;
+  synced_applications_count: number;
+}
+
+export interface CriminalCaseImportResult {
+  detectedHeaderRow: number;
+  totalRows: number;
+  createdCount: number;
+  updatedCount: number;
+  caseNumberChangedCount: number;
+  skippedCount: number;
+  errorCount: number;
+  changedCases: CriminalCaseImportChangedItem[];
+  errors: Array<{ rowNumber: number; external_stat_id: string | null; message: string }>;
+}
+
+export interface CriminalCaseSuggestedApplication {
+  application: Application;
+  score: number;
+  match_reasons: string[];
+}
+
+export interface CriminalCaseStats {
+  totalCases: number;
+  linkedCases: number;
+  unlinkedCases: number;
+  solvedCases: number;
+  totalApplicationsInPeriod: number;
+  applicationsLinkedToCriminalCase: number;
+  applicationsLinkedPercent: number;
+  byDistrict: Array<{
+    district_id: string | null;
+    district_name: string;
+    total: number;
+    linked: number;
+    unlinked: number;
+    solved: number;
+  }>;
 }

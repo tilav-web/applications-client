@@ -27,6 +27,24 @@ export function AppHeader() {
   };
 
   const matchedSubRoute = (() => {
+    if (/^\/criminal-cases\/create\/?$/.test(location.pathname)) {
+      return {
+        title: 'Qo‘zg‘atilgan Jinoyatlar · Yangi Jinoyat Ishi',
+        description: 'Qo‘zg‘atilgan jinoyat ishini qo‘lda ro‘yxatga olish',
+      };
+    }
+    if (/^\/criminal-cases\/[^/]+\/edit\/?$/.test(location.pathname)) {
+      return {
+        title: 'Qo‘zg‘atilgan Jinoyatlar · Tahrirlash',
+        description: 'Qo‘zg‘atilgan jinoyat ishi rekvizitlari va ma’lumotlarini yangilash',
+      };
+    }
+    if (/^\/criminal-cases\/[^/]+\/?$/.test(location.pathname)) {
+      return {
+        title: 'Qo‘zg‘atilgan Jinoyat Ishi · Tafsilotlar',
+        description: '1-Shakl ma’lumotlari, fabula va bog‘langan arizalar ro‘yxati',
+      };
+    }
     if (/^\/cards\/[^/]+\/edit\/?$/.test(location.pathname)) {
       return {
         title: 'Plastik Kartalar · To‘liq Tahrirlash',
