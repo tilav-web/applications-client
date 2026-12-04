@@ -27,6 +27,12 @@ export function AppHeader() {
   };
 
   const matchedSubRoute = (() => {
+    if (/^\/cards\/[^/]+\/edit\/?$/.test(location.pathname)) {
+      return {
+        title: 'Plastik Kartalar · To‘liq Tahrirlash',
+        description: 'Karta rekvizitlari, egasi (Fuqaro) va bog‘langan telefon raqamlari',
+      };
+    }
     for (const item of navigationConfig) {
       if (!item.children?.length) continue;
       const exactChild = item.children.find((child) => location.pathname === child.path);

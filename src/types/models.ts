@@ -610,6 +610,7 @@ export interface Citizen {
   pinfl: string | null;
   phone_number: string | null;
   birth_date?: string | null;
+  birth_year?: number | null;
   gender?: 'male' | 'female' | null;
   address: string | null;
   district_id?: string | null;
@@ -656,16 +657,56 @@ export interface DigitalIdentifierRecord {
   created_at?: string;
 }
 
+export type CardType = 'UZCARD' | 'HUMO' | 'VISA' | 'MASTERCARD' | 'UNIONPAY' | 'VIRTUAL' | 'OTHER';
+export type CardStatus = 'ACTIVE' | 'BLOCKED' | 'EXPIRED' | 'ARRESTED';
+export type CardPhoneLinkType = 'SMS_INFORMING' | 'MOBILE_BANKING' | 'CONTACT' | 'OTHER';
+
+export interface CardPhoneLink {
+  id: string;
+  card_id: string;
+  phone_id: string;
+  is_active: boolean;
+  link_type: CardPhoneLinkType;
+  note?: string | null;
+  phone?: PhoneRecord | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface InlineCitizenPayload {
+  full_name?: string | null;
+  passport?: string | null;
+  pinfl?: string | null;
+  phone_number?: string | null;
+  birth_date?: string | null;
+  birth_year?: number | null;
+  gender?: 'male' | 'female' | null;
+  address?: string | null;
+  district_id?: string | null;
+  neighborhood_id?: string | null;
+  occupation_category_id?: string | null;
+  occupation_id?: string | null;
+  workplace_id?: string | null;
+  work_position?: string | null;
+}
+
 export interface Card {
   id: string;
   card_number: string | null;
   masked_number: string | null;
   expire_date: string | null;
   full_name?: string | null;
+  card_type?: CardType | null;
+  account_number?: string | null;
+  bank_branch?: string | null;
+  issued_date?: string | null;
+  card_status?: CardStatus | null;
+  notes?: string | null;
   citizen_id: string | null;
   citizen?: Citizen | null;
   bank_id: string | null;
   bank?: Bank | null;
+  card_phones?: CardPhoneLink[];
   created_at?: string;
   updated_at?: string;
 }
@@ -1373,6 +1414,7 @@ export interface FullDossierResponse {
   ownedCards: Card[];
   ownedPhones: PhoneRecord[];
   ownedIdentifiers: DigitalIdentifierRecord[];
+  cardPhones?: CardPhoneLink[];
   stats: DossierMicroStats;
   directApplications: DossierApplicationItem[];
   multiHopChains: MultiHopChainItem[];

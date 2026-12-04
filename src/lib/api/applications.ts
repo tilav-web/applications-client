@@ -6,8 +6,10 @@ import type {
   ApplicationRepeatType,
   ApplicationRowColor,
   Card,
+  CardPhoneLinkType,
   Citizen,
   CitizenPreviousApplication,
+  InlineCitizenPayload,
   PaginatedResponse,
   Transfer,
 } from '@/types/models';
@@ -517,8 +519,45 @@ export const cardsApi = {
     const res = await apiClient.post<Card>('/cards', data);
     return res.data;
   },
-  update: async (id: string, data: Partial<Card>) => {
+  update: async (
+    id: string,
+    data: Partial<Card> & { owner?: InlineCitizenPayload; detach_citizen?: boolean },
+  ) => {
     const res = await apiClient.patch<Card>(`/cards/${id}`, data);
+    return res.data;
+  },
+  attachPhone: async (
+    cardId: string,
+    data: {
+      phone_number: string;
+      link_type?: CardPhoneLinkType;
+      is_active?: boolean;
+      note?: string | null;
+      owner_citizen_id?: string | null;
+      detach_owner?: boolean;
+      owner?: InlineCitizenPayload;
+    },
+  ) => {
+    const res = await apiClient.post<Card>(`/cards/${cardId}/phones`, data);
+    return res.data;
+  },
+  updatePhone: async (
+    cardId: string,
+    cardPhoneId: string,
+    data: {
+      link_type?: CardPhoneLinkType;
+      is_active?: boolean;
+      note?: string | null;
+      owner_citizen_id?: string | null;
+      detach_owner?: boolean;
+      owner?: InlineCitizenPayload;
+    },
+  ) => {
+    const res = await apiClient.patch<Card>(`/cards/${cardId}/phones/${cardPhoneId}`, data);
+    return res.data;
+  },
+  removePhone: async (cardId: string, cardPhoneId: string) => {
+    const res = await apiClient.delete<Card>(`/cards/${cardId}/phones/${cardPhoneId}`);
     return res.data;
   },
   delete: async (id: string) => {

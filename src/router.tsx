@@ -26,6 +26,9 @@ const AuditPage = lazy(() => import('@/pages/audit-page').then((m) => ({ default
 const CardDossierPage = lazy(() =>
   import('@/pages/card-dossier-page').then((m) => ({ default: m.CardDossierPage })),
 );
+const CardEditPage = lazy(() =>
+  import('@/pages/card-edit-page').then((m) => ({ default: m.CardEditPage })),
+);
 const CardsPage = lazy(() => import('@/pages/cards-page').then((m) => ({ default: m.CardsPage })));
 const CitizenDossierPage = lazy(() =>
   import('@/pages/citizen-dossier-page').then((m) => ({ default: m.CitizenDossierPage })),
@@ -175,6 +178,14 @@ export const router = createBrowserRouter([
           {
             path: 'cards',
             element: <CardsPage />,
+          },
+          {
+            path: 'cards/:id/edit',
+            element: (
+              <RoleRoute disallowedRoles={['BOSS']}>
+                <CardEditPage />
+              </RoleRoute>
+            ),
           },
           {
             path: 'cards/:id',

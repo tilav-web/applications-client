@@ -10,13 +10,16 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
+  Edit2,
   ExternalLink,
   Eye,
   FileSpreadsheet,
   FileText,
   GitBranch,
   Loader2,
+  Phone,
   Plus,
+  Radio,
   RefreshCw,
   Sparkles,
   TrendingUp,
@@ -293,8 +296,33 @@ export function CardDossierPage() {
                     <Building2 className="h-3.5 w-3.5" />
                     {card.inferred_bank_name || card.bank?.name || 'Bank koʻrsatilmagan'}
                   </span>
+                  {card.card_type && <span className="font-mono">{card.card_type}</span>}
                   {card.expire_date && (
                     <span className="font-mono">Muddati: {card.expire_date}</span>
+                  )}
+                  {card.account_number && (
+                    <span className="font-mono">Hisob: {card.account_number}</span>
+                  )}
+                  {card.bank_branch && <span>Filial: {card.bank_branch}</span>}
+                  {card.card_status && (
+                    <Badge
+                      variant="outline"
+                      className={
+                        card.card_status === 'ACTIVE'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]'
+                          : card.card_status === 'BLOCKED' || card.card_status === 'ARRESTED'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200 text-[10px]'
+                            : 'bg-amber-50 text-amber-700 border-amber-200 text-[10px]'
+                      }
+                    >
+                      {card.card_status === 'ACTIVE'
+                        ? 'Faol'
+                        : card.card_status === 'BLOCKED'
+                          ? 'Bloklangan'
+                          : card.card_status === 'ARRESTED'
+                            ? 'Xatlangan'
+                            : 'Muddati oʻtgan'}
+                    </Badge>
                   )}
                   {ownerCitizen ? (
                     <button
@@ -315,11 +343,66 @@ export function CardDossierPage() {
                     <span>Egasi koʻrsatilmagan</span>
                   )}
                 </div>
+
+                {/* Kartaga bog'langan telefon raqamlar (Faol + tarixiy + telefon egasi) */}
+                {dossier.cardPhones?.length || card.card_phones?.length ? (
+                  <div className="pt-1.5 flex flex-wrap items-center gap-2">
+                    {(dossier.cardPhones || card.card_phones || []).map((cp) => (
+                      <div
+                        key={cp.id}
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] ${
+                          cp.is_active
+                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+                            : 'bg-muted/40 border-border text-muted-foreground'
+                        }`}
+                      >
+                        {cp.is_active ? (
+                          <Radio className="h-3 w-3 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Phone className="h-3 w-3 shrink-0" />
+                        )}
+                        <span className="font-mono font-semibold">
+                          {formatDossierPhone(cp.phone?.formatted_number || cp.phone?.phone_number)}
+                        </span>
+                        {cp.is_active && (
+                          <span className="text-[9.5px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                            Faol
+                          </span>
+                        )}
+                        {cp.phone?.citizen && (
+                          <button
+                            type="button"
+                            onClick={() => navigateWithTrail(`/citizens/${cp.phone!.citizen!.id}`)}
+                            className="text-primary hover:underline font-medium cursor-pointer"
+                          >
+                            ({cp.phone.citizen.full_name || 'Egasi'})
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {card.notes && (
+                  <p className="text-xs text-muted-foreground pt-1 whitespace-pre-wrap">
+                    {card.notes}
+                  </p>
+                )}
               </div>
             </div>
 
             {dossier.canMutate && (
               <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                <Button
+                  variant="default"
+                  size="sm"
+                  data-nav-to={`/cards/${card.id}/edit`}
+                  onClick={() => navigateWithTrail(`/cards/${card.id}/edit`)}
+                  className="h-7 px-2.5 text-xs gap-1 cursor-pointer"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                  To‘liq tahrirlash
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

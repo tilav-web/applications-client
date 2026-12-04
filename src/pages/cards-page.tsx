@@ -313,12 +313,6 @@ export function CardsPage() {
     setModalType('create');
   };
 
-  const openEditModal = (card: Card) => {
-    setTargetCard(card);
-    setFormData({ ...card });
-    setModalType('edit');
-  };
-
   const openDeleteModal = (card: Card) => {
     setTargetCard(card);
     setModalType('delete');
@@ -412,11 +406,12 @@ export function CardsPage() {
                 {canWrite && (
                   <>
                     <DropdownMenuItem
-                      onClick={() => openEditModal(selection.singleSelected!)}
+                      data-nav-to={`/cards/${selection.singleSelected!.id}/edit`}
+                      onClick={() => navigate(`/cards/${selection.singleSelected!.id}/edit`)}
                       className="gap-2 cursor-pointer text-xs py-2"
                     >
                       <Edit2 className="h-3.5 w-3.5 text-blue-500" />
-                      <span>Tahrirlash</span>
+                      <span>To‘liq tahrirlash</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -536,9 +531,9 @@ export function CardsPage() {
                 </div>
               </TableHead>
               <TableHead>Karta Raqami</TableHead>
-              <TableHead>Niqoblangan Raqam</TableHead>
-              <TableHead>Muddati</TableHead>
+              <TableHead>Muddati / Holat</TableHead>
               <TableHead>Karta Egasi (Fuqaro)</TableHead>
+              <TableHead>Faol Telefon (SMS)</TableHead>
               <TableHead>Emitent Bank</TableHead>
             </TableRow>
           </TableHeader>
@@ -548,6 +543,9 @@ export function CardsPage() {
             ) : data?.items?.length ? (
               data.items.map((card: Card) => {
                 const ownerName = card.citizen?.full_name?.trim() || 'Biriktirilmagan';
+                const activePhoneLink =
+                  card.card_phones?.find((cp) => cp.is_active) || card.card_phones?.[0] || null;
+                const extraPhonesCount = Math.max(0, (card.card_phones?.length || 0) - 1);
                 const selected = selection.isSelected(card.id);
 
                 return (
@@ -581,14 +579,40 @@ export function CardsPage() {
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="font-mono font-bold text-foreground group-hover:text-primary group-hover:underline">
-                      {card.card_number || '—'}
-                    </TableCell>
-                    <TableCell className="font-mono text-primary font-semibold">
-                      {card.masked_number || '—'}
+                    <TableCell>
+                      <div className="font-mono font-bold text-foreground group-hover:text-primary group-hover:underline">
+                        {card.card_number || card.masked_number || '—'}
+                      </div>
+                      {card.card_type && (
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          {card.card_type}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
-                      {card.expire_date || '—'}
+                      <div className="flex flex-col gap-0.5">
+                        <span>{card.expire_date || '—'}</span>
+                        {card.card_status && (
+                          <span
+                            className={cn(
+                              'text-[10px] font-sans font-semibold',
+                              card.card_status === 'ACTIVE'
+                                ? 'text-emerald-600'
+                                : card.card_status === 'BLOCKED' || card.card_status === 'ARRESTED'
+                                  ? 'text-rose-600'
+                                  : 'text-amber-600',
+                            )}
+                          >
+                            {card.card_status === 'ACTIVE'
+                              ? 'Faol'
+                              : card.card_status === 'BLOCKED'
+                                ? 'Bloklangan'
+                                : card.card_status === 'ARRESTED'
+                                  ? 'Xatlangan'
+                                  : 'Muddati o‘tgan'}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell onClick={(e) => card.citizen && e.stopPropagation()}>
                       {card.citizen ? (
@@ -603,6 +627,37 @@ export function CardsPage() {
                         </button>
                       ) : card.full_name ? (
                         <span className="text-xs text-foreground">{card.full_name}</span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {activePhoneLink?.phone ? (
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                'h-1.5 w-1.5 rounded-full shrink-0',
+                                activePhoneLink.is_active ? 'bg-emerald-500' : 'bg-slate-400',
+                              )}
+                              title={activePhoneLink.is_active ? 'Faol raqam' : 'Nofaol raqam'}
+                            />
+                            <span className="font-mono text-xs font-semibold text-foreground">
+                              {activePhoneLink.phone.formatted_number ||
+                                activePhoneLink.phone.phone_number}
+                            </span>
+                            {extraPhonesCount > 0 && (
+                              <Badge variant="secondary" className="text-[9.5px] px-1 py-0">
+                                +{extraPhonesCount}
+                              </Badge>
+                            )}
+                          </div>
+                          {activePhoneLink.phone.citizen?.full_name && (
+                            <span className="text-[10.5px] text-muted-foreground truncate max-w-[180px]">
+                              {activePhoneLink.phone.citizen.full_name}
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-muted-foreground text-xs">—</span>
                       )}
