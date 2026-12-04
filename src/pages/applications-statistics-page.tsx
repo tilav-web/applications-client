@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  BarChart3,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -586,20 +585,6 @@ export function ApplicationsStatisticsPage() {
 
       {/* 3. ASOSIY TUMANLAR STATISTIKASI JADVALI (1-USTUN TUMANLAR, CHAPDAN O'NGGA STATISTIKA) */}
       <Card className="p-0 gap-0 overflow-hidden border-border/80 bg-card shadow-2xs">
-        <div className="px-4 py-2.5 border-b border-border/70 bg-muted/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <BarChart3 className="h-4 w-4 text-primary" />
-            <span>Shahar va tumanlar kesimida arizalar statistikasi</span>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {filteredSortedRows.length} ta hudud
-            </Badge>
-          </div>
-          <span className="text-[11px] text-muted-foreground">
-            Qatordagi <strong className="text-foreground">▶</strong> belgisini bosib tumanning ichki
-            usullarini (Firibgarlik / O‘g‘rilik / Boshqa) oching
-          </span>
-        </div>
-
         <div className="relative w-full overflow-x-auto">
           {isLoading && !data ? (
             <div className="flex flex-col items-center justify-center py-16 gap-2 text-xs text-muted-foreground">
