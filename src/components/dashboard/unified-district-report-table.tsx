@@ -34,9 +34,9 @@ type SortField =
   | 'appCriminalCase'
   | 'appCriminalCaseRate'
   | 'ccTotal'
+  | 'ccUnlinked'
   | 'ccSolved'
   | 'ccSolvedRate'
-  | 'ccLinked'
   | 'appLoss'
   | `appCrime:${string}`;
 
@@ -174,12 +174,12 @@ export function UnifiedDistrictReportTable({
           return row.app?.criminalCaseRate || 0;
         case 'ccTotal':
           return row.cc?.totalCount || 0;
+        case 'ccUnlinked':
+          return row.cc?.unlinkedCount || 0;
         case 'ccSolved':
           return row.cc?.solvedCount || 0;
         case 'ccSolvedRate':
           return row.cc?.solvedRate || 0;
-        case 'ccLinked':
-          return row.cc?.linkedCount || 0;
         case 'appLoss':
           return row.app?.totalLoss || 0;
         default:
@@ -304,7 +304,7 @@ export function UnifiedDistrictReportTable({
                   colSpan={4}
                   className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 py-1.5 px-2 whitespace-nowrap"
                 >
-                  1-Shakl J/I va Zarar
+                  Qo‘zg‘atilgan Jinoyatlar va Zarar
                 </th>
               </tr>
 
@@ -358,7 +358,16 @@ export function UnifiedDistrictReportTable({
                   className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
                 >
                   <span className="inline-flex items-center gap-1">
-                    1-Shakl J/I {renderSortIcon('ccTotal')}
+                    Jami J/I {renderSortIcon('ccTotal')}
+                  </span>
+                </th>
+                <th
+                  onClick={() => handleSort('ccUnlinked')}
+                  title="Jinoyat ishi qo‘zg‘atilgan, lekin tizimdagi arizalarga bog‘lanmagan"
+                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    Bog‘lanmagan J/I {renderSortIcon('ccUnlinked')}
                   </span>
                 </th>
                 <th
@@ -367,14 +376,6 @@ export function UnifiedDistrictReportTable({
                 >
                   <span className="inline-flex items-center gap-1">
                     Fosh etilgan {renderSortIcon('ccSolved')}
-                  </span>
-                </th>
-                <th
-                  onClick={() => handleSort('ccLinked')}
-                  className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70 select-none"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    Ariza bog‘l. {renderSortIcon('ccLinked')}
                   </span>
                 </th>
                 <th
@@ -558,7 +559,7 @@ export function UnifiedDistrictReportTable({
                           </td>
                         )}
 
-                        {/* 1-Shakl J/I va Zarar */}
+                        {/* Qo'zg'atilgan Jinoyatlar va Zarar */}
                         <td className="border-r border-border px-2.5 py-2 font-mono font-bold">
                           {(cc?.totalCount || 0) > 0 ? (
                             <button
@@ -569,6 +570,26 @@ export function UnifiedDistrictReportTable({
                               className="text-foreground hover:text-primary hover:underline cursor-pointer"
                             >
                               {formatNumber(cc?.totalCount)}
+                            </button>
+                          ) : (
+                            <span className="text-muted-foreground/40">0</span>
+                          )}
+                        </td>
+
+                        <td className="border-r border-border px-2.5 py-2 font-mono">
+                          {(cc?.unlinkedCount || 0) > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigateToCriminalCases({
+                                  districtId: row.districtId,
+                                  linkState: 'unlinked',
+                                })
+                              }
+                              title="Jinoyat ishi qo‘zg‘atilgan, lekin arizalarga bog‘lanmagan ishlar"
+                              className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
+                            >
+                              {formatNumber(cc?.unlinkedCount)}
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40">0</span>
@@ -591,25 +612,6 @@ export function UnifiedDistrictReportTable({
                               <span className="text-[10px] opacity-80">
                                 ({cc?.solvedRate || 0}%)
                               </span>
-                            </button>
-                          ) : (
-                            <span className="text-muted-foreground/40">0</span>
-                          )}
-                        </td>
-
-                        <td className="border-r border-border px-2.5 py-2 font-mono">
-                          {(cc?.linkedCount || 0) > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigateToCriminalCases({
-                                  districtId: row.districtId,
-                                  linkState: 'linked',
-                                })
-                              }
-                              className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
-                            >
-                              {formatNumber(cc?.linkedCount)}
                             </button>
                           ) : (
                             <span className="text-muted-foreground/40">0</span>
@@ -712,11 +714,11 @@ export function UnifiedDistrictReportTable({
                   <td className="border-r border-border px-2.5 py-2.5 font-mono">
                     {formatNumber(ccSummary?.totalCount || 0)}
                   </td>
+                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-amber-600 dark:text-amber-400">
+                    {formatNumber(ccSummary?.unlinkedCount || 0)}
+                  </td>
                   <td className="border-r border-border px-2.5 py-2.5 font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                     {formatNumber(ccSummary?.solvedCount || 0)} ({ccSummary?.solvedRate || 0}%)
-                  </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-blue-600 dark:text-blue-400">
-                    {formatNumber(ccSummary?.linkedCount || 0)}
                   </td>
                   <td className="px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
                     {formatNumber(appSummary?.totalLoss || 0)}
@@ -917,11 +919,11 @@ function UnifiedExpandedMethodsDrawer({
           )}
         </div>
 
-        {/* 1-Shakl Qo'zg'atilgan jinoyatlar */}
+        {/* Qo'zg'atilgan jinoyatlar */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              1-Shakl Jinoyat Ishlari (JK Moddalar va Usullar)
+              Qo‘zg‘atilgan Jinoyatlar (JK Moddalar va Usullar)
             </span>
             <Button
               type="button"
@@ -936,7 +938,7 @@ function UnifiedExpandedMethodsDrawer({
           </div>
           {ccBlocks.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border/70 p-3 text-xs text-muted-foreground">
-              Tanlangan davrda 1-Shakl jinoyat ishlari qayd etilmagan.
+              Tanlangan davrda qo‘zg‘atilgan jinoyat ishlari qayd etilmagan.
             </div>
           ) : (
             <div className="space-y-2">
