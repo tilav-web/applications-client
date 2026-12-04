@@ -657,7 +657,7 @@ export function ApplicationsStatisticsPage() {
           </span>
         </div>
 
-        <div className="relative max-h-[72vh] overflow-auto">
+        <div className="relative w-full overflow-x-auto">
           {isLoading && !data ? (
             <div className="flex flex-col items-center justify-center py-16 gap-2 text-xs text-muted-foreground">
               <Loader2 className="h-7 w-7 animate-spin text-primary" />
@@ -665,7 +665,7 @@ export function ApplicationsStatisticsPage() {
             </div>
           ) : (
             <table className="w-full border-collapse text-xs text-center">
-              <thead className="sticky top-0 z-30 bg-card shadow-2xs">
+              <thead className="bg-card shadow-2xs">
                 {/* 1-sarlavha qatori: Mantiqiy guruhlar */}
                 <tr className="border-b border-border bg-muted/60 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <th
@@ -1234,7 +1234,7 @@ export function ApplicationsStatisticsPage() {
 
               {/* JAMI (VILOYAT BO'YICHA YIG'MA QATOR) */}
               {summary && (
-                <tfoot className="sticky bottom-0 z-30 bg-muted/95 border-t-2 border-border font-bold text-foreground shadow-inner">
+                <tfoot className="bg-muted/95 border-t-2 border-border font-bold text-foreground shadow-inner">
                   <tr>
                     <td className="sticky left-0 z-40 bg-muted border-r border-border px-1 py-2.5" />
                     <td className="sticky left-9 z-40 bg-muted border-r border-border px-3 py-2.5 text-left whitespace-nowrap">
