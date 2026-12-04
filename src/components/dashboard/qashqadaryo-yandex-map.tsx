@@ -117,17 +117,46 @@ declare global {
   }
 }
 
+const ymapsCoordsCache = new WeakMap<object, YMapsPolygonCoords>();
+
+function simplifyFlippedRing(ring: [number, number][]): [number, number][] {
+  if (ring.length <= 250) return ring;
+  const minSqDist = 0.00035 * 0.00035; // ~35m aniqlik — vizual shakl 100% saqlanadi, ortiqcha mikro-nuqtalar qisqaradi
+  const out: [number, number][] = [ring[0]];
+  let last = ring[0];
+  for (let i = 1; i < ring.length - 1; i++) {
+    const pt = ring[i];
+    const dLat = pt[0] - last[0];
+    const dLng = pt[1] - last[1];
+    if (dLat * dLat + dLng * dLng >= minSqDist) {
+      out.push(pt);
+      last = pt;
+    }
+  }
+  out.push(ring[ring.length - 1]);
+  return out.length >= 4 ? out : ring;
+}
+
 function toYmapsPolygonCoords(
   type: 'Polygon' | 'MultiPolygon',
   rawCoords: GeoJsonCoordinates,
 ): YMapsPolygonCoords {
+  const cacheKey = rawCoords as unknown as object;
+  const cached = ymapsCoordsCache.get(cacheKey);
+  if (cached) return cached;
+
   const flipPoint = (pt: number[]): [number, number] =>
     pt[0] > 50 ? [pt[1], pt[0]] : [pt[0], pt[1]];
 
-  if (type === 'Polygon') {
-    return (rawCoords as number[][][]).map((ring) => ring.map(flipPoint));
-  }
-  return (rawCoords as number[][][][]).map((poly) => poly.map((ring) => ring.map(flipPoint)));
+  const result: YMapsPolygonCoords =
+    type === 'Polygon'
+      ? (rawCoords as number[][][]).map((ring) => simplifyFlippedRing(ring.map(flipPoint)))
+      : (rawCoords as number[][][][]).map((poly) =>
+          poly.map((ring) => simplifyFlippedRing(ring.map(flipPoint))),
+        );
+
+  ymapsCoordsCache.set(cacheKey, result);
+  return result;
 }
 
 export interface DistrictStat {
@@ -737,7 +766,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     }
   };
 
-  // 4. Xaritani initsializatsiya qilish
+  const handleSelectDistrictRef = useRef(handleSelectDistrict);
+  useEffect(() => {
+    handleSelectDistrictRef.current = handleSelectDistrict;
+  }, [handleSelectDistrict]);
+
+  // 4. Xaritani initsializatsiya qilish (faqat 1 marta — GeoJSON yuklanganda qayta buzilmaydi!)
   useEffect(() => {
     if (!isYmapsReady || !mapContainerRef.current || mapInstanceRef.current) return;
 
@@ -774,7 +808,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       // Qashqadaryodan tashqariga bosilganda viloyat umumiy xaritasiga qaytarish
       map.events.add('click', (e) => {
         if (e.get('target') === map && selectedDistrictNameRef.current) {
-          handleSelectDistrict(null);
+          handleSelectDistrictRef.current(null);
         }
       });
 
@@ -784,16 +818,22 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     }
 
     return () => {
-      if (mapInstanceRef.current) {
-        try {
-          mapInstanceRef.current.destroy();
-        } catch {
-          /* ignore */
-        }
-        mapInstanceRef.current = null;
+      const mapToDestroy = mapInstanceRef.current;
+      mapInstanceRef.current = null;
+      districtPolygonsRef.current = [];
+      placemarksRef.current = [];
+      if (mapToDestroy) {
+        // Sahifa almashishini bloklamaslik uchun Yandex Map tozalashni keyingi bo'sh kadrga qoldiramiz
+        setTimeout(() => {
+          try {
+            mapToDestroy.destroy();
+          } catch {
+            /* ignore */
+          }
+        }, 0);
       }
     };
-  }, [isYmapsReady, handleSelectDistrict]);
+  }, [isYmapsReady]);
 
   // 5. CHEGARALARNI CHIZISH (YUZASINI BO'YAMASDAN - FAQAT TINIQ BORDERLAR BILAN)
   useEffect(() => {

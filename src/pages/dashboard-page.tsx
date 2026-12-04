@@ -148,8 +148,7 @@ export function DashboardPage() {
         endDate: period === 'custom' ? endDate : undefined,
       }),
     placeholderData: keepPreviousData,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 45_000,
   });
 
   const {
@@ -165,8 +164,7 @@ export function DashboardPage() {
         endDate: period === 'custom' ? endDate : undefined,
       }),
     placeholderData: keepPreviousData,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 45_000,
   });
 
   const { data: criminalCasesStats, isLoading: isCcStatsLoading } = useQuery({
@@ -178,8 +176,7 @@ export function DashboardPage() {
         endDate: period === 'custom' ? endDate : undefined,
       }),
     placeholderData: keepPreviousData,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 45_000,
   });
 
   const handlePeriodChange = (newPeriod: string) => {
@@ -218,7 +215,7 @@ export function DashboardPage() {
   const recentApps = data?.recentApplications || [];
 
   return (
-    <div className="w-full space-y-3 pb-12 animate-in fade-in-50 duration-300">
+    <div className="w-full space-y-3 pb-12">
       {/* ===================================================================== */}
       {/* YAGONA BOSHQARUV QATORI: XARITA TABLARI (CHAP) + DAVR FILTRI (O'NG)   */}
       {/* ===================================================================== */}

@@ -49,7 +49,7 @@ export function NotificationBell() {
 
   const seenNotifIdsRef = useRef<Set<string> | null>(null);
 
-  const markReadMut = useMutation({
+  const { mutate: markRead } = useMutation({
     mutationFn: (id: string) => notificationsApi.markRead(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['my-notifications'] });
@@ -94,7 +94,7 @@ export function NotificationBell() {
             ? {
                 label: 'Ko‘rish',
                 onClick: () => {
-                  markReadMut.mutate(item.id);
+                  markRead(item.id);
                   navigate(item.link_url!);
                 },
               }
@@ -102,11 +102,11 @@ export function NotificationBell() {
         });
       }
     }
-  }, [data?.items, markReadMut, navigate]);
+  }, [data?.items, markRead, navigate]);
 
   const handleItemClick = (item: NotificationItem) => {
     if (!item.is_read) {
-      markReadMut.mutate(item.id);
+      markRead(item.id);
     }
     setOpen(false);
     if (item.link_url) {
@@ -128,7 +128,7 @@ export function NotificationBell() {
     try {
       setDownloadingId(item.id);
       if (!item.is_read) {
-        markReadMut.mutate(item.id);
+        markRead(item.id);
       }
       const blob = await reportsApi.exportOperationalMatrixExcel({ date: digestDate });
       const url = window.URL.createObjectURL(

@@ -1,14 +1,15 @@
 import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { navigationConfig } from '@/config/navigation';
+import { preloadRouteChunk } from '@/lib/route-preloader';
 import { useAuthStore } from '@/store';
 import type { NavItem } from '@/types/navigation';
 
-export function AppSidebar() {
+export const AppSidebar = memo(function AppSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
@@ -102,6 +103,8 @@ export function AppSidebar() {
               <div key={item.id} className="space-y-0.5">
                 <button
                   type="button"
+                  onMouseEnter={() => preloadRouteChunk(item.path)}
+                  onFocus={() => preloadRouteChunk(item.path)}
                   onClick={() => handleParentGroupClick(item)}
                   aria-expanded={isExpanded}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group cursor-pointer ${
@@ -154,6 +157,8 @@ export function AppSidebar() {
                             key={child.id}
                             to={child.path}
                             end
+                            onMouseEnter={() => preloadRouteChunk(child.path)}
+                            onFocus={() => preloadRouteChunk(child.path)}
                             className={({ isActive }) =>
                               `flex items-center justify-between px-2.5 py-1.5 rounded-md text-[11.5px] font-medium transition-all group ${
                                 isActive
@@ -201,6 +206,8 @@ export function AppSidebar() {
               key={item.id}
               to={item.path}
               end={item.path === '/'}
+              onMouseEnter={() => preloadRouteChunk(item.path)}
+              onFocus={() => preloadRouteChunk(item.path)}
               className={({ isActive }) =>
                 `flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
                   isActive
@@ -296,4 +303,4 @@ export function AppSidebar() {
       </div>
     </aside>
   );
-}
+});

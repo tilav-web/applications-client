@@ -10,6 +10,26 @@ import { DashboardSkeleton, PageSkeleton } from '@/components/ui/page-skeletons'
 import { cn } from '@/lib/utils';
 import { syncThemeClass, useAppStore } from '@/store';
 
+function GlobalTopLoadingBar() {
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const isGlobalBusy = isFetching > 0 || isMutating > 0;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none fixed top-0 left-0 right-0 z-50 h-0.5 overflow-hidden transition-opacity duration-200',
+        isGlobalBusy ? 'opacity-100' : 'opacity-0',
+      )}
+    >
+      <div className="h-full w-full bg-primary/20">
+        <div className="h-full w-1/3 bg-primary animate-[loading-bar_1.1s_ease-in-out_infinite]" />
+      </div>
+    </div>
+  );
+}
+
 export function AppLayout() {
   const theme = useAppStore((state) => state.theme);
   const location = useLocation();
@@ -17,9 +37,6 @@ export function AppLayout() {
   const isFinancialFlow = location.pathname.startsWith('/financial-flow');
   const isReferences = location.pathname.startsWith('/references');
   const isSplitViewport = isFinancialFlow || isReferences;
-  const isFetching = useIsFetching();
-  const isMutating = useIsMutating();
-  const isGlobalBusy = isFetching > 0 || isMutating > 0;
   const dashboardStatsPanelPref = (() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -48,18 +65,8 @@ export function AppLayout() {
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}
       <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0">
-        {/* Global Top Progress Bar (har qanday backend so'rovi ketayotganda ko'rinadi) */}
-        <div
-          aria-hidden="true"
-          className={cn(
-            'pointer-events-none fixed top-0 left-0 right-0 z-50 h-0.5 overflow-hidden transition-opacity duration-200',
-            isGlobalBusy ? 'opacity-100' : 'opacity-0',
-          )}
-        >
-          <div className="h-full w-full bg-primary/20">
-            <div className="h-full w-1/3 bg-primary animate-[loading-bar_1.1s_ease-in-out_infinite]" />
-          </div>
-        </div>
+        {/* Global Top Progress Bar (alohida komponent — layout va sahifalarni re-render qilmaydi) */}
+        <GlobalTopLoadingBar />
 
         {/* HEADER (Fixed height, right-side user info card) */}
         <AppHeader />

@@ -1,4 +1,5 @@
 import { ChevronDown, LogOut, Moon, RefreshCw, Search, Sun, User as UserIcon } from 'lucide-react';
+import { memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { openGlobalSearchModal } from '@/components/intelligence/global-search-modal';
@@ -15,7 +16,7 @@ import {
 import { navigationConfig } from '@/config/navigation';
 import { useAppStore, useAuthStore } from '@/store';
 
-export function AppHeader() {
+export const AppHeader = memo(function AppHeader() {
   const navigate = useNavigate();
   const location = useLocation();
   const { theme, toggleTheme } = useAppStore();
@@ -190,4 +191,4 @@ export function AppHeader() {
       </div>
     </header>
   );
-}
+});

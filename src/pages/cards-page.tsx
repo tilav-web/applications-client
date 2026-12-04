@@ -216,17 +216,21 @@ export function CardsPage() {
   const { data: banksData } = useQuery({
     queryKey: ['banks', { limit: 100 }],
     queryFn: () => banksApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
 
   const { data: citizensData } = useQuery({
     queryKey: ['citizens', { limit: 100 }],
     queryFn: () => citizensApi.getAll({ limit: 100 }),
+    enabled: modalType === 'create' || modalType === 'edit',
+    staleTime: 60_000,
   });
 
-  // 2. Prefetch Next Page
+  // 2. Prefetch Next Page (1-sahifa chizilib bo'lgandan 450ms keyin tinchgina yuklanadi)
   useEffect(() => {
-    if (data?.meta?.hasNextPage) {
-      queryClient.prefetchQuery({
+    if (!data?.meta?.hasNextPage) return;
+    const timer = window.setTimeout(() => {
+      void queryClient.prefetchQuery({
         queryKey: [
           'cards',
           {
@@ -252,7 +256,8 @@ export function CardsPage() {
             owner_state: ownerStateFilter || undefined,
           }),
       });
-    }
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [
     data,
     page,

@@ -225,10 +225,11 @@ export function CitizensPage() {
     }
   };
 
-  // 2. Prefetch Next Page with React Query for instant transitions
+  // 2. Prefetch Next Page (1-sahifa chizilib bo'lgandan 450ms keyin tinchgina yuklanadi)
   useEffect(() => {
-    if (data?.meta?.hasNextPage) {
-      queryClient.prefetchQuery({
+    if (!data?.meta?.hasNextPage) return;
+    const timer = window.setTimeout(() => {
+      void queryClient.prefetchQuery({
         queryKey: [
           'citizens',
           {
@@ -256,7 +257,8 @@ export function CitizensPage() {
             gender: genderFilter || undefined,
           }),
       });
-    }
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [
     data,
     page,
