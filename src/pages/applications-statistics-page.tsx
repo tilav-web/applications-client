@@ -11,7 +11,6 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
-  Layers,
   Loader2,
   MapPin,
   Maximize2,
@@ -93,10 +92,6 @@ export function ApplicationsStatisticsPage() {
 
   // Qaysi tuman qatori pastga kengaytirilgan (accordion ichidagi usullar tahlili)
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
-
-  // Qo'shimcha ustun guruhlari ko'rinishi
-  const [showControls, setShowControls] = useState(true);
-  const [showFinancials, setShowFinancials] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
@@ -330,6 +325,23 @@ export function ApplicationsStatisticsPage() {
               )}
             </div>
 
+            {filteredSortedRows.length > 0 && (
+              <Button
+                type="button"
+                variant={allRowsExpanded ? 'default' : 'outline'}
+                size="sm"
+                onClick={handleToggleAllRows}
+                className="h-8 gap-1 text-xs cursor-pointer"
+              >
+                {allRowsExpanded ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+                <span>{allRowsExpanded ? 'Usullarni yopish' : 'Usullarni ochish'}</span>
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="outline"
@@ -404,66 +416,6 @@ export function ApplicationsStatisticsPage() {
             </div>
           </div>
         )}
-
-        {/* Accordion va ustun guruhlari boshqaruvi */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-              <Layers className="h-3.5 w-3.5 text-primary" />
-              Ustun guruhlari:
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowControls((v) => !v)}
-              className={cn(
-                'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
-                showControls
-                  ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400'
-                  : 'border-border text-muted-foreground',
-              )}
-            >
-              Nazorat & SLA
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowFinancials((v) => !v)}
-              className={cn(
-                'px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer',
-                showFinancials
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
-                  : 'border-border text-muted-foreground',
-              )}
-            >
-              Zarar summasi
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {filteredSortedRows.length > 0 && (
-              <button
-                type="button"
-                onClick={handleToggleAllRows}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer',
-                  allRowsExpanded
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-background border-border text-foreground hover:border-primary/50',
-                )}
-              >
-                {allRowsExpanded ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {allRowsExpanded
-                    ? 'Barcha tuman accordionlarini yopish'
-                    : 'Barcha tumanlar ichki usullarini ochish'}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
       </Card>
 
       {/* 2. QISQACHA VILOYAT KPI KARTALARI */}
@@ -612,23 +564,19 @@ export function ApplicationsStatisticsPage() {
                     </th>
                   )}
 
-                  {showControls && (
-                    <th
-                      colSpan={4}
-                      className="border-r border-border bg-amber-500/10 text-amber-700 dark:text-amber-300 py-1.5 px-2 whitespace-nowrap"
-                    >
-                      Tasnif va Nazorat
-                    </th>
-                  )}
+                  <th
+                    colSpan={4}
+                    className="border-r border-border bg-amber-500/10 text-amber-700 dark:text-amber-300 py-1.5 px-2 whitespace-nowrap"
+                  >
+                    Tasnif va Nazorat
+                  </th>
 
-                  {showFinancials && (
-                    <th
-                      colSpan={3}
-                      className="bg-rose-500/10 text-rose-700 dark:text-rose-300 py-1.5 px-2 whitespace-nowrap"
-                    >
-                      Moliyaviy Zarar (UZS)
-                    </th>
-                  )}
+                  <th
+                    colSpan={3}
+                    className="bg-rose-500/10 text-rose-700 dark:text-rose-300 py-1.5 px-2 whitespace-nowrap"
+                  >
+                    Moliyaviy Zarar (UZS)
+                  </th>
                 </tr>
 
                 {/* 2-sarlavha qatori: Aniq ustun nomlari */}
@@ -663,56 +611,48 @@ export function ApplicationsStatisticsPage() {
                     </th>
                   )}
 
-                  {showControls && (
-                    <>
-                      <th className="border-r border-border px-2.5 py-2 whitespace-nowrap text-muted-foreground">
-                        Birlamchi
-                      </th>
-                      <th
-                        onClick={() => handleSort('repeatCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Takroriy {renderSortIcon('repeatCount')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('slaOverdueCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          SLA o‘tgan {renderSortIcon('slaOverdueCount')}
-                        </span>
-                      </th>
-                      <th
-                        onClick={() => handleSort('informedCount')}
-                        className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Targ‘ibot {renderSortIcon('informedCount')}
-                        </span>
-                      </th>
-                    </>
-                  )}
+                  <th className="border-r border-border px-2.5 py-2 whitespace-nowrap text-muted-foreground">
+                    Birlamchi
+                  </th>
+                  <th
+                    onClick={() => handleSort('repeatCount')}
+                    className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      Takroriy {renderSortIcon('repeatCount')}
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort('slaOverdueCount')}
+                    className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      SLA o‘tgan {renderSortIcon('slaOverdueCount')}
+                    </span>
+                  </th>
+                  <th
+                    onClick={() => handleSort('informedCount')}
+                    className="border-r border-border px-2.5 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      Targ‘ibot {renderSortIcon('informedCount')}
+                    </span>
+                  </th>
 
-                  {showFinancials && (
-                    <>
-                      <th
-                        onClick={() => handleSort('totalLoss')}
-                        className="border-r border-border px-3 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          Jami zarar {renderSortIcon('totalLoss')}
-                        </span>
-                      </th>
-                      <th className="border-r border-border px-3 py-2 whitespace-nowrap text-muted-foreground">
-                        Fosh etilgan zarar
-                      </th>
-                      <th className="px-3 py-2 whitespace-nowrap text-muted-foreground">
-                        O‘rtacha zarar
-                      </th>
-                    </>
-                  )}
+                  <th
+                    onClick={() => handleSort('totalLoss')}
+                    className="border-r border-border px-3 py-2 whitespace-nowrap cursor-pointer hover:bg-muted/70"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      Jami zarar {renderSortIcon('totalLoss')}
+                    </span>
+                  </th>
+                  <th className="border-r border-border px-3 py-2 whitespace-nowrap text-muted-foreground">
+                    Fosh etilgan zarar
+                  </th>
+                  <th className="px-3 py-2 whitespace-nowrap text-muted-foreground">
+                    O‘rtacha zarar
+                  </th>
                 </tr>
               </thead>
 
@@ -727,11 +667,7 @@ export function ApplicationsStatisticsPage() {
                   filteredSortedRows.map((row) => {
                     const isRowExpanded = expandedRowIds.includes(row.districtId);
                     const totalColSpan =
-                      4 +
-                      crimeCatalog.length +
-                      (showUnspecifiedCrimeCol ? 1 : 0) +
-                      (showControls ? 4 : 0) +
-                      (showFinancials ? 3 : 0);
+                      11 + crimeCatalog.length + (showUnspecifiedCrimeCol ? 1 : 0);
 
                     return (
                       <Fragment key={row.districtId}>
@@ -828,69 +764,61 @@ export function ApplicationsStatisticsPage() {
                           )}
 
                           {/* Nazorat & Tasnif */}
-                          {showControls && (
-                            <>
-                              <td className="border-r border-border px-2.5 py-2 font-mono text-muted-foreground">
-                                {formatNumber(row.primaryCount)}
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono">
-                                {row.repeatCount > 0 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      navigateToApplications({
-                                        districtId: row.districtId,
-                                        repeatType: 'REPEAT',
-                                      })
-                                    }
-                                    className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
-                                  >
-                                    {formatNumber(row.repeatCount)}
-                                  </button>
-                                ) : (
-                                  <span className="text-muted-foreground/40">0</span>
-                                )}
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono">
-                                {row.slaOverdueCount > 0 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      navigateToApplications({
-                                        districtId: row.districtId,
-                                        slaFilter: 'overdue',
-                                      })
-                                    }
-                                    className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
-                                  >
-                                    {formatNumber(row.slaOverdueCount)}
-                                  </button>
-                                ) : (
-                                  <span className="text-muted-foreground/40">0</span>
-                                )}
-                              </td>
-                              <td className="border-r border-border px-2.5 py-2 font-mono text-muted-foreground">
-                                {row.informedCount > 0
-                                  ? `${row.informedCount} (${row.awarenessRate}%)`
-                                  : '0'}
-                              </td>
-                            </>
-                          )}
+                          <td className="border-r border-border px-2.5 py-2 font-mono text-muted-foreground">
+                            {formatNumber(row.primaryCount)}
+                          </td>
+                          <td className="border-r border-border px-2.5 py-2 font-mono">
+                            {row.repeatCount > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigateToApplications({
+                                    districtId: row.districtId,
+                                    repeatType: 'REPEAT',
+                                  })
+                                }
+                                className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
+                              >
+                                {formatNumber(row.repeatCount)}
+                              </button>
+                            ) : (
+                              <span className="text-muted-foreground/40">0</span>
+                            )}
+                          </td>
+                          <td className="border-r border-border px-2.5 py-2 font-mono">
+                            {row.slaOverdueCount > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigateToApplications({
+                                    districtId: row.districtId,
+                                    slaFilter: 'overdue',
+                                  })
+                                }
+                                className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-bold hover:underline cursor-pointer"
+                              >
+                                {formatNumber(row.slaOverdueCount)}
+                              </button>
+                            ) : (
+                              <span className="text-muted-foreground/40">0</span>
+                            )}
+                          </td>
+                          <td className="border-r border-border px-2.5 py-2 font-mono text-muted-foreground">
+                            {row.informedCount > 0
+                              ? `${row.informedCount} (${row.awarenessRate}%)`
+                              : '0'}
+                          </td>
 
                           {/* Moliyaviy zarar */}
-                          {showFinancials && (
-                            <>
-                              <td className="border-r border-border px-3 py-2 font-mono font-semibold text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
-                                {row.totalLoss > 0 ? formatNumber(row.totalLoss) : '0'}
-                              </td>
-                              <td className="border-r border-border px-3 py-2 font-mono text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
-                                {row.resolvedLoss > 0 ? formatNumber(row.resolvedLoss) : '0'}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-muted-foreground text-right whitespace-nowrap">
-                                {row.avgLoss > 0 ? formatNumber(row.avgLoss) : '0'}
-                              </td>
-                            </>
-                          )}
+                          <td className="border-r border-border px-3 py-2 font-mono font-semibold text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
+                            {row.totalLoss > 0 ? formatNumber(row.totalLoss) : '0'}
+                          </td>
+                          <td className="border-r border-border px-3 py-2 font-mono text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
+                            {row.resolvedLoss > 0 ? formatNumber(row.resolvedLoss) : '0'}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-muted-foreground text-right whitespace-nowrap">
+                            {row.avgLoss > 0 ? formatNumber(row.avgLoss) : '0'}
+                          </td>
                         </tr>
 
                         {/* KENGAYTIRILGAN QATOR: SHU TUMANNING BARCHA JINOYAT USULLARI KESIMI */}
@@ -945,36 +873,28 @@ export function ApplicationsStatisticsPage() {
                       </td>
                     )}
 
-                    {showControls && (
-                      <>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono">
-                          {formatNumber(summary.primaryCount)}
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono">
-                          {formatNumber(summary.repeatCount)}
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono text-rose-600 dark:text-rose-400">
-                          {formatNumber(summary.slaOverdueCount)}
-                        </td>
-                        <td className="border-r border-border px-2.5 py-2.5 font-mono">
-                          {summary.informedCount} ({summary.awarenessRate}%)
-                        </td>
-                      </>
-                    )}
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono">
+                      {formatNumber(summary.primaryCount)}
+                    </td>
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono">
+                      {formatNumber(summary.repeatCount)}
+                    </td>
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-rose-600 dark:text-rose-400">
+                      {formatNumber(summary.slaOverdueCount)}
+                    </td>
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono">
+                      {summary.informedCount} ({summary.awarenessRate}%)
+                    </td>
 
-                    {showFinancials && (
-                      <>
-                        <td className="border-r border-border px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
-                          {formatNumber(summary.totalLoss)}
-                        </td>
-                        <td className="border-r border-border px-3 py-2.5 font-mono text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
-                          {formatNumber(summary.resolvedLoss)}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-right whitespace-nowrap">
-                          {formatNumber(summary.avgLoss)}
-                        </td>
-                      </>
-                    )}
+                    <td className="border-r border-border px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
+                      {formatNumber(summary.totalLoss)}
+                    </td>
+                    <td className="border-r border-border px-3 py-2.5 font-mono text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
+                      {formatNumber(summary.resolvedLoss)}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-right whitespace-nowrap">
+                      {formatNumber(summary.avgLoss)}
+                    </td>
                   </tr>
                 </tfoot>
               )}
