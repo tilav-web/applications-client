@@ -11,9 +11,7 @@ import {
   CreditCard,
   FileText,
   Filter,
-  Gavel,
   LayoutList,
-  Link2,
   Loader2,
   MapPin,
   Megaphone,
@@ -41,8 +39,8 @@ import {
   YAxis,
 } from 'recharts';
 
-import { CrimeMethodStatsWidget } from '@/components/dashboard/crime-method-stats-widget';
 import { QashqadaryoYandexMap } from '@/components/dashboard/qashqadaryo-yandex-map';
+import { UnifiedDistrictReportTable } from '@/components/dashboard/unified-district-report-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,7 +50,7 @@ import {
   DashboardStatsCardsSkeleton,
 } from '@/components/ui/page-skeletons';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
-import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
+import { applicationsApi, detectedCrimesApi } from '@/lib/api';
 import {
   type CalendarPeriodKey,
   formatLocalDateISO,
@@ -192,13 +190,6 @@ export function DashboardPage() {
   } = useQuery({
     queryKey: ['detected-crimes-map-stats', queryParams],
     queryFn: () => detectedCrimesApi.getMapStats(queryParams),
-    placeholderData: keepPreviousData,
-    staleTime: 45_000,
-  });
-
-  const { data: criminalCasesStats, isLoading: isCcStatsLoading } = useQuery({
-    queryKey: ['dashboard-criminal-cases-stats', queryParams],
-    queryFn: () => criminalCasesApi.getStats(queryParams),
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
@@ -585,172 +576,11 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* 2.4. QO'ZG'ATILGAN JINOYATLAR VA ARIZALAR NISBATI */}
-      <Card className="border-border/80 bg-card/70 backdrop-blur-sm shadow-sm">
-        <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Gavel className="h-4 w-4 text-primary" />
-              <span>Qo‘zg‘atilgan Jinoyatlar va Arizalar Nisbati</span>
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Tanlangan davr bo‘yicha kelib tushgan arizalardan nechta arizaga jinoyat ishi
-              biriktirilganligi va 1-Shakl ko‘rsatkichlari
-            </CardDescription>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-nav-to="/criminal-cases"
-            onClick={() => navigate('/criminal-cases')}
-            className="h-8 text-xs gap-1.5 shrink-0"
-          >
-            <span>Batafsil ko‘rish</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Button>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          {isCcStatsLoading && !criminalCasesStats ? (
-            <div className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span>Statistika yuklanmoqda...</span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-              {/* Left: Applications -> Criminal Case ratio with progress bar */}
-              <div className="lg:col-span-5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                    <Link2 className="h-3.5 w-3.5 text-emerald-500" />
-                    Arizalardan jinoyat ishi qo‘zg‘atilgani
-                  </span>
-                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono text-xs font-bold">
-                    {criminalCasesStats?.applicationsLinkedPercent ?? 0}%
-                  </Badge>
-                </div>
-                <div className="flex items-baseline gap-2 font-mono">
-                  <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                    {criminalCasesStats?.applicationsLinkedToCriminalCase ?? 0}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    / {criminalCasesStats?.totalApplicationsInPeriod ?? 0} ta arizadan
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, criminalCasesStats?.applicationsLinkedPercent ?? 0)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Right: 4 compact metrics */}
-              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-border/70 bg-background/60 p-3">
-                  <p className="text-[11px] text-muted-foreground">Jami ЖИ (1-Shakl)</p>
-                  <p className="text-xl font-extrabold font-mono mt-1">
-                    {criminalCasesStats?.totalCases ?? 0}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.03] p-3">
-                  <p className="text-[11px] text-muted-foreground">Ariza biriktirilgan</p>
-                  <p className="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
-                    {criminalCasesStats?.linkedCases ?? 0}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.03] p-3">
-                  <p className="text-[11px] text-muted-foreground">Biriktirilmagan</p>
-                  <p className="text-xl font-extrabold font-mono text-amber-600 dark:text-amber-400 mt-1">
-                    {criminalCasesStats?.unlinkedCases ?? 0}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-blue-500/25 bg-blue-500/[0.03] p-3">
-                  <p className="text-[11px] text-muted-foreground">Fosh etilgan</p>
-                  <p className="text-xl font-extrabold font-mono text-blue-600 dark:text-blue-400 mt-1">
-                    {criminalCasesStats?.solvedCases ?? 0}
-                  </p>
-                </div>
-              </div>
-
-              {/* JK moddalari kesimi (2-bosqich: qo'zg'atilgan jinoyatlar qaysi moddalar bilan qo'zg'atilmoqda) */}
-              {(criminalCasesStats?.byArticle?.length ?? 0) > 0 && (
-                <div className="lg:col-span-12 pt-3 border-t border-border/50 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      JK moddalari bo‘yicha qo‘zg‘atilgan jinoyatlar (2-bosqich):
-                    </span>
-                    <span className="text-[11px] text-muted-foreground font-mono">
-                      {criminalCasesStats!.byArticle!.length} ta modda
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                    {criminalCasesStats!.byArticle!.slice(0, 10).map((art) => {
-                      const pct =
-                        (criminalCasesStats?.totalCases ?? 0) > 0
-                          ? Math.round((art.count / criminalCasesStats!.totalCases) * 1000) / 10
-                          : 0;
-                      return (
-                        <button
-                          key={art.crime_id || art.article}
-                          type="button"
-                          onClick={() =>
-                            navigate(
-                              art.crime_id
-                                ? `/criminal-cases?crime_id=${encodeURIComponent(art.crime_id)}`
-                                : '/criminal-cases',
-                            )
-                          }
-                          className="text-left rounded-lg border border-border/70 hover:border-primary/40 bg-background/70 hover:bg-muted/40 p-2.5 transition cursor-pointer space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="text-xs font-bold text-foreground truncate">
-                              {art.article}
-                            </span>
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold shrink-0">
-                              {pct}%
-                            </span>
-                          </div>
-                          <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                            <span className="font-mono font-extrabold text-sm text-foreground">
-                              {art.count.toLocaleString()} ta
-                            </span>
-                            <span className="text-muted-foreground text-[10px]">
-                              Fosh: {art.solved}
-                            </span>
-                          </div>
-                          {art.parts.length > 0 && (
-                            <div className="flex flex-wrap gap-1 pt-0.5">
-                              {art.parts.slice(0, 3).map((pt) => (
-                                <span
-                                  key={pt.part}
-                                  className="text-[9.5px] font-mono px-1 py-0.5 rounded bg-muted text-muted-foreground"
-                                >
-                                  {pt.part}: {pt.count}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 2.5. JINOYAT TURLARI VA SODIR ETISH USULLARI STATISTIKASI */}
-      <CrimeMethodStatsWidget
-        groups={data?.byCrimeAndMethod || []}
-        totalApplications={summary.totalApplications}
-        unspecifiedCrimeCount={data?.unspecifiedCrimeCount || 0}
-        unspecifiedCrimeLoss={data?.unspecifiedCrimeLoss || 0}
-        isLoading={isLoading && !data}
+      {/* 2.4. YAGONA TUMANLAR KESIMI JADVALI (ARIZALAR + QO'ZG'ATILGAN JINOYATLAR) */}
+      <UnifiedDistrictReportTable
+        queryParams={queryParams}
+        period={period}
+        dateRange={displayedDateRange}
       />
 
       {/* ===================================================================== */}
