@@ -2,42 +2,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Edit2,
   Eye,
-  FileSpreadsheet,
-  Gavel,
   History,
   Link2,
-  Link2Off,
-  Loader2,
   Plus,
-  RefreshCw,
   Search,
   ShieldCheck,
   ShieldOff,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { CriminalCaseImportDialog } from '@/components/criminal-cases/criminal-case-import-dialog';
+import { CriminalCasesStatsPanel } from '@/components/criminal-cases/criminal-cases-stats-panel';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Card } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
+import { TableRowsSkeleton } from '@/components/ui/page-skeletons';
+import { useStatsSheetState } from '@/components/ui/page-stats-sheet';
+import { PaginationBar } from '@/components/ui/pagination-bar';
 import {
   Table,
   TableBody,
@@ -49,8 +39,12 @@ import {
 import {
   type TableColumnDef,
   TableColumnsManager,
+  type TableFilterDef,
+  TableFiltersManager,
   useTableColumns,
+  useTableFilters,
 } from '@/components/ui/table-columns-manager';
+import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
 import {
   TableActionSelect,
   TableCheckbox,
@@ -83,6 +77,16 @@ const CRIMINAL_CASE_COLUMNS: readonly TableColumnDef[] = [
   { id: 'fabula', label: 'Жиноят матни (qisqa)', defaultVisible: false },
 ];
 
+const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
+  { id: 'search', label: 'Umumiy qidiruv', defaultVisible: true },
+  { id: 'district', label: 'Tuman / Shahar', defaultVisible: true },
+  { id: 'crime', label: 'JK Moddasi', defaultVisible: true },
+  { id: 'link_state', label: 'Ariza bog‘lanishi', defaultVisible: true },
+  { id: 'is_solved', label: 'Fosh etilganlik', defaultVisible: true },
+  { id: 'date_from', label: 'Qo‘zg‘atilgan (dan)', defaultVisible: false },
+  { id: 'date_to', label: 'Qo‘zg‘atilgan (gacha)', defaultVisible: false },
+];
+
 export function CriminalCasesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -90,6 +94,7 @@ export function CriminalCasesPage() {
   const canWrite = user?.role !== 'BOSS';
 
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [districtId, setDistrictId] = useState('');
@@ -103,7 +108,9 @@ export function CriminalCasesPage() {
   const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
 
+  const statsSheet = useStatsSheetState('uvd_criminal_cases_stats_open', false);
   const tableColumns = useTableColumns('criminal_cases_v1', CRIMINAL_CASE_COLUMNS);
+  const tableFilters = useTableFilters('criminal_cases_filters_v1', CRIMINAL_CASE_FILTERS);
 
   const { data: districtsRes } = useQuery({
     queryKey: ['districts-filter-all'],
@@ -119,19 +126,11 @@ export function CriminalCasesPage() {
   });
   const crimes = crimesRes?.items || [];
 
-  const { data: stats, refetch: refetchStats } = useQuery({
-    queryKey: ['criminal-cases-stats', districtId],
-    queryFn: () =>
-      criminalCasesApi.getStats({
-        period: 'all',
-        district_id: districtId || undefined,
-      }),
-  });
-
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: [
       'criminal-cases',
       page,
+      limit,
       debouncedSearch,
       districtId,
       crimeId,
@@ -143,7 +142,7 @@ export function CriminalCasesPage() {
     queryFn: () =>
       criminalCasesApi.getAll({
         page,
-        limit: 25,
+        limit,
         search: debouncedSearch || undefined,
         district_id: districtId || undefined,
         crime_id: crimeId || undefined,
@@ -155,7 +154,24 @@ export function CriminalCasesPage() {
   });
 
   const items = data?.items || [];
-  const meta = data?.meta || { total: 0, page: 1, limit: 25, totalPages: 1 };
+  const meta = data?.meta || {
+    total: 0,
+    page: 1,
+    limit,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  };
+
+  const activeFiltersCount = [
+    search.trim(),
+    districtId,
+    crimeId,
+    linkState !== 'all' ? linkState : '',
+    isSolved,
+    dateFrom,
+    dateTo,
+  ].filter(Boolean).length;
 
   const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${linkState}|${isSolved}|${dateFrom}|${dateTo}`;
   const selection = useTableSelection(items, {
@@ -171,7 +187,8 @@ export function CriminalCasesPage() {
       setIsBulkDeleteOpen(false);
       selection.clearSelection();
       queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
     },
     onError: (err: unknown) => {
       const msg =
@@ -190,7 +207,8 @@ export function CriminalCasesPage() {
       );
       selection.clearSelection();
       queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
     },
     onError: (err: unknown) => {
       const msg =
@@ -201,11 +219,11 @@ export function CriminalCasesPage() {
   });
 
   const handleRefresh = () => {
-    refetch();
-    refetchStats();
+    void refetch();
+    queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
   };
 
-  const handleResetFilters = () => {
+  const handleClearAllFilters = () => {
     setSearch('');
     setDistrictId('');
     setCrimeId('');
@@ -216,9 +234,138 @@ export function CriminalCasesPage() {
     setPage(1);
   };
 
-  const hasActiveFilters = Boolean(
-    search || districtId || crimeId || linkState !== 'all' || isSolved || dateFrom || dateTo,
-  );
+  const handleToggleFilterField = (id: string) => {
+    if (tableFilters.visibleSet.has(id)) {
+      if (id === 'search') setSearch('');
+      else if (id === 'district') setDistrictId('');
+      else if (id === 'crime') setCrimeId('');
+      else if (id === 'link_state') setLinkState('all');
+      else if (id === 'is_solved') setIsSolved('');
+      else if (id === 'date_from') setDateFrom('');
+      else if (id === 'date_to') setDateTo('');
+      setPage(1);
+    }
+    tableFilters.toggleFilter(id);
+  };
+
+  const renderFilterField = (filterId: string) => {
+    switch (filterId) {
+      case 'search':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Qidiruv (ЖИ, ID, F.I.O, karta)"
+            value={search}
+            onChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            placeholder="ЖИ raqami, eski ID, Kirill/Lotin..."
+            icon={<Search className="h-3.5 w-3.5" />}
+          />
+        );
+      case 'district':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Tuman / Shahar"
+            value={districtId}
+            onChange={(val) => {
+              setDistrictId(val);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha tumanlar</option>
+            {districts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'crime':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="JK Moddasi"
+            value={crimeId}
+            onChange={(val) => {
+              setCrimeId(val);
+              setPage(1);
+            }}
+          >
+            <option value="">Barcha moddalar</option>
+            {crimes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
+              </option>
+            ))}
+          </FilterSelect>
+        );
+      case 'link_state':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Ariza bog‘lanishi"
+            value={linkState === 'all' ? '' : linkState}
+            onChange={(val) => {
+              setLinkState((val || 'all') as 'all' | 'linked' | 'unlinked');
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="linked">Ariza biriktirilgan</option>
+            <option value="unlinked">Biriktirilmagan</option>
+          </FilterSelect>
+        );
+      case 'is_solved':
+        return (
+          <FilterSelect
+            key={filterId}
+            label="Fosh etilganlik"
+            value={isSolved}
+            onChange={(val) => {
+              setIsSolved(val as '' | 'true' | 'false');
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="true">Fosh etilgan (Ҳа)</option>
+            <option value="false">Fosh etilmagan (Йўқ)</option>
+          </FilterSelect>
+        );
+      case 'date_from':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Qo‘zg‘atilgan (dan)"
+            type="date"
+            mono
+            value={dateFrom}
+            onChange={(val) => {
+              setDateFrom(val);
+              setPage(1);
+            }}
+          />
+        );
+      case 'date_to':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Qo‘zg‘atilgan (gacha)"
+            type="date"
+            mono
+            value={dateTo}
+            onChange={(val) => {
+              setDateTo(val);
+              setPage(1);
+            }}
+          />
+        );
+      default:
+        return null;
+    }
+  };
 
   const renderCell = (colId: string, item: CriminalCase) => {
     const appsCount = item.linked_applications_count ?? 0;
@@ -234,7 +381,7 @@ export function CriminalCasesPage() {
     switch (colId) {
       case 'case_number':
         return (
-          <TableCell key={colId} className="py-3 align-top">
+          <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             <div className="font-mono font-bold text-primary text-xs">
               {item.case_number || 'Raqamsiz'}
             </div>
@@ -257,7 +404,7 @@ export function CriminalCasesPage() {
 
       case 'crime':
         return (
-          <TableCell key={colId} className="py-3 align-top">
+          <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             <div className="font-semibold text-foreground text-xs">{articleText || '—'}</div>
             {item.crime_gravity && (
               <div className="text-[11px] text-muted-foreground">{item.crime_gravity}</div>
@@ -267,17 +414,24 @@ export function CriminalCasesPage() {
 
       case 'location':
         return (
-          <TableCell key={colId} className="py-3 align-top">
-            <div className="font-medium text-foreground text-xs">{item.district?.name || '—'}</div>
+          <TableCell key={colId} className="px-3 py-2.5 align-top">
+            <div className="font-medium text-foreground text-xs whitespace-nowrap">
+              {item.district?.name || '—'}
+            </div>
             {item.neighborhood?.name && (
-              <div className="text-[11px] text-muted-foreground">{item.neighborhood.name}</div>
+              <div className="text-[11px] text-muted-foreground truncate max-w-[190px]">
+                {item.neighborhood.name}
+              </div>
             )}
           </TableCell>
         );
 
       case 'initiated_at':
         return (
-          <TableCell key={colId} className="py-3 align-top font-mono text-[11px]">
+          <TableCell
+            key={colId}
+            className="px-3 py-2.5 align-top font-mono text-[11px] whitespace-nowrap"
+          >
             <div>{formatDate(item.initiated_at)}</div>
             {item.committed_at && (
               <div className="text-[10px] text-muted-foreground">
@@ -289,7 +443,7 @@ export function CriminalCasesPage() {
 
       case 'investigator':
         return (
-          <TableCell key={colId} className="py-3 align-top max-w-[230px]">
+          <TableCell key={colId} className="px-3 py-2.5 align-top max-w-[240px]">
             <div className="font-medium text-foreground text-xs truncate">
               {item.investigator?.full_name || item.investigator_raw || '—'}
             </div>
@@ -303,7 +457,7 @@ export function CriminalCasesPage() {
 
       case 'applications':
         return (
-          <TableCell key={colId} className="py-3 align-top">
+          <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             {appsCount > 0 ? (
               <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1 font-semibold text-[11px]">
                 <Link2 className="h-3 w-3" />
@@ -323,7 +477,7 @@ export function CriminalCasesPage() {
 
       case 'status':
         return (
-          <TableCell key={colId} className="py-3 align-top">
+          <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             <div className="flex flex-col gap-1">
               {item.is_solved ? (
                 <Badge className="w-fit bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1 text-[10px]">
@@ -336,7 +490,7 @@ export function CriminalCasesPage() {
                 </Badge>
               )}
               {item.card_approval_status && (
-                <span className="text-[10px] text-muted-foreground truncate max-w-[140px]">
+                <span className="text-[10px] text-muted-foreground truncate max-w-[145px]">
                   {item.card_approval_status}
                 </span>
               )}
@@ -346,7 +500,10 @@ export function CriminalCasesPage() {
 
       case 'cyber_district':
         return (
-          <TableCell key={colId} className="py-3 align-top text-xs text-muted-foreground">
+          <TableCell
+            key={colId}
+            className="px-3 py-2.5 align-top text-xs text-muted-foreground whitespace-nowrap"
+          >
             {item.cyber_district?.name || '—'}
           </TableCell>
         );
@@ -354,7 +511,10 @@ export function CriminalCasesPage() {
       case 'cards': {
         const cards = item.extracted_card_numbers || [];
         return (
-          <TableCell key={colId} className="py-3 align-top font-mono text-[11px]">
+          <TableCell
+            key={colId}
+            className="px-3 py-2.5 align-top font-mono text-[11px] whitespace-nowrap"
+          >
             {cards.length > 0 ? (
               <div className="space-y-0.5">
                 {cards.slice(0, 2).map((c) => (
@@ -373,8 +533,10 @@ export function CriminalCasesPage() {
 
       case 'fabula':
         return (
-          <TableCell key={colId} className="py-3 align-top max-w-[260px]">
-            <p className="line-clamp-2 text-[11px] text-muted-foreground">{item.fabula || '—'}</p>
+          <TableCell key={colId} className="px-3 py-2.5 align-top max-w-[280px]">
+            <p className="line-clamp-2 text-[11px] text-muted-foreground whitespace-normal">
+              {item.fabula || '—'}
+            </p>
           </TableCell>
         );
 
@@ -384,24 +546,70 @@ export function CriminalCasesPage() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
-            <Gavel className="h-5 w-5 text-primary" />
-            <span>Qo‘zg‘atilgan Jinoyatlar</span>
-            <Badge variant="secondary" className="font-mono text-xs">
-              {meta.total} ta
-            </Badge>
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            1-Shakl bo‘yicha qo‘zg‘atilgan jinoyat ishlari ro‘yxati va ularga biriktirilgan arizalar
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Tanlangan qatorlar uchun amallar dropdown (Arizalar jadvalidagi kabi) */}
+    <div className="w-full space-y-3">
+      {/* 1. YAGONA YUQORI FILTR, USTUNLAR VA AMALLAR PANELI (Arizalar sahifasi bilan 1:1) */}
+      <TableFilterPanel
+        title="Qo‘zg‘atilgan jinoyatlarni aniq filtrlash"
+        activeFiltersCount={activeFiltersCount}
+        onClearAll={handleClearAllFilters}
+        onRefresh={handleRefresh}
+        isRefreshing={isFetching}
+        gridClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+        rightExtraSlot={
+          <div className="flex items-center gap-1.5">
+            <TableFiltersManager
+              orderedFilters={tableFilters.orderedFilters}
+              visibleSet={tableFilters.visibleSet}
+              isCustomized={tableFilters.isCustomized}
+              onToggle={handleToggleFilterField}
+              onMove={tableFilters.moveFilter}
+              onReorder={tableFilters.reorderFilter}
+              onShowAll={tableFilters.showAll}
+              onReset={() => {
+                tableFilters.resetDefaults();
+                handleClearAllFilters();
+              }}
+            />
+            <TableColumnsManager
+              orderedColumns={tableColumns.orderedColumns}
+              visibleSet={tableColumns.visibleSet}
+              isCustomized={tableColumns.isCustomized}
+              onToggle={tableColumns.toggleColumn}
+              onMove={tableColumns.moveColumn}
+              onReorder={tableColumns.reorderColumn}
+              onShowAll={tableColumns.showAll}
+              onReset={tableColumns.resetDefaults}
+            />
+          </div>
+        }
+        rightAfterSlot={
+          canWrite ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportOpen(true)}
+                className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
+                title="1-Shakl Excel (.xlsx) faylini bazaga yuklash"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Import</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                data-nav-to="/criminal-cases/create"
+                onClick={() => navigate('/criminal-cases/create')}
+                className="h-8 px-3 text-xs gap-1.5 shadow-sm shadow-primary/25 cursor-pointer font-semibold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Jinoyat Qo‘shish</span>
+              </Button>
+            </>
+          ) : null
+        }
+        selectionSlot={
           <TableActionSelect
             selectedCount={selection.effectiveSelectedCount}
             singleLabel={
@@ -414,6 +622,7 @@ export function CriminalCasesPage() {
             {selection.singleSelected ? (
               <>
                 <DropdownMenuItem
+                  data-nav-to={`/criminal-cases/${selection.singleSelected!.id}`}
                   onClick={() => navigate(`/criminal-cases/${selection.singleSelected!.id}`)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
@@ -432,6 +641,7 @@ export function CriminalCasesPage() {
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
+                      data-nav-to={`/criminal-cases/${selection.singleSelected!.id}/edit`}
                       onClick={() =>
                         navigate(`/criminal-cases/${selection.singleSelected!.id}/edit`)
                       }
@@ -478,308 +688,61 @@ export function CriminalCasesPage() {
                   </>
                 )}
               </>
-            ) : (
+            ) : canWrite && selection.selectionScope === 'ids' ? (
               <>
-                {canWrite && selection.selectionScope === 'ids' ? (
-                  <>
-                    <DropdownMenuItem
-                      disabled={bulkSolvedMutation.isPending}
-                      onClick={() =>
-                        bulkSolvedMutation.mutate({
-                          ids: selection.selectedIds,
-                          solved: true,
-                        })
-                      }
-                      className="gap-2 cursor-pointer text-xs py-2 font-medium text-blue-600 dark:text-blue-400"
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      <span>Fosh etilgan deb belgilash ({selection.selectedIds.length} ta)</span>
-                    </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={bulkSolvedMutation.isPending}
+                  onClick={() =>
+                    bulkSolvedMutation.mutate({
+                      ids: selection.selectedIds,
+                      solved: true,
+                    })
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-blue-600 dark:text-blue-400"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>Fosh etilgan deb belgilash ({selection.selectedIds.length} ta)</span>
+                </DropdownMenuItem>
 
-                    <DropdownMenuItem
-                      disabled={bulkSolvedMutation.isPending}
-                      onClick={() =>
-                        bulkSolvedMutation.mutate({
-                          ids: selection.selectedIds,
-                          solved: false,
-                        })
-                      }
-                      className="gap-2 cursor-pointer text-xs py-2"
-                    >
-                      <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
-                      <span>Fosh etilmagan deb belgilash ({selection.selectedIds.length} ta)</span>
-                    </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={bulkSolvedMutation.isPending}
+                  onClick={() =>
+                    bulkSolvedMutation.mutate({
+                      ids: selection.selectedIds,
+                      solved: false,
+                    })
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                  <span>Fosh etilmagan deb belgilash ({selection.selectedIds.length} ta)</span>
+                </DropdownMenuItem>
 
-                    <DropdownMenuSeparator />
+                <DropdownMenuSeparator />
 
-                    <DropdownMenuItem
-                      onClick={() => setIsBulkDeleteOpen(true)}
-                      className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
-                    </DropdownMenuItem>
-                  </>
-                ) : (
-                  <div className="px-2 py-2 text-[11px] text-muted-foreground">
-                    {canWrite
-                      ? 'Ommaviy o‘zgartirish va o‘chirish uchun qatorlarni alohida belgilang.'
-                      : 'Sizda faqat ko‘rish huquqi mavjud.'}
-                  </div>
-                )}
+                <DropdownMenuItem
+                  onClick={() => setIsBulkDeleteOpen(true)}
+                  className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                </DropdownMenuItem>
               </>
+            ) : (
+              <div className="px-2 py-2 text-[11px] text-muted-foreground">
+                {canWrite
+                  ? 'Ommaviy o‘zgartirish va o‘chirish uchun qatorlarni alohida belgilang.'
+                  : 'Sizda faqat ko‘rish huquqi mavjud.'}
+              </div>
             )}
           </TableActionSelect>
+        }
+      >
+        {tableFilters.visibleFilters.map((f) => renderFilterField(f.id))}
+      </TableFilterPanel>
 
-          <TableColumnsManager
-            orderedColumns={tableColumns.orderedColumns}
-            visibleSet={tableColumns.visibleSet}
-            isCustomized={tableColumns.isCustomized}
-            onToggle={tableColumns.toggleColumn}
-            onMove={tableColumns.moveColumn}
-            onReorder={tableColumns.reorderColumn}
-            onShowAll={tableColumns.showAll}
-            onReset={tableColumns.resetDefaults}
-          />
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isFetching}
-            className="h-9 gap-1.5"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin text-primary' : ''}`} />
-            <span>Yangilash</span>
-          </Button>
-
-          {canWrite && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsImportOpen(true)}
-                className="h-9 gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>Excel yuklash (1-Shakl)</span>
-              </Button>
-
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => navigate('/criminal-cases/create')}
-                className="h-9 gap-1.5 font-semibold"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Qo‘lda qo‘shish</span>
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card
-          onClick={() => {
-            setLinkState('all');
-            setIsSolved('');
-            setPage(1);
-          }}
-          className="cursor-pointer border-border/80 hover:border-primary/40 transition-all bg-card/70"
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Jami jinoyat ishlari</p>
-              <p className="text-2xl font-extrabold mt-1 font-mono">{stats?.totalCases ?? 0}</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Gavel className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card
-          onClick={() => {
-            setLinkState('linked');
-            setPage(1);
-          }}
-          className="cursor-pointer border-emerald-500/30 hover:border-emerald-500/60 transition-all bg-emerald-500/[0.03]"
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Ariza biriktirilgan</p>
-              <p className="text-2xl font-extrabold mt-1 font-mono text-emerald-600 dark:text-emerald-400">
-                {stats?.linkedCases ?? 0}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <Link2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card
-          onClick={() => {
-            setLinkState('unlinked');
-            setPage(1);
-          }}
-          className="cursor-pointer border-amber-500/30 hover:border-amber-500/60 transition-all bg-amber-500/[0.03]"
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Biriktirilmagan</p>
-              <p className="text-2xl font-extrabold mt-1 font-mono text-amber-600 dark:text-amber-400">
-                {stats?.unlinkedCases ?? 0}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Link2Off className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card
-          onClick={() => {
-            setIsSolved('true');
-            setPage(1);
-          }}
-          className="cursor-pointer border-blue-500/30 hover:border-blue-500/60 transition-all bg-blue-500/[0.03]"
-        >
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Fosh etilgan</p>
-              <p className="text-2xl font-extrabold mt-1 font-mono text-blue-600 dark:text-blue-400">
-                {stats?.solvedCases ?? 0}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Filters bar */}
-      <Card className="border-border/80 bg-card/70">
-        <CardContent className="p-3.5 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-            <div className="md:col-span-4 relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="ЖИ рақами, eski ID, F.I.O (Kirill/Lotin), karta..."
-                className="pl-9 h-9 text-xs"
-              />
-            </div>
-
-            <select
-              value={districtId}
-              onChange={(e) => {
-                setDistrictId(e.target.value);
-                setPage(1);
-              }}
-              className="md:col-span-2 h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-            >
-              <option value="">Barcha tumanlar</option>
-              {districts.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={crimeId}
-              onChange={(e) => {
-                setCrimeId(e.target.value);
-                setPage(1);
-              }}
-              className="md:col-span-2 h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-            >
-              <option value="">Barcha moddalar</option>
-              {crimes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={linkState}
-              onChange={(e) => {
-                setLinkState(e.target.value as 'all' | 'linked' | 'unlinked');
-                setPage(1);
-              }}
-              className="md:col-span-2 h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-            >
-              <option value="all">Ariza bog‘lanishi: Barchasi</option>
-              <option value="linked">Ariza biriktirilgan</option>
-              <option value="unlinked">Biriktirilmagan</option>
-            </select>
-
-            <select
-              value={isSolved}
-              onChange={(e) => {
-                setIsSolved(e.target.value as '' | 'true' | 'false');
-                setPage(1);
-              }}
-              className="md:col-span-2 h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-            >
-              <option value="">Fosh etilganlik: Barchasi</option>
-              <option value="true">Fosh etilgan (Ҳа)</option>
-              <option value="false">Fosh etilmagan (Йўқ)</option>
-            </select>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Qo‘zg‘atilgan sana:</span>
-              <Input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="h-8 w-36 text-xs font-mono"
-              />
-              <span className="text-muted-foreground">—</span>
-              <Input
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(1);
-                }}
-                className="h-8 w-36 text-xs font-mono"
-              />
-            </div>
-
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleResetFilters}
-                className="h-8 text-xs text-muted-foreground hover:text-foreground"
-              >
-                Filtrlarni tozalash
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Table (Arizalar jadvali uslubida: Checkbox + SelectAllBanner + Ustunlar) */}
-      <Card className="py-0 gap-0 border-border/80 bg-card/80 overflow-hidden shadow-2xs">
+      {/* 2. ALOHIDA AJRATILGAN JINOYATLAR JADVALI */}
+      <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden shadow-2xs">
         <TableSelectAllBanner
           pageCount={items.length}
           selectedCount={selection.selectedIds.length}
@@ -795,8 +758,8 @@ export function CriminalCasesPage() {
 
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-              <TableHead className="w-[52px] h-10 px-3 text-center sticky left-0 z-10 bg-muted/95 backdrop-blur-xs">
+            <TableRow className="border-b border-border bg-muted/40">
+              <TableHead className="w-[52px] h-10 px-2.5 text-center sticky left-0 z-10 bg-muted/95 backdrop-blur-xs">
                 <div className="flex items-center justify-center">
                   <TableCheckbox
                     checked={selection.allSelected}
@@ -807,68 +770,43 @@ export function CriminalCasesPage() {
                 </div>
               </TableHead>
               {tableColumns.visibleColumns.map((col) => (
-                <TableHead
-                  key={col.id}
-                  className="h-10 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground"
-                >
+                <TableHead key={col.id} className="h-10 px-3 text-[11px] whitespace-nowrap">
                   {col.label}
                 </TableHead>
               ))}
             </TableRow>
           </TableHeader>
 
-          <TableBody>
+          <TableBody className="divide-y divide-border">
             {isLoading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={tableColumns.visibleColumns.length + 1}
-                  className="py-12 text-center text-muted-foreground"
-                >
-                  <div className="inline-flex items-center gap-2 text-xs">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span>Ma’lumotlar yuklanmoqda...</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : items.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={tableColumns.visibleColumns.length + 1}
-                  className="py-14 text-center text-muted-foreground"
-                >
-                  <div className="flex flex-col items-center gap-2">
-                    <Gavel className="h-8 w-8 opacity-30" />
-                    <p className="text-sm font-medium text-foreground">
-                      Qo‘zg‘atilgan jinoyat ishlari topilmadi
-                    </p>
-                    <p className="text-xs max-w-md">
-                      1-Shakl Excel faylini yuklang yoki qo‘lda yangi jinoyat ishi qo‘shing.
-                    </p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
+              <TableRowsSkeleton rows={8} columns={tableColumns.visibleColumns.length + 1} />
+            ) : items.length > 0 ? (
               items.map((item) => {
-                const checked = selection.isSelected(item.id);
+                const selected = selection.isSelected(item.id);
                 return (
                   <TableRow
                     key={item.id}
-                    onClick={() => navigate(`/criminal-cases/${item.id}`)}
+                    data-nav-to={`/criminal-cases/${item.id}`}
                     className={cn(
-                      'cursor-pointer transition-colors',
-                      checked ? 'bg-primary/[0.06] hover:bg-primary/[0.09]' : 'hover:bg-muted/40',
+                      'group cursor-pointer transition-colors border-b border-border',
+                      selected ? 'bg-primary/[0.08] hover:bg-primary/[0.12]' : 'hover:bg-muted/40',
                     )}
+                    onClick={() => navigate(`/criminal-cases/${item.id}`)}
                   >
                     <TableCell
+                      data-nav-stop="true"
                       className={cn(
-                        'w-[52px] px-3 py-3 text-center align-top sticky left-0 z-10',
-                        checked ? 'bg-primary/[0.08]' : 'bg-card/95',
+                        'w-[52px] px-2.5 text-center sticky left-0 z-10 backdrop-blur-xs transition-colors',
+                        selected ? 'bg-primary/[0.08]' : 'bg-card/95 group-hover:bg-muted/40',
                       )}
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selection.toggleOne(item.id);
+                      }}
                     >
-                      <div className="flex items-center justify-center pt-0.5">
+                      <div className="flex items-center justify-center">
                         <TableCheckbox
-                          checked={checked}
+                          checked={selected}
                           onChange={() => selection.toggleOne(item.id)}
                           ariaLabel={`ЖИ № ${item.case_number || item.external_stat_id || item.id} ni tanlash`}
                         />
@@ -878,53 +816,69 @@ export function CriminalCasesPage() {
                   </TableRow>
                 );
               })
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={tableColumns.visibleColumns.length + 1}
+                  className="text-center py-10 text-muted-foreground"
+                >
+                  Hech qanday qo‘zg‘atilgan jinoyat ishi topilmadi
+                </TableCell>
+              </TableRow>
             )}
           </TableBody>
         </Table>
 
-        {/* Pagination */}
-        {meta.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs">
-            <span className="text-muted-foreground">
-              Sahifa <strong className="text-foreground">{meta.page}</strong> / {meta.totalPages} (
-              {meta.total} ta yozuv)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-8 gap-1"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                Oldingi
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={page >= meta.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="h-8 gap-1"
-              >
-                Keyingi
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-        )}
+        <PaginationBar
+          page={meta.page}
+          totalPages={meta.totalPages}
+          total={meta.total}
+          limit={limit}
+          hasNextPage={meta.hasNextPage ?? meta.page < meta.totalPages}
+          hasPreviousPage={meta.hasPreviousPage ?? meta.page > 1}
+          onPageChange={(p) => setPage(p)}
+          onLimitChange={(newLimit) => {
+            setLimit(newLimit);
+            setPage(1);
+          }}
+          isLoading={isLoading}
+        />
       </Card>
 
-      {/* Excel Import Dialog */}
+      {/* O'NG TOMONDAN SLIDE-OVER OCHILADIGAN STATISTIKA SHEET (Arizalar kabi) */}
+      <CriminalCasesStatsPanel
+        isOpen={statsSheet.isOpen}
+        onOpen={statsSheet.open}
+        onClose={statsSheet.close}
+        dateFromFilter={dateFrom}
+        dateToFilter={dateTo}
+        filteredTotal={meta.total}
+        hasActiveTableFilters={activeFiltersCount > 0}
+        activeDistrictId={districtId}
+        onSelectDistrict={(dId) => {
+          setDistrictId(dId);
+          setPage(1);
+        }}
+        activeLinkState={linkState}
+        onSelectLinkState={(st) => {
+          setLinkState(st);
+          setPage(1);
+        }}
+        activeSolvedFilter={isSolved}
+        onSelectSolved={(val) => {
+          setIsSolved(val);
+          setPage(1);
+        }}
+      />
+
+      {/* EXCEL IMPORT DIALOG */}
       <CriminalCaseImportDialog
         open={isImportOpen}
         onOpenChange={setIsImportOpen}
         onImported={handleRefresh}
       />
 
-      {/* Jadvaldan to'g'ridan-to'g'ri Ariza biriktirish Dialogi */}
+      {/* JADVALDAN TO'G'RIDAN-TO'G'RI ARIZA BIRIKTIRISH DIALOGI */}
       {linkTargetCase && (
         <LinkApplicationsDialog
           open={Boolean(linkTargetCase)}
@@ -941,54 +895,37 @@ export function CriminalCasesPage() {
         />
       )}
 
-      {/* Bulk Delete confirmation */}
-      <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {selection.selectedIds.length === 1
-                ? 'Jinoyat ishini o‘chirish'
-                : `${selection.selectedIds.length} ta jinoyat ishini o‘chirish`}
-            </DialogTitle>
-            <DialogDescription>
-              {selection.singleSelected ? (
-                <>
-                  <strong>
-                    ЖИ №{' '}
-                    {selection.singleSelected.case_number ||
-                      selection.singleSelected.external_stat_id}
-                  </strong>{' '}
-                  yozuvini o‘chirmoqchimisiz? Unga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish
-                  uziladi.
-                </>
-              ) : (
-                <>
-                  Tanlangan <strong>{selection.selectedIds.length} ta</strong> jinoyat ishini
-                  o‘chirmoqchimisiz? Ularga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish uziladi.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsBulkDeleteOpen(false)}
-              disabled={bulkDeleteMutation.isPending}
-            >
-              Bekor qilish
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={bulkDeleteMutation.isPending || selection.selectedIds.length === 0}
-              onClick={() => bulkDeleteMutation.mutate(selection.selectedIds)}
-            >
-              {bulkDeleteMutation.isPending ? 'O‘chirilmoqda...' : 'O‘chirish'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* O'CHIRISHNI TASDIQLASH (Arizalar bilan bir xil ConfirmDialog) */}
+      <ConfirmDialog
+        open={isBulkDeleteOpen}
+        onOpenChange={setIsBulkDeleteOpen}
+        title={
+          selection.selectedIds.length === 1
+            ? 'Jinoyat ishini o‘chirish'
+            : `${selection.selectedIds.length} ta jinoyat ishini o‘chirish`
+        }
+        description={
+          selection.singleSelected ? (
+            <>
+              <strong>
+                ЖИ №{' '}
+                {selection.singleSelected.case_number || selection.singleSelected.external_stat_id}
+              </strong>{' '}
+              yozuvini o‘chirmoqchimisiz? Unga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish
+              uziladi.
+            </>
+          ) : (
+            <>
+              Tanlangan <strong>{selection.selectedIds.length} ta</strong> jinoyat ishini
+              o‘chirmoqchimisiz? Ularga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish uziladi.
+            </>
+          )
+        }
+        confirmText="Ha, o‘chirish"
+        variant="destructive"
+        isLoading={bulkDeleteMutation.isPending}
+        onConfirm={() => bulkDeleteMutation.mutate(selection.selectedIds)}
+      />
     </div>
   );
 }

@@ -808,6 +808,7 @@ export function ApplicationDetailPage() {
               type="button"
               size="sm"
               variant="outline"
+              data-nav-to={`/criminal-cases/${app.criminal_case!.id}`}
               onClick={() => navigate(`/criminal-cases/${app.criminal_case!.id}`)}
               className="shrink-0 gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
             >

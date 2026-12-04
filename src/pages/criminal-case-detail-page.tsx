@@ -141,6 +141,7 @@ export function CriminalCaseDetailPage() {
           type="button"
           variant="outline"
           size="sm"
+          data-nav-to="/criminal-cases"
           onClick={() => navigate('/criminal-cases')}
           className="h-9 gap-1.5"
         >
@@ -164,6 +165,7 @@ export function CriminalCaseDetailPage() {
                 type="button"
                 variant="outline"
                 size="sm"
+                data-nav-to={`/criminal-cases/${cc.id}/edit`}
                 onClick={() => navigate(`/criminal-cases/${cc.id}/edit`)}
                 className="h-9 gap-1.5"
               >
@@ -317,13 +319,19 @@ export function CriminalCaseDetailPage() {
                 return (
                   <div
                     key={app.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5 hover:border-primary/40 transition-colors"
+                    data-nav-to={`/applications/${app.id}`}
+                    onClick={() => navigate(`/applications/${app.id}`)}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/60 p-3.5 hover:border-primary/40 transition-colors cursor-pointer"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => navigate(`/applications/${app.id}`)}
+                          data-nav-to={`/applications/${app.id}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/applications/${app.id}`);
+                          }}
                           className="font-mono text-xs font-bold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <span>Ariza № {app.application_number || 'Raqamsiz'}</span>
@@ -359,11 +367,16 @@ export function CriminalCaseDetailPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div
+                      className="flex items-center gap-1.5 shrink-0"
+                      data-nav-stop="true"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        data-nav-to={`/applications/${app.id}`}
                         onClick={() => navigate(`/applications/${app.id}`)}
                         className="h-8 text-xs gap-1"
                       >

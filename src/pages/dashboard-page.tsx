@@ -631,6 +631,7 @@ export function DashboardPage() {
             type="button"
             variant="outline"
             size="sm"
+            data-nav-to="/criminal-cases"
             onClick={() => navigate('/criminal-cases')}
             className="h-8 text-xs gap-1.5 shrink-0"
           >
