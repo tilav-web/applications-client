@@ -18,7 +18,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApplicationsStatsPanel } from '@/components/applications/applications-stats-panel';
@@ -88,6 +88,7 @@ import { formatCardNumberDisplay, formatPhoneDisplay } from '@/lib/formatters';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
+import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type {
   Application,
   ApplicationRowColor,
@@ -261,8 +262,7 @@ export function ApplicationsPage() {
   const [limit, setLimit] = useState(25);
   const [isExporting, setIsExporting] = useState(false);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
-  const [isImportingExcel, setIsImportingExcel] = useState(false);
-  const excelImportInputRef = useRef<HTMLInputElement | null>(null);
+  const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
 
   const handleDownloadImportTemplate = async () => {
     try {
@@ -288,90 +288,6 @@ export function ApplicationsPage() {
       });
     } finally {
       setIsDownloadingTemplate(false);
-    }
-  };
-
-  const handleImportExcelFile = async (file: File | null) => {
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      toast.error('Faqat .xlsx (Excel) formatidagi faylni yuklang');
-      if (excelImportInputRef.current) excelImportInputRef.current.value = '';
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Fayl hajmi 10 MB dan oshmasligi kerak');
-      if (excelImportInputRef.current) excelImportInputRef.current.value = '';
-      return;
-    }
-
-    const toastId = toast.loading('Excel fayli tekshirilmoqda va bazaga yuklanmoqda...');
-    try {
-      setIsImportingExcel(true);
-      const result = await applicationsApi.commitExcelImport(file, { skipErrors: true });
-
-      if (result.errorReportBase64 && result.errorReportFileName) {
-        const binary = window.atob(result.errorReportBase64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
-        const errUrl = window.URL.createObjectURL(
-          new Blob([bytes], {
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          }),
-        );
-        const a = document.createElement('a');
-        a.href = errUrl;
-        a.download = result.errorReportFileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.URL.revokeObjectURL(errUrl);
-      }
-
-      if (result.createdCount > 0) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
-          queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
-          queryClient.invalidateQueries({ queryKey: ['citizens'], refetchType: 'all' }),
-          queryClient.invalidateQueries({ queryKey: ['cards'], refetchType: 'all' }),
-          queryClient.invalidateQueries({ queryKey: ['transfers'], refetchType: 'all' }),
-        ]);
-      }
-
-      const parts: string[] = [];
-      if (result.createdCount > 0) parts.push(`${result.createdCount} ta qo'shildi`);
-      if (result.skippedDuplicateCount > 0)
-        parts.push(`${result.skippedDuplicateCount} ta dublikat o'tkazildi`);
-      if (result.failedCount > 0) parts.push(`${result.failedCount} ta xatoli`);
-
-      if (result.failedCount > 0) {
-        toast.warning(`Import yakunlandi: ${parts.join(', ')}`, {
-          id: toastId,
-          description:
-            'Bazaga yozilmay qolgan xatoli qatorlar qizil fon bilan belgilangan Excel faylida yuklab olindi. Tuzatib qayta yuklashingiz mumkin.',
-          duration: 8000,
-        });
-      } else if (result.createdCount > 0) {
-        toast.success(`Import muvaffaqiyatli: ${parts.join(', ')}`, { id: toastId });
-      } else {
-        toast.info(
-          result.totalRows === 0
-            ? 'Excel faylida yuklash uchun yangi qatorlar topilmadi'
-            : `Yangi ariza qo'shilmadi (${parts.join(', ')})`,
-          { id: toastId },
-        );
-      }
-    } catch (err) {
-      toast.error('Excel import qilishda xatolik', {
-        id: toastId,
-        description: getErrorMessage(err),
-      });
-    } finally {
-      setIsImportingExcel(false);
-      if (excelImportInputRef.current) {
-        excelImportInputRef.current.value = '';
-      }
     }
   };
 
@@ -1512,17 +1428,6 @@ export function ApplicationsPage() {
 
   return (
     <div className="w-full space-y-3">
-      {/* YASHIRIN EXCEL IMPORT INPUTI */}
-      {canWrite && (
-        <input
-          ref={excelImportInputRef}
-          type="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="hidden"
-          onChange={(e) => void handleImportExcelFile(e.target.files?.[0] || null)}
-        />
-      )}
-
       {/* 1. YAGONA YUQORI FILTR, USTUNLAR VA AMALLAR PANELI */}
       <TableFilterPanel
         title="Arizalarni aniq filtrlash"
@@ -1581,16 +1486,11 @@ export function ApplicationsPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={isImportingExcel}
-                onClick={() => excelImportInputRef.current?.click()}
+                onClick={() => openImportDialogFor('APPLICATIONS')}
                 className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
-                title="To'ldirilgan Excel (.xlsx) faylini bazaga yuklash"
+                title="To'ldirilgan Excel (.xlsx) faylini navbat orqali bazaga yuklash"
               >
-                {isImportingExcel ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Upload className="h-3.5 w-3.5" />
-                )}
+                <Upload className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">Import</span>
               </Button>
               <Button

@@ -19,7 +19,6 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { DetectedCrimesImportDialog } from '@/components/detected-crimes/detected-crimes-import-dialog';
 import { BulkTemplateGeneratorModal } from '@/components/documents/bulk-template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -62,6 +61,7 @@ import {
   investigatorsApi,
 } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
 
 const QUAL_LABELS: Record<DetectedCrimeQualification, { label: string; cls: string }> = {
@@ -109,7 +109,7 @@ export function DetectedCrimesPage() {
   const [investigatorId, setInvestigatorId] = useState('');
   const [exporting, setExporting] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
   const [bulkDocxModal, setBulkDocxModal] = useState<{
     isOpen: boolean;
     mode: 'ids' | 'filter';
@@ -363,7 +363,7 @@ export function DetectedCrimesPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setImportOpen(true)}
+                onClick={() => openImportDialogFor('DETECTED_CRIMES')}
                 className="h-9 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer font-medium"
               >
                 <FileSpreadsheet className="h-4 w-4" />
@@ -726,7 +726,6 @@ export function DetectedCrimesPage() {
       />
 
       {/* EXCEL IMPORT VA JI RAQAMINI OMMAVIY YANGILASH MODALI */}
-      <DetectedCrimesImportDialog open={importOpen} onOpenChange={setImportOpen} />
 
       {/* O'NG TOMONDAN SLIDE-OVER OCHILADIGAN ANIQLANGAN JINOYATLAR STATISTIKASI */}
       <PageStatsSheet

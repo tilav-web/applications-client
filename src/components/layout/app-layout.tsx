@@ -2,6 +2,7 @@ import { useIsFetching, useIsMutating } from '@tanstack/react-query';
 import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
+import { GlobalImportTracker } from '@/components/import/global-import-tracker';
 import { GlobalSearchModal } from '@/components/intelligence/global-search-modal';
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
@@ -43,6 +44,7 @@ export function AppLayout() {
       {/* 1. SIDEBAR (Fixed window, scrollable nav list, fixed bottom logout) */}
       <AppSidebar />
       <GlobalSearchModal />
+      <GlobalImportTracker />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}
       <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0">

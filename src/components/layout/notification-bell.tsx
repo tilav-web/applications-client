@@ -12,6 +12,7 @@ import {
 import { toast } from '@/components/ui/sonner';
 import { type NotificationItem, notificationsApi, reportsApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { useImportJobsStore } from '@/store/use-import-jobs-store';
 
 function formatRelativeTime(iso: string): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
@@ -110,6 +111,11 @@ export function NotificationBell() {
     setOpen(false);
     if (item.link_url) {
       navigate(item.link_url);
+    }
+    const importJobId =
+      typeof item.metadata?.importJobId === 'string' ? item.metadata.importJobId : null;
+    if (importJobId) {
+      useImportJobsStore.getState().openJobDialog(importJobId);
     }
   };
 

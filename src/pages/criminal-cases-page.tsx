@@ -17,7 +17,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { CriminalCaseImportDialog } from '@/components/criminal-cases/criminal-case-import-dialog';
 import { CriminalCasesStatsPanel } from '@/components/criminal-cases/criminal-cases-stats-panel';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +54,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
+import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { CriminalCase } from '@/types/models';
 
 function formatDate(iso?: string | null): string {
@@ -104,9 +104,9 @@ export function CriminalCasesPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
-  const [isImportOpen, setIsImportOpen] = useState(false);
   const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
 
   const statsSheet = useStatsSheetState('uvd_criminal_cases_stats_open', false);
   const tableColumns = useTableColumns('criminal_cases_v1', CRIMINAL_CASE_COLUMNS);
@@ -589,9 +589,9 @@ export function CriminalCasesPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setIsImportOpen(true)}
+                onClick={() => openImportDialogFor('CRIMINAL_CASES')}
                 className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
-                title="1-Shakl Excel (.xlsx) faylini bazaga yuklash"
+                title="1-Shakl Excel (.xlsx) faylini navbat orqali bazaga yuklash"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">Import</span>
@@ -869,13 +869,6 @@ export function CriminalCasesPage() {
           setIsSolved(val);
           setPage(1);
         }}
-      />
-
-      {/* EXCEL IMPORT DIALOG */}
-      <CriminalCaseImportDialog
-        open={isImportOpen}
-        onOpenChange={setIsImportOpen}
-        onImported={handleRefresh}
       />
 
       {/* JADVALDAN TO'G'RIDAN-TO'G'RI ARIZA BIRIKTIRISH DIALOGI */}
