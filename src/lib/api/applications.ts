@@ -170,6 +170,31 @@ export const applicationsApi = {
     const res = await apiClient.get<DashboardStatistics>('/applications/statistics', { params });
     return res.data;
   },
+  getDistrictReport: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+    const res = await apiClient.get<DistrictReportResponse>('/applications/district-report', {
+      params,
+    });
+    return res.data;
+  },
+  exportDistrictReportExcel: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    expandedCrimeIds?: string[];
+  }) => {
+    const res = await apiClient.get('/applications/district-report/export', {
+      params: {
+        period: params?.period,
+        startDate: params?.startDate,
+        endDate: params?.endDate,
+        expandedCrimeIds: params?.expandedCrimeIds?.length
+          ? params.expandedCrimeIds.join(',')
+          : undefined,
+      },
+      responseType: 'blob',
+    });
+    return res.data as Blob;
+  },
   exportExcel: async (params?: Record<string, unknown>) => {
     const res = await apiClient.get('/applications/export/excel', {
       params,
@@ -444,6 +469,61 @@ export interface DashboardStatistics {
     amount: number | null;
   }>;
   scopedDistrictNames?: string[] | null;
+}
+
+export interface DistrictReportMethodMeta {
+  id: string;
+  name: string;
+  group_name: string | null;
+  sort_order: number;
+  count: number;
+  totalLoss: number;
+}
+
+export interface DistrictReportCrimeMeta {
+  id: string;
+  article: string;
+  title: string | null;
+  label: string;
+  sort_order: number;
+  count: number;
+  totalLoss: number;
+  unspecifiedMethodCount: number;
+  methods: DistrictReportMethodMeta[];
+}
+
+export interface DistrictReportRow {
+  districtId: string;
+  districtName: string;
+  totalCount: number;
+  sharePercent: number;
+  newCount: number;
+  inProgressCount: number;
+  resolvedCount: number;
+  rejectedCount: number;
+  resolutionRate: number;
+  criminalCaseCount: number;
+  primaryCount: number;
+  repeatCount: number;
+  slaOverdueCount: number;
+  informedCount: number;
+  awarenessRate: number;
+  totalLoss: number;
+  resolvedLoss: number;
+  avgLoss: number;
+  unspecifiedCrimeCount: number;
+  crimeCounts: Record<string, number>;
+  crimeLoss: Record<string, number>;
+  methodCounts: Record<string, Record<string, number>>;
+}
+
+export interface DistrictReportResponse {
+  period: string;
+  startDate: string;
+  endDate: string;
+  summary: Omit<DistrictReportRow, 'districtId' | 'districtName' | 'sharePercent'>;
+  crimeCatalog: DistrictReportCrimeMeta[];
+  rows: DistrictReportRow[];
 }
 
 // 2. Citizens API

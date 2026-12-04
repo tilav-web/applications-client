@@ -49,10 +49,13 @@ export const AppSidebar = memo(function AppSidebar() {
     return isGroupActive;
   };
 
+  const isItemGroupActive = (item: NavItem): boolean =>
+    location.pathname === item.path ||
+    Boolean(item.children?.some((child) => location.pathname === child.path)) ||
+    (item.path === '/applications' && location.pathname.startsWith('/applications/'));
+
   const handleParentGroupClick = (item: NavItem) => {
-    const isGroupActive =
-      location.pathname === item.path ||
-      Boolean(item.children?.some((child) => location.pathname === child.path));
+    const isGroupActive = isItemGroupActive(item);
 
     if (!isGroupActive) {
       // Boshqa sahifadan bosilganda default 1-ko'rinishga o'tadi va accordion ochiladi
@@ -95,9 +98,7 @@ export const AppSidebar = memo(function AppSidebar() {
           const hasChildren = Boolean(item.children && item.children.length > 0);
 
           if (hasChildren && item.children) {
-            const isGroupActive =
-              location.pathname === item.path ||
-              item.children.some((child) => location.pathname === child.path);
+            const isGroupActive = isItemGroupActive(item);
             const isExpanded = isGroupExpanded(item, isGroupActive);
 
             return (

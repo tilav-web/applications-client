@@ -11,6 +11,8 @@ export const queryKeys = {
     draft: (id?: string) => ['application-draft', id] as const,
     documents: (id?: string) => ['application-documents', id] as const,
     dashboardStatistics: ['dashboard-statistics'] as const,
+    districtReport: (params: { period?: string; startDate?: string; endDate?: string }) =>
+      ['applications-district-report', params] as const,
   },
   detectedCrimes: {
     all: ['detected-crimes'] as const,

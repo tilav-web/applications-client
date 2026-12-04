@@ -204,7 +204,9 @@ export function ApplicationsPage() {
   const [slaFilter, setSlaFilter] = useState<string>(() => searchParams.get('sla_filter') || '');
 
   // Alohida aniq maydonlar bo'yicha filtrlar (AND mantiqida birgalikda ishlaydi)
-  const [districtFilter, setDistrictFilter] = useState<string>('');
+  const [districtFilter, setDistrictFilter] = useState<string>(
+    () => searchParams.get('district_id') || '',
+  );
   const [crimeFilter, setCrimeFilter] = useState<string>(() => searchParams.get('crime_id') || '');
   const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>(
     () => searchParams.get('crime_method_id') || '',
@@ -219,9 +221,15 @@ export function ApplicationsPage() {
   const debouncedPhoneNumber = useDebounce(phoneNumberFilter, 300);
   const [descFilter, setDescFilter] = useState<string>('');
   const debouncedDesc = useDebounce(descFilter, 300);
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [relationsFilter, setRelationsFilter] = useState<string>('');
-  const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => searchParams.get('status_id') || searchParams.get('status') || '',
+  );
+  const [relationsFilter, setRelationsFilter] = useState<string>(
+    () => searchParams.get('relations_filter') || '',
+  );
+  const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>(
+    () => searchParams.get('repeat_type') || '',
+  );
   const [appealTypeFilter, setAppealTypeFilter] = useState<string>('');
   const [awarenessStatusFilter, setAwarenessStatusFilter] = useState<string>('');
   const [externalSystemFilter, setExternalSystemFilter] = useState<string>('');
@@ -229,8 +237,10 @@ export function ApplicationsPage() {
     'not_entered' | 'entered'
   >('not_entered');
   const [rowColorFilter, setRowColorFilter] = useState<string>('');
-  const [dateFromFilter, setDateFromFilter] = useState<string>('');
-  const [dateToFilter, setDateToFilter] = useState<string>('');
+  const [dateFromFilter, setDateFromFilter] = useState<string>(
+    () => searchParams.get('date_from') || '',
+  );
+  const [dateToFilter, setDateToFilter] = useState<string>(() => searchParams.get('date_to') || '');
   const [minAmountFilter, setMinAmountFilter] = useState<string>('');
   const debouncedMinAmount = useDebounce(minAmountFilter, 350);
   const [maxAmountFilter, setMaxAmountFilter] = useState<string>('');

@@ -1,6 +1,10 @@
 const routePreloaders: Array<{ test: (p: string) => boolean; load: () => Promise<unknown> }> = [
   { test: (p) => p === '/', load: () => import('@/pages/dashboard-page') },
   {
+    test: (p) => p === '/applications/statistics',
+    load: () => import('@/pages/applications-statistics-page'),
+  },
+  {
     test: (p) => p.startsWith('/applications/create') || p.startsWith('/applications/edit'),
     load: () => import('@/pages/application-create-page'),
   },

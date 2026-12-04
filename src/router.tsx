@@ -22,6 +22,11 @@ const ApplicationRelationsPage = lazy(() =>
 const ApplicationsPage = lazy(() =>
   import('@/pages/applications-page').then((m) => ({ default: m.ApplicationsPage })),
 );
+const ApplicationsStatisticsPage = lazy(() =>
+  import('@/pages/applications-statistics-page').then((m) => ({
+    default: m.ApplicationsStatisticsPage,
+  })),
+);
 const AuditPage = lazy(() => import('@/pages/audit-page').then((m) => ({ default: m.AuditPage })));
 const CardDossierPage = lazy(() =>
   import('@/pages/card-dossier-page').then((m) => ({ default: m.CardDossierPage })),
@@ -121,6 +126,10 @@ export const router = createBrowserRouter([
           {
             path: 'applications',
             element: <ApplicationsPage />,
+          },
+          {
+            path: 'applications/statistics',
+            element: <ApplicationsStatisticsPage />,
           },
           {
             path: 'applications/create',

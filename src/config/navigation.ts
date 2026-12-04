@@ -9,6 +9,7 @@ import {
   Gavel,
   GitFork,
   LayoutDashboard,
+  ListFilter,
   Network,
   Radar,
   Settings,
@@ -37,7 +38,24 @@ export const navigationConfig: NavItem[] = [
     icon: FileText,
     category: 'main',
     allowedRoles: ['*'],
-    description: 'Kelib tushgan fuqarolar arizalari ro‘yxati',
+    description: 'Kelib tushgan fuqarolar arizalari ro‘yxati va hududiy hisobot',
+    children: [
+      {
+        id: 'applications-list',
+        title: 'Arizalar Ro‘yxati',
+        path: '/applications',
+        icon: ListFilter,
+        description: 'Barcha kelib tushgan arizalar, filtrlar va tezkor amallar',
+      },
+      {
+        id: 'applications-statistics',
+        title: 'Hisobot & Statistika',
+        path: '/applications/statistics',
+        icon: BarChart3,
+        badge: 'Yangi',
+        description: 'Shahar va tumanlar kesimida batafsil statistika va usullar tahlili',
+      },
+    ],
   },
   {
     id: 'criminal-cases',
