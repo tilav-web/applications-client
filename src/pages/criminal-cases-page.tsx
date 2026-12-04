@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  ShieldOff,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -23,6 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { CriminalCaseImportDialog } from '@/components/criminal-cases/criminal-case-import-dialog';
+import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -34,9 +36,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  type TableColumnDef,
+  TableColumnsManager,
+  useTableColumns,
+} from '@/components/ui/table-columns-manager';
+import {
+  TableActionSelect,
+  TableCheckbox,
+  TableSelectAllBanner,
+  useTableSelection,
+} from '@/components/ui/table-selection-bar';
 import { useDebounce } from '@/hooks/use-debounce';
 import { crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import type { CriminalCase } from '@/types/models';
 
@@ -46,6 +69,19 @@ function formatDate(iso?: string | null): string {
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+
+const CRIMINAL_CASE_COLUMNS: readonly TableColumnDef[] = [
+  { id: 'case_number', label: 'ЖИ рақами / 1-Shakl ID', defaultVisible: true, locked: true },
+  { id: 'crime', label: 'JK Moddasi', defaultVisible: true },
+  { id: 'location', label: 'Hudud (Tuman / MFY)', defaultVisible: true },
+  { id: 'initiated_at', label: 'Qo‘zg‘atilgan sana', defaultVisible: true },
+  { id: 'investigator', label: 'Tergovchi / Organ', defaultVisible: true },
+  { id: 'applications', label: 'Biriktirilgan arizalar', defaultVisible: true },
+  { id: 'status', label: 'Holati (Fosh etilganlik)', defaultVisible: true },
+  { id: 'cyber_district', label: 'Kiber jinoyat tumani', defaultVisible: false },
+  { id: 'cards', label: 'Matndagi kartalar', defaultVisible: false },
+  { id: 'fabula', label: 'Жиноят матни (qisqa)', defaultVisible: false },
+];
 
 export function CriminalCasesPage() {
   const navigate = useNavigate();
@@ -64,7 +100,10 @@ export function CriminalCasesPage() {
   const [dateTo, setDateTo] = useState('');
 
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<CriminalCase | null>(null);
+  const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+
+  const tableColumns = useTableColumns('criminal_cases_v1', CRIMINAL_CASE_COLUMNS);
 
   const { data: districtsRes } = useQuery({
     queryKey: ['districts-filter-all'],
@@ -115,11 +154,22 @@ export function CriminalCasesPage() {
       }),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => criminalCasesApi.delete(id),
-    onSuccess: () => {
-      toast.success('Qo‘zg‘atilgan jinoyat ishi o‘chirildi');
-      setDeleteTarget(null);
+  const items = data?.items || [];
+  const meta = data?.meta || { total: 0, page: 1, limit: 25, totalPages: 1 };
+
+  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${linkState}|${isSolved}|${dateFrom}|${dateTo}`;
+  const selection = useTableSelection(items, {
+    persistAcrossPages: true,
+    totalFilteredCount: meta.total,
+    resetKey: filterResetKey,
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (ids: string[]) => criminalCasesApi.bulkDelete(ids),
+    onSuccess: (res) => {
+      toast.success(`${res.affected} ta qo‘zg‘atilgan jinoyat ishi o‘chirildi`);
+      setIsBulkDeleteOpen(false);
+      selection.clearSelection();
       queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
       queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
     },
@@ -131,8 +181,24 @@ export function CriminalCasesPage() {
     },
   });
 
-  const items = data?.items || [];
-  const meta = data?.meta || { total: 0, page: 1, limit: 25, totalPages: 1 };
+  const bulkSolvedMutation = useMutation({
+    mutationFn: ({ ids, solved }: { ids: string[]; solved: boolean }) =>
+      criminalCasesApi.bulkUpdateSolved(ids, solved),
+    onSuccess: (res, vars) => {
+      toast.success(
+        `${res.affected} ta jinoyat ishi «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
+      );
+      selection.clearSelection();
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Holatni yangilashda xatolik yuz berdi';
+      toast.error(msg);
+    },
+  });
 
   const handleRefresh = () => {
     refetch();
@@ -154,6 +220,169 @@ export function CriminalCasesPage() {
     search || districtId || crimeId || linkState !== 'all' || isSolved || dateFrom || dateTo,
   );
 
+  const renderCell = (colId: string, item: CriminalCase) => {
+    const appsCount = item.linked_applications_count ?? 0;
+    const prevNumbers = item.previous_case_numbers || [];
+    const articleText = [
+      item.crime?.article || item.crime_article_raw,
+      item.crime_part,
+      item.crime_band ? `${item.crime_band}-b.` : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    switch (colId) {
+      case 'case_number':
+        return (
+          <TableCell key={colId} className="py-3 align-top">
+            <div className="font-mono font-bold text-primary text-xs">
+              {item.case_number || 'Raqamsiz'}
+            </div>
+            {item.external_stat_id && (
+              <div className="font-mono text-[10px] text-muted-foreground">
+                ID: {item.external_stat_id}
+              </div>
+            )}
+            {prevNumbers.length > 0 && (
+              <div
+                className="mt-1 inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300"
+                title={`Avvalgi raqamlar: ${prevNumbers.map((p) => p.number).join(', ')}`}
+              >
+                <History className="h-2.5 w-2.5" />
+                <span>eski: {prevNumbers[prevNumbers.length - 1].number}</span>
+              </div>
+            )}
+          </TableCell>
+        );
+
+      case 'crime':
+        return (
+          <TableCell key={colId} className="py-3 align-top">
+            <div className="font-semibold text-foreground text-xs">{articleText || '—'}</div>
+            {item.crime_gravity && (
+              <div className="text-[11px] text-muted-foreground">{item.crime_gravity}</div>
+            )}
+          </TableCell>
+        );
+
+      case 'location':
+        return (
+          <TableCell key={colId} className="py-3 align-top">
+            <div className="font-medium text-foreground text-xs">{item.district?.name || '—'}</div>
+            {item.neighborhood?.name && (
+              <div className="text-[11px] text-muted-foreground">{item.neighborhood.name}</div>
+            )}
+          </TableCell>
+        );
+
+      case 'initiated_at':
+        return (
+          <TableCell key={colId} className="py-3 align-top font-mono text-[11px]">
+            <div>{formatDate(item.initiated_at)}</div>
+            {item.committed_at && (
+              <div className="text-[10px] text-muted-foreground">
+                Sodir: {formatDate(item.committed_at)}
+              </div>
+            )}
+          </TableCell>
+        );
+
+      case 'investigator':
+        return (
+          <TableCell key={colId} className="py-3 align-top max-w-[230px]">
+            <div className="font-medium text-foreground text-xs truncate">
+              {item.investigator?.full_name || item.investigator_raw || '—'}
+            </div>
+            {item.investigating_organ?.name && (
+              <div className="text-[11px] text-muted-foreground truncate">
+                {item.investigating_organ.name}
+              </div>
+            )}
+          </TableCell>
+        );
+
+      case 'applications':
+        return (
+          <TableCell key={colId} className="py-3 align-top">
+            {appsCount > 0 ? (
+              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1 font-semibold text-[11px]">
+                <Link2 className="h-3 w-3" />
+                <span>{appsCount} ta ariza</span>
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/5 gap-1 text-[11px]"
+              >
+                <AlertCircle className="h-3 w-3" />
+                <span>Biriktirilmagan</span>
+              </Badge>
+            )}
+          </TableCell>
+        );
+
+      case 'status':
+        return (
+          <TableCell key={colId} className="py-3 align-top">
+            <div className="flex flex-col gap-1">
+              {item.is_solved ? (
+                <Badge className="w-fit bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3" />
+                  <span>Fosh etilgan</span>
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="w-fit text-[10px]">
+                  Fosh etilmagan
+                </Badge>
+              )}
+              {item.card_approval_status && (
+                <span className="text-[10px] text-muted-foreground truncate max-w-[140px]">
+                  {item.card_approval_status}
+                </span>
+              )}
+            </div>
+          </TableCell>
+        );
+
+      case 'cyber_district':
+        return (
+          <TableCell key={colId} className="py-3 align-top text-xs text-muted-foreground">
+            {item.cyber_district?.name || '—'}
+          </TableCell>
+        );
+
+      case 'cards': {
+        const cards = item.extracted_card_numbers || [];
+        return (
+          <TableCell key={colId} className="py-3 align-top font-mono text-[11px]">
+            {cards.length > 0 ? (
+              <div className="space-y-0.5">
+                {cards.slice(0, 2).map((c) => (
+                  <div key={c}>{c}</div>
+                ))}
+                {cards.length > 2 && (
+                  <span className="text-[10px] text-muted-foreground">+{cards.length - 2} ta</span>
+                )}
+              </div>
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </TableCell>
+        );
+      }
+
+      case 'fabula':
+        return (
+          <TableCell key={colId} className="py-3 align-top max-w-[260px]">
+            <p className="line-clamp-2 text-[11px] text-muted-foreground">{item.fabula || '—'}</p>
+          </TableCell>
+        );
+
+      default:
+        return <TableCell key={colId} />;
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Header actions */}
@@ -172,6 +401,147 @@ export function CriminalCasesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Tanlangan qatorlar uchun amallar dropdown (Arizalar jadvalidagi kabi) */}
+          <TableActionSelect
+            selectedCount={selection.effectiveSelectedCount}
+            singleLabel={
+              selection.singleSelected
+                ? `ЖИ № ${selection.singleSelected.case_number || selection.singleSelected.external_stat_id || 'Raqamsiz'}`
+                : null
+            }
+            onClear={selection.clearSelection}
+          >
+            {selection.singleSelected ? (
+              <>
+                <DropdownMenuItem
+                  onClick={() => navigate(`/criminal-cases/${selection.singleSelected!.id}`)}
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <Eye className="h-3.5 w-3.5 text-primary" />
+                  <span>Kartochkani ko‘rish</span>
+                </DropdownMenuItem>
+
+                {canWrite && (
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => setLinkTargetCase(selection.singleSelected)}
+                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-emerald-600 dark:text-emerald-400"
+                    >
+                      <Link2 className="h-3.5 w-3.5" />
+                      <span>Ariza biriktirish...</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={() =>
+                        navigate(`/criminal-cases/${selection.singleSelected!.id}/edit`)
+                      }
+                      className="gap-2 cursor-pointer text-xs py-2"
+                    >
+                      <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                      <span>Tahrirlash</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      disabled={bulkSolvedMutation.isPending}
+                      onClick={() =>
+                        bulkSolvedMutation.mutate({
+                          ids: [selection.singleSelected!.id],
+                          solved: !selection.singleSelected!.is_solved,
+                        })
+                      }
+                      className="gap-2 cursor-pointer text-xs py-2"
+                    >
+                      {selection.singleSelected.is_solved ? (
+                        <>
+                          <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                          <span>Fosh etilmagan deb belgilash</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
+                          <span>Fosh etilgan deb belgilash</span>
+                        </>
+                      )}
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      onClick={() => setIsBulkDeleteOpen(true)}
+                      className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Jinoyat ishini o‘chirish</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {canWrite && selection.selectionScope === 'ids' ? (
+                  <>
+                    <DropdownMenuItem
+                      disabled={bulkSolvedMutation.isPending}
+                      onClick={() =>
+                        bulkSolvedMutation.mutate({
+                          ids: selection.selectedIds,
+                          solved: true,
+                        })
+                      }
+                      className="gap-2 cursor-pointer text-xs py-2 font-medium text-blue-600 dark:text-blue-400"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>Fosh etilgan deb belgilash ({selection.selectedIds.length} ta)</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      disabled={bulkSolvedMutation.isPending}
+                      onClick={() =>
+                        bulkSolvedMutation.mutate({
+                          ids: selection.selectedIds,
+                          solved: false,
+                        })
+                      }
+                      className="gap-2 cursor-pointer text-xs py-2"
+                    >
+                      <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                      <span>Fosh etilmagan deb belgilash ({selection.selectedIds.length} ta)</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      onClick={() => setIsBulkDeleteOpen(true)}
+                      className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <div className="px-2 py-2 text-[11px] text-muted-foreground">
+                    {canWrite
+                      ? 'Ommaviy o‘zgartirish va o‘chirish uchun qatorlarni alohida belgilang.'
+                      : 'Sizda faqat ko‘rish huquqi mavjud.'}
+                  </div>
+                )}
+              </>
+            )}
+          </TableActionSelect>
+
+          <TableColumnsManager
+            orderedColumns={tableColumns.orderedColumns}
+            visibleSet={tableColumns.visibleSet}
+            isCustomized={tableColumns.isCustomized}
+            onToggle={tableColumns.toggleColumn}
+            onMove={tableColumns.moveColumn}
+            onReorder={tableColumns.reorderColumn}
+            onShowAll={tableColumns.showAll}
+            onReset={tableColumns.resetDefaults}
+          />
+
           <Button
             type="button"
             variant="outline"
@@ -408,209 +778,109 @@ export function CriminalCasesPage() {
         </CardContent>
       </Card>
 
-      {/* Table */}
-      <Card className="border-border/80 overflow-hidden bg-card/80">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-[11px] uppercase tracking-wider text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-semibold">ЖИ рақами / 1-Shakl ID</th>
-                <th className="px-4 py-3 font-semibold">JK Moddasi</th>
-                <th className="px-4 py-3 font-semibold">Hudud (Tuman / MFY)</th>
-                <th className="px-4 py-3 font-semibold">Qo‘zg‘atilgan sana</th>
-                <th className="px-4 py-3 font-semibold">Tergovchi / Organ</th>
-                <th className="px-4 py-3 font-semibold">Biriktirilgan arizalar</th>
-                <th className="px-4 py-3 font-semibold">Holati</th>
-                <th className="px-4 py-3 text-right font-semibold">Amallar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-muted-foreground">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      <span>Ma’lumotlar yuklanmoqda...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-14 text-center text-muted-foreground">
-                    <div className="flex flex-col items-center gap-2">
-                      <Gavel className="h-8 w-8 opacity-30" />
-                      <p className="text-sm font-medium text-foreground">
-                        Qo‘zg‘atilgan jinoyat ishlari topilmadi
-                      </p>
-                      <p className="text-xs max-w-md">
-                        1-Shakl Excel faylini yuklang yoki qo‘lda yangi jinoyat ishi qo‘shing.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                items.map((item) => {
-                  const appsCount = item.linked_applications_count ?? 0;
-                  const prevNumbers = item.previous_case_numbers || [];
-                  const articleText = [
-                    item.crime?.article || item.crime_article_raw,
-                    item.crime_part,
-                    item.crime_band ? `${item.crime_band}-b.` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' ');
+      {/* Table (Arizalar jadvali uslubida: Checkbox + SelectAllBanner + Ustunlar) */}
+      <Card className="py-0 gap-0 border-border/80 bg-card/80 overflow-hidden shadow-2xs">
+        <TableSelectAllBanner
+          pageCount={items.length}
+          selectedCount={selection.selectedIds.length}
+          totalFilteredCount={meta.total}
+          maxBulkLimit={selection.maxBulkLimit}
+          selectionScope={selection.selectionScope}
+          allPageSelected={selection.allSelected}
+          canSelectAllFiltered={selection.canSelectAllFiltered}
+          entityPluralLabel="jinoyat ishi"
+          onSelectAllFiltered={selection.selectAllFiltered}
+          onClear={selection.clearSelection}
+        />
 
-                  return (
-                    <tr
-                      key={item.id}
-                      onClick={() => navigate(`/criminal-cases/${item.id}`)}
-                      className="cursor-pointer hover:bg-muted/40 transition-colors"
+        <Table>
+          <TableHeader>
+            <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+              <TableHead className="w-[52px] h-10 px-3 text-center sticky left-0 z-10 bg-muted/95 backdrop-blur-xs">
+                <div className="flex items-center justify-center">
+                  <TableCheckbox
+                    checked={selection.allSelected}
+                    indeterminate={selection.someSelected}
+                    onChange={selection.toggleAll}
+                    ariaLabel="Barcha jinoyat ishlarini tanlash"
+                  />
+                </div>
+              </TableHead>
+              {tableColumns.visibleColumns.map((col) => (
+                <TableHead
+                  key={col.id}
+                  className="h-10 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground"
+                >
+                  {col.label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell
+                  colSpan={tableColumns.visibleColumns.length + 1}
+                  className="py-12 text-center text-muted-foreground"
+                >
+                  <div className="inline-flex items-center gap-2 text-xs">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span>Ma’lumotlar yuklanmoqda...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : items.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={tableColumns.visibleColumns.length + 1}
+                  className="py-14 text-center text-muted-foreground"
+                >
+                  <div className="flex flex-col items-center gap-2">
+                    <Gavel className="h-8 w-8 opacity-30" />
+                    <p className="text-sm font-medium text-foreground">
+                      Qo‘zg‘atilgan jinoyat ishlari topilmadi
+                    </p>
+                    <p className="text-xs max-w-md">
+                      1-Shakl Excel faylini yuklang yoki qo‘lda yangi jinoyat ishi qo‘shing.
+                    </p>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              items.map((item) => {
+                const checked = selection.isSelected(item.id);
+                return (
+                  <TableRow
+                    key={item.id}
+                    onClick={() => navigate(`/criminal-cases/${item.id}`)}
+                    className={cn(
+                      'cursor-pointer transition-colors',
+                      checked ? 'bg-primary/[0.06] hover:bg-primary/[0.09]' : 'hover:bg-muted/40',
+                    )}
+                  >
+                    <TableCell
+                      className={cn(
+                        'w-[52px] px-3 py-3 text-center align-top sticky left-0 z-10',
+                        checked ? 'bg-primary/[0.08]' : 'bg-card/95',
+                      )}
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-mono font-bold text-primary text-xs">
-                          {item.case_number || 'Raqamsiz'}
-                        </div>
-                        {item.external_stat_id && (
-                          <div className="font-mono text-[10px] text-muted-foreground">
-                            ID: {item.external_stat_id}
-                          </div>
-                        )}
-                        {prevNumbers.length > 0 && (
-                          <div
-                            className="mt-1 inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300"
-                            title={`Avvalgi raqamlar: ${prevNumbers.map((p) => p.number).join(', ')}`}
-                          >
-                            <History className="h-2.5 w-2.5" />
-                            <span>eski: {prevNumbers[prevNumbers.length - 1].number}</span>
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-semibold text-foreground">{articleText || '—'}</div>
-                        {item.crime_gravity && (
-                          <div className="text-[11px] text-muted-foreground">
-                            {item.crime_gravity}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-medium text-foreground">
-                          {item.district?.name || '—'}
-                        </div>
-                        {item.neighborhood?.name && (
-                          <div className="text-[11px] text-muted-foreground">
-                            {item.neighborhood.name}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top font-mono text-[11px]">
-                        <div>{formatDate(item.initiated_at)}</div>
-                        {item.committed_at && (
-                          <div className="text-[10px] text-muted-foreground">
-                            Sodir: {formatDate(item.committed_at)}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top max-w-[220px]">
-                        <div className="font-medium text-foreground truncate">
-                          {item.investigator?.full_name || item.investigator_raw || '—'}
-                        </div>
-                        {item.investigating_organ?.name && (
-                          <div className="text-[11px] text-muted-foreground truncate">
-                            {item.investigating_organ.name}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        {appsCount > 0 ? (
-                          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1 font-semibold">
-                            <Link2 className="h-3 w-3" />
-                            <span>{appsCount} ta ariza</span>
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/5 gap-1"
-                          >
-                            <AlertCircle className="h-3 w-3" />
-                            <span>Biriktirilmagan</span>
-                          </Badge>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3 align-top">
-                        <div className="flex flex-col gap-1">
-                          {item.is_solved ? (
-                            <Badge className="w-fit bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1 text-[10px]">
-                              <CheckCircle2 className="h-3 w-3" />
-                              <span>Fosh etilgan</span>
-                            </Badge>
-                          ) : (
-                            <Badge variant="secondary" className="w-fit text-[10px]">
-                              Fosh etilmagan
-                            </Badge>
-                          )}
-                          {item.card_approval_status && (
-                            <span className="text-[10px] text-muted-foreground truncate max-w-[140px]">
-                              {item.card_approval_status}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td
-                        className="px-4 py-3 align-top text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            title="Ko‘rish va ariza biriktirish"
-                            onClick={() => navigate(`/criminal-cases/${item.id}`)}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                          {canWrite && (
-                            <>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                title="Tahrirlash"
-                                onClick={() => navigate(`/criminal-cases/${item.id}/edit`)}
-                              >
-                                <Edit2 className="h-3.5 w-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-500/10"
-                                title="O‘chirish"
-                                onClick={() => setDeleteTarget(item)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                      <div className="flex items-center justify-center pt-0.5">
+                        <TableCheckbox
+                          checked={checked}
+                          onChange={() => selection.toggleOne(item.id)}
+                          ariaLabel={`ЖИ № ${item.case_number || item.external_stat_id || item.id} ni tanlash`}
+                        />
+                      </div>
+                    </TableCell>
+                    {tableColumns.visibleColumns.map((col) => renderCell(col.id, item))}
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
 
         {/* Pagination */}
         {meta.totalPages > 1 && (
@@ -654,28 +924,67 @@ export function CriminalCasesPage() {
         onImported={handleRefresh}
       />
 
-      {/* Delete confirmation */}
-      <Dialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+      {/* Jadvaldan to'g'ridan-to'g'ri Ariza biriktirish Dialogi */}
+      {linkTargetCase && (
+        <LinkApplicationsDialog
+          open={Boolean(linkTargetCase)}
+          onOpenChange={(open) => {
+            if (!open) setLinkTargetCase(null);
+          }}
+          criminalCaseId={linkTargetCase.id}
+          caseNumber={linkTargetCase.case_number}
+          alreadyLinkedIds={(linkTargetCase.applications || []).map((a) => a.id)}
+          onLinked={() => {
+            selection.clearSelection();
+            handleRefresh();
+          }}
+        />
+      )}
+
+      {/* Bulk Delete confirmation */}
+      <Dialog open={isBulkDeleteOpen} onOpenChange={setIsBulkDeleteOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Jinoyat ishini o‘chirish</DialogTitle>
+            <DialogTitle>
+              {selection.selectedIds.length === 1
+                ? 'Jinoyat ishini o‘chirish'
+                : `${selection.selectedIds.length} ta jinoyat ishini o‘chirish`}
+            </DialogTitle>
             <DialogDescription>
-              <strong>ЖИ № {deleteTarget?.case_number || deleteTarget?.external_stat_id}</strong>{' '}
-              yozuvini o‘chirmoqchimisiz? Unga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish
-              uziladi.
+              {selection.singleSelected ? (
+                <>
+                  <strong>
+                    ЖИ №{' '}
+                    {selection.singleSelected.case_number ||
+                      selection.singleSelected.external_stat_id}
+                  </strong>{' '}
+                  yozuvini o‘chirmoqchimisiz? Unga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish
+                  uziladi.
+                </>
+              ) : (
+                <>
+                  Tanlangan <strong>{selection.selectedIds.length} ta</strong> jinoyat ishini
+                  o‘chirmoqchimisiz? Ularga bog‘langan arizalar o‘chmaydi, faqat bog‘lanish uziladi.
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={bulkDeleteMutation.isPending}
+            >
               Bekor qilish
             </Button>
             <Button
               type="button"
               variant="destructive"
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+              disabled={bulkDeleteMutation.isPending || selection.selectedIds.length === 0}
+              onClick={() => bulkDeleteMutation.mutate(selection.selectedIds)}
             >
-              {deleteMutation.isPending ? 'O‘chirilmoqda...' : 'O‘chirish'}
+              {bulkDeleteMutation.isPending ? 'O‘chirilmoqda...' : 'O‘chirish'}
             </Button>
           </DialogFooter>
         </DialogContent>

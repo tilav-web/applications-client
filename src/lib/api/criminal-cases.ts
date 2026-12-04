@@ -116,6 +116,22 @@ export const criminalCasesApi = {
     return res.data;
   },
 
+  bulkDelete: async (ids: string[]) => {
+    const res = await apiClient.post<{ success: boolean; affected: number }>(
+      '/criminal-cases/bulk-delete',
+      { ids },
+    );
+    return res.data;
+  },
+
+  bulkUpdateSolved: async (ids: string[], is_solved: boolean) => {
+    const res = await apiClient.patch<{ success: boolean; affected: number }>(
+      '/criminal-cases/bulk-solved',
+      { ids, is_solved },
+    );
+    return res.data;
+  },
+
   importExcel: async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
