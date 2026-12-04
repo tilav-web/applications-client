@@ -19,10 +19,9 @@ import {
   ShieldOff,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { BulkTemplateGeneratorModal } from '@/components/documents/bulk-template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -69,6 +68,12 @@ import {
 import { getErrorMessage } from '@/lib/error';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
+
+const BulkTemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/bulk-template-generator-modal').then((m) => ({
+    default: m.BulkTemplateGeneratorModal,
+  })),
+);
 
 const QUAL_LABELS: Record<DetectedCrimeQualification, { label: string; cls: string }> = {
   CRIMINAL: {
@@ -172,23 +177,27 @@ export function DetectedCrimesPage() {
   });
 
   const { data: districtsRes } = useQuery({
-    queryKey: ['districts-for-dc'],
-    queryFn: () => districtsApi.getAll({ page: 1, limit: 500 }),
+    queryKey: ['districts-autocomplete'],
+    queryFn: () => districtsApi.getAll({ limit: 500 }),
+    staleTime: 10 * 60_000,
   });
 
   const { data: sources } = useQuery({
     queryKey: ['detection-sources-active'],
     queryFn: () => detectionSourcesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
 
   const { data: crimeStatuses } = useQuery({
     queryKey: ['detected-crime-statuses-active'],
     queryFn: () => detectedCrimeStatusesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
 
   const { data: investigators } = useQuery({
     queryKey: ['investigators-active'],
     queryFn: () => investigatorsApi.getAll(),
+    staleTime: 5 * 60_000,
   });
 
   const investigatorOptions = (investigators || []).map((inv) => ({
@@ -832,19 +841,23 @@ export function DetectedCrimesPage() {
       />
 
       {/* YIG'MA SHABLONDAN WORD (.DOCX) TAHLIL YUKLAB OLISH MODALI */}
-      <BulkTemplateGeneratorModal
-        isOpen={bulkDocxModal.isOpen}
-        onClose={() => setBulkDocxModal((prev) => ({ ...prev, isOpen: false }))}
-        target="detected_crime"
-        selectionMode={bulkDocxModal.mode}
-        selectedIds={selection.selectedIds}
-        filters={currentFiltersPayload}
-        estimatedCount={
-          bulkDocxModal.mode === 'ids'
-            ? selection.selectedIds.length
-            : selection.effectiveSelectedCount || meta.total
-        }
-      />
+      {bulkDocxModal.isOpen && (
+        <Suspense fallback={null}>
+          <BulkTemplateGeneratorModal
+            isOpen={bulkDocxModal.isOpen}
+            onClose={() => setBulkDocxModal((prev) => ({ ...prev, isOpen: false }))}
+            target="detected_crime"
+            selectionMode={bulkDocxModal.mode}
+            selectedIds={selection.selectedIds}
+            filters={currentFiltersPayload}
+            estimatedCount={
+              bulkDocxModal.mode === 'ids'
+                ? selection.selectedIds.length
+                : selection.effectiveSelectedCount || meta.total
+            }
+          />
+        </Suspense>
+      )}
 
       {/* EXCEL IMPORT VA JI RAQAMINI OMMAVIY YANGILASH MODALI */}
 

@@ -647,17 +647,17 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
               {renderedEdges
                 .filter((item) => !item.isActiveEdge)
                 .map(({ edge, geom, isDimmedEdge }) => (
-                  <g key={edge.id} style={{ opacity: isDimmedEdge ? 0.16 : 0.78 }}>
-                    <path
-                      d={geom.path}
-                      fill="none"
-                      stroke="#94a3b8"
-                      strokeWidth={1.6}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      markerEnd="url(#schema-arrow-default)"
-                    />
-                  </g>
+                  <path
+                    key={edge.id}
+                    d={geom.path}
+                    fill="none"
+                    stroke="#94a3b8"
+                    strokeOpacity={isDimmedEdge ? 0.16 : 0.78}
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    markerEnd="url(#schema-arrow-default)"
+                  />
                 ))}
 
               {renderedEdges

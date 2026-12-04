@@ -15,12 +15,12 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
-          if (id.includes('lucide-react')) return 'vendor-icons';
-          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
-          if (id.includes('@radix-ui')) return 'vendor-radix';
           if (
             id.includes('/react/') ||
             id.includes('/react-dom/') ||
+            id.includes('/scheduler/') ||
+            id.includes('/react-is/') ||
+            id.includes('/use-sync-external-store/') ||
             id.includes('react-router') ||
             id.includes('@tanstack') ||
             id.includes('zustand') ||
@@ -28,6 +28,8 @@ export default defineConfig({
           ) {
             return 'vendor-core';
           }
+          if (id.includes('@radix-ui')) return 'vendor-radix';
+          if (id.includes('lucide-react')) return 'vendor-icons';
           return undefined;
         },
       },

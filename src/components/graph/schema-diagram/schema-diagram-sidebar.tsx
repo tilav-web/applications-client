@@ -1,5 +1,5 @@
-import { ArrowUpDown, FileText, Pin, Search, X } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { ArrowUpDown, Pin, Search, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 import type { IGraphNode } from '@/types/models';
@@ -21,6 +21,9 @@ interface SchemaDiagramSidebarProps {
   onSelectNodeFromList: (node: IGraphNode) => void;
 }
 
+const ROW_HEIGHT = 52;
+const OVERSCAN = 5;
+
 export const SchemaDiagramSidebar: React.FC<SchemaDiagramSidebarProps> = ({
   nodes,
   pinnedNodeIds,
@@ -31,6 +34,9 @@ export const SchemaDiagramSidebar: React.FC<SchemaDiagramSidebarProps> = ({
 }) => {
   const [localQuery, setLocalQuery] = useState('');
   const [sortMode, setSortMode] = useState<SortMode>('risk');
+  const [scrollTop, setScrollTop] = useState(0);
+  const listViewportHeight = 620;
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   const cycleSort = () => {
     setSortMode((prev) => (prev === 'risk' ? 'apps' : prev === 'apps' ? 'flow' : 'risk'));
@@ -118,66 +124,98 @@ export const SchemaDiagramSidebar: React.FC<SchemaDiagramSidebarProps> = ({
         </div>
       </div>
 
-      {/* Kartalar ro'yxati */}
-      <div className="flex-1 overflow-y-auto divide-y divide-border/50">
+      {/* Kartalar ro'yxati (Windowed / Virtualized) */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+        className="flex-1 overflow-y-auto"
+      >
         {filteredSortedNodes.length === 0 ? (
           <div className="p-4 text-center text-[11px] text-muted-foreground">
             Mos karta topilmadi
           </div>
         ) : (
-          filteredSortedNodes.map((node) => {
-            const visual = getRoleVisualConfig(node);
-            const isPinned = pinnedNodeIds.has(node.id);
-            const isHovered = hoveredNodeId === node.id;
-            const isInChain = activeChainNodeIds.has(node.id);
-            const appsCount = node.linkedApplications?.length || node.reportsCount || 0;
-            const totalFlow = node.totalIn + node.totalOut;
+          (() => {
+            const totalCount = filteredSortedNodes.length;
+            const startIndex = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+            const visibleCount = Math.ceil(listViewportHeight / ROW_HEIGHT) + OVERSCAN * 2;
+            const endIndex = Math.min(totalCount, startIndex + visibleCount);
+            const slice = filteredSortedNodes.slice(startIndex, endIndex);
 
             return (
-              <button
-                key={node.id}
-                type="button"
-                onMouseEnter={() => onHoverNode(node.id)}
-                onMouseLeave={() => onHoverNode(null)}
-                onClick={() => onSelectNodeFromList(node)}
-                style={{ borderLeftColor: visual.accentColor }}
-                className={cn(
-                  'w-full text-left px-2.5 py-2 border-l-[3px] transition-colors cursor-pointer flex flex-col gap-0.5',
-                  isHovered || isPinned
-                    ? 'bg-primary/8 dark:bg-primary/15'
-                    : isInChain
-                      ? 'bg-muted/60'
-                      : 'hover:bg-muted/40',
-                )}
+              <div
+                style={{
+                  height: totalCount * ROW_HEIGHT,
+                  position: 'relative',
+                }}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="font-mono text-[11px] font-semibold text-foreground truncate">
-                    {formatCardHeaderTitle(node)}
-                  </span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {isPinned && <Pin className="h-2.5 w-2.5 text-primary fill-primary/20" />}
-                    {appsCount > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-[9.5px] font-mono text-muted-foreground">
-                        <FileText className="h-2.5 w-2.5 text-primary/80" />
-                        {appsCount}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: startIndex * ROW_HEIGHT,
+                    left: 0,
+                    right: 0,
+                  }}
+                  className="divide-y divide-border/50"
+                >
+                  {slice.map((node) => {
+                    const visual = getRoleVisualConfig(node);
+                    const isPinned = pinnedNodeIds.has(node.id);
+                    const isHovered = hoveredNodeId === node.id;
+                    const isInChain = activeChainNodeIds.has(node.id);
+                    const appsCount = node.linkedApplications?.length || node.reportsCount || 0;
+                    const totalFlow = node.totalIn + node.totalOut;
 
-                <div className="flex items-center justify-between gap-1.5 text-[10px] text-muted-foreground">
-                  <span className="truncate">
-                    {node.ownerName || node.bankName || visual.shortLabel}
-                  </span>
-                  {totalFlow > 0 && (
-                    <span className="font-mono text-[9.5px] text-foreground/80 shrink-0">
-                      {formatCompactSum(totalFlow)}
-                    </span>
-                  )}
+                    return (
+                      <button
+                        key={node.id}
+                        type="button"
+                        onMouseEnter={() => onHoverNode(node.id)}
+                        onMouseLeave={() => onHoverNode(null)}
+                        onClick={() => onSelectNodeFromList(node)}
+                        style={{ borderLeftColor: visual.accentColor, height: ROW_HEIGHT }}
+                        className={cn(
+                          'w-full text-left px-2.5 py-1.5 border-l-[3px] transition-colors cursor-pointer flex flex-col justify-center gap-0.5',
+                          isHovered || isPinned
+                            ? 'bg-primary/8 dark:bg-primary/15'
+                            : isInChain
+                              ? 'bg-muted/60'
+                              : 'hover:bg-muted/40',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[11px] font-semibold text-foreground truncate">
+                            {formatCardHeaderTitle(node)}
+                          </span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            {isPinned && (
+                              <Pin className="h-2.5 w-2.5 text-primary fill-primary/20" />
+                            )}
+                            {appsCount > 0 && (
+                              <span className="text-[9.5px] font-mono font-semibold text-primary">
+                                #{appsCount}
+                              </span>
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1.5 text-[10px] text-muted-foreground">
+                          <span className="truncate">
+                            {node.ownerName || node.bankName || visual.shortLabel}
+                          </span>
+                          {totalFlow > 0 && (
+                            <span className="font-mono text-[9.5px] text-foreground/80 shrink-0">
+                              {formatCompactSum(totalFlow)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-              </button>
+              </div>
             );
-          })
+          })()
         )}
       </div>
 

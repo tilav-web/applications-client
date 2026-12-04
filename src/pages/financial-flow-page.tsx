@@ -101,6 +101,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
         riskLevel: riskLevel !== 'ALL' ? riskLevel : undefined,
         minAmount: minAmount > 0 ? minAmount : undefined,
       }),
+    staleTime: 60_000,
   });
 
   const normalizedSearch = debouncedSearchCard.trim();
@@ -157,6 +158,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
         minAmount: minAmount > 0 ? minAmount : undefined,
       }),
     enabled: shouldFallbackSearch,
+    staleTime: 60_000,
   });
 
   const usingFallbackGraph = Boolean(

@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Eye,
   FileText,
-  GripVertical,
   Pin,
   ShieldAlert,
   User,
@@ -215,21 +214,25 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
           )}
           title={`${title} · ${visual.label} (Qulflash uchun bosing, ko'chirish uchun sudrang)`}
         >
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+          <span className="flex items-center gap-1.5 min-w-0 flex-1">
+            <span
+              aria-hidden="true"
+              className="text-[11px] leading-none text-muted-foreground/60 shrink-0 tracking-tighter"
+            >
+              ⋮⋮
+            </span>
             <span className="font-mono text-[11.5px] font-bold tracking-tight text-foreground truncate">
               {title}
             </span>
-          </div>
+          </span>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <span className="flex items-center gap-1 shrink-0">
             {appsCount > 0 && (
               <span
                 className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/85 dark:bg-background/70 border border-border/70 text-[10px] font-mono font-semibold text-foreground"
                 title={`${appsCount} ta bog'langan ariza`}
               >
-                <FileText className="h-2.5 w-2.5 text-primary" />
-                {appsCount}
+                #{appsCount}
               </span>
             )}
             {isPinned && (
@@ -244,219 +247,208 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
                 isExpanded && 'rotate-180 text-foreground',
               )}
             />
-          </div>
+          </span>
         </div>
 
-        {/* ACCORDION TANASI (HOVER YOKI PIN BO'LGANDA OCHILADI) */}
-        <div
-          className={cn(
-            'grid transition-[grid-template-rows,opacity] duration-200 ease-out',
-            isExpanded
-              ? 'grid-rows-[1fr] opacity-100'
-              : 'grid-rows-[0fr] opacity-0 pointer-events-none',
-          )}
-        >
-          <div className="overflow-hidden">
-            {isExpanded && (
-              <div className="bg-white dark:bg-card rounded-b-[5px]">
-                {/* A. DrawSQL uslubidagi karta rekvizitlari (Key - Value satrlari) */}
-                <div className="divide-y divide-border/50 text-[11px]">
-                  <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                      <ShieldAlert className="h-3 w-3" style={{ color: visual.accentColor }} />
-                      Rol
-                    </span>
-                    <span
-                      className={cn(
-                        'px-1.5 py-0.5 text-[10px] font-semibold border rounded-xs truncate',
-                        visual.badgeClass,
-                      )}
-                    >
-                      {visual.label}
-                    </span>
-                  </div>
-
-                  {node.bankName && (
-                    <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                      <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                        <Building2 className="h-3 w-3 text-muted-foreground" />
-                        Bank
-                      </span>
-                      <span className="font-medium text-foreground truncate text-right">
-                        {node.bankName}
-                      </span>
-                    </div>
+        {/* ACCORDION TANASI (FAQAT HOVER YOKI PIN BO'LGANDA DOM'GA CHIZILADI) */}
+        {isExpanded && (
+          <div className="bg-white dark:bg-card rounded-b-[5px]">
+            {/* A. DrawSQL uslubidagi karta rekvizitlari (Key - Value satrlari) */}
+            <div className="divide-y divide-border/50 text-[11px]">
+              <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="text-muted-foreground flex items-center gap-1 shrink-0">
+                  <ShieldAlert className="h-3 w-3" style={{ color: visual.accentColor }} />
+                  Rol
+                </span>
+                <span
+                  className={cn(
+                    'px-1.5 py-0.5 text-[10px] font-semibold border rounded-xs truncate',
+                    visual.badgeClass,
                   )}
+                >
+                  {visual.label}
+                </span>
+              </div>
 
-                  {node.ownerName && (
-                    <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                      <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                        <User className="h-3 w-3 text-muted-foreground" />
-                        Egasi
-                      </span>
-                      <span className="font-medium text-foreground truncate text-right">
-                        {node.ownerName}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                      <ArrowDownLeft className="h-3 w-3 text-emerald-600" />
-                      Kirim ({node.inDegree})
-                    </span>
-                    <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 truncate">
-                      {node.totalIn > 0 ? `+${formatFullSum(node.totalIn)}` : '0 UZS'}
-                    </span>
-                  </div>
-
-                  <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                      <ArrowUpRight className="h-3 w-3 text-rose-600" />
-                      Chiqim ({node.outDegree})
-                    </span>
-                    <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 truncate">
-                      {node.totalOut > 0 ? `-${formatFullSum(node.totalOut)}` : '0 UZS'}
-                    </span>
-                  </div>
+              {node.bankName && (
+                <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground flex items-center gap-1 shrink-0">
+                    <Building2 className="h-3 w-3 text-muted-foreground" />
+                    Bank
+                  </span>
+                  <span className="font-medium text-foreground truncate text-right">
+                    {node.bankName}
+                  </span>
                 </div>
+              )}
 
-                {/* B. Pastida: Bog'langan Arizalar Ro'yxati */}
-                <div className="border-t border-border/80 bg-muted/25 dark:bg-muted/15">
-                  <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-border/50">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                      <FileText className="h-3 w-3 text-primary" />
-                      Arizalar ro‘yxati
-                    </span>
-                    <span className="font-mono text-[10px] font-bold text-primary">
-                      {linkedApps.length} ta
-                    </span>
-                  </div>
-
-                  {linkedApps.length === 0 ? (
-                    <div className="px-2.5 py-2.5 text-[10.5px] text-muted-foreground text-center italic">
-                      Bog‘langan arizalar topilmadi
-                    </div>
-                  ) : (
-                    <div
-                      onWheel={(e) => e.stopPropagation()}
-                      className="max-h-[196px] overflow-y-auto divide-y divide-border/50"
-                    >
-                      {linkedApps.map((appItem: LinkedApplicationInfo) => {
-                        const isReceiver = appItem.role_in_that_app === 'RECEIVER';
-                        const isSender = appItem.role_in_that_app === 'SENDER';
-                        return (
-                          <button
-                            key={appItem.id}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/applications/${appItem.id}`);
-                            }}
-                            className="w-full text-left px-2.5 py-1.5 hover:bg-primary/5 transition-colors cursor-pointer group block"
-                          >
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="font-mono text-[11px] font-bold text-primary group-hover:underline flex items-center gap-1 truncate">
-                                № {appItem.application_number}
-                                <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100 shrink-0" />
-                              </span>
-                              <span
-                                className={cn(
-                                  'text-[9.5px] px-1 py-0 rounded-xs border shrink-0 font-medium',
-                                  isReceiver
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                                    : isSender
-                                      ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                                      : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-                                )}
-                              >
-                                {isReceiver ? 'Qabul' : isSender ? 'Jo‘natuvchi' : 'Bog‘liq'}
-                              </span>
-                            </div>
-
-                            <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[10px] text-muted-foreground">
-                              <span className="truncate">{appItem.citizen_name || 'Noma‘lum'}</span>
-                              {appItem.transfer_amount !== undefined &&
-                                appItem.transfer_amount !== null &&
-                                appItem.transfer_amount > 0 && (
-                                  <span className="font-mono font-semibold text-foreground shrink-0">
-                                    {formatCompactSum(appItem.transfer_amount, appItem.currency)}
-                                  </span>
-                                )}
-                            </div>
-
-                            <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[9.5px] text-muted-foreground">
-                              <span className="inline-flex items-center gap-1 truncate">
-                                <span
-                                  className="h-1.5 w-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: appItem.status_color || '#3b82f6' }}
-                                />
-                                <span className="truncate">{appItem.status_label || 'Yangi'}</span>
-                              </span>
-                              {appItem.date && (
-                                <span className="font-mono inline-flex items-center gap-0.5 shrink-0">
-                                  <Calendar className="h-2.5 w-2.5" />
-                                  {formatShortDate(appItem.date)}
-                                </span>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+              {node.ownerName && (
+                <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground flex items-center gap-1 shrink-0">
+                    <User className="h-3 w-3 text-muted-foreground" />
+                    Egasi
+                  </span>
+                  <span className="font-medium text-foreground truncate text-right">
+                    {node.ownerName}
+                  </span>
                 </div>
+              )}
 
-                {/* C. Pastki tezkor tugmalar */}
-                <div className="px-2 py-1.5 border-t border-border/70 bg-muted/40 dark:bg-muted/25 flex items-center justify-between gap-1 rounded-b-[5px]">
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="inline-flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-background rounded-xs transition-colors cursor-pointer"
-                    title="Karta raqamini nusxalash"
-                  >
-                    {copied ? (
-                      <Check className="h-3 w-3 text-emerald-600" />
-                    ) : (
-                      <Copy className="h-3 w-3" />
-                    )}
-                    <span>{copied ? 'Nusxalandi' : 'Nusxa'}</span>
-                  </button>
+              <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="text-muted-foreground flex items-center gap-1 shrink-0">
+                  <ArrowDownLeft className="h-3 w-3 text-emerald-600" />
+                  Kirim ({node.inDegree})
+                </span>
+                <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                  {node.totalIn > 0 ? `+${formatFullSum(node.totalIn)}` : '0 UZS'}
+                </span>
+              </div>
 
-                  <div className="flex items-center gap-1">
-                    {dossierRoute && (
+              <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="text-muted-foreground flex items-center gap-1 shrink-0">
+                  <ArrowUpRight className="h-3 w-3 text-rose-600" />
+                  Chiqim ({node.outDegree})
+                </span>
+                <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 truncate">
+                  {node.totalOut > 0 ? `-${formatFullSum(node.totalOut)}` : '0 UZS'}
+                </span>
+              </div>
+            </div>
+
+            {/* B. Pastida: Bog'langan Arizalar Ro'yxati */}
+            <div className="border-t border-border/80 bg-muted/25 dark:bg-muted/15">
+              <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-border/50">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <FileText className="h-3 w-3 text-primary" />
+                  Arizalar ro‘yxati
+                </span>
+                <span className="font-mono text-[10px] font-bold text-primary">
+                  {linkedApps.length} ta
+                </span>
+              </div>
+
+              {linkedApps.length === 0 ? (
+                <div className="px-2.5 py-2.5 text-[10.5px] text-muted-foreground text-center italic">
+                  Bog‘langan arizalar topilmadi
+                </div>
+              ) : (
+                <div
+                  onWheel={(e) => e.stopPropagation()}
+                  className="max-h-[196px] overflow-y-auto divide-y divide-border/50"
+                >
+                  {linkedApps.map((appItem: LinkedApplicationInfo) => {
+                    const isReceiver = appItem.role_in_that_app === 'RECEIVER';
+                    const isSender = appItem.role_in_that_app === 'SENDER';
+                    return (
                       <button
+                        key={appItem.id}
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(dossierRoute);
+                          navigate(`/applications/${appItem.id}`);
                         }}
-                        className="inline-flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium text-primary hover:bg-primary/10 rounded-xs transition-colors cursor-pointer"
-                        title="360° Dosyeni ochish"
+                        className="w-full text-left px-2.5 py-1.5 hover:bg-primary/5 transition-colors cursor-pointer group block"
                       >
-                        <CreditCard className="h-3 w-3" />
-                        <span>Dosye</span>
-                      </button>
-                    )}
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[11px] font-bold text-primary group-hover:underline flex items-center gap-1 truncate">
+                            № {appItem.application_number}
+                            <ExternalLink className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100 shrink-0" />
+                          </span>
+                          <span
+                            className={cn(
+                              'text-[9.5px] px-1 py-0 rounded-xs border shrink-0 font-medium',
+                              isReceiver
+                                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                                : isSender
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+                            )}
+                          >
+                            {isReceiver ? 'Qabul' : isSender ? 'Jo‘natuvchi' : 'Bog‘liq'}
+                          </span>
+                        </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenDetails(node);
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-xs transition-colors cursor-pointer"
-                      title="O‘ng tarafdagi batafsil panelni ochish"
-                    >
-                      <Eye className="h-3 w-3" />
-                      <span>Batafsil</span>
-                    </button>
-                  </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[10px] text-muted-foreground">
+                          <span className="truncate">{appItem.citizen_name || 'Noma‘lum'}</span>
+                          {appItem.transfer_amount !== undefined &&
+                            appItem.transfer_amount !== null &&
+                            appItem.transfer_amount > 0 && (
+                              <span className="font-mono font-semibold text-foreground shrink-0">
+                                {formatCompactSum(appItem.transfer_amount, appItem.currency)}
+                              </span>
+                            )}
+                        </div>
+
+                        <div className="mt-0.5 flex items-center justify-between gap-1.5 text-[9.5px] text-muted-foreground">
+                          <span className="inline-flex items-center gap-1 truncate">
+                            <span
+                              className="h-1.5 w-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: appItem.status_color || '#3b82f6' }}
+                            />
+                            <span className="truncate">{appItem.status_label || 'Yangi'}</span>
+                          </span>
+                          {appItem.date && (
+                            <span className="font-mono inline-flex items-center gap-0.5 shrink-0">
+                              <Calendar className="h-2.5 w-2.5" />
+                              {formatShortDate(appItem.date)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
+              )}
+            </div>
+
+            {/* C. Pastki tezkor tugmalar */}
+            <div className="px-2 py-1.5 border-t border-border/70 bg-muted/40 dark:bg-muted/25 flex items-center justify-between gap-1 rounded-b-[5px]">
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-background rounded-xs transition-colors cursor-pointer"
+                title="Karta raqamini nusxalash"
+              >
+                {copied ? (
+                  <Check className="h-3 w-3 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                <span>{copied ? 'Nusxalandi' : 'Nusxa'}</span>
+              </button>
+
+              <div className="flex items-center gap-1">
+                {dossierRoute && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(dossierRoute);
+                    }}
+                    className="inline-flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium text-primary hover:bg-primary/10 rounded-xs transition-colors cursor-pointer"
+                    title="360° Dosyeni ochish"
+                  >
+                    <CreditCard className="h-3 w-3" />
+                    <span>Dosye</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenDetails(node);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold bg-primary text-primary-foreground hover:bg-primary/90 rounded-xs transition-colors cursor-pointer"
+                  title="O‘ng tarafdagi batafsil panelni ochish"
+                >
+                  <Eye className="h-3 w-3" />
+                  <span>Batafsil</span>
+                </button>
               </div>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     );
   },

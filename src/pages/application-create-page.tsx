@@ -21,7 +21,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { AppealClassificationCard } from '@/components/applications/appeal-classification-card';
@@ -46,10 +46,8 @@ import {
 } from '@/components/applications/missing-fields-warning-dialog';
 import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
-import { CreateWordDialog } from '@/components/documents/create-word-dialog';
-import { DocumentEditorModal } from '@/components/documents/document-editor-modal';
-import { TemplateGeneratorModal } from '@/components/documents/template-generator-modal';
 import { Badge } from '@/components/ui/badge';
+import { BufferedTextarea } from '@/components/ui/buffered-textarea';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -152,6 +150,22 @@ const createDefaultNonCardDamageEntry = (): NonCardDamageEntry => ({
   recipientInfo: '',
 });
 
+const CreateWordDialog = lazy(() =>
+  import('@/components/documents/create-word-dialog').then((m) => ({
+    default: m.CreateWordDialog,
+  })),
+);
+const DocumentEditorModal = lazy(() =>
+  import('@/components/documents/document-editor-modal').then((m) => ({
+    default: m.DocumentEditorModal,
+  })),
+);
+const TemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/template-generator-modal').then((m) => ({
+    default: m.TemplateGeneratorModal,
+  })),
+);
+
 export function ApplicationCreatePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -203,6 +217,8 @@ export function ApplicationCreatePage() {
   );
   const [description, setDescription] = useState(() => restoredDraft?.description || '');
   const [officerNotes, setOfficerNotes] = useState(() => restoredDraft?.officerNotes || '');
+  const descriptionRef = useRef(description);
+  const officerNotesRef = useRef(officerNotes);
   const [suspectTree, setSuspectTree] = useState<unknown[]>(() =>
     Array.isArray(restoredDraft?.suspectTree) ? restoredDraft.suspectTree : [],
   );
@@ -596,6 +612,7 @@ export function ApplicationCreatePage() {
   const { data: districtsData } = useQuery({
     queryKey: ['districts-autocomplete'],
     queryFn: () => districtsApi.getAll({ limit: 500 }),
+    staleTime: 10 * 60_000,
   });
   const allDistricts = districtsData?.items || [];
 
@@ -603,6 +620,7 @@ export function ApplicationCreatePage() {
     queryKey: ['citizen-neighborhoods', citizenDistrictId],
     queryFn: () => neighborhoodsApi.getAll({ district_id: citizenDistrictId!, limit: 200 }),
     enabled: Boolean(citizenDistrictId),
+    staleTime: 5 * 60_000,
   });
   const allCitizenMahallas = citizenMahallasData?.items || [];
 
@@ -684,18 +702,21 @@ export function ApplicationCreatePage() {
   const { data: banksData } = useQuery({
     queryKey: ['banks-autocomplete'],
     queryFn: () => banksApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
   const allBanks = banksData?.items || [];
 
   const { data: providersData } = useQuery({
     queryKey: ['providers-autocomplete'],
     queryFn: () => paymentProvidersApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
   const allProviders = providersData?.items || [];
 
   const { data: statusesData } = useQuery({
     queryKey: ['application-statuses-autocomplete'],
     queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
   const allApplicationStatuses = statusesData?.items || [];
 
@@ -703,6 +724,7 @@ export function ApplicationCreatePage() {
   const { data: sourcesData } = useQuery({
     queryKey: ['application-sources-select'],
     queryFn: () => applicationSourcesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allApplicationSources = sourcesData || [];
 
@@ -710,6 +732,7 @@ export function ApplicationCreatePage() {
   const { data: awarenessStatusesData } = useQuery({
     queryKey: ['awareness-statuses-active'],
     queryFn: () => awarenessStatusesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allAwarenessStatuses = useMemo(() => awarenessStatusesData || [], [awarenessStatusesData]);
   const notInformedStatus = useMemo(
@@ -734,6 +757,7 @@ export function ApplicationCreatePage() {
   const { data: externalSystemsData } = useQuery({
     queryKey: ['external-systems-active'],
     queryFn: () => externalSystemsApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allExternalSystems = useMemo(() => externalSystemsData || [], [externalSystemsData]);
 
@@ -750,6 +774,7 @@ export function ApplicationCreatePage() {
   const { data: occupationCategoriesData } = useQuery({
     queryKey: ['occupation-categories-select'],
     queryFn: () => occupationCategoriesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allOccupationCategories = occupationCategoriesData || [];
 
@@ -758,6 +783,7 @@ export function ApplicationCreatePage() {
     queryKey: ['occupations-select', occupationCategoryId],
     queryFn: () => occupationsApi.getAll({ category_id: occupationCategoryId || undefined }),
     enabled: !!occupationCategoryId,
+    staleTime: 5 * 60_000,
   });
   const availableOccupations = occupationsData || [];
 
@@ -765,6 +791,7 @@ export function ApplicationCreatePage() {
   const { data: departmentServicesData } = useQuery({
     queryKey: ['department-services-select'],
     queryFn: () => departmentServicesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allDepartmentServices = departmentServicesData || [];
 
@@ -772,6 +799,7 @@ export function ApplicationCreatePage() {
   const { data: decisionTypesData } = useQuery({
     queryKey: ['decision-types-select'],
     queryFn: () => decisionTypesApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allDecisionTypes = decisionTypesData || [];
 
@@ -779,6 +807,7 @@ export function ApplicationCreatePage() {
   const { data: rejectionReasonsData } = useQuery({
     queryKey: ['rejection-reasons-select'],
     queryFn: () => rejectionReasonsApi.getAll(),
+    staleTime: 5 * 60_000,
   });
   const allRejectionReasons = rejectionReasonsData || [];
 
@@ -846,8 +875,12 @@ export function ApplicationCreatePage() {
     hydratedAppIdRef.current = initialApp.id;
 
     setApplicationNumber(initialApp.application_number || '');
-    setDescription(initialApp.description || '');
-    setOfficerNotes(initialApp.officer_notes || '');
+    const loadedDesc = initialApp.description || '';
+    const loadedNotes = initialApp.officer_notes || '';
+    descriptionRef.current = loadedDesc;
+    officerNotesRef.current = loadedNotes;
+    setDescription(loadedDesc);
+    setOfficerNotes(loadedNotes);
     if (initialApp.suspect_tree && Array.isArray(initialApp.suspect_tree)) {
       setSuspectTree(initialApp.suspect_tree);
     }
@@ -1477,10 +1510,12 @@ export function ApplicationCreatePage() {
   // ==========================================================================
   const saveMutation = useMutation({
     mutationFn: async () => {
+      const latestDescription = descriptionRef.current;
+      const latestOfficerNotes = officerNotesRef.current;
       const payload: Record<string, unknown> = {
         application_number: applicationNumber.trim() ? applicationNumber.trim() : null,
-        description: description.trim() ? description : null,
-        officer_notes: officerNotes.trim() ? officerNotes : null,
+        description: latestDescription.trim() ? latestDescription : null,
+        officer_notes: latestOfficerNotes.trim() ? latestOfficerNotes : null,
         suspect_tree: suspectTree,
         status,
         status_id: statusId || undefined,
@@ -3306,27 +3341,36 @@ export function ApplicationCreatePage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Fabula</label>
-            <textarea
+            <label htmlFor="app-fabula" className="text-xs font-semibold text-foreground">
+              Fabula
+            </label>
+            <BufferedTextarea
+              id="app-fabula"
               rows={4}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              valueRef={descriptionRef}
+              onCommit={setDescription}
               placeholder="Hodisa qanday sodir bo‘lgani, jabrlanuvchining murojaati va holat tafsilotlari..."
               className="w-full rounded-lg border border-input bg-background p-3 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+            <label
+              htmlFor="app-officer-notes"
+              className="text-xs font-semibold text-foreground flex items-center justify-between"
+            >
               <span>Xodim Ko‘rsatmasi / Ma'lumotnomasi</span>
               <span className="text-[10px] text-muted-foreground font-normal">
                 Xodim tomonidan kiritiladigan ma'lumot
               </span>
             </label>
-            <textarea
+            <BufferedTextarea
+              id="app-officer-notes"
               rows={4}
               value={officerNotes}
-              onChange={(e) => setOfficerNotes(e.target.value)}
+              valueRef={officerNotesRef}
+              onCommit={setOfficerNotes}
               placeholder="Surishtiruvchi / xodim tomonidan aniqlangan holatlar, ma'lumotlar va qaydlar..."
               className="w-full rounded-lg border border-input bg-background p-3 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed"
             />
@@ -3688,47 +3732,55 @@ export function ApplicationCreatePage() {
       />
 
       {/* WORD HUJJATINI YARATISH YOKI YUKLASHDA NOMINI SO'RASH DIALOGI */}
-      <CreateWordDialog
-        isOpen={wordDialogState.isOpen}
-        fileToUpload={wordDialogState.file}
-        applicationNumber={initialApp?.application_number}
-        isLoading={createBlankDocMutation.isPending || uploadWordMutation.isPending}
-        onClose={() => setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }))}
-        onSubmit={async (title, file) => {
-          if (wordDialogState.mode === 'upload' && file) {
-            await uploadWordMutation.mutateAsync({ file, title });
-            setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
-          } else {
-            await createBlankDocMutation.mutateAsync(title);
-            setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
-          }
-        }}
-      />
+      {wordDialogState.isOpen && (
+        <Suspense fallback={null}>
+          <CreateWordDialog
+            isOpen={wordDialogState.isOpen}
+            fileToUpload={wordDialogState.file}
+            applicationNumber={initialApp?.application_number}
+            isLoading={createBlankDocMutation.isPending || uploadWordMutation.isPending}
+            onClose={() => setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }))}
+            onSubmit={async (title, file) => {
+              if (wordDialogState.mode === 'upload' && file) {
+                await uploadWordMutation.mutateAsync({ file, title });
+                setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
+              } else {
+                await createBlankDocMutation.mutateAsync(title);
+                setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* SHABLON YOKI BO'SH WORD HUJJAT YARATISH MODALI */}
-      {id && (
-        <TemplateGeneratorModal
-          isOpen={templateModalState.isOpen}
-          applicationId={id}
-          applicationNumber={initialApp?.application_number}
-          initialTemplateId={templateModalState.initialTemplateId}
-          onClose={() => setTemplateModalState((prev) => ({ ...prev, isOpen: false }))}
-          onSuccess={(newDocId) => {
-            refetchDocuments();
-            setActiveEditingDocId(newDocId);
-          }}
-        />
+      {id && templateModalState.isOpen && (
+        <Suspense fallback={null}>
+          <TemplateGeneratorModal
+            isOpen={templateModalState.isOpen}
+            applicationId={id}
+            applicationNumber={initialApp?.application_number}
+            initialTemplateId={templateModalState.initialTemplateId}
+            onClose={() => setTemplateModalState((prev) => ({ ...prev, isOpen: false }))}
+            onSuccess={(newDocId) => {
+              refetchDocuments();
+              setActiveEditingDocId(newDocId);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* ONLYOFFICE WORD MUHARRIRI MODALI */}
-      {initialApp && (
-        <DocumentEditorModal
-          documentId={activeEditingDocId}
-          application={initialApp}
-          isOpen={!!activeEditingDocId}
-          onClose={() => setActiveEditingDocId(null)}
-          onSaved={() => refetchDocuments()}
-        />
+      {initialApp && activeEditingDocId && (
+        <Suspense fallback={null}>
+          <DocumentEditorModal
+            documentId={activeEditingDocId}
+            application={initialApp}
+            isOpen={!!activeEditingDocId}
+            onClose={() => setActiveEditingDocId(null)}
+            onSaved={() => refetchDocuments()}
+          />
+        </Suspense>
       )}
 
       {/* TEZKOR HUDUD (VILOYAT / TUMAN / MAHALLA) QO'SHISH MODALI */}

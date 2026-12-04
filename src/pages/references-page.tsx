@@ -151,11 +151,8 @@ export function ReferencesPage() {
   const { data: allRegionsForDistrict } = useQuery({
     queryKey: ['regions-autocomplete'],
     queryFn: () => regionsApi.getAll({ limit: 100 }),
-    enabled:
-      activeTab === 'districts' ||
-      activeTab === 'regions' ||
-      modalType === 'create' ||
-      modalType === 'edit',
+    staleTime: 5 * 60_000,
+    enabled: activeTab === 'districts' || modalType === 'create' || modalType === 'edit',
   });
   const allRegionsList = allRegionsForDistrict?.items || [];
 
@@ -197,8 +194,9 @@ export function ReferencesPage() {
 
   // Tumanlar lug'ati (Mahalla yaratish uchun)
   const { data: allDistrictsForNeighborhood } = useQuery({
-    queryKey: ['all-districts-for-neighborhood'],
+    queryKey: ['districts-autocomplete'],
     queryFn: () => districtsApi.getAll({ limit: 500 }),
+    staleTime: 10 * 60_000,
     enabled: activeTab === 'neighborhoods' || modalType === 'create' || modalType === 'edit',
   });
   const allDistrictsList = allDistrictsForNeighborhood?.items || [];

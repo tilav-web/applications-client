@@ -43,8 +43,10 @@ export function NotificationBell() {
   const { data } = useQuery({
     queryKey: ['my-notifications'],
     queryFn: () => notificationsApi.getMine({ limit: 15 }),
-    refetchInterval: 15_000,
-    staleTime: 8_000,
+    refetchInterval: 45_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
   });
 
   const seenNotifIdsRef = useRef<Set<string> | null>(null);

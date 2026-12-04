@@ -104,16 +104,17 @@ export function ReportsPage() {
 
   // Master references queries
   const { data: districtsData } = useQuery({
-    queryKey: ['districts', 'list'],
+    queryKey: ['districts-autocomplete'],
     queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,
   });
   const districts = districtsData?.items || [];
 
   const { data: crimesData } = useQuery({
-    queryKey: ['crimes', 'list'],
+    queryKey: ['crimes-autocomplete'],
     queryFn: () => crimesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60 * 1000,
+    enabled: activeTab === 'registry',
   });
   const crimes = crimesData?.items || [];
 

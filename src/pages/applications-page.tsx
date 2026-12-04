@@ -18,7 +18,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApplicationsStatsPanel } from '@/components/applications/applications-stats-panel';
@@ -32,10 +32,6 @@ import {
   RowColorSwatchRow,
 } from '@/components/applications/row-color-picker';
 import { SlaBadge } from '@/components/applications/sla-components';
-import { BulkTemplateGeneratorModal } from '@/components/documents/bulk-template-generator-modal';
-import { CreateWordDialog } from '@/components/documents/create-word-dialog';
-import { DocumentEditorModal } from '@/components/documents/document-editor-modal';
-import { TemplateGeneratorModal } from '@/components/documents/template-generator-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -100,6 +96,27 @@ import type {
   ApplicationStatus,
   ApplicationStatusItem,
 } from '@/types/models';
+
+const BulkTemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/bulk-template-generator-modal').then((m) => ({
+    default: m.BulkTemplateGeneratorModal,
+  })),
+);
+const CreateWordDialog = lazy(() =>
+  import('@/components/documents/create-word-dialog').then((m) => ({
+    default: m.CreateWordDialog,
+  })),
+);
+const DocumentEditorModal = lazy(() =>
+  import('@/components/documents/document-editor-modal').then((m) => ({
+    default: m.DocumentEditorModal,
+  })),
+);
+const TemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/template-generator-modal').then((m) => ({
+    default: m.TemplateGeneratorModal,
+  })),
+);
 
 const APPLICATION_TABLE_COLUMNS: readonly TableColumnDef[] = [
   { id: 'district_crime', label: 'Hudud & Jinoyat Turi', defaultVisible: true },
@@ -397,15 +414,15 @@ export function ApplicationsPage() {
 
   // Districts Query (Tumanlar filtri uchun)
   const { data: districtsData } = useQuery({
-    queryKey: ['districts-all'],
+    queryKey: ['districts-autocomplete'],
     queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 5 * 60_000,
+    staleTime: 10 * 60_000,
   });
   const allDistricts = districtsData?.items || [];
 
   // Crimes Query (Jinoyat turlari filtri uchun)
   const { data: crimesData } = useQuery({
-    queryKey: ['crimes-all'],
+    queryKey: ['crimes-autocomplete'],
     queryFn: () => crimesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60_000,
   });
@@ -413,7 +430,7 @@ export function ApplicationsPage() {
 
   // Crime Methods Query (Jinoyat usullari filtri uchun)
   const { data: crimeMethodsData } = useQuery({
-    queryKey: ['crime-methods-active', crimeFilter],
+    queryKey: ['crime-methods-active', crimeFilter || null],
     queryFn: () => crimeMethodsApi.getAllActive(crimeFilter || undefined),
     staleTime: 5 * 60_000,
   });
@@ -2271,45 +2288,57 @@ export function ApplicationsPage() {
       />
 
       {/* WORD HUJJATI NOMINI SO'RASH DIALOGI */}
-      <CreateWordDialog
-        isOpen={!!createWordForApp}
-        applicationNumber={createWordForApp?.application_number}
-        isLoading={isCreatingWord}
-        onClose={() => setCreateWordForApp(null)}
-        onSubmit={(title) => handleConfirmCreateWord(title)}
-      />
+      {createWordForApp && (
+        <Suspense fallback={null}>
+          <CreateWordDialog
+            isOpen={!!createWordForApp}
+            applicationNumber={createWordForApp?.application_number}
+            isLoading={isCreatingWord}
+            onClose={() => setCreateWordForApp(null)}
+            onSubmit={(title) => handleConfirmCreateWord(title)}
+          />
+        </Suspense>
+      )}
 
       {/* SHABLONDAN YAKKA WORD YARATISH MODALI */}
-      <TemplateGeneratorModal
-        isOpen={!!templateGenForApp}
-        onClose={() => setTemplateGenForApp(null)}
-        applicationId={templateGenForApp?.id}
-        applicationNumber={templateGenForApp?.application_number}
-        onSuccess={(newDocId) => {
-          const appRef = templateGenForApp;
-          setTemplateGenForApp(null);
-          void queryClient.invalidateQueries({ queryKey: ['applications'] });
-          if (appRef) {
-            setSelectedAppForWord(appRef);
-            setActiveDocId(newDocId);
-          }
-        }}
-      />
+      {templateGenForApp && (
+        <Suspense fallback={null}>
+          <TemplateGeneratorModal
+            isOpen={!!templateGenForApp}
+            onClose={() => setTemplateGenForApp(null)}
+            applicationId={templateGenForApp?.id}
+            applicationNumber={templateGenForApp?.application_number}
+            onSuccess={(newDocId) => {
+              const appRef = templateGenForApp;
+              setTemplateGenForApp(null);
+              void queryClient.invalidateQueries({ queryKey: ['applications'] });
+              if (appRef) {
+                setSelectedAppForWord(appRef);
+                setActiveDocId(newDocId);
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* YIG'MA SHABLONDAN WORD (.DOCX) HISOBOT YUKLAB OLISH MODALI */}
-      <BulkTemplateGeneratorModal
-        isOpen={bulkDocxModal.isOpen}
-        onClose={() => setBulkDocxModal((prev) => ({ ...prev, isOpen: false }))}
-        target="application"
-        selectionMode={bulkDocxModal.mode}
-        selectedIds={selection.selectedIds}
-        filters={currentFiltersPayload}
-        estimatedCount={
-          bulkDocxModal.mode === 'ids'
-            ? selection.selectedIds.length
-            : selection.effectiveSelectedCount || applicationsMeta.total
-        }
-      />
+      {bulkDocxModal.isOpen && (
+        <Suspense fallback={null}>
+          <BulkTemplateGeneratorModal
+            isOpen={bulkDocxModal.isOpen}
+            onClose={() => setBulkDocxModal((prev) => ({ ...prev, isOpen: false }))}
+            target="application"
+            selectionMode={bulkDocxModal.mode}
+            selectedIds={selection.selectedIds}
+            filters={currentFiltersPayload}
+            estimatedCount={
+              bulkDocxModal.mode === 'ids'
+                ? selection.selectedIds.length
+                : selection.effectiveSelectedCount || applicationsMeta.total
+            }
+          />
+        </Suspense>
+      )}
 
       {/* QATOR RANGINI TANLASH UCHUN SUZUVCHI PALITRA */}
       {colorMenu && (
@@ -2332,19 +2361,21 @@ export function ApplicationsPage() {
 
       {/* ONLYOFFICE DOCUMENT EDITOR MODAL */}
       {selectedAppForWord && activeDocId && (
-        <DocumentEditorModal
-          documentId={activeDocId}
-          application={selectedAppForWord}
-          isOpen={!!activeDocId}
-          onClose={() => {
-            setActiveDocId(null);
-            setSelectedAppForWord(null);
-            queryClient.invalidateQueries({ queryKey: ['applications'] });
-          }}
-          onSaved={() => {
-            queryClient.invalidateQueries({ queryKey: ['applications'] });
-          }}
-        />
+        <Suspense fallback={null}>
+          <DocumentEditorModal
+            documentId={activeDocId}
+            application={selectedAppForWord}
+            isOpen={!!activeDocId}
+            onClose={() => {
+              setActiveDocId(null);
+              setSelectedAppForWord(null);
+              queryClient.invalidateQueries({ queryKey: ['applications'] });
+            }}
+            onSaved={() => {
+              queryClient.invalidateQueries({ queryKey: ['applications'] });
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

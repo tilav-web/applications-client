@@ -129,8 +129,9 @@ export function CitizensPage() {
   };
 
   const { data: districtsData } = useQuery({
-    queryKey: ['districts-all-citizens'],
+    queryKey: ['districts-autocomplete'],
     queryFn: () => districtsApi.getAll({ limit: 500 }),
+    staleTime: 10 * 60_000,
   });
   const allDistricts = districtsData?.items || [];
 
