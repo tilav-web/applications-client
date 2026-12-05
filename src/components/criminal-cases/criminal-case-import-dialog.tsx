@@ -85,7 +85,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
-            <span>1-Shakl Excel (tahliliy_hisobot.xlsx) Import</span>
+            <span>Excel (tahliliy_hisobot.xlsx) Import</span>
           </DialogTitle>
           <DialogDescription>
             Tashqi tizimdan olingan Excel faylini to‘g‘ridan-to‘g‘ri yuklang. Tizim{' '}
@@ -139,7 +139,8 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                 Excel (.xlsx) faylni shu yerga tashlang yoki kompyuterdan tanlang
               </p>
               <p className="text-xs text-muted-foreground">
-                Maksimal hajm: 20 MB &bull; 36 ustunli 1-Shakl formati avtomatik aniqlanadi
+                Maksimal hajm: 20 MB &bull; 36 ustunli rasmiy Excel hisobot formati avtomatik
+                aniqlanadi
               </p>
             </div>
           )}

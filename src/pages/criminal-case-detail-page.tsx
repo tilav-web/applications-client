@@ -205,7 +205,7 @@ export function CriminalCaseDetailPage() {
                 </h1>
                 {cc.external_stat_id && (
                   <Badge variant="outline" className="font-mono text-xs">
-                    1-Shakl ID: {cc.external_stat_id}
+                    Hisob ID: {cc.external_stat_id}
                   </Badge>
                 )}
                 {stageMeta ? (
@@ -679,7 +679,7 @@ export function CriminalCaseDetailPage() {
           <CardHeader className="p-5 pb-3 border-b border-border/40">
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <MapPin className="h-4 w-4 text-primary" />
-              <span>Hudud, Sanalar va 1-Shakl Belgilari</span>
+              <span>Hudud, Sanalar va Statistik Belgilar</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-5 space-y-4">

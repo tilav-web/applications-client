@@ -53,7 +53,7 @@ export const AppHeader = memo(function AppHeader() {
     if (/^\/criminal-cases\/[^/]+\/?$/.test(location.pathname)) {
       return {
         title: 'Qo‘zg‘atilgan Jinoyat Ishi · Tafsilotlar',
-        description: '1-Shakl ma’lumotlari, fabula va bog‘langan arizalar ro‘yxati',
+        description: 'Jinoyat ishi ma’lumotlari, fabula va bog‘langan arizalar ro‘yxati',
       };
     }
     if (/^\/cards\/[^/]+\/edit\/?$/.test(location.pathname)) {

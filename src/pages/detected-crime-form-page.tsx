@@ -583,7 +583,7 @@ export function DetectedCrimeFormPage() {
               <p className="text-xs text-muted-foreground truncate">
                 {isEdit
                   ? `${caseNumber || existing?.case_number || id} kodli jinoyat ma‘lumotlarini tahrirlash`
-                  : 'Tezkor-qidiruv, kiber-monitoring va 1-Shakl hisobga olingan jinoyat rekvizitlari'}
+                  : 'Tezkor-qidiruv, kiber-monitoring va hisobga olingan jinoyat rekvizitlari'}
               </p>
             </div>
           </div>
@@ -1127,7 +1127,7 @@ export function DetectedCrimeFormPage() {
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                    1-Shakl kartochka statusi
+                    Statistik kartochka statusi
                   </label>
                   <Input
                     list="card-approval-presets"
@@ -1147,7 +1147,7 @@ export function DetectedCrimeFormPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                    Tergov natijasi (1-Shakl)
+                    Tergov natijasi
                   </label>
                   <Input
                     placeholder="Ayblov xulosasi bilan sudga yuborildi, to‘xtatildi..."

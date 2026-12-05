@@ -46,7 +46,7 @@ export const navigationConfig: NavItem[] = [
     icon: Gavel,
     category: 'main',
     allowedRoles: ['*'],
-    description: '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va arizalar bog‘lanishi',
+    description: 'Qo‘zg‘atilgan jinoyat ishlari va arizalar bog‘lanishi',
   },
   {
     id: 'detected-crimes',

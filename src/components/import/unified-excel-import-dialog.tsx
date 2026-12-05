@@ -43,7 +43,7 @@ const ENTITY_CONFIG: Record<
   }
 > = {
   CRIMINAL_CASES: {
-    title: 'Qo‘zg‘atilgan Jinoyatlar — 1-Shakl Excel Import',
+    title: 'Qo‘zg‘atilgan Jinoyatlar — Excel Import',
     description:
       'Tashqi tizimdan olingan tahliliy_hisobot.xlsx faylini yuklang. Tizim id ustuni bo‘yicha dublikatlarni birlashtiradi, ЖИ рақами o‘zgarsa tarixni saqlaydi va navbatda fonda yozadi.',
     hasTemplate: false,

@@ -195,8 +195,8 @@ export function DetectedCrimesImportDialog({
           </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
             Maxsus <strong>Excel shablonini</strong> (jonli dropdownlar, davomidagi ustunlar va
-            qo‘shimcha tablar bilan) yoki rasmiy <strong>tahliliy_hisobot.xlsx (1-Shakl)</strong>{' '}
-            faylini yuklang. Yangi <strong>«ЖИ рақами»</strong> bilan qayta kelgan yozuvlar dublikat
+            qo‘shimcha tablar bilan) yoki rasmiy <strong>tahliliy_hisobot.xlsx</strong> faylini
+            yuklang. Yangi <strong>«ЖИ рақами»</strong> bilan qayta kelgan yozuvlar dublikat
             yaratmasdan ommaviy yangilanadi.
           </DialogDescription>
         </DialogHeader>
@@ -233,7 +233,7 @@ export function DetectedCrimesImportDialog({
                 ) : (
                   <>
                     <p className="text-xs sm:text-sm font-semibold text-foreground">
-                      To‘ldirilgan Shablon (.xlsx) yoki 1-Shakl hisobot faylini tanlang
+                      To‘ldirilgan Shablon (.xlsx) yoki tahliliy hisobot faylini tanlang
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       Avval tayyor Excel shablonini yuklab olib ko‘rishingiz mumkin (barcha
@@ -321,7 +321,7 @@ export function DetectedCrimesImportDialog({
               <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                   <RefreshCw className="h-4 w-4 shrink-0" />
-                  <span>3. 1-Shakl va Ommaviy JI yangilash</span>
+                  <span>3. Tahliliy hisobot va Ommaviy JI yangilash</span>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-relaxed">
                   Rasmiy <strong>tahliliy_hisobot.xlsx</strong> o‘zgartirishsiz ham qabul qilinadi.

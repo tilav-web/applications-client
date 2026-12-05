@@ -217,7 +217,7 @@ export function InvestigatingOrgansReferenceTab() {
               {editing ? 'Tergov organini tahrirlash' : 'Yangi tergov organi qo‘shish'}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              1-Shakl va jinoyat ishlari yurituvidagi tergov bo‘linmasi / guruhi nomi.
+              Jinoyat ishlari yurituvidagi tergov bo‘linmasi / guruhi nomi.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">

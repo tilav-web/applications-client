@@ -153,7 +153,7 @@ export function CriminalCasesStatsPanel({
       onOpen={onOpen}
       onClose={onClose}
       title="Qo‘zg‘atilgan Jinoyatlar Statistikasi"
-      subtitle="1-Shakl ko‘rsatkichlari, zarar va kiber-sxemalar"
+      subtitle="Jinoyat ishlari ko‘rsatkichlari, zarar va kiber-sxemalar"
       badgeText={
         hasActiveTableFilters && typeof filteredTotal === 'number'
           ? `Filtr: ${filteredTotal.toLocaleString()}`

@@ -541,7 +541,7 @@ export function ReportsPage() {
             variant="outline"
             className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
-            1-Shakl
+            Tumanlar
           </Badge>
         </button>
 

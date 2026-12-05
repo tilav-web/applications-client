@@ -311,7 +311,7 @@ export function DetectedCrimesPage() {
           <div>
             <h1 className="text-xl font-bold tracking-tight">Aniqlangan Jinoyatlar</h1>
             <p className="text-xs text-muted-foreground">
-              Kiber-monitoring, tezkor tadbirlar va 1-Shakl hisobga olingan jinoyat ishlari reestri
+              Kiber-monitoring, tezkor tadbirlar va hisobga olingan jinoyat ishlari reestri
             </p>
           </div>
         </div>
@@ -768,7 +768,7 @@ export function DetectedCrimesPage() {
                         </Badge>
                         {item.card_approval_status && (
                           <span className="text-[10px] text-muted-foreground">
-                            1-Shakl: {item.card_approval_status}
+                            Kartochka: {item.card_approval_status}
                           </span>
                         )}
                         {Array.isArray(item.measures) && item.measures.length > 0 && (

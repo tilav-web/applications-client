@@ -809,7 +809,7 @@ export function CardDossierPage() {
           {dossier.criminalCases && dossier.criminalCases.length > 0 && (
             <div className="space-y-2.5 pt-2">
               <SectionTitle
-                title="Ushbu karta qatnashgan Qo‘zg‘atilgan Jinoyat Ishlari (1-Shakl)"
+                title="Ushbu karta qatnashgan Qo‘zg‘atilgan Jinoyat Ishlari"
                 count={dossier.criminalCases.length}
               />
               <Card className="py-0 gap-0 border-border/80 overflow-hidden">

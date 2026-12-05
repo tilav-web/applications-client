@@ -150,7 +150,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.case_number.trim() && !form.external_stat_id.trim()) {
-      toast.error('Kamida ЖИ рақами yoki 1-Shakl ID kiritilishi shart');
+      toast.error('Kamida ЖИ рақами yoki Hisob ID kiritilishi shart');
       return;
     }
 
@@ -242,7 +242,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
 
             <div className="space-y-1.5">
               <label htmlFor="cc-ext-id" className="text-xs font-medium text-foreground">
-                1-Shakl ID (ixtiyoriy)
+                Hisob (tizim) ID (ixtiyoriy)
               </label>
               <Input
                 id="cc-ext-id"

@@ -74,7 +74,7 @@ function formatDate(iso?: string | null): string {
 }
 
 const CRIMINAL_CASE_COLUMNS: readonly TableColumnDef[] = [
-  { id: 'case_number', label: 'ЖИ рақами / 1-Shakl ID', defaultVisible: true, locked: true },
+  { id: 'case_number', label: 'ЖИ рақами / Hisob ID', defaultVisible: true, locked: true },
   { id: 'crime', label: 'JK Moddasi', defaultVisible: true },
   { id: 'damage', label: 'Zarar summasi', defaultVisible: true },
   { id: 'method_platform', label: 'Usul / Platforma', defaultVisible: true },
@@ -864,7 +864,7 @@ export function CriminalCasesPage() {
                 size="sm"
                 onClick={() => openImportDialogFor('CRIMINAL_CASES')}
                 className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
-                title="1-Shakl Excel (.xlsx) faylini navbat orqali bazaga yuklash"
+                title="Qo‘zg‘atilgan jinoyatlar Excel (.xlsx) faylini navbat orqali bazaga yuklash"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">Import</span>
