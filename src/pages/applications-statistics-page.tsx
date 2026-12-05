@@ -3,21 +3,16 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Clock,
   ExternalLink,
   FileSpreadsheet,
-  FileText,
   Loader2,
   MapPin,
   Maximize2,
   Minimize2,
   RefreshCw,
   Search,
-  ShieldAlert,
-  Wallet,
   X,
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
@@ -437,7 +432,6 @@ export function ApplicationsStatisticsPage() {
   };
 
   const summary = data?.summary;
-  const topCrimesForKpi = crimeCatalog.slice(0, 3);
   const showUnspecifiedCrimeCol = (summary?.unspecifiedCrimeCount || 0) > 0;
   const displayedStartDate = queryParams.startDate || data?.startDate;
   const displayedEndDate = queryParams.endDate || data?.endDate;
@@ -450,7 +444,7 @@ export function ApplicationsStatisticsPage() {
       )}
     >
       {/* 1. YUQORI BOSHQARUV PANELI: DAVR FILTRI, QIDIRUV VA EKSPORT */}
-      <Card className="p-3 sm:p-4 gap-3 border-border/80 bg-card/95 shadow-2xs">
+      <Card className="p-3 gap-2.5 border-border/80 bg-card shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Davr tugmalari (Bugun, Hafta, Oy, Yil, Barchasi, Maxsus sana) */}
           <PeriodFilterControl
@@ -651,105 +645,7 @@ export function ApplicationsStatisticsPage() {
         </DistrictReportFiltersBar>
       </Card>
 
-      {/* 2. QISQACHA VILOYAT KPI KARTALARI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Jami Murojaatlar
-            </span>
-            <FileText className="h-4 w-4 text-primary" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold font-mono text-foreground">
-              {formatNumber(summary?.totalCount)}
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              {(data?.rows || []).length} ta hudud
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {topCrimesForKpi.map((c) => (
-              <Badge
-                key={c.id}
-                variant="secondary"
-                className="text-[10px] font-mono font-semibold px-1.5 py-0"
-              >
-                {c.label}: {formatNumber(c.count)}
-              </Badge>
-            ))}
-          </div>
-        </Card>
-
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Ijro va Hal Qilinishi
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-              {formatNumber(summary?.resolvedCount)}
-            </span>
-            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[11px] font-mono">
-              {summary?.resolutionRate || 0}% hal qilingan
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
-            <span>Yangi: {formatNumber(summary?.newCount)}</span>
-            <span>•</span>
-            <span>Jarayonda: {formatNumber(summary?.inProgressCount)}</span>
-            <span>•</span>
-            <span>Rad: {formatNumber(summary?.rejectedCount)}</span>
-          </div>
-        </Card>
-
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Nazorat va Qo‘zg‘atilgan J/I
-            </span>
-            <ShieldAlert className="h-4 w-4 text-amber-500" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold font-mono text-foreground">
-              {formatNumber(summary?.criminalCaseCount)}
-            </span>
-            <span className="text-[11px] font-medium text-muted-foreground">
-              Qo‘zg‘atilgan jinoyat ishi
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] font-mono">
-            <span className="text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              SLA o‘tgan: {formatNumber(summary?.slaOverdueCount)}
-            </span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-amber-600 dark:text-amber-400">
-              Takroriy: {formatNumber(summary?.repeatCount)}
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Yetkazilgan Zarar (UZS)
-            </span>
-            <Wallet className="h-4 w-4 text-rose-500" />
-          </div>
-          <div className="text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 truncate">
-            {formatCurrency(summary?.totalLoss)}
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
-            <span>O‘rtacha: {formatCurrency(summary?.avgLoss)}</span>
-            <span>Targ‘ibot: {summary?.awarenessRate || 0}%</span>
-          </div>
-        </Card>
-      </div>
-
-      {/* 3. ASOSIY TUMANLAR STATISTIKASI JADVALI (1-USTUN TUMANLAR, CHAPDAN O'NGGA STATISTIKA) */}
+      {/* 2. ASOSIY TUMANLAR STATISTIKASI JADVALI (1-USTUN TUMANLAR, CHAPDAN O'NGGA STATISTIKA) */}
       <Card className="p-0 gap-0 overflow-hidden border-border/80 bg-card shadow-2xs">
         <div className="relative w-full overflow-x-auto">
           {isLoading && !data ? (

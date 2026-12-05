@@ -3,20 +3,16 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ExternalLink,
   FileSpreadsheet,
-  Gavel,
-  Link2,
   Loader2,
   MapPin,
   Maximize2,
   Minimize2,
   RefreshCw,
   Search,
-  Wallet,
   X,
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
@@ -413,7 +409,6 @@ export function CriminalCasesStatisticsPage() {
   };
 
   const summary = data?.summary;
-  const topCrimesForKpi = crimeCatalog.slice(0, 3);
   const showUnspecifiedCrimeCol = (summary?.unspecifiedCrimeCount || 0) > 0;
   const displayedStartDate = queryParams.startDate || data?.startDate;
   const displayedEndDate = queryParams.endDate || data?.endDate;
@@ -426,7 +421,7 @@ export function CriminalCasesStatisticsPage() {
       )}
     >
       {/* 1. YUQORI BOSHQARUV PANELI: SANA FILTRI, QIDIRUV VA EKSPORT */}
-      <Card className="p-3 sm:p-4 gap-3 border-border/80 bg-card/95 shadow-2xs">
+      <Card className="p-3 gap-2.5 border-border/80 bg-card shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <PeriodFilterControl
             period={period}
@@ -619,102 +614,7 @@ export function CriminalCasesStatisticsPage() {
         </DistrictReportFiltersBar>
       </Card>
 
-      {/* 2. VILOYAT BO'YICHA QISQACHA KPI KARTALARI */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Jami Jinoyat Ishlari
-            </span>
-            <Gavel className="h-4 w-4 text-primary" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold font-mono text-foreground">
-              {formatNumber(summary?.totalCount)}
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              {(data?.rows || []).length} ta hudud
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {topCrimesForKpi.map((c) => (
-              <Badge
-                key={c.id}
-                variant="secondary"
-                className="text-[10px] font-mono bg-primary/8 text-primary border-primary/20"
-              >
-                {c.article}: {formatNumber(c.count)}
-              </Badge>
-            ))}
-          </div>
-        </Card>
-
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Fosh Etilganligi
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
-              {formatNumber(summary?.solvedCount)}
-            </span>
-            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono text-[11px]">
-              {summary?.solvedRate || 0}% fosh etilgan
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground font-mono">
-            <span>Sudga: {formatNumber(summary?.sentToCourtCount)}</span>
-            <span>·</span>
-            <span>Tergovda: {formatNumber(summary?.inInvestigationCount)}</span>
-            <span>·</span>
-            <span>To‘xtatilgan: {formatNumber(summary?.suspendedCount)}</span>
-          </div>
-        </Card>
-
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Ariza Bog‘lanishi
-            </span>
-            <Link2 className="h-4 w-4 text-blue-500" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-extrabold font-mono text-foreground">
-              {formatNumber(summary?.linkedCount)}
-            </span>
-            <Badge className="bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30 font-mono text-[11px]">
-              {summary?.linkedPercent || 0}% bog‘langan
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground font-mono">
-            <span>Bog‘lanmagan: {formatNumber(summary?.unlinkedCount)}</span>
-            <span>·</span>
-            <span>Tugatilgan: {formatNumber(summary?.terminatedCount)}</span>
-          </div>
-        </Card>
-
-        <Card className="p-3.5 gap-2 border-border/80 bg-card shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Yetkazilgan Zarar (UZS)
-            </span>
-            <Wallet className="h-4 w-4 text-rose-500" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 truncate">
-              {formatCurrency(summary?.totalLoss)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
-            <span>Fosh etilgan: {formatCurrency(summary?.resolvedLoss)}</span>
-            <span>O‘rtacha: {formatNumber(summary?.avgLoss)}</span>
-          </div>
-        </Card>
-      </div>
-
-      {/* 3. ASOSIY TUMANLAR KESIMIDAGI STATISTIKA JADVALI */}
+      {/* 2. ASOSIY TUMANLAR KESIMIDAGI STATISTIKA JADVALI */}
       <Card className="p-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
         {isLoading && !data ? (
           <div className="py-16 flex flex-col items-center justify-center gap-2 text-muted-foreground">

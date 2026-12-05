@@ -61,6 +61,8 @@ interface DistrictReportFiltersBarProps {
   crimeMethods?: CrimeMethod[];
   crimeLabelMode?: 'title' | 'article';
   showCrimeFilters?: boolean;
+  showMethodFilter?: boolean;
+  initialExpanded?: boolean;
   activeChips: ActiveFilterChipItem[];
   onClearAll: () => void;
   children?: ReactNode;
@@ -79,11 +81,13 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
   crimeMethods = EMPTY_METHODS_LIST,
   crimeLabelMode = 'title',
   showCrimeFilters = true,
+  showMethodFilter = true,
+  initialExpanded = false,
   activeChips,
   onClearAll,
   children,
 }: DistrictReportFiltersBarProps) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initialExpanded);
   const [draftMin, setDraftMin] = useState(minAmount);
   const [draftMax, setDraftMax] = useState(maxAmount);
   const [prevPropAmounts, setPrevPropAmounts] = useState({ minAmount, maxAmount });
@@ -129,44 +133,46 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
   };
 
   return (
-    <div className="space-y-2.5 pt-2 border-t border-border/60">
+    <div className="space-y-2 pt-2 border-t border-border/50">
       {/* Tezkor zarar oralig'i tugmalari va Filtrlar ochish tugmasi */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground mr-0.5">
-            <Filter className="h-3 w-3" />
+            <Filter className="h-3 w-3 text-primary/70" />
             Zarar:
           </span>
-          <button
-            type="button"
-            onClick={() => applyImmediateAmount('', '')}
-            className={cn(
-              'px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer',
-              !draftMin && !draftMax
-                ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
-                : 'bg-muted/40 text-muted-foreground border-border hover:text-foreground hover:bg-muted',
-            )}
-          >
-            Barchasi
-          </button>
-          {DAMAGE_AMOUNT_PRESETS.map((preset) => {
-            const isActive = matchedPreset?.id === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handlePresetClick(preset)}
-                className={cn(
-                  'px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer',
-                  isActive
-                    ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
-                    : 'bg-muted/40 text-muted-foreground border-border hover:text-foreground hover:bg-muted',
-                )}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
+          <div className="inline-flex flex-wrap items-center rounded-lg border border-border/60 bg-muted/50 p-0.5 gap-0.5">
+            <button
+              type="button"
+              onClick={() => applyImmediateAmount('', '')}
+              className={cn(
+                'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                !draftMin && !draftMax
+                  ? 'bg-primary text-primary-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
+              )}
+            >
+              Barchasi
+            </button>
+            {DAMAGE_AMOUNT_PRESETS.map((preset) => {
+              const isActive = matchedPreset?.id === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handlePresetClick(preset)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer',
+                    isActive
+                      ? 'bg-primary text-primary-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-background/60',
+                  )}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -192,7 +198,7 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
             variant={expanded || activeCount > 0 ? 'secondary' : 'outline'}
             size="sm"
             onClick={() => setExpanded((v) => !v)}
-            className="h-7 px-2.5 gap-1.5 text-[11px] cursor-pointer"
+            className="h-7 px-2.5 gap-1.5 text-[11px] font-medium cursor-pointer"
           >
             <SlidersHorizontal className="h-3 w-3" />
             <span>Filtrlar</span>
@@ -279,19 +285,21 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
                 })}
               </ReportFilterSelect>
 
-              <ReportFilterSelect
-                id={`${idPrefix}-crime-method-id`}
-                label="Jinoyat usuli"
-                value={crimeMethodId}
-                onChange={onCrimeMethodIdChange}
-              >
-                <option value="">Barchasi</option>
-                {crimeMethods.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.group_name ? `${m.name} (${m.group_name})` : m.name}
-                  </option>
-                ))}
-              </ReportFilterSelect>
+              {showMethodFilter && (
+                <ReportFilterSelect
+                  id={`${idPrefix}-crime-method-id`}
+                  label="Jinoyat usuli"
+                  value={crimeMethodId}
+                  onChange={onCrimeMethodIdChange}
+                >
+                  <option value="">Barchasi</option>
+                  {crimeMethods.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.group_name ? `${m.name} (${m.group_name})` : m.name}
+                    </option>
+                  ))}
+                </ReportFilterSelect>
+              )}
             </>
           )}
 

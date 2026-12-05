@@ -1,37 +1,44 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Calendar,
-  CreditCard,
   FileSpreadsheet,
   FileText,
   Gavel,
-  Hash,
   Layers,
   Loader2,
   Maximize2,
   Minimize2,
-  Phone,
   RefreshCw,
+  Search,
   Table as TableIcon,
-  User,
+  X,
 } from 'lucide-react';
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import {
+  DistrictReportFiltersBar,
+  ReportFilterSelect,
+} from '@/components/reports/district-report-filters';
+import {
+  type ActiveFilterChipItem,
+  EMPTY_METHODS_LIST,
+  formatAmountChipLabel,
+  parseFilterAmountInput,
+} from '@/components/reports/district-report-filters.util';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { Input } from '@/components/ui/input';
 import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { toast } from '@/components/ui/sonner';
-import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
 import { useDebounce } from '@/hooks/use-debounce';
-import { crimesApi, districtsApi, reportsApi } from '@/lib/api';
+import { crimeMethodsApi, crimesApi, districtsApi, reportsApi } from '@/lib/api';
 import { formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
+import { cn } from '@/lib/utils';
 import type { Crime, District } from '@/types/models';
 
 const loadApplicationsStatistics = () => import('@/pages/applications-statistics-page');
@@ -109,22 +116,22 @@ export function ReportsPage() {
 
   const [districtFilter, setDistrictFilter] = useState<string>('');
   const [crimeFilter, setCrimeFilter] = useState<string>('');
+  const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>('');
+  const [minAmountFilter, setMinAmountFilter] = useState<string>('');
+  const [maxAmountFilter, setMaxAmountFilter] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>('');
+  const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useState<string>('');
+  const [searchDistrictText, setSearchDistrictText] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [limit, setLimit] = useState<number>(50);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
-  const registryActiveFiltersCount = [
-    Boolean(regAppNum.trim()),
-    Boolean(regCitizen.trim()),
-    Boolean(regCard.trim()),
-    Boolean(regPhone.trim()),
-    Boolean(regDesc.trim()),
-    Boolean(districtFilter),
-    Boolean(crimeFilter),
-  ].filter(Boolean).length;
+  const parsedMinAmount = parseFilterAmountInput(minAmountFilter);
+  const parsedMaxAmount = parseFilterAmountInput(maxAmountFilter);
 
-  const clearRegistryFilters = () => {
+  const clearSharedReportFilters = () => {
     setRegAppNum('');
     setRegCitizen('');
     setRegCard('');
@@ -132,6 +139,12 @@ export function ReportsPage() {
     setRegDesc('');
     setDistrictFilter('');
     setCrimeFilter('');
+    setCrimeMethodFilter('');
+    setMinAmountFilter('');
+    setMaxAmountFilter('');
+    setStatusFilter('');
+    setRepeatTypeFilter('');
+    setHasCriminalCaseFilter('');
     setPage(1);
   };
 
@@ -140,38 +153,90 @@ export function ReportsPage() {
     queryKey: queryKeys.references.districtsSelect,
     queryFn: () => districtsApi.getAll({ limit: 500 }),
     staleTime: 10 * 60 * 1000,
-    enabled: activeTab === 'matrix' || activeTab === 'registry',
+    enabled: activeTab === 'matrix' || activeTab === 'services' || activeTab === 'registry',
   });
-  const districts = districtsData?.items ?? EMPTY_DISTRICTS;
+  const districts = useMemo(
+    () =>
+      (districtsData?.items ?? EMPTY_DISTRICTS).filter(
+        (d) => !d.region || d.region.code === 'QASHQADARYO',
+      ),
+    [districtsData?.items],
+  );
 
   const { data: crimesData } = useQuery({
     queryKey: queryKeys.references.crimesSelect,
     queryFn: () => crimesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60 * 1000,
+    enabled: activeTab === 'matrix' || activeTab === 'services' || activeTab === 'registry',
+  });
+  const crimes = useMemo(
+    () => (crimesData?.items ?? EMPTY_CRIMES).filter((c) => !c.scope || c.scope === 'APPLICATION'),
+    [crimesData?.items],
+  );
+
+  const { data: crimeMethodsData } = useQuery({
+    queryKey: ['crime-methods-active', crimeFilter || null],
+    queryFn: () => crimeMethodsApi.getAllActive(crimeFilter || undefined),
+    staleTime: 5 * 60 * 1000,
     enabled: activeTab === 'registry',
   });
-  const crimes = crimesData?.items ?? EMPTY_CRIMES;
+  const crimeMethods = crimeMethodsData ?? EMPTY_METHODS_LIST;
+
+  const matrixFilterParams = useMemo(
+    () => ({
+      date: date || undefined,
+      districtId: districtFilter || undefined,
+      crimeId: crimeFilter || undefined,
+      minAmount: parsedMinAmount,
+      maxAmount: parsedMaxAmount,
+      repeatType: repeatTypeFilter || undefined,
+      hasCriminalCase: hasCriminalCaseFilter || undefined,
+    }),
+    [
+      date,
+      districtFilter,
+      crimeFilter,
+      parsedMinAmount,
+      parsedMaxAmount,
+      repeatTypeFilter,
+      hasCriminalCaseFilter,
+    ],
+  );
+
+  const servicesFilterParams = useMemo(
+    () => ({
+      date: date || undefined,
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      districtId: districtFilter || undefined,
+      crimeId: crimeFilter || undefined,
+      minAmount: parsedMinAmount,
+      maxAmount: parsedMaxAmount,
+      hasCriminalCase: hasCriminalCaseFilter || undefined,
+    }),
+    [
+      date,
+      startDate,
+      endDate,
+      districtFilter,
+      crimeFilter,
+      parsedMinAmount,
+      parsedMaxAmount,
+      hasCriminalCaseFilter,
+    ],
+  );
 
   // 1. Matrix Report Query
   const matrixQuery = useQuery({
-    queryKey: ['reports', 'matrix', date, districtFilter],
-    queryFn: () =>
-      reportsApi.getOperationalMatrix({
-        date: date || undefined,
-        districtId: districtFilter || undefined,
-      }),
+    queryKey: ['reports', 'matrix', matrixFilterParams],
+    queryFn: () => reportsApi.getOperationalMatrix(matrixFilterParams),
     enabled: activeTab === 'matrix',
   });
 
   // 2. Department Services Query
   const servicesQuery = useQuery({
-    queryKey: ['reports', 'services', date, startDate, endDate],
-    queryFn: () =>
-      reportsApi.getDepartmentServices({
-        date: date || undefined,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
-      }),
+    queryKey: ['reports', 'services', servicesFilterParams],
+    queryFn: () => reportsApi.getDepartmentServices(servicesFilterParams),
     enabled: activeTab === 'services',
   });
 
@@ -187,6 +252,11 @@ export function ReportsPage() {
       debouncedRegDesc,
       districtFilter,
       crimeFilter,
+      crimeMethodFilter,
+      statusFilter,
+      hasCriminalCaseFilter,
+      parsedMinAmount,
+      parsedMaxAmount,
       startDate,
       endDate,
       page,
@@ -201,6 +271,11 @@ export function ReportsPage() {
         description: debouncedRegDesc.trim() || undefined,
         districtId: districtFilter || undefined,
         crimeId: crimeFilter || undefined,
+        crimeMethodId: crimeMethodFilter || undefined,
+        status: statusFilter || undefined,
+        hasCriminalCase: hasCriminalCaseFilter || undefined,
+        minAmount: parsedMinAmount,
+        maxAmount: parsedMaxAmount,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         page,
@@ -208,6 +283,160 @@ export function ReportsPage() {
       }),
     enabled: activeTab === 'registry',
   });
+
+  const activeChipsForTab = useMemo<ActiveFilterChipItem[]>(() => {
+    const chips: ActiveFilterChipItem[] = [];
+    const amountChip = formatAmountChipLabel(minAmountFilter, maxAmountFilter);
+    if (amountChip) {
+      chips.push({
+        key: 'amount',
+        label: amountChip,
+        onClear: () => {
+          setMinAmountFilter('');
+          setMaxAmountFilter('');
+          setPage(1);
+        },
+      });
+    }
+    if (districtFilter) {
+      const d = districts.find((item) => item.id === districtFilter);
+      chips.push({
+        key: 'district',
+        label: `Hudud: ${d ? d.name : districtFilter}`,
+        onClear: () => {
+          setDistrictFilter('');
+          setPage(1);
+        },
+      });
+    }
+    if (crimeFilter) {
+      const c = crimes.find((item) => item.id === crimeFilter);
+      chips.push({
+        key: 'crime',
+        label: `Jinoyat: ${c ? c.title || c.article : crimeFilter}`,
+        onClear: () => {
+          setCrimeFilter('');
+          setCrimeMethodFilter('');
+          setPage(1);
+        },
+      });
+    }
+    if (activeTab === 'registry' && crimeMethodFilter) {
+      const m = crimeMethods.find((item) => item.id === crimeMethodFilter);
+      chips.push({
+        key: 'method',
+        label: `Usul: ${m ? m.name : crimeMethodFilter}`,
+        onClear: () => {
+          setCrimeMethodFilter('');
+          setPage(1);
+        },
+      });
+    }
+    if (activeTab === 'registry' && statusFilter) {
+      const statusLabels: Record<string, string> = {
+        NEW: 'Yangi',
+        IN_PROGRESS: 'Jarayonda',
+        RESOLVED: 'Hal qilindi',
+        REJECTED: 'Rad etildi',
+      };
+      chips.push({
+        key: 'status',
+        label: `Holat: ${statusLabels[statusFilter] || statusFilter}`,
+        onClear: () => {
+          setStatusFilter('');
+          setPage(1);
+        },
+      });
+    }
+    if (activeTab === 'matrix' && repeatTypeFilter) {
+      chips.push({
+        key: 'repeat',
+        label: `Turi: ${repeatTypeFilter === 'PRIMARY' ? 'Birlamchi' : 'Takroriy'}`,
+        onClear: () => setRepeatTypeFilter(''),
+      });
+    }
+    if (hasCriminalCaseFilter) {
+      chips.push({
+        key: 'criminal_case',
+        label: hasCriminalCaseFilter === 'true' ? 'J/I: Qo‘zg‘atilgan' : 'J/I: Qo‘zg‘atilmagan',
+        onClear: () => {
+          setHasCriminalCaseFilter('');
+          setPage(1);
+        },
+      });
+    }
+    if (activeTab === 'registry') {
+      if (regAppNum.trim()) {
+        chips.push({
+          key: 'app_num',
+          label: `Ariza №: ${regAppNum.trim()}`,
+          onClear: () => {
+            setRegAppNum('');
+            setPage(1);
+          },
+        });
+      }
+      if (regCitizen.trim()) {
+        chips.push({
+          key: 'citizen',
+          label: `F.I.SH: ${regCitizen.trim()}`,
+          onClear: () => {
+            setRegCitizen('');
+            setPage(1);
+          },
+        });
+      }
+      if (regCard.trim()) {
+        chips.push({
+          key: 'card',
+          label: `Karta: ${regCard.trim()}`,
+          onClear: () => {
+            setRegCard('');
+            setPage(1);
+          },
+        });
+      }
+      if (regPhone.trim()) {
+        chips.push({
+          key: 'phone',
+          label: `Tel: ${regPhone.trim()}`,
+          onClear: () => {
+            setRegPhone('');
+            setPage(1);
+          },
+        });
+      }
+      if (regDesc.trim()) {
+        chips.push({
+          key: 'desc',
+          label: `Fabula: ${regDesc.trim()}`,
+          onClear: () => {
+            setRegDesc('');
+            setPage(1);
+          },
+        });
+      }
+    }
+    return chips;
+  }, [
+    activeTab,
+    minAmountFilter,
+    maxAmountFilter,
+    districtFilter,
+    crimeFilter,
+    crimeMethodFilter,
+    statusFilter,
+    repeatTypeFilter,
+    hasCriminalCaseFilter,
+    regAppNum,
+    regCitizen,
+    regCard,
+    regPhone,
+    regDesc,
+    districts,
+    crimes,
+    crimeMethods,
+  ]);
 
   const isLoading =
     (activeTab === 'matrix' && matrixQuery.isLoading) ||
@@ -252,17 +481,10 @@ export function ReportsPage() {
       let filename = 'Hisobot.xlsx';
 
       if (activeTab === 'matrix') {
-        blob = await reportsApi.exportOperationalMatrixExcel({
-          date: date || undefined,
-          districtId: districtFilter || undefined,
-        });
+        blob = await reportsApi.exportOperationalMatrixExcel(matrixFilterParams);
         filename = `Viloyat_Tezkor_Svodkasi_${date || todayStr}.xlsx`;
       } else if (activeTab === 'services') {
-        blob = await reportsApi.exportDepartmentServicesExcel({
-          date: date || undefined,
-          startDate: startDate || undefined,
-          endDate: endDate || undefined,
-        });
+        blob = await reportsApi.exportDepartmentServicesExcel(servicesFilterParams);
         filename = `Sohaviy_Xizmatlar_Tahlili_${date || todayStr}.xlsx`;
       } else {
         blob = await reportsApi.exportRegistryExcel({
@@ -273,6 +495,11 @@ export function ReportsPage() {
           description: debouncedRegDesc.trim() || undefined,
           districtId: districtFilter || undefined,
           crimeId: crimeFilter || undefined,
+          crimeMethodId: crimeMethodFilter || undefined,
+          status: statusFilter || undefined,
+          hasCriminalCase: hasCriminalCaseFilter || undefined,
+          minAmount: parsedMinAmount,
+          maxAmount: parsedMaxAmount,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
         });
@@ -302,137 +529,238 @@ export function ReportsPage() {
 
   return (
     <div
-      className={`space-y-5 transition-all duration-200 ${
-        isFullscreen ? 'fixed inset-0 z-50 overflow-auto bg-slate-50 p-6 dark:bg-slate-950' : 'p-1'
-      }`}
+      className={cn(
+        'space-y-3 transition-all duration-200',
+        isFullscreen && 'fixed inset-0 z-50 overflow-auto bg-background p-4 sm:p-6',
+      )}
     >
-      {/* 1. Header Toolbar */}
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
-              <FileSpreadsheet className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Statistika & Rasmiy Hisobotlar
-              </h1>
-            </div>
-          </div>
-        </div>
-
-        {/* Global Controls: Date, Refresh & Excel Export (faqat 1-3 tablar uchun; 4-6 tablarda o'zining kengaytirilgan filtri bor) */}
-        {activeTab !== 'applications' &&
-          activeTab !== 'criminal-cases' &&
-          activeTab !== 'unified' && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Quick Date Shortcuts (for matrix and services) */}
-              {activeTab !== 'registry' && (
-                <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-800/50">
-                  <Button
-                    type="button"
-                    variant={date === todayStr ? 'secondary' : 'ghost'}
-                    size="sm"
-                    className="h-7 text-xs font-medium"
-                    onClick={() => setQuickDate('today')}
-                  >
-                    Bugun
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs font-medium"
-                    onClick={() => setQuickDate('yesterday')}
-                  >
-                    Kecha
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs font-medium"
-                    onClick={() => setQuickDate('monthStart')}
-                  >
-                    Oy boshi
-                  </Button>
-                </div>
+      {/* 1. Zamonaviy bir qatorli hisobot bo'limlari (Tabs) */}
+      <div
+        role="tablist"
+        aria-label="Hisobot bo‘limlari"
+        className="flex items-center gap-1 overflow-x-auto rounded-xl border border-border/80 bg-muted/60 p-1"
+      >
+        {[
+          {
+            id: 'matrix' as const,
+            label: 'Tezkor svodka',
+            icon: FileText,
+          },
+          {
+            id: 'services' as const,
+            label: 'Sohaviy xizmatlar',
+            icon: Layers,
+          },
+          {
+            id: 'registry' as const,
+            label: 'Tahliliy reestr',
+            icon: TableIcon,
+          },
+          {
+            id: 'applications' as const,
+            label: 'Arizalar statistikasi',
+            icon: FileText,
+            preload: loadApplicationsStatistics,
+          },
+          {
+            id: 'criminal-cases' as const,
+            label: 'Qo‘zg‘atilgan J/I',
+            icon: Gavel,
+            preload: loadCriminalCasesStatistics,
+          },
+          {
+            id: 'unified' as const,
+            label: 'Umumiy svodka',
+            icon: TableIcon,
+            preload: loadUnifiedDistrictReport,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onMouseEnter={() => tab.preload && void tab.preload()}
+              onFocus={() => tab.preload && void tab.preload()}
+              onClick={() => handleTabChange(tab.id)}
+              className={cn(
+                'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all cursor-pointer shrink-0',
+                isActive
+                  ? 'bg-card text-primary shadow-xs border border-border/80 font-semibold'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50 border border-transparent',
               )}
+            >
+              <Icon
+                className={cn('h-3.5 w-3.5 shrink-0', isActive ? 'text-primary' : 'opacity-70')}
+              />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-              {/* Date Picker */}
+      {/* 2. 1-3 Tablar uchun Yagona Boshqaruv va Filtr Paneli */}
+      {(activeTab === 'matrix' || activeTab === 'services' || activeTab === 'registry') && (
+        <Card className="p-3 gap-2.5 border-border/80 bg-card shadow-2xs">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {activeTab !== 'registry' ? (
-                <div className="flex items-center gap-1.5">
+                <>
+                  <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/50 p-0.5 gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setQuickDate('today')}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer',
+                        date === todayStr
+                          ? 'bg-card text-foreground shadow-2xs font-semibold'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      Bugun
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickDate('yesterday')}
+                      className="px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                    >
+                      Kecha
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickDate('monthStart')}
+                      className="px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+                    >
+                      Oy boshi
+                    </button>
+                  </div>
+
                   <div className="relative">
-                    <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       type="date"
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
-                      className="h-9 w-38 pl-8 text-xs font-medium"
+                      className="h-8 w-36 pl-8 text-xs font-mono"
                     />
                   </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
+                </>
+              ) : null}
+
+              {(activeTab === 'services' || activeTab === 'registry') && (
+                <div className="flex items-center gap-1.5">
                   <Input
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    placeholder="Boshlanish"
-                    className="h-9 w-34 text-xs font-medium"
+                    onChange={(e) => {
+                      setStartDate(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Boshlanish sanasi"
+                    className="h-8 w-34 text-xs font-mono"
                   />
-                  <span className="text-xs text-slate-400">—</span>
+                  <span className="text-xs text-muted-foreground">—</span>
                   <Input
                     type="date"
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    placeholder="Tugash"
-                    className="h-9 w-34 text-xs font-medium"
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Tugash sanasi"
+                    className="h-8 w-34 text-xs font-mono"
                   />
                 </div>
               )}
 
-              {/* Refresh */}
+              {activeTab === 'registry' && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground pl-1">
+                  <span>
+                    Topildi:{' '}
+                    <strong className="text-foreground font-mono">
+                      {registryQuery.data?.total || 0} ta
+                    </strong>
+                  </span>
+                  <span className="text-border">|</span>
+                  <span>
+                    Zarar:{' '}
+                    <strong className="text-rose-600 dark:text-rose-400 font-mono">
+                      {(
+                        registryQuery.data?.items?.reduce(
+                          (sum, it) => sum + (Number(it.loss_amount) || 0),
+                          0,
+                        ) || 0
+                      ).toLocaleString()}{' '}
+                      UZS
+                    </strong>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeTab !== 'registry' && (
+                <div className="relative w-full sm:w-52">
+                  <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Input
+                    value={searchDistrictText}
+                    onChange={(e) => setSearchDistrictText(e.target.value)}
+                    placeholder="Tuman / shahar qidirish..."
+                    aria-label="Tuman nomi bo‘yicha qidirish"
+                    className="h-8 pl-8 pr-7 text-xs"
+                  />
+                  {searchDistrictText && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchDistrictText('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      aria-label="Qidiruvni tozalash"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleRefresh}
                 disabled={isLoading || isFetching}
-                className="h-9 gap-1.5 px-3 text-xs"
-                title="Ma’lumotlarni yangilash"
+                className="h-8 gap-1.5 text-xs cursor-pointer"
               >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 text-slate-600 ${
-                    isFetching ? 'animate-spin text-emerald-600' : ''
-                  }`}
-                />
-                <span className="hidden sm:inline">Yangilash</span>
+                <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
+                <span>Yangilash</span>
               </Button>
 
-              {/* Excel Export Button */}
               <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleExportExcel}
                 disabled={isExporting || isLoading}
-                className="h-9 gap-1.5 bg-emerald-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-emerald-700 active:scale-98 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+                className="h-8 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
               >
                 {isExporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-white" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <FileSpreadsheet className="h-4 w-4 text-white" />
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
                 )}
-                <span>Excel (.xlsx) yuklab olish</span>
+                <span>Excel (.xlsx)</span>
               </Button>
 
-              {/* Fullscreen Toggle */}
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={() => setIsFullscreen(!isFullscreen)}
-                className="h-9 w-9 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                title={isFullscreen ? 'Odatdagi rejim' : 'To‘liq ekran'}
+                onClick={() => setIsFullscreen((v) => !v)}
+                className="h-8 w-8 cursor-pointer"
+                title={isFullscreen ? 'Oddiy ekran' : 'To‘liq ekran'}
+                aria-label={isFullscreen ? 'Oddiy ekran' : 'To‘liq ekran'}
               >
                 {isFullscreen ? (
                   <Minimize2 className="h-4 w-4" />
@@ -441,131 +769,208 @@ export function ReportsPage() {
                 )}
               </Button>
             </div>
-          )}
-      </div>
+          </div>
 
-      {/* 2. Report Type Tabs */}
-      <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={() => handleTabChange('matrix')}
-          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === 'matrix'
-              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-        >
-          <FileText className="h-4 w-4" />
-          <span>1. Viloyat Tezkor Svodkasi</span>
-          <Badge
-            variant="outline"
-            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          <DistrictReportFiltersBar
+            idPrefix={`reports-${activeTab}`}
+            minAmount={minAmountFilter}
+            maxAmount={maxAmountFilter}
+            onAmountRangeCommit={(nextMin, nextMax) => {
+              setMinAmountFilter(nextMin);
+              setMaxAmountFilter(nextMax);
+              setPage(1);
+            }}
+            crimeId={crimeFilter}
+            onCrimeIdChange={(val) => {
+              setCrimeFilter(val);
+              setPage(1);
+            }}
+            crimeMethodId={crimeMethodFilter}
+            onCrimeMethodIdChange={(val) => {
+              setCrimeMethodFilter(val);
+              setPage(1);
+            }}
+            crimes={crimes}
+            crimeMethods={crimeMethods}
+            showMethodFilter={activeTab === 'registry'}
+            activeChips={activeChipsForTab}
+            onClearAll={clearSharedReportFilters}
           >
-            17 hudud
-          </Badge>
-        </button>
+            <ReportFilterSelect
+              id={`reports-${activeTab}-district`}
+              label="Shahar / Tuman"
+              value={districtFilter}
+              onChange={(val) => {
+                setDistrictFilter(val);
+                setPage(1);
+              }}
+            >
+              <option value="">Barcha tumanlar</option>
+              {districts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </ReportFilterSelect>
 
-        <button
-          type="button"
-          onClick={() => handleTabChange('services')}
-          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === 'services'
-              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-        >
-          <Layers className="h-4 w-4" />
-          <span>2. Sohaviy Xizmatlar Tahlili</span>
-          <Badge
-            variant="outline"
-            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          >
-            8 xizmat
-          </Badge>
-        </button>
+            <ReportFilterSelect
+              id={`reports-${activeTab}-has-cc`}
+              label="Jinoyat ishi"
+              value={hasCriminalCaseFilter}
+              onChange={(val) => {
+                setHasCriminalCaseFilter(val);
+                setPage(1);
+              }}
+            >
+              <option value="">Barchasi</option>
+              <option value="true">J/I qo‘zg‘atilgan</option>
+              <option value="false">J/I qo‘zg‘atilmagan</option>
+            </ReportFilterSelect>
 
-        <button
-          type="button"
-          onClick={() => handleTabChange('registry')}
-          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === 'registry'
-              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-        >
-          <TableIcon className="h-4 w-4" />
-          <span>3. Batafsil Analitik Reestr</span>
-          <Badge
-            variant="outline"
-            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          >
-            Jurnal
-          </Badge>
-        </button>
+            {activeTab === 'matrix' && (
+              <ReportFilterSelect
+                id="reports-matrix-repeat"
+                label="Murojaat turi"
+                value={repeatTypeFilter}
+                onChange={setRepeatTypeFilter}
+              >
+                <option value="">Barchasi</option>
+                <option value="PRIMARY">Birlamchi</option>
+                <option value="ALL_REPEAT">Barcha takroriy</option>
+              </ReportFilterSelect>
+            )}
 
-        <button
-          type="button"
-          onMouseEnter={() => void loadApplicationsStatistics()}
-          onFocus={() => void loadApplicationsStatistics()}
-          onClick={() => handleTabChange('applications')}
-          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === 'applications'
-              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-        >
-          <FileText className="h-4 w-4" />
-          <span>4. Arizalar Statistikasi</span>
-          <Badge
-            variant="outline"
-            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          >
-            Tumanlar
-          </Badge>
-        </button>
+            {activeTab === 'registry' && (
+              <>
+                <ReportFilterSelect
+                  id="reports-registry-status"
+                  label="Ariza holati"
+                  value={statusFilter}
+                  onChange={(val) => {
+                    setStatusFilter(val);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Barchasi</option>
+                  <option value="NEW">Yangi</option>
+                  <option value="IN_PROGRESS">Jarayonda</option>
+                  <option value="RESOLVED">Hal qilindi</option>
+                  <option value="REJECTED">Rad etildi</option>
+                </ReportFilterSelect>
 
-        <button
-          type="button"
-          onMouseEnter={() => void loadCriminalCasesStatistics()}
-          onFocus={() => void loadCriminalCasesStatistics()}
-          onClick={() => handleTabChange('criminal-cases')}
-          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === 'criminal-cases'
-              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-        >
-          <Gavel className="h-4 w-4" />
-          <span>5. Qo‘zg‘atilgan Jinoyatlar</span>
-          <Badge
-            variant="outline"
-            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          >
-            Tumanlar
-          </Badge>
-        </button>
+                <div className="space-y-1">
+                  <label
+                    htmlFor="reports-registry-appnum"
+                    className="block text-[11px] font-medium text-muted-foreground"
+                  >
+                    Ariza raqami
+                  </label>
+                  <Input
+                    id="reports-registry-appnum"
+                    value={regAppNum}
+                    onChange={(e) => {
+                      setRegAppNum(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="M0110224..."
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
 
-        <button
-          type="button"
-          onMouseEnter={() => void loadUnifiedDistrictReport()}
-          onFocus={() => void loadUnifiedDistrictReport()}
-          onClick={() => handleTabChange('unified')}
-          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === 'unified'
-              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
-              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-          }`}
-        >
-          <TableIcon className="h-4 w-4" />
-          <span>6. Umumiy Svodka (Murojaat + J/I)</span>
-          <Badge
-            variant="outline"
-            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-          >
-            Yagona jadval
-          </Badge>
-        </button>
-      </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor="reports-registry-citizen"
+                    className="block text-[11px] font-medium text-muted-foreground"
+                  >
+                    Arizachi F.I.SH
+                  </label>
+                  <Input
+                    id="reports-registry-citizen"
+                    value={regCitizen}
+                    onChange={(e) => {
+                      setRegCitizen(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Familiya / ism..."
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="reports-registry-card"
+                    className="block text-[11px] font-medium text-muted-foreground"
+                  >
+                    Karta raqami
+                  </label>
+                  <Input
+                    id="reports-registry-card"
+                    value={regCard}
+                    onChange={(e) => {
+                      setRegCard(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="8600 / 9860..."
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="reports-registry-phone"
+                    className="block text-[11px] font-medium text-muted-foreground"
+                  >
+                    Telefon raqami
+                  </label>
+                  <Input
+                    id="reports-registry-phone"
+                    value={regPhone}
+                    onChange={(e) => {
+                      setRegPhone(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="90 123 45 67..."
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="reports-registry-desc"
+                    className="block text-[11px] font-medium text-muted-foreground"
+                  >
+                    Fabula / Mazmuni
+                  </label>
+                  <Input
+                    id="reports-registry-desc"
+                    value={regDesc}
+                    onChange={(e) => {
+                      setRegDesc(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Qisqacha mazmun..."
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                <ReportFilterSelect
+                  id="reports-registry-limit"
+                  label="Sahifada ko‘rsatish"
+                  value={String(limit)}
+                  onChange={(val) => {
+                    setLimit(Number(val));
+                    setPage(1);
+                  }}
+                >
+                  <option value="25">25 tadan</option>
+                  <option value="50">50 tadan</option>
+                  <option value="100">100 tadan</option>
+                </ReportFilterSelect>
+              </>
+            )}
+          </DistrictReportFiltersBar>
+        </Card>
+      )}
 
       {/* 3. Main Report Content */}
       <div className="relative">
@@ -799,142 +1204,152 @@ export function ReportsPage() {
                 </thead>
 
                 <tbody className="divide-y divide-slate-200 bg-white font-medium text-slate-700 dark:divide-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  {matrixQuery.data?.rows?.map((r, idx) => {
-                    const isEven = idx % 2 === 0;
-                    return (
-                      <tr
-                        key={r.district_name}
-                        className={`hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
-                          isEven
-                            ? 'bg-white dark:bg-slate-900'
-                            : 'bg-slate-50/60 dark:bg-slate-800/40'
-                        }`}
-                      >
-                        {/* № & District */}
-                        <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-center text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                          {r.index}
-                        </td>
-                        <td className="whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
-                          {r.district_name}
-                        </td>
+                  {(matrixQuery.data?.rows ?? [])
+                    .filter(
+                      (r) =>
+                        !searchDistrictText.trim() ||
+                        r.district_name
+                          .toLowerCase()
+                          .includes(searchDistrictText.trim().toLowerCase()),
+                    )
+                    .map((r, idx) => {
+                      const isEven = idx % 2 === 0;
+                      return (
+                        <tr
+                          key={r.district_name}
+                          className={`hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
+                            isEven
+                              ? 'bg-white dark:bg-slate-900'
+                              : 'bg-slate-50/60 dark:bg-slate-800/40'
+                          }`}
+                        >
+                          {/* № & District */}
+                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-center text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                            {r.index}
+                          </td>
+                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                            {r.district_name}
+                          </td>
 
-                        {/* 1 kunda */}
-                        <td className="border-r border-slate-200 px-2 py-2 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100">
-                          {r.daily_total || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 text-amber-700 dark:border-slate-800 dark:text-amber-400">
-                          {r.daily_fraud || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.daily_theft || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.daily_insult || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.daily_photo_distribution || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.daily_mistake_transfer || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.daily_other || ''}
-                        </td>
+                          {/* 1 kunda */}
+                          <td className="border-r border-slate-200 px-2 py-2 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                            {r.daily_total || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 text-amber-700 dark:border-slate-800 dark:text-amber-400">
+                            {r.daily_fraud || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.daily_theft || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.daily_insult || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.daily_photo_distribution || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.daily_mistake_transfer || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.daily_other || ''}
+                          </td>
 
-                        {/* 168-m */}
-                        <td className="border-r border-slate-200 px-2 py-2 text-sky-800 dark:border-slate-800 dark:text-sky-300">
-                          {r.m168_month || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 font-semibold text-sky-900 dark:border-slate-800 dark:text-sky-200">
-                          {r.m168_year || ''}
-                        </td>
+                          {/* 168-m */}
+                          <td className="border-r border-slate-200 px-2 py-2 text-sky-800 dark:border-slate-800 dark:text-sky-300">
+                            {r.m168_month || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 font-semibold text-sky-900 dark:border-slate-800 dark:text-sky-200">
+                            {r.m168_year || ''}
+                          </td>
 
-                        {/* 169-m */}
-                        <td className="border-r border-slate-200 px-2 py-2 text-blue-800 dark:border-slate-800 dark:text-blue-300">
-                          {r.m169_month || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 font-semibold text-blue-900 dark:border-slate-800 dark:text-blue-200">
-                          {r.m169_year || ''}
-                        </td>
+                          {/* 169-m */}
+                          <td className="border-r border-slate-200 px-2 py-2 text-blue-800 dark:border-slate-800 dark:text-blue-300">
+                            {r.m169_month || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 font-semibold text-blue-900 dark:border-slate-800 dark:text-blue-200">
+                            {r.m169_year || ''}
+                          </td>
 
-                        {/* Boshqa */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.other_month || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.other_year || ''}
-                        </td>
+                          {/* Boshqa */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.other_month || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.other_year || ''}
+                          </td>
 
-                        {/* Murojaatlar */}
-                        <td className="border-r border-slate-200 px-2 py-2 font-semibold dark:border-slate-800">
-                          {r.month_total || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100">
-                          {r.year_total || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 text-amber-800 dark:border-slate-800 dark:text-amber-300">
-                          {r.total_168_169 || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 text-rose-700 dark:border-slate-800 dark:text-rose-400">
-                          {r.repeated_count || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-400">
-                          {r.card_blocked || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.sanction_taken || ''}
-                        </td>
+                          {/* Murojaatlar */}
+                          <td className="border-r border-slate-200 px-2 py-2 font-semibold dark:border-slate-800">
+                            {r.month_total || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                            {r.year_total || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 text-amber-800 dark:border-slate-800 dark:text-amber-300">
+                            {r.total_168_169 || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 text-rose-700 dark:border-slate-800 dark:text-rose-400">
+                            {r.repeated_count || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 font-semibold text-emerald-700 dark:border-slate-800 dark:text-emerald-400">
+                            {r.card_blocked || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.sanction_taken || ''}
+                          </td>
 
-                        {/* Jarayonda */}
-                        <td className="border-r border-slate-200 bg-teal-50/20 px-2 py-2 font-bold text-teal-800 dark:border-slate-800 dark:bg-teal-950/10 dark:text-teal-300">
-                          {r.in_progress_total || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.in_progress_initiate || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.in_progress_other || ''}
-                        </td>
+                          {/* Jarayonda */}
+                          <td className="border-r border-slate-200 bg-teal-50/20 px-2 py-2 font-bold text-teal-800 dark:border-slate-800 dark:bg-teal-950/10 dark:text-teal-300">
+                            {r.in_progress_total || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.in_progress_initiate || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.in_progress_other || ''}
+                          </td>
 
-                        {/* Rad etilgan */}
-                        <td className="border-r border-slate-200 bg-emerald-50/20 px-2 py-2 font-bold text-emerald-800 dark:border-slate-800 dark:bg-emerald-950/10 dark:text-emerald-300">
-                          {r.rejected_total || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.rejected_deceived || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.rejected_credit || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.rejected_photo || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.rejected_insult || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.rejected_money || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.rejected_other || ''}
-                        </td>
+                          {/* Rad etilgan */}
+                          <td className="border-r border-slate-200 bg-emerald-50/20 px-2 py-2 font-bold text-emerald-800 dark:border-slate-800 dark:bg-emerald-950/10 dark:text-emerald-300">
+                            {r.rejected_total || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.rejected_deceived || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.rejected_credit || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.rejected_photo || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.rejected_insult || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.rejected_money || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.rejected_other || ''}
+                          </td>
 
-                        {/* JI qo‘zg‘atilgan */}
-                        <td className="border-r border-amber-200 bg-amber-50/40 px-2 py-2 font-bold text-amber-900 dark:border-amber-900/30 dark:bg-amber-950/20 dark:text-amber-200">
-                          {r.initiated_total || ''}
-                        </td>
+                          {/* JI qo‘zg‘atilgan */}
+                          <td className="border-r border-amber-200 bg-amber-50/40 px-2 py-2 font-bold text-amber-900 dark:border-amber-900/30 dark:bg-amber-950/20 dark:text-amber-200">
+                            {r.initiated_total || ''}
+                          </td>
 
-                        {/* Boshqa */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.other_crime_case || ''}
-                        </td>
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.transferred_territory || ''}
-                        </td>
-                        <td className="px-2 py-2 dark:border-slate-800">{r.combined_case || ''}</td>
-                      </tr>
-                    );
-                  })}
+                          {/* Boshqa */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.other_crime_case || ''}
+                          </td>
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.transferred_territory || ''}
+                          </td>
+                          <td className="px-2 py-2 dark:border-slate-800">
+                            {r.combined_case || ''}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
 
                 {/* Footer ЖАМИ row */}
@@ -1186,98 +1601,110 @@ export function ReportsPage() {
                 </thead>
 
                 <tbody className="divide-y divide-slate-200 bg-white font-medium text-slate-700 dark:divide-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  {servicesQuery.data?.rows?.map((r, idx) => {
-                    const isEven = idx % 2 === 0;
-                    return (
-                      <tr
-                        key={r.district_name}
-                        className={`hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
-                          isEven
-                            ? 'bg-white dark:bg-slate-900'
-                            : 'bg-slate-50/60 dark:bg-slate-800/40'
-                        }`}
-                      >
-                        <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-center text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                          {r.index}
-                        </td>
-                        <td className="whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
-                          {r.district_name}
-                        </td>
+                  {(servicesQuery.data?.rows ?? [])
+                    .filter(
+                      (r) =>
+                        !searchDistrictText.trim() ||
+                        r.district_name
+                          .toLowerCase()
+                          .includes(searchDistrictText.trim().toLowerCase()),
+                    )
+                    .map((r, idx) => {
+                      const isEven = idx % 2 === 0;
+                      return (
+                        <tr
+                          key={r.district_name}
+                          className={`hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
+                            isEven
+                              ? 'bg-white dark:bg-slate-900'
+                              : 'bg-slate-50/60 dark:bg-slate-800/40'
+                          }`}
+                        >
+                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-center text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                            {r.index}
+                          </td>
+                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                            {r.district_name}
+                          </td>
 
-                        {/* 1. UYOKK */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.organized_crime.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-sky-800 dark:border-slate-700 dark:text-sky-300">
-                          {r.organized_crime.period
-                            ? r.organized_crime.period.toLocaleString()
-                            : ''}
-                        </td>
+                          {/* 1. UYOKK */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.organized_crime.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-sky-800 dark:border-slate-700 dark:text-sky-300">
+                            {r.organized_crime.period
+                              ? r.organized_crime.period.toLocaleString()
+                              : ''}
+                          </td>
 
-                        {/* 2. JQK */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.criminal_investigation.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-emerald-800 dark:border-slate-700 dark:text-emerald-300">
-                          {r.criminal_investigation.period
-                            ? r.criminal_investigation.period.toLocaleString()
-                            : ''}
-                        </td>
+                          {/* 2. JQK */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.criminal_investigation.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-emerald-800 dark:border-slate-700 dark:text-emerald-300">
+                            {r.criminal_investigation.period
+                              ? r.criminal_investigation.period.toLocaleString()
+                              : ''}
+                          </td>
 
-                        {/* 3. TQK */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.cyber_security.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-purple-800 dark:border-slate-700 dark:text-purple-300">
-                          {r.cyber_security.period ? r.cyber_security.period.toLocaleString() : ''}
-                        </td>
+                          {/* 3. TQK */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.cyber_security.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-purple-800 dark:border-slate-700 dark:text-purple-300">
+                            {r.cyber_security.period
+                              ? r.cyber_security.period.toLocaleString()
+                              : ''}
+                          </td>
 
-                        {/* 4. HQPX */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.crime_prevention.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-amber-800 dark:border-slate-700 dark:text-amber-300">
-                          {r.crime_prevention.period
-                            ? r.crime_prevention.period.toLocaleString()
-                            : ''}
-                        </td>
+                          {/* 4. HQPX */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.crime_prevention.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-amber-800 dark:border-slate-700 dark:text-amber-300">
+                            {r.crime_prevention.period
+                              ? r.crime_prevention.period.toLocaleString()
+                              : ''}
+                          </td>
 
-                        {/* 5. YHX */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.traffic_safety.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-teal-800 dark:border-slate-700 dark:text-teal-300">
-                          {r.traffic_safety.period ? r.traffic_safety.period.toLocaleString() : ''}
-                        </td>
+                          {/* 5. YHX */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.traffic_safety.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-teal-800 dark:border-slate-700 dark:text-teal-300">
+                            {r.traffic_safety.period
+                              ? r.traffic_safety.period.toLocaleString()
+                              : ''}
+                          </td>
 
-                        {/* 6. JTSX */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.public_order.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-indigo-800 dark:border-slate-700 dark:text-indigo-300">
-                          {r.public_order.period ? r.public_order.period.toLocaleString() : ''}
-                        </td>
+                          {/* 6. JTSX */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.public_order.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-indigo-800 dark:border-slate-700 dark:text-indigo-300">
+                            {r.public_order.period ? r.public_order.period.toLocaleString() : ''}
+                          </td>
 
-                        {/* 7. Probatsiya */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.probation.daily || ''}
-                        </td>
-                        <td className="border-r border-slate-300 px-2 py-2 font-semibold text-rose-800 dark:border-slate-700 dark:text-rose-300">
-                          {r.probation.period ? r.probation.period.toLocaleString() : ''}
-                        </td>
+                          {/* 7. Probatsiya */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.probation.daily || ''}
+                          </td>
+                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-rose-800 dark:border-slate-700 dark:text-rose-300">
+                            {r.probation.period ? r.probation.period.toLocaleString() : ''}
+                          </td>
 
-                        {/* 8. Ma’naviy */}
-                        <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                          {r.spiritual_educational.daily || ''}
-                        </td>
-                        <td className="px-2 py-2 font-semibold text-slate-800 dark:text-slate-200">
-                          {r.spiritual_educational.period
-                            ? r.spiritual_educational.period.toLocaleString()
-                            : ''}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          {/* 8. Ma’naviy */}
+                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                            {r.spiritual_educational.daily || ''}
+                          </td>
+                          <td className="px-2 py-2 font-semibold text-slate-800 dark:text-slate-200">
+                            {r.spiritual_educational.period
+                              ? r.spiritual_educational.period.toLocaleString()
+                              : ''}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
 
                 {/* Footer ЖАМИ */}
@@ -1359,142 +1786,6 @@ export function ReportsPage() {
         {/* ========================================================= */}
         {activeTab === 'registry' && (
           <div className="space-y-4">
-            {/* Alohida Aniq Filtrlar Paneli */}
-            <TableFilterPanel
-              title="Reestr bo‘yicha aniq filtrlash"
-              activeFiltersCount={registryActiveFiltersCount}
-              onClearAll={clearRegistryFilters}
-              onRefresh={() => registryQuery.refetch()}
-              isRefreshing={registryQuery.isFetching}
-              gridClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8"
-              rightExtraSlot={
-                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mr-1">
-                  <span>
-                    Topildi:{' '}
-                    <strong className="text-foreground">{registryQuery.data?.total || 0} ta</strong>
-                  </span>
-                  <span>
-                    Sahifadagi zarar:{' '}
-                    <strong className="text-rose-500 font-mono">
-                      {(
-                        registryQuery.data?.items?.reduce(
-                          (sum, it) => sum + (Number(it.loss_amount) || 0),
-                          0,
-                        ) || 0
-                      ).toLocaleString()}{' '}
-                      UZS
-                    </strong>
-                  </span>
-                </div>
-              }
-            >
-              <FilterInput
-                label="E-material / Ariza №"
-                value={regAppNum}
-                onChange={(v) => {
-                  setRegAppNum(v);
-                  setPage(1);
-                }}
-                placeholder="M0110224..."
-                icon={<Hash className="h-3.5 w-3.5" />}
-                mono
-              />
-
-              <FilterInput
-                label="Arizachi F.I.SH"
-                value={regCitizen}
-                onChange={(v) => {
-                  setRegCitizen(v);
-                  setPage(1);
-                }}
-                placeholder="Familiya yoki ism..."
-                icon={<User className="h-3.5 w-3.5" />}
-              />
-
-              <FilterInput
-                label="Karta raqami"
-                value={regCard}
-                onChange={(v) => {
-                  setRegCard(v);
-                  setPage(1);
-                }}
-                placeholder="8600 / 9860..."
-                icon={<CreditCard className="h-3.5 w-3.5" />}
-                mono
-              />
-
-              <FilterInput
-                label="Telefon raqami"
-                value={regPhone}
-                onChange={(v) => {
-                  setRegPhone(v);
-                  setPage(1);
-                }}
-                placeholder="90 123 45 67..."
-                icon={<Phone className="h-3.5 w-3.5" />}
-                mono
-              />
-
-              <FilterInput
-                label="Fabula / Mazmuni"
-                value={regDesc}
-                onChange={(v) => {
-                  setRegDesc(v);
-                  setPage(1);
-                }}
-                placeholder="Murojaat mazmuni..."
-                icon={<FileText className="h-3.5 w-3.5" />}
-              />
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground block">
-                  Hudud (Tuman)
-                </label>
-                <DistrictSearchSelect
-                  districts={districts}
-                  value={districtFilter}
-                  onChange={(v) => {
-                    setDistrictFilter(v || '');
-                    setPage(1);
-                  }}
-                  onlyRegionCode="QASHQADARYO"
-                  placeholder="Barcha tumanlar"
-                  size="sm"
-                />
-              </div>
-
-              <FilterSelect
-                label="Jinoyat turi"
-                value={crimeFilter}
-                onChange={(v) => {
-                  setCrimeFilter(v);
-                  setPage(1);
-                }}
-              >
-                <option value="">Barcha jinoyat turlari</option>
-                {crimes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title
-                      ? `${c.article ? `${c.article} - ` : ''}${c.title}`
-                      : c.article || 'Noma’lum'}
-                  </option>
-                ))}
-              </FilterSelect>
-
-              <FilterSelect
-                label="Sahifada ko‘rsatish"
-                value={String(limit)}
-                onChange={(v) => {
-                  setLimit(Number(v));
-                  setPage(1);
-                }}
-              >
-                <option value="25">25 tadan</option>
-                <option value="50">50 tadan</option>
-                <option value="100">100 tadan</option>
-              </FilterSelect>
-            </TableFilterPanel>
-
             {/* Registry Table */}
             <Card className="py-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="relative max-h-[72vh] overflow-x-auto overflow-y-auto">

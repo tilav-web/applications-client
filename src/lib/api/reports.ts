@@ -121,8 +121,49 @@ export interface RegistryReportResponse {
   totalPages: number;
 }
 
+export interface OperationalMatrixFilterParams {
+  date?: string;
+  districtId?: string;
+  crimeId?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  repeatType?: string;
+  hasCriminalCase?: string;
+}
+
+export interface DepartmentServicesFilterParams {
+  date?: string;
+  startDate?: string;
+  endDate?: string;
+  districtId?: string;
+  crimeId?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  hasCriminalCase?: string;
+}
+
+export interface RegistryReportFilterParams {
+  search?: string;
+  applicationNumber?: string;
+  citizenName?: string;
+  cardNumber?: string;
+  phoneNumber?: string;
+  description?: string;
+  districtId?: string;
+  crimeId?: string;
+  crimeMethodId?: string;
+  status?: string;
+  hasCriminalCase?: string;
+  minAmount?: number;
+  maxAmount?: number;
+  startDate?: string;
+  endDate?: string;
+  page?: number;
+  limit?: number;
+}
+
 export const reportsApi = {
-  getOperationalMatrix: async (params?: { date?: string; districtId?: string }) => {
+  getOperationalMatrix: async (params?: OperationalMatrixFilterParams) => {
     const res = await apiClient.get<OperationalMatrixResponse>(
       '/applications/reports/operational-matrix',
       {
@@ -131,18 +172,14 @@ export const reportsApi = {
     );
     return res.data;
   },
-  exportOperationalMatrixExcel: async (params?: { date?: string; districtId?: string }) => {
+  exportOperationalMatrixExcel: async (params?: OperationalMatrixFilterParams) => {
     const res = await apiClient.get('/applications/reports/operational-matrix/export', {
       params,
       responseType: 'blob',
     });
     return res.data as Blob;
   },
-  getDepartmentServices: async (params?: {
-    date?: string;
-    startDate?: string;
-    endDate?: string;
-  }) => {
+  getDepartmentServices: async (params?: DepartmentServicesFilterParams) => {
     const res = await apiClient.get<DepartmentServicesResponse>(
       '/applications/reports/department-services',
       {
@@ -151,48 +188,20 @@ export const reportsApi = {
     );
     return res.data;
   },
-  exportDepartmentServicesExcel: async (params?: {
-    date?: string;
-    startDate?: string;
-    endDate?: string;
-  }) => {
+  exportDepartmentServicesExcel: async (params?: DepartmentServicesFilterParams) => {
     const res = await apiClient.get('/applications/reports/department-services/export', {
       params,
       responseType: 'blob',
     });
     return res.data as Blob;
   },
-  getRegistryReport: async (params?: {
-    search?: string;
-    applicationNumber?: string;
-    citizenName?: string;
-    cardNumber?: string;
-    phoneNumber?: string;
-    description?: string;
-    districtId?: string;
-    crimeId?: string;
-    startDate?: string;
-    endDate?: string;
-    page?: number;
-    limit?: number;
-  }) => {
+  getRegistryReport: async (params?: RegistryReportFilterParams) => {
     const res = await apiClient.get<RegistryReportResponse>('/applications/reports/registry', {
       params,
     });
     return res.data;
   },
-  exportRegistryExcel: async (params?: {
-    search?: string;
-    applicationNumber?: string;
-    citizenName?: string;
-    cardNumber?: string;
-    phoneNumber?: string;
-    description?: string;
-    districtId?: string;
-    crimeId?: string;
-    startDate?: string;
-    endDate?: string;
-  }) => {
+  exportRegistryExcel: async (params?: RegistryReportFilterParams) => {
     const res = await apiClient.get('/applications/reports/registry/export', {
       params,
       responseType: 'blob',

@@ -124,7 +124,7 @@ export function UnifiedDistrictReportTab() {
         isFullscreen && 'fixed inset-0 z-50 bg-background p-4 sm:p-6 overflow-y-auto',
       )}
     >
-      <Card className="p-3 sm:p-4 gap-3 border-border/80 bg-card/95 shadow-2xs">
+      <Card className="p-3 gap-2.5 border-border/80 bg-card shadow-2xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <PeriodFilterControl
             period={period}
