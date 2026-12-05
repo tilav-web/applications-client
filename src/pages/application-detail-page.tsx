@@ -420,6 +420,9 @@ export function ApplicationDetailPage() {
       receiverCardNumber: string | null;
       receiverFullName: string | null;
       receiverBankName: string | null;
+      isTransit: boolean;
+      destinationType: string;
+      destinationLabel: string | null;
     }> = [];
 
     if (app?.transfer || app?.card) {
@@ -436,6 +439,9 @@ export function ApplicationDetailPage() {
         receiverCardNumber: app.transfer?.receiver_card?.card_number || null,
         receiverFullName: app.transfer?.receiver_card?.full_name || null,
         receiverBankName: app.transfer?.receiver_card?.bank?.name || null,
+        isTransit: Boolean(app.transfer?.is_transit),
+        destinationType: app.transfer?.destination_type || 'CARD',
+        destinationLabel: app.transfer?.destination_label || null,
       });
     }
 
@@ -445,7 +451,8 @@ export function ApplicationDetailPage() {
       sortedFields.forEach((cf) => {
         if (cf.type === 'TRANSFER' || cf.transfer) {
           const t = cf.transfer;
-          const sc = cf.card || t?.sender_card;
+          const isTransit = Boolean(t?.is_transit) || cf.entity_role === 'TRANSIT';
+          const sc = isTransit ? t?.sender_card || cf.card : cf.card || t?.sender_card;
           const rc = t?.receiver_card;
           list.push({
             title: cf.label || `${customIdx}-O‘tkazma shakli`,
@@ -460,6 +467,9 @@ export function ApplicationDetailPage() {
             receiverCardNumber: rc?.card_number || null,
             receiverFullName: rc?.full_name || null,
             receiverBankName: rc?.bank?.name || null,
+            isTransit,
+            destinationType: t?.destination_type || 'CARD',
+            destinationLabel: t?.destination_label || null,
           });
           customIdx++;
         }
@@ -469,10 +479,11 @@ export function ApplicationDetailPage() {
     return list;
   }, [app]);
 
-  // Jami zarar summasi (Plastik karta o'tkazmalari + Kartasiz moddiy zararlar)
+  // Jami zarar summasi (Faqat birlamchi zarar o'tkazmalari + Kartasiz moddiy zararlar; tranzit qo'shilmaydi)
   const totalCalculatedLoss = useMemo(() => {
     let sum = 0;
     allTransfersList.forEach((t) => {
+      if (t.isTransit) return;
       if (t.amount) sum += Number(t.amount);
     });
     if (Array.isArray(app?.damages)) {
@@ -1306,14 +1317,29 @@ export function ApplicationDetailPage() {
               {allTransfersList.map((tf, idx) => (
                 <div
                   key={idx}
-                  className="p-4 rounded-xl border border-border/80 bg-muted/10 space-y-3"
+                  className={`p-4 rounded-xl border space-y-3 ${
+                    tf.isTransit
+                      ? 'ml-3 sm:ml-6 border-amber-500/40 bg-amber-500/[0.04]'
+                      : 'border-border/80 bg-muted/10'
+                  }`}
                 >
-                  <div className="flex items-center justify-between border-b border-border/50 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">
                     <span className="text-xs font-bold text-primary flex items-center gap-1.5">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+                      <span
+                        className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                          tf.isTransit
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-primary/10 text-primary'
+                        }`}
+                      >
                         {idx + 1}
                       </span>
                       {tf.title}
+                      {tf.isTransit && (
+                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px]">
+                          Tranzit (Keyingi bosqich)
+                        </Badge>
+                      )}
                     </span>
                     {tf.providerName && (
                       <Badge variant="outline" className="text-xs font-medium">
@@ -1325,8 +1351,16 @@ export function ApplicationDetailPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch text-xs min-w-0">
                     {/* Jo'natuvchi karta */}
                     <div className="p-3 rounded-lg bg-card border border-border/60 space-y-1 min-w-0 overflow-hidden">
-                      <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block break-words">
-                        Jo‘natuvchi Karta (Jabrlanuvchi):
+                      <span
+                        className={`text-[10px] uppercase font-bold block break-words ${
+                          tf.isTransit
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-blue-600 dark:text-blue-400'
+                        }`}
+                      >
+                        {tf.isTransit
+                          ? 'Jo‘natuvchi Karta (Firibgar / Tranzit):'
+                          : 'Jo‘natuvchi Karta (Jabrlanuvchi):'}
                       </span>
                       <p className="font-mono font-bold text-sm text-foreground break-all">
                         {formatCardNumber(tf.senderCardNumber)}
@@ -1342,7 +1376,13 @@ export function ApplicationDetailPage() {
                       <span className="text-[10px] uppercase font-bold text-muted-foreground">
                         O‘tkazilgan Summa:
                       </span>
-                      <span className="font-mono font-black text-sm sm:text-base text-red-600 dark:text-red-400 my-0.5 break-words">
+                      <span
+                        className={`font-mono font-black text-sm sm:text-base my-0.5 break-words ${
+                          tf.isTransit
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
                         {formatCurrency(tf.amount, tf.currency)}
                       </span>
                       <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
@@ -1353,21 +1393,44 @@ export function ApplicationDetailPage() {
                       </div>
                     </div>
 
-                    {/* Qabul qiluvchi karta */}
+                    {/* Qabul qiluvchi karta / chiqish kanali */}
                     <div className="p-3 rounded-lg bg-card border border-red-500/30 space-y-1 min-w-0 overflow-hidden">
                       <span className="text-[10px] uppercase font-bold text-red-600 dark:text-red-400 flex flex-wrap items-center justify-between gap-1">
-                        <span>Qabul Qiluvchi Karta (Firibgar):</span>
-                        <Badge className="bg-red-500/10 text-red-500 border-red-500/20 text-[9px] py-0 px-1.5 shrink-0">
-                          Dropper
+                        <span>
+                          {tf.isTransit
+                            ? 'Keyingi Qabul Qiluvchi (Tranzit):'
+                            : 'Qabul Qiluvchi Karta (Firibgar):'}
+                        </span>
+                        <Badge
+                          className={`text-[9px] py-0 px-1.5 shrink-0 ${
+                            tf.isTransit
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                              : 'bg-red-500/10 text-red-500 border-red-500/20'
+                          }`}
+                        >
+                          {tf.isTransit ? 'Tranzit' : 'Dropper'}
                         </Badge>
                       </span>
-                      <p className="font-mono font-bold text-sm text-foreground break-all">
-                        {formatCardNumber(tf.receiverCardNumber)}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground break-words">
-                        {tf.receiverBankName || 'Bank ko‘rsatilmagan'}{' '}
-                        {tf.receiverFullName ? `• ${tf.receiverFullName}` : ''}
-                      </p>
+                      {tf.destinationType && tf.destinationType !== 'CARD' ? (
+                        <>
+                          <p className="font-mono font-bold text-sm text-foreground break-all">
+                            {tf.destinationLabel || tf.destinationType}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground break-words">
+                            Chiqish kanali: {tf.destinationType}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-mono font-bold text-sm text-foreground break-all">
+                            {formatCardNumber(tf.receiverCardNumber)}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground break-words">
+                            {tf.receiverBankName || 'Bank ko‘rsatilmagan'}{' '}
+                            {tf.receiverFullName ? `• ${tf.receiverFullName}` : ''}
+                          </p>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

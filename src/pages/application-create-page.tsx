@@ -113,7 +113,9 @@ export type {
 } from '@/components/applications/application-form.types';
 
 let transferClientIdCounter = 0;
-const createDefaultTransferEntry = (): FinancialTransferEntry => ({
+const createDefaultTransferEntry = (
+  overrides?: Partial<FinancialTransferEntry>,
+): FinancialTransferEntry => ({
   clientId: `ft_${++transferClientIdCounter}`,
   victimCardId: null,
   victimCardNumber: '',
@@ -135,7 +137,83 @@ const createDefaultTransferEntry = (): FinancialTransferEntry => ({
   receiverCardNumber: '',
   receiverCardFullName: '',
   receiverBankName: '',
+  isTransit: false,
+  parentClientId: null,
+  parentTransferId: null,
+  senderManuallyEdited: false,
+  ...overrides,
 });
+
+function collectDescendantClientIds(
+  list: FinancialTransferEntry[],
+  rootClientId: string,
+): Set<string> {
+  const toRemove = new Set<string>([rootClientId]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const item of list) {
+      if (
+        item.parentClientId &&
+        toRemove.has(item.parentClientId) &&
+        !toRemove.has(item.clientId)
+      ) {
+        toRemove.add(item.clientId);
+        added = true;
+      }
+    }
+  }
+  return toRemove;
+}
+
+function findSubtreeEndIndex(list: FinancialTransferEntry[], parentIdx: number): number {
+  const parent = list[parentIdx];
+  if (!parent) return parentIdx;
+  const subtreeIds = new Set<string>([parent.clientId]);
+  let endIdx = parentIdx;
+  for (let i = parentIdx + 1; i < list.length; i++) {
+    const item = list[i];
+    if (item.parentClientId && subtreeIds.has(item.parentClientId)) {
+      subtreeIds.add(item.clientId);
+      endIdx = i;
+    } else {
+      break;
+    }
+  }
+  return endIdx;
+}
+
+function orderTransfersInTreeOrder(list: FinancialTransferEntry[]): FinancialTransferEntry[] {
+  if (list.length <= 1) return list;
+  const byId = new Map(list.map((item) => [item.clientId, item]));
+  const childrenMap = new Map<string, FinancialTransferEntry[]>();
+  const roots: FinancialTransferEntry[] = [];
+
+  for (const item of list) {
+    const parentId = item.isTransit ? item.parentClientId : null;
+    if (parentId && byId.has(parentId) && parentId !== item.clientId) {
+      const arr = childrenMap.get(parentId) || [];
+      arr.push(item);
+      childrenMap.set(parentId, arr);
+    } else {
+      roots.push(item);
+    }
+  }
+
+  const ordered: FinancialTransferEntry[] = [];
+  const visited = new Set<string>();
+  const visit = (node: FinancialTransferEntry) => {
+    if (visited.has(node.clientId)) return;
+    visited.add(node.clientId);
+    ordered.push(node);
+    for (const child of childrenMap.get(node.clientId) || []) {
+      visit(child);
+    }
+  };
+  for (const r of roots) visit(r);
+  for (const item of list) visit(item);
+  return ordered;
+}
 
 let damageClientIdCounter = 0;
 const createDefaultNonCardDamageEntry = (): NonCardDamageEntry => ({
@@ -373,17 +451,93 @@ export function ApplicationCreatePage() {
   const transferContainerRef = useRef<HTMLDivElement>(null);
 
   const handleUpdateTransferEntry = (index: number, patch: Partial<FinancialTransferEntry>) => {
-    setFinancialTransfers((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
-    );
+    setFinancialTransfers((prev) => {
+      const target = prev[index];
+      if (!target) return prev;
+      const updatedTarget: FinancialTransferEntry = { ...target, ...patch };
+      const receiverChanged =
+        'receiverCardId' in patch ||
+        'receiverCardNumber' in patch ||
+        'receiverCardFullName' in patch ||
+        'receiverBankName' in patch;
+
+      return prev.map((item, idx) => {
+        if (idx === index) return updatedTarget;
+        if (
+          receiverChanged &&
+          item.isTransit &&
+          item.parentClientId === updatedTarget.clientId &&
+          !item.senderManuallyEdited
+        ) {
+          return {
+            ...item,
+            victimCardId: updatedTarget.receiverCardId,
+            victimCardNumber: updatedTarget.receiverCardNumber,
+            victimCardFullName: updatedTarget.receiverCardFullName,
+            victimBankName: updatedTarget.receiverBankName,
+          };
+        }
+        return item;
+      });
+    });
   };
 
   const handleAddTransferEntry = () => {
     setFinancialTransfers((prev) => [...prev, createDefaultTransferEntry()]);
   };
 
+  const handleAddTransitStep = (parentClientId: string) => {
+    setFinancialTransfers((prev) => {
+      const parentIdx = prev.findIndex((item) => item.clientId === parentClientId);
+      if (parentIdx === -1) return prev;
+      const parent = prev[parentIdx];
+      const newTransit = createDefaultTransferEntry({
+        isTransit: true,
+        parentClientId: parent.clientId,
+        parentTransferId: parent.transferId || null,
+        senderManuallyEdited: false,
+        victimCardId: parent.receiverCardId || null,
+        victimCardNumber: parent.receiverCardNumber || '',
+        victimCardFullName: parent.receiverCardFullName || '',
+        victimBankName: parent.receiverBankName || '',
+        currency: parent.currency || 'UZS',
+      });
+      const insertAt = findSubtreeEndIndex(prev, parentIdx) + 1;
+      const next = [...prev];
+      next.splice(insertAt, 0, newTransit);
+      return next;
+    });
+  };
+
+  const handleSyncTransitSenderFromParent = (index: number) => {
+    setFinancialTransfers((prev) => {
+      const target = prev[index];
+      if (!target?.parentClientId) return prev;
+      const parent = prev.find((item) => item.clientId === target.parentClientId);
+      if (!parent) return prev;
+      return prev.map((item, idx) =>
+        idx === index
+          ? {
+              ...item,
+              victimCardId: parent.receiverCardId || null,
+              victimCardNumber: parent.receiverCardNumber || '',
+              victimCardFullName: parent.receiverCardFullName || '',
+              victimBankName: parent.receiverBankName || '',
+              senderManuallyEdited: false,
+            }
+          : item,
+      );
+    });
+  };
+
   const handleRemoveTransferEntry = (index: number) => {
-    setFinancialTransfers((prev) => prev.filter((_, idx) => idx !== index));
+    setFinancialTransfers((prev) => {
+      const target = prev[index];
+      if (!target) return prev;
+      const removeIds = collectDescendantClientIds(prev, target.clientId);
+      const next = prev.filter((item) => !removeIds.has(item.clientId));
+      return next.length > 0 ? next : [createDefaultTransferEntry()];
+    });
   };
 
   const handleFillApplicantName = (index: number) => {
@@ -1030,6 +1184,10 @@ export function ApplicationCreatePage() {
         receiverCardNumber: initialApp.transfer?.receiver_card?.card_number || '',
         receiverCardFullName: initialApp.transfer?.receiver_card?.full_name || '',
         receiverBankName: initialApp.transfer?.receiver_card?.bank?.name || '',
+        isTransit: false,
+        parentClientId: null,
+        parentTransferId: null,
+        senderManuallyEdited: false,
       });
     }
 
@@ -1069,12 +1227,13 @@ export function ApplicationCreatePage() {
           }
         } else if (cf.type === 'TRANSFER' || cf.transfer) {
           const t = cf.transfer;
-          const sc = cf.card || t?.sender_card;
+          const isTr = Boolean(t?.is_transit) || cf.entity_role === 'TRANSIT';
+          const sc = isTr ? t?.sender_card || cf.card : cf.card || t?.sender_card;
           const rc = t?.receiver_card;
           const extraDest = readDestDetails(t);
           loadedTransfers.push({
             clientId: cf.id || `custom_ft_${idx}`,
-            victimCardId: sc?.id || cf.card_id || null,
+            victimCardId: sc?.id || (!isTr ? cf.card_id : null) || null,
             victimCardNumber: sc?.card_number || '',
             victimCardFullName: sc?.full_name || '',
             victimBankName: sc?.bank?.name || '',
@@ -1094,6 +1253,10 @@ export function ApplicationCreatePage() {
             receiverCardNumber: rc?.card_number || '',
             receiverCardFullName: rc?.full_name || '',
             receiverBankName: rc?.bank?.name || '',
+            isTransit: isTr,
+            parentTransferId: t?.parent_transfer_id || null,
+            parentClientId: null,
+            senderManuallyEdited: false,
           });
         } else {
           nonEvidenceFields.push({
@@ -1159,8 +1322,34 @@ export function ApplicationCreatePage() {
     }
 
     if (loadedTransfers.length > 0) {
+      const transferIdToClientId = new Map<string, string>();
+      loadedTransfers.forEach((lt) => {
+        if (lt.transferId) transferIdToClientId.set(lt.transferId, lt.clientId);
+      });
+      const clientMap = new Map(loadedTransfers.map((lt) => [lt.clientId, lt]));
+      const primaryClientId = loadedTransfers[0]?.clientId || null;
+
+      const resolvedLoaded = loadedTransfers.map((lt) => {
+        if (!lt.isTransit) return lt;
+        const matchedParentClientId =
+          (lt.parentTransferId ? transferIdToClientId.get(lt.parentTransferId) : null) ||
+          (primaryClientId && primaryClientId !== lt.clientId ? primaryClientId : null);
+        const parentEntry = matchedParentClientId
+          ? clientMap.get(matchedParentClientId)
+          : undefined;
+        const senderNum = lt.victimCardNumber.replace(/\D/g, '');
+        const parentRecNum = (parentEntry?.receiverCardNumber || '').replace(/\D/g, '');
+        return {
+          ...lt,
+          parentClientId: matchedParentClientId,
+          senderManuallyEdited: Boolean(
+            parentEntry && parentRecNum && senderNum && senderNum !== parentRecNum,
+          ),
+        };
+      });
+
       setHasFinancialLoss(true);
-      setFinancialTransfers(loadedTransfers);
+      setFinancialTransfers(orderTransfersInTreeOrder(resolvedLoaded));
     }
 
     if (Array.isArray(initialApp.damages) && initialApp.damages.length > 0) {
@@ -1669,6 +1858,20 @@ export function ApplicationCreatePage() {
       };
 
       if (hasFinancialLoss && financialTransfers.length > 0) {
+        for (let idx = 0; idx < financialTransfers.length; idx++) {
+          const item = financialTransfers[idx];
+          const itemDestType = item.destinationType || 'CARD';
+          if (itemDestType === 'CARD') {
+            const sDigits = item.victimCardNumber.replace(/\D/g, '');
+            const rDigits = item.receiverCardNumber.replace(/\D/g, '');
+            if (sDigits.length >= 8 && sDigits === rDigits) {
+              throw new Error(
+                `${idx + 1}-o‘tkazmada jo‘natuvchi va qabul qiluvchi karta raqami bir xil bo‘lishi mumkin emas!`,
+              );
+            }
+          }
+        }
+
         const primary = financialTransfers[0];
         const primaryAmount = parseTransferNumericAmount(primary.amount);
 
@@ -1753,50 +1956,102 @@ export function ApplicationCreatePage() {
           };
         }
 
-        // Qo'shimcha o'tkazmalar (2 dan boshlab — bo'sh qoldirilgan bloklarni tashlab ketamiz)
+        // Qo'shimcha va tranzit o'tkazmalar (2 dan boshlab — bo'sh qoldirilgan bloklarni tashlab ketamiz)
         let extraIndex = 0;
+        let transitIndex = 0;
         financialTransfers.slice(1).forEach((entry) => {
           const entryAmount = parseTransferNumericAmount(entry.amount);
           const entryDestType = entry.destinationType || 'CARD';
           const isEntryNonCardDest = entryDestType !== 'CARD';
-          const hasAnyTransferContent = Boolean(
-            entry.transferId ||
-            entryAmount !== null ||
-            entry.transactionId?.trim() ||
-            entry.victimCardId ||
-            entry.victimCardNumber.replace(/\D/g, '') ||
-            entry.receiverCardId ||
-            entry.receiverCardNumber.replace(/\D/g, '') ||
-            entry.providerId ||
-            entry.providerName.trim() ||
-            entry.transferDate ||
-            entry.destinationValue?.trim() ||
-            entry.destinationPlatform?.trim() ||
-            isEntryNonCardDest,
-          );
+          const isEntryTransit = Boolean(entry.isTransit);
+          const hasAnyTransferContent = isEntryTransit
+            ? Boolean(
+                entry.transferId ||
+                entryAmount !== null ||
+                entry.transactionId?.trim() ||
+                entry.receiverCardId ||
+                entry.receiverCardNumber.replace(/\D/g, '') ||
+                entry.providerId ||
+                entry.providerName.trim() ||
+                entry.transferDate ||
+                entry.destinationValue?.trim() ||
+                entry.destinationPlatform?.trim(),
+              )
+            : Boolean(
+                entry.transferId ||
+                entryAmount !== null ||
+                entry.transactionId?.trim() ||
+                entry.victimCardId ||
+                entry.victimCardNumber.replace(/\D/g, '') ||
+                entry.receiverCardId ||
+                entry.receiverCardNumber.replace(/\D/g, '') ||
+                entry.providerId ||
+                entry.providerName.trim() ||
+                entry.transferDate ||
+                entry.destinationValue?.trim() ||
+                entry.destinationPlatform?.trim() ||
+                isEntryNonCardDest,
+              );
           if (!hasAnyTransferContent) return;
 
-          extraIndex++;
+          if (isEntryTransit) transitIndex++;
+          else extraIndex++;
+
+          const parentClientKey = isEntryTransit
+            ? entry.parentClientId === primary.clientId
+              ? '__primary__'
+              : entry.parentClientId || null
+            : null;
+
           allCustomFields.push({
             clientId: entry.clientId,
+            client_key: entry.clientId,
             type: 'TRANSFER',
-            label: `Qo‘shimcha o‘tkazma #${extraIndex + 1}`,
+            entity_role: isEntryTransit ? 'TRANSIT' : undefined,
+            label: isEntryTransit
+              ? `Tranzit o‘tkazma #${transitIndex}`
+              : `Qo‘shimcha o‘tkazma #${extraIndex + 1}`,
             key: `transfer_${entry.clientId}`,
             value:
               entryAmount !== null
                 ? `${formatAmountInput(entryAmount)} ${entry.currency || 'UZS'}`
-                : 'O‘tkazma',
+                : isEntryTransit
+                  ? 'Tranzit o‘tkazma'
+                  : 'O‘tkazma',
             order: allCustomFields.length,
-            card_id: entry.victimCardId || undefined,
+            card_id: isEntryTransit ? undefined : entry.victimCardId || undefined,
             transfer_id: entry.transferId || undefined,
-            inline_card: {
-              card_number: entry.victimCardNumber ? entry.victimCardNumber.replace(/\D/g, '') : '',
-              full_name: entry.victimCardFullName
-                ? formatUzbekName(entry.victimCardFullName)
-                : undefined,
-              bank_name: entry.victimBankName ? formatTitleCase(entry.victimBankName) : undefined,
-            },
+            inline_card: isEntryTransit
+              ? undefined
+              : {
+                  card_number: entry.victimCardNumber
+                    ? entry.victimCardNumber.replace(/\D/g, '')
+                    : '',
+                  full_name: entry.victimCardFullName
+                    ? formatUzbekName(entry.victimCardFullName)
+                    : undefined,
+                  bank_name: entry.victimBankName
+                    ? formatTitleCase(entry.victimBankName)
+                    : undefined,
+                },
             inline_transfer: {
+              is_transit: isEntryTransit,
+              parent_client_key: parentClientKey,
+              parent_transfer_id: entry.parentTransferId || undefined,
+              ...(isEntryTransit
+                ? {
+                    sender_card_id: entry.victimCardId || undefined,
+                    sender_card_number: entry.victimCardId
+                      ? undefined
+                      : entry.victimCardNumber.replace(/\D/g, '') || undefined,
+                    sender_card_full_name: entry.victimCardFullName
+                      ? formatUzbekName(entry.victimCardFullName)
+                      : undefined,
+                    sender_bank_name: entry.victimBankName
+                      ? formatTitleCase(entry.victimBankName)
+                      : undefined,
+                  }
+                : {}),
               transaction_id: entry.transactionId?.trim() || undefined,
               amount: entryAmount ?? '',
               currency: entry.currency || 'UZS',
@@ -1926,6 +2181,7 @@ export function ApplicationCreatePage() {
         crime_id: cf.crime_id || undefined,
         district_id: cf.district_id || undefined,
         transfer_id: cf.transfer_id || undefined,
+        client_key: cf.client_key || undefined,
         inline_citizen: cf.inline_citizen,
         inline_card: cf.inline_card,
         inline_crime: cf.inline_crime,
@@ -3400,6 +3656,8 @@ export function ApplicationCreatePage() {
           excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
           onUpdateTransferEntry={handleUpdateTransferEntry}
           onAddTransferEntry={handleAddTransferEntry}
+          onAddTransitStep={handleAddTransitStep}
+          onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
           onRemoveTransferEntry={handleRemoveTransferEntry}
           onFillApplicantName={handleFillApplicantName}
         />

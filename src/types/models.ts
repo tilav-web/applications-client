@@ -795,6 +795,8 @@ export interface Transfer {
   } | null;
   destination_label?: string | null;
   destination_details?: Record<string, unknown> | null;
+  is_transit?: boolean;
+  parent_transfer_id?: string | null;
   custom_fields?: TransferCustomField[];
   created_at?: string;
   updated_at?: string;
@@ -855,6 +857,7 @@ export interface ApplicationCustomField {
   inline_crime?: Record<string, unknown>;
   inline_district?: Record<string, unknown>;
   inline_transfer?: Record<string, unknown>;
+  client_key?: string;
   order?: number | null;
 }
 

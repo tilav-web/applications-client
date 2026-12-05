@@ -56,6 +56,10 @@ export interface AppCustomFieldState {
     transaction_id?: string;
     payment_provider_id?: string;
     payment_provider_name?: string;
+    sender_card_id?: string;
+    sender_card_number?: string;
+    sender_card_full_name?: string;
+    sender_bank_name?: string;
     receiver_card_id?: string;
     receiver_card_number?: string;
     receiver_card_full_name?: string;
@@ -66,8 +70,12 @@ export interface AppCustomFieldState {
     destination_label?: string;
     transfer_date?: string;
     transfer_time?: string;
+    is_transit?: boolean;
+    parent_transfer_id?: string | null;
+    parent_client_key?: string | null;
     transfer_custom_fields?: TransferCustomField[];
   };
+  client_key?: string;
   isUploading?: boolean;
 }
 
@@ -93,6 +101,10 @@ export interface FinancialTransferEntry {
   receiverCardNumber: string;
   receiverCardFullName: string;
   receiverBankName: string;
+  isTransit?: boolean;
+  parentClientId?: string | null;
+  parentTransferId?: string | null;
+  senderManuallyEdited?: boolean;
 }
 
 export interface NonCardDamageEntry {
