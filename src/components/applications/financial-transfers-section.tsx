@@ -147,7 +147,7 @@ export function FinancialTransfersSection({
 
     for (const item of financialTransfers) {
       const parentId = item.isTransit ? item.parentClientId || null : null;
-      const parentEntry = parentId ? byId.get(parentId) : undefined;
+      const parentEntry = parentId && parentId !== item.clientId ? byId.get(parentId) : undefined;
       if (!parentEntry) {
         rootSeq += 1;
         meta.set(item.clientId, {

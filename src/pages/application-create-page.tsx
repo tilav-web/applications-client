@@ -113,10 +113,13 @@ export type {
 } from '@/components/applications/application-form.types';
 
 let transferClientIdCounter = 0;
+const nextTransferClientId = (): string =>
+  `ft_${Date.now().toString(36)}_${(++transferClientIdCounter).toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
 const createDefaultTransferEntry = (
   overrides?: Partial<FinancialTransferEntry>,
 ): FinancialTransferEntry => ({
-  clientId: `ft_${++transferClientIdCounter}`,
+  clientId: nextTransferClientId(),
   victimCardId: null,
   victimCardNumber: '',
   victimCardFullName: '',
@@ -143,6 +146,30 @@ const createDefaultTransferEntry = (
   senderManuallyEdited: false,
   ...overrides,
 });
+
+function sanitizeRestoredTransfers(rawList: FinancialTransferEntry[]): FinancialTransferEntry[] {
+  const seenIds = new Set<string>();
+  return rawList.map((item, idx) => {
+    let cid = item.clientId;
+    if (!cid || seenIds.has(cid)) {
+      cid = nextTransferClientId();
+    }
+    seenIds.add(cid);
+    const parentCid =
+      item.isTransit && item.parentClientId && item.parentClientId !== cid
+        ? item.parentClientId
+        : item.isTransit && idx > 0
+          ? rawList[0]?.clientId && rawList[0].clientId !== cid
+            ? rawList[0].clientId
+            : null
+          : null;
+    return {
+      ...item,
+      clientId: cid,
+      parentClientId: parentCid,
+    };
+  });
+}
 
 function collectDescendantClientIds(
   list: FinancialTransferEntry[],
@@ -217,7 +244,7 @@ function orderTransfersInTreeOrder(list: FinancialTransferEntry[]): FinancialTra
 
 let damageClientIdCounter = 0;
 const createDefaultNonCardDamageEntry = (): NonCardDamageEntry => ({
-  clientId: `ncd_${++damageClientIdCounter}`,
+  clientId: `ncd_${Date.now().toString(36)}_${(++damageClientIdCounter).toString(36)}`,
   damageType: 'ONLINE_CREDIT',
   organizationName: '',
   amount: '',
@@ -440,7 +467,7 @@ export function ApplicationCreatePage() {
 
   const [financialTransfers, setFinancialTransfers] = useState<FinancialTransferEntry[]>(() =>
     Array.isArray(restoredDraft?.financialTransfers) && restoredDraft.financialTransfers.length > 0
-      ? restoredDraft.financialTransfers
+      ? sanitizeRestoredTransfers(restoredDraft.financialTransfers)
       : [createDefaultTransferEntry()],
   );
 
