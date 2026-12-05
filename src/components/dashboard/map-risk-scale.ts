@@ -40,15 +40,15 @@ export interface DistrictRiskAssessment {
 const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskColors> = {
   HIGH: {
     badgeBg: '#dc2626',
-    fillColor: '#ef4444',
-    strokeLight: '#b91c1c',
+    fillColor: '#dc2626',
+    strokeLight: '#991b1b',
     strokeDark: '#f87171',
     isNeutral: false,
     label: 'Ko‘p',
   },
   MEDIUM: {
     badgeBg: '#2563eb',
-    fillColor: '#3b82f6',
+    fillColor: '#2563eb',
     strokeLight: '#1d4ed8',
     strokeDark: '#60a5fa',
     isNeutral: false,

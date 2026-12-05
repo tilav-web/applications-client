@@ -229,9 +229,9 @@ const formatUZS = (val?: number | null) => {
 
 function getDistrictPolygonOptions(
   colors: DistrictRiskColors,
-  opts: { isSelected: boolean; isZoomedIn: boolean; isDark: boolean },
+  opts: { isSelected: boolean; isZoomedIn: boolean; isDark: boolean; isHigh?: boolean },
 ) {
-  const { isSelected, isZoomedIn, isDark } = opts;
+  const { isSelected, isZoomedIn, isDark, isHigh = false } = opts;
   const baseStroke = isDark ? colors.strokeDark : colors.strokeLight;
   const selectedStroke = isDark ? '#f8fafc' : '#0f172a';
   const defaultStroke = isSelected ? selectedStroke : baseStroke;
@@ -242,8 +242,10 @@ function getDistrictPolygonOptions(
     defaultFillOpacity = isSelected ? (isDark ? 0.16 : 0.11) : colors.isNeutral ? 0.04 : 0.06;
   } else if (colors.isNeutral) {
     defaultFillOpacity = isDark ? 0.12 : 0.08;
+  } else if (isHigh) {
+    defaultFillOpacity = isDark ? 0.4 : 0.36;
   } else {
-    defaultFillOpacity = isDark ? 0.26 : 0.22;
+    defaultFillOpacity = isDark ? 0.32 : 0.27;
   }
 
   let hoverFillOpacity: number;
@@ -251,8 +253,10 @@ function getDistrictPolygonOptions(
     hoverFillOpacity = isDark ? 0.24 : 0.18;
   } else if (colors.isNeutral) {
     hoverFillOpacity = isDark ? 0.24 : 0.18;
+  } else if (isHigh) {
+    hoverFillOpacity = isDark ? 0.52 : 0.48;
   } else {
-    hoverFillOpacity = isDark ? 0.38 : 0.34;
+    hoverFillOpacity = isDark ? 0.42 : 0.38;
   }
 
   return {
@@ -260,12 +264,12 @@ function getDistrictPolygonOptions(
       fillColor: colors.fillColor,
       fillOpacity: defaultFillOpacity,
       strokeColor: defaultStroke,
-      strokeWidth: isSelected ? 2.5 : 1.5,
-      strokeOpacity: isZoomedIn && !isSelected ? 0.3 : 0.9,
+      strokeWidth: isSelected ? 2.5 : isHigh ? 2.2 : 1.5,
+      strokeOpacity: isZoomedIn && !isSelected ? 0.3 : 0.95,
     },
     hoverOptions: {
       strokeColor: hoverStroke,
-      strokeWidth: 2.5,
+      strokeWidth: 2.8,
       fillOpacity: hoverFillOpacity,
       strokeOpacity: 1,
     },
@@ -984,6 +988,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         isSelected,
         isZoomedIn,
         isDark,
+        isHigh: assessment.level === 'HIGH',
       });
 
       const rateHintLine =
