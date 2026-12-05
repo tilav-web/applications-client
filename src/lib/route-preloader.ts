@@ -1,10 +1,6 @@
 const routePreloaders: Array<{ test: (p: string) => boolean; load: () => Promise<unknown> }> = [
   { test: (p) => p === '/', load: () => import('@/pages/dashboard-page') },
   {
-    test: (p) => p === '/applications/statistics',
-    load: () => import('@/pages/applications-statistics-page'),
-  },
-  {
     test: (p) => p.startsWith('/applications/create') || p.startsWith('/applications/edit'),
     load: () => import('@/pages/application-create-page'),
   },
@@ -17,10 +13,6 @@ const routePreloaders: Array<{ test: (p: string) => boolean; load: () => Promise
     load: () => import('@/pages/application-detail-page'),
   },
   { test: (p) => p === '/applications', load: () => import('@/pages/applications-page') },
-  {
-    test: (p) => p === '/criminal-cases/statistics',
-    load: () => import('@/pages/criminal-cases-statistics-page'),
-  },
   {
     test: (p) => p.startsWith('/criminal-cases/create') || /\/criminal-cases\/[^/]+\/edit/.test(p),
     load: () => import('@/pages/criminal-case-form-page'),

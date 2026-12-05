@@ -22,11 +22,6 @@ const ApplicationRelationsPage = lazy(() =>
 const ApplicationsPage = lazy(() =>
   import('@/pages/applications-page').then((m) => ({ default: m.ApplicationsPage })),
 );
-const ApplicationsStatisticsPage = lazy(() =>
-  import('@/pages/applications-statistics-page').then((m) => ({
-    default: m.ApplicationsStatisticsPage,
-  })),
-);
 const AuditPage = lazy(() => import('@/pages/audit-page').then((m) => ({ default: m.AuditPage })));
 const CardDossierPage = lazy(() =>
   import('@/pages/card-dossier-page').then((m) => ({ default: m.CardDossierPage })),
@@ -54,11 +49,6 @@ const CriminalCaseFormPage = lazy(() =>
 );
 const CriminalCasesPage = lazy(() =>
   import('@/pages/criminal-cases-page').then((m) => ({ default: m.CriminalCasesPage })),
-);
-const CriminalCasesStatisticsPage = lazy(() =>
-  import('@/pages/criminal-cases-statistics-page').then((m) => ({
-    default: m.CriminalCasesStatisticsPage,
-  })),
 );
 const DashboardPage = lazy(() =>
   import('@/pages/dashboard-page').then((m) => ({ default: m.DashboardPage })),
@@ -134,7 +124,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'applications/statistics',
-            element: <ApplicationsStatisticsPage />,
+            element: <Navigate to="/reports?tab=applications" replace />,
           },
           {
             path: 'applications/create',
@@ -174,7 +164,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'criminal-cases/statistics',
-            element: <CriminalCasesStatisticsPage />,
+            element: <Navigate to="/reports?tab=criminal-cases" replace />,
           },
           {
             path: 'criminal-cases/create',

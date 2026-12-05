@@ -9,7 +9,6 @@ import {
   Gavel,
   GitFork,
   LayoutDashboard,
-  ListFilter,
   Network,
   Radar,
   Settings,
@@ -38,24 +37,7 @@ export const navigationConfig: NavItem[] = [
     icon: FileText,
     category: 'main',
     allowedRoles: ['*'],
-    description: 'Kelib tushgan fuqarolar arizalari ro‘yxati va hududiy hisobot',
-    children: [
-      {
-        id: 'applications-list',
-        title: 'Arizalar Ro‘yxati',
-        path: '/applications',
-        icon: ListFilter,
-        description: 'Barcha kelib tushgan arizalar, filtrlar va tezkor amallar',
-      },
-      {
-        id: 'applications-statistics',
-        title: 'Hisobot & Statistika',
-        path: '/applications/statistics',
-        icon: BarChart3,
-        badge: 'Yangi',
-        description: 'Shahar va tumanlar kesimida batafsil statistika va usullar tahlili',
-      },
-    ],
+    description: 'Kelib tushgan fuqarolar arizalari ro‘yxati va boshqaruvi',
   },
   {
     id: 'criminal-cases',
@@ -64,25 +46,7 @@ export const navigationConfig: NavItem[] = [
     icon: Gavel,
     category: 'main',
     allowedRoles: ['*'],
-    description: '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va hududiy statistika',
-    children: [
-      {
-        id: 'criminal-cases-list',
-        title: 'Jinoyat Ishlari Ro‘yxati',
-        path: '/criminal-cases',
-        icon: ListFilter,
-        description:
-          '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va ularga biriktirilgan arizalar',
-      },
-      {
-        id: 'criminal-cases-statistics',
-        title: 'Hisobot & Statistika',
-        path: '/criminal-cases/statistics',
-        icon: BarChart3,
-        badge: 'Yangi',
-        description: 'Shahar va tumanlar kesimida jinoyat ishlari statistikasi va usullar tahlili',
-      },
-    ],
+    description: '1-Shakl asosida qo‘zg‘atilgan jinoyat ishlari va arizalar bog‘lanishi',
   },
   {
     id: 'detected-crimes',

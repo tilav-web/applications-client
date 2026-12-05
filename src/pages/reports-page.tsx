@@ -4,6 +4,7 @@ import {
   CreditCard,
   FileSpreadsheet,
   FileText,
+  Gavel,
   Hash,
   Layers,
   Loader2,
@@ -14,7 +15,7 @@ import {
   Table as TableIcon,
   User,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { Input } from '@/components/ui/input';
+import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { toast } from '@/components/ui/sonner';
 import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
@@ -29,36 +31,62 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { crimesApi, districtsApi, reportsApi } from '@/lib/api';
 import { formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
+import { queryKeys } from '@/lib/query-keys';
+import type { Crime, District } from '@/types/models';
 
-type ReportTab = 'matrix' | 'services' | 'registry';
+const loadApplicationsStatistics = () => import('@/pages/applications-statistics-page');
+const loadCriminalCasesStatistics = () => import('@/pages/criminal-cases-statistics-page');
+
+const ApplicationsStatisticsTab = lazy(() =>
+  loadApplicationsStatistics().then((m) => ({ default: m.ApplicationsStatisticsPage })),
+);
+const CriminalCasesStatisticsTab = lazy(() =>
+  loadCriminalCasesStatistics().then((m) => ({ default: m.CriminalCasesStatisticsPage })),
+);
+
+const EMPTY_DISTRICTS: District[] = [];
+const EMPTY_CRIMES: Crime[] = [];
+
+type ReportTab = 'matrix' | 'services' | 'registry' | 'applications' | 'criminal-cases';
+
+function parseReportTab(raw: string | null): ReportTab {
+  if (
+    raw === 'services' ||
+    raw === 'registry' ||
+    raw === 'matrix' ||
+    raw === 'applications' ||
+    raw === 'criminal-cases'
+  ) {
+    return raw;
+  }
+  return 'matrix';
+}
 
 export function ReportsPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const todayStr = formatLocalDateISO();
 
-  const initialTabParam = searchParams.get('tab');
-  const initialDateParam = searchParams.get('date');
+  const activeTab: ReportTab = parseReportTab(searchParams.get('tab'));
+  const urlDateParam = searchParams.get('date');
+  const [manualDate, setManualDate] = useState<string | null>(null);
+  const date =
+    manualDate ??
+    (urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam) ? urlDateParam : todayStr);
 
-  // States
-  const [activeTab, setActiveTab] = useState<ReportTab>(
-    initialTabParam === 'services' || initialTabParam === 'registry' || initialTabParam === 'matrix'
-      ? initialTabParam
-      : 'matrix',
-  );
-  const [date, setDate] = useState<string>(
-    initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam) ? initialDateParam : todayStr,
-  );
+  const setDate = (nextDate: string) => {
+    setManualDate(nextDate);
+  };
 
-  useEffect(() => {
-    const t = searchParams.get('tab');
-    const d = searchParams.get('date');
-    if (t === 'matrix' || t === 'services' || t === 'registry') {
-      setActiveTab(t);
-    }
-    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
-      setDate(d);
-    }
-  }, [searchParams]);
+  const handleTabChange = (nextTab: ReportTab) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('tab', nextTab);
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
@@ -104,19 +132,20 @@ export function ReportsPage() {
 
   // Master references queries
   const { data: districtsData } = useQuery({
-    queryKey: ['districts-autocomplete'],
+    queryKey: queryKeys.references.districtsSelect,
     queryFn: () => districtsApi.getAll({ limit: 500 }),
     staleTime: 10 * 60 * 1000,
+    enabled: activeTab === 'matrix' || activeTab === 'registry',
   });
-  const districts = districtsData?.items || [];
+  const districts = districtsData?.items ?? EMPTY_DISTRICTS;
 
   const { data: crimesData } = useQuery({
-    queryKey: ['crimes-autocomplete'],
+    queryKey: queryKeys.references.crimesSelect,
     queryFn: () => crimesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60 * 1000,
     enabled: activeTab === 'registry',
   });
-  const crimes = crimesData?.items || [];
+  const crimes = crimesData?.items ?? EMPTY_CRIMES;
 
   // 1. Matrix Report Query
   const matrixQuery = useQuery({
@@ -287,127 +316,129 @@ export function ReportsPage() {
           </div>
         </div>
 
-        {/* Global Controls: Date, Refresh & Excel Export */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Quick Date Shortcuts (for matrix and services) */}
-          {activeTab !== 'registry' && (
-            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-800/50">
-              <Button
-                type="button"
-                variant={date === todayStr ? 'secondary' : 'ghost'}
-                size="sm"
-                className="h-7 text-xs font-medium"
-                onClick={() => setQuickDate('today')}
-              >
-                Bugun
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs font-medium"
-                onClick={() => setQuickDate('yesterday')}
-              >
-                Kecha
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs font-medium"
-                onClick={() => setQuickDate('monthStart')}
-              >
-                Oy boshi
-              </Button>
-            </div>
-          )}
+        {/* Global Controls: Date, Refresh & Excel Export (faqat 1-3 tablar uchun; 4-5 tablarda o'zining kengaytirilgan filtri bor) */}
+        {activeTab !== 'applications' && activeTab !== 'criminal-cases' && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Quick Date Shortcuts (for matrix and services) */}
+            {activeTab !== 'registry' && (
+              <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-800/50">
+                <Button
+                  type="button"
+                  variant={date === todayStr ? 'secondary' : 'ghost'}
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={() => setQuickDate('today')}
+                >
+                  Bugun
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={() => setQuickDate('yesterday')}
+                >
+                  Kecha
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs font-medium"
+                  onClick={() => setQuickDate('monthStart')}
+                >
+                  Oy boshi
+                </Button>
+              </div>
+            )}
 
-          {/* Date Picker */}
-          {activeTab !== 'registry' ? (
-            <div className="flex items-center gap-1.5">
-              <div className="relative">
-                <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            {/* Date Picker */}
+            {activeTab !== 'registry' ? (
+              <div className="flex items-center gap-1.5">
+                <div className="relative">
+                  <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="h-9 w-38 pl-8 text-xs font-medium"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
                 <Input
                   type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="h-9 w-38 pl-8 text-xs font-medium"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  placeholder="Boshlanish"
+                  className="h-9 w-34 text-xs font-medium"
+                />
+                <span className="text-xs text-slate-400">—</span>
+                <Input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  placeholder="Tugash"
+                  className="h-9 w-34 text-xs font-medium"
                 />
               </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <Input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                placeholder="Boshlanish"
-                className="h-9 w-34 text-xs font-medium"
-              />
-              <span className="text-xs text-slate-400">—</span>
-              <Input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                placeholder="Tugash"
-                className="h-9 w-34 text-xs font-medium"
-              />
-            </div>
-          )}
-
-          {/* Refresh */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isLoading || isFetching}
-            className="h-9 gap-1.5 px-3 text-xs"
-            title="Ma’lumotlarni yangilash"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 text-slate-600 ${
-                isFetching ? 'animate-spin text-emerald-600' : ''
-              }`}
-            />
-            <span className="hidden sm:inline">Yangilash</span>
-          </Button>
-
-          {/* Excel Export Button */}
-          <Button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={isExporting || isLoading}
-            className="h-9 gap-1.5 bg-emerald-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-emerald-700 active:scale-98 dark:bg-emerald-700 dark:hover:bg-emerald-600"
-          >
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin text-white" />
-            ) : (
-              <FileSpreadsheet className="h-4 w-4 text-white" />
             )}
-            <span>Excel (.xlsx) yuklab olish</span>
-          </Button>
 
-          {/* Fullscreen Toggle */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => setIsFullscreen(!isFullscreen)}
-            className="h-9 w-9 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-            title={isFullscreen ? 'Odatdagi rejim' : 'To‘liq ekran'}
-          >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-          </Button>
-        </div>
+            {/* Refresh */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isLoading || isFetching}
+              className="h-9 gap-1.5 px-3 text-xs"
+              title="Ma’lumotlarni yangilash"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-slate-600 ${
+                  isFetching ? 'animate-spin text-emerald-600' : ''
+                }`}
+              />
+              <span className="hidden sm:inline">Yangilash</span>
+            </Button>
+
+            {/* Excel Export Button */}
+            <Button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExporting || isLoading}
+              className="h-9 gap-1.5 bg-emerald-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-emerald-700 active:scale-98 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+            >
+              {isExporting ? (
+                <Loader2 className="h-4 w-4 animate-spin text-white" />
+              ) : (
+                <FileSpreadsheet className="h-4 w-4 text-white" />
+              )}
+              <span>Excel (.xlsx) yuklab olish</span>
+            </Button>
+
+            {/* Fullscreen Toggle */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              className="h-9 w-9 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              title={isFullscreen ? 'Odatdagi rejim' : 'To‘liq ekran'}
+            >
+              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* 2. Report Type Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap border-b border-slate-200 dark:border-slate-800">
         <button
           type="button"
-          onClick={() => setActiveTab('matrix')}
-          className={`relative flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition-colors ${
+          onClick={() => handleTabChange('matrix')}
+          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
             activeTab === 'matrix'
               ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
               : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -425,8 +456,8 @@ export function ReportsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('services')}
-          className={`relative flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition-colors ${
+          onClick={() => handleTabChange('services')}
+          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
             activeTab === 'services'
               ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
               : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -444,8 +475,8 @@ export function ReportsPage() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('registry')}
-          className={`relative flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-semibold transition-colors ${
+          onClick={() => handleTabChange('registry')}
+          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
             activeTab === 'registry'
               ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
               : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -458,6 +489,48 @@ export function ReportsPage() {
             className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             Jurnal
+          </Badge>
+        </button>
+
+        <button
+          type="button"
+          onMouseEnter={() => void loadApplicationsStatistics()}
+          onFocus={() => void loadApplicationsStatistics()}
+          onClick={() => handleTabChange('applications')}
+          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'applications'
+              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          <span>4. Arizalar Statistikasi</span>
+          <Badge
+            variant="outline"
+            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          >
+            Tumanlar
+          </Badge>
+        </button>
+
+        <button
+          type="button"
+          onMouseEnter={() => void loadCriminalCasesStatistics()}
+          onFocus={() => void loadCriminalCasesStatistics()}
+          onClick={() => handleTabChange('criminal-cases')}
+          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'criminal-cases'
+              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <Gavel className="h-4 w-4" />
+          <span>5. Qo‘zg‘atilgan Jinoyatlar</span>
+          <Badge
+            variant="outline"
+            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          >
+            1-Shakl
           </Badge>
         </button>
       </div>
@@ -1570,6 +1643,23 @@ export function ReportsPage() {
               )}
             </Card>
           </div>
+        )}
+        {/* ========================================================= */}
+        {/* TAB 4: ARIZALAR TUMANLAR KESIMI STATISTIKASI               */}
+        {/* ========================================================= */}
+        {activeTab === 'applications' && (
+          <Suspense fallback={<PageSkeleton />}>
+            <ApplicationsStatisticsTab />
+          </Suspense>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 5: QO'ZG'ATILGAN JINOYATLAR STATISTIKASI              */}
+        {/* ========================================================= */}
+        {activeTab === 'criminal-cases' && (
+          <Suspense fallback={<PageSkeleton />}>
+            <CriminalCasesStatisticsTab />
+          </Suspense>
         )}
       </div>
     </div>
