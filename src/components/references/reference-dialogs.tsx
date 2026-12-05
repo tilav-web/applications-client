@@ -222,6 +222,24 @@ export function ReferenceDialogs({
                     ))}
                   </select>
                 </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">
+                    Aholi soni (kishi)
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    placeholder="Masalan: 295400"
+                    value={formData.population ?? ''}
+                    onChange={(e) => setFormData({ ...formData, population: e.target.value })}
+                    className="h-10 text-xs sm:text-sm font-mono"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Xaritada har 10 000 aholiga nisbatan tahlil (qizil/ko‘k/yashil) hisoblash uchun
+                    ishlatiladi.
+                  </p>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground">

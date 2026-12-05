@@ -1,0 +1,196 @@
+export type MapColorMode = 'per_capita' | 'absolute';
+
+export type RiskLevel = 'HIGH' | 'MEDIUM' | 'LOW' | 'NEUTRAL' | 'NO_POPULATION';
+
+export interface MapRiskInputStat {
+  id?: string;
+  name: string;
+  count: number;
+  population?: number | null;
+}
+
+export interface MapRiskSummary {
+  maxCount: number;
+  populatedDistrictCount: number;
+  canUsePerCapita: boolean;
+  canAutoDefaultPerCapita: boolean;
+  provinceTotalCount: number;
+  provinceTotalPopulation: number;
+  provincePer10k: number;
+}
+
+export interface DistrictRiskColors {
+  badgeBg: string;
+  fillColor: string;
+  strokeLight: string;
+  strokeDark: string;
+  isNeutral: boolean;
+  label: string;
+}
+
+export interface DistrictRiskAssessment {
+  level: RiskLevel;
+  count: number;
+  population: number | null;
+  per10k: number | null;
+  relativeToAverage: number | null;
+  colors: DistrictRiskColors;
+}
+
+const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskColors> = {
+  HIGH: {
+    badgeBg: '#dc2626',
+    fillColor: '#ef4444',
+    strokeLight: '#b91c1c',
+    strokeDark: '#f87171',
+    isNeutral: false,
+    label: 'Ko‘p',
+  },
+  MEDIUM: {
+    badgeBg: '#2563eb',
+    fillColor: '#3b82f6',
+    strokeLight: '#1d4ed8',
+    strokeDark: '#60a5fa',
+    isNeutral: false,
+    label: 'O‘rtacha',
+  },
+  LOW: {
+    badgeBg: '#059669',
+    fillColor: '#10b981',
+    strokeLight: '#047857',
+    strokeDark: '#34d399',
+    isNeutral: false,
+    label: 'Kam',
+  },
+  NEUTRAL: {
+    badgeBg: '#64748b',
+    fillColor: '#64748b',
+    strokeLight: '#475569',
+    strokeDark: '#94a3b8',
+    isNeutral: true,
+    label: 'Tinch',
+  },
+};
+
+const NO_POPULATION_COLORS: DistrictRiskColors = {
+  ...RISK_PALETTES.NEUTRAL,
+  label: 'Aholi kiritilmagan',
+};
+
+export const PER_CAPITA_HIGH_MULTIPLIER = 1.25;
+export const PER_CAPITA_LOW_MULTIPLIER = 0.75;
+export const PER_CAPITA_MIN_HIGH_COUNT = 2;
+
+export function computeMapRiskSummary(districtsData: readonly MapRiskInputStat[]): MapRiskSummary {
+  let maxCount = 1;
+  let populatedDistrictCount = 0;
+  let provinceTotalCount = 0;
+  let provinceTotalPopulation = 0;
+
+  for (const item of districtsData) {
+    const count = Math.max(0, Number(item.count) || 0);
+    if (count > maxCount) {
+      maxCount = count;
+    }
+    const pop = item.population != null ? Number(item.population) : 0;
+    if (Number.isFinite(pop) && pop > 0) {
+      populatedDistrictCount += 1;
+      provinceTotalCount += count;
+      provinceTotalPopulation += pop;
+    }
+  }
+
+  const provincePer10k =
+    provinceTotalPopulation > 0 ? (provinceTotalCount / provinceTotalPopulation) * 10_000 : 0;
+
+  return {
+    maxCount,
+    populatedDistrictCount,
+    canUsePerCapita: populatedDistrictCount >= 1,
+    canAutoDefaultPerCapita: populatedDistrictCount >= 2,
+    provinceTotalCount,
+    provinceTotalPopulation,
+    provincePer10k,
+  };
+}
+
+export function getDistrictRiskAssessment(
+  stat: MapRiskInputStat,
+  summary: MapRiskSummary,
+  mode: MapColorMode,
+): DistrictRiskAssessment {
+  const count = Math.max(0, Number(stat.count) || 0);
+  const rawPop = stat.population != null ? Number(stat.population) : 0;
+  const population = Number.isFinite(rawPop) && rawPop > 0 ? rawPop : null;
+  const per10k = population !== null ? (count / population) * 10_000 : null;
+  const relativeToAverage =
+    per10k !== null && summary.provincePer10k > 0 ? per10k / summary.provincePer10k : null;
+
+  if (mode === 'per_capita') {
+    if (population === null) {
+      return {
+        level: 'NO_POPULATION',
+        count,
+        population: null,
+        per10k: null,
+        relativeToAverage: null,
+        colors: NO_POPULATION_COLORS,
+      };
+    }
+
+    if (count === 0 || summary.provincePer10k <= 0) {
+      return {
+        level: 'NEUTRAL',
+        count,
+        population,
+        per10k,
+        relativeToAverage: 0,
+        colors: RISK_PALETTES.NEUTRAL,
+      };
+    }
+
+    const ratio = relativeToAverage ?? 0;
+    let level: Exclude<RiskLevel, 'NO_POPULATION'>;
+    if (ratio >= PER_CAPITA_HIGH_MULTIPLIER) {
+      level = count >= PER_CAPITA_MIN_HIGH_COUNT ? 'HIGH' : 'MEDIUM';
+    } else if (ratio >= PER_CAPITA_LOW_MULTIPLIER) {
+      level = 'MEDIUM';
+    } else {
+      level = 'LOW';
+    }
+
+    return {
+      level,
+      count,
+      population,
+      per10k,
+      relativeToAverage: ratio,
+      colors: RISK_PALETTES[level],
+    };
+  }
+
+  // Absolute count mode
+  if (count === 0) {
+    return {
+      level: 'NEUTRAL',
+      count,
+      population,
+      per10k,
+      relativeToAverage,
+      colors: RISK_PALETTES.NEUTRAL,
+    };
+  }
+
+  const ratio = summary.maxCount > 0 ? count / summary.maxCount : 0;
+  const level: Exclude<RiskLevel, 'NO_POPULATION'> =
+    ratio >= 0.6 ? 'HIGH' : ratio >= 0.25 ? 'MEDIUM' : 'LOW';
+
+  return {
+    level,
+    count,
+    population,
+    per10k,
+    relativeToAverage,
+    colors: RISK_PALETTES[level],
+  };
+}

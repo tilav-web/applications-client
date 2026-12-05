@@ -214,13 +214,14 @@ export function ReferenceLocationTabs({
               <TableRow>
                 <TableHead>Tuman / Bo&apos;lim Nomi</TableHead>
                 <TableHead>Viloyat</TableHead>
+                <TableHead>Aholi soni</TableHead>
                 <TableHead>Koordinatalar (Lat, Lng)</TableHead>
                 <TableHead className="text-right">Amallar</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isDistrictsLoading ? (
-                <TableRowsSkeleton rows={6} columns={4} />
+                <TableRowsSkeleton rows={6} columns={5} />
               ) : districtsData?.items?.length ? (
                 districtsData.items.map((district) => (
                   <TableRow key={district.id}>
@@ -229,6 +230,15 @@ export function ReferenceLocationTabs({
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
                       {district.region?.name || '—'}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {district.population && district.population > 0 ? (
+                        <span className="text-foreground font-semibold">
+                          {district.population.toLocaleString('uz-UZ')} kishi
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground/70 italic">Kiritilmagan</span>
+                      )}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {formatCoordPair(district.latitude, district.longitude)}
@@ -255,7 +265,7 @@ export function ReferenceLocationTabs({
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                     Hech qanday tuman topilmadi
                   </TableCell>
                 </TableRow>

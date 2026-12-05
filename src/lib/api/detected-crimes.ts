@@ -244,6 +244,7 @@ export const detectedCrimesApi = {
         region_id?: string | null;
         latitude?: number | null;
         longitude?: number | null;
+        population?: number | null;
         count: number;
         totalLoss: number;
         percent: number;

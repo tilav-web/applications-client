@@ -137,6 +137,7 @@ export interface District {
   region?: Region | null;
   latitude?: number | null;
   longitude?: number | null;
+  population?: number | null;
   neighborhoods?: Neighborhood[];
   created_at?: string;
   updated_at?: string;

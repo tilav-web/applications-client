@@ -14,6 +14,7 @@ const REFERENCE_TAB_INVALIDATION_KEYS: Record<string, readonly (readonly string[
     ['all-districts-for-neighborhood'],
     ['districts-for-dc-form'],
     queryKeys.applications.dashboardStatistics,
+    queryKeys.detectedCrimes.mapStats,
   ],
   neighborhoods: [
     queryKeys.references.neighborhoods,

@@ -9,9 +9,16 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Users,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  computeMapRiskSummary,
+  type DistrictRiskColors,
+  getDistrictRiskAssessment,
+  type MapColorMode,
+} from '@/components/dashboard/map-risk-scale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MapCanvasSkeleton } from '@/components/ui/page-skeletons';
@@ -165,6 +172,7 @@ export interface DistrictStat {
   region_id?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  population?: number | null;
   count: number;
   totalLoss: number;
   percent?: number;
@@ -177,6 +185,7 @@ export interface NeighborhoodStat {
   district_name: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  population?: number | null;
   count: number;
   totalLoss: number;
   percent?: number;
@@ -218,51 +227,8 @@ const formatUZS = (val?: number | null) => {
   return `${val.toLocaleString('uz-UZ')} UZS`;
 };
 
-// Xavflilik darajasi bo'yicha badge va poligon ranglari
-function getRiskBadgeColor(count: number, maxCount: number) {
-  if (count === 0) {
-    return {
-      badgeBg: '#64748b', // Tinch: Slate / Kulrang
-      fillColor: '#64748b',
-      strokeLight: '#475569',
-      strokeDark: '#94a3b8',
-      isNeutral: true,
-      label: 'Tinch',
-    };
-  }
-  const ratio = maxCount > 0 ? count / maxCount : 0;
-  if (ratio >= 0.6) {
-    return {
-      badgeBg: '#dc2626', // Yuqori: Toza qizil
-      fillColor: '#ef4444',
-      strokeLight: '#b91c1c',
-      strokeDark: '#f87171',
-      isNeutral: false,
-      label: 'Yuqori',
-    };
-  }
-  if (ratio >= 0.25) {
-    return {
-      badgeBg: '#2563eb', // O'rtacha: To'q ko'k / Moviy
-      fillColor: '#3b82f6',
-      strokeLight: '#1d4ed8',
-      strokeDark: '#60a5fa',
-      isNeutral: false,
-      label: 'O‘rtacha',
-    };
-  }
-  return {
-    badgeBg: '#059669', // Past: Zumrad yashil
-    fillColor: '#10b981',
-    strokeLight: '#047857',
-    strokeDark: '#34d399',
-    isNeutral: false,
-    label: 'Kam',
-  };
-}
-
 function getDistrictPolygonOptions(
-  colors: ReturnType<typeof getRiskBadgeColor>,
+  colors: DistrictRiskColors,
   opts: { isSelected: boolean; isZoomedIn: boolean; isDark: boolean },
 ) {
   const { isSelected, isZoomedIn, isDark } = opts;
@@ -527,11 +493,34 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     setIsMoveMode(false);
   };
 
-  // Eng yuqori arizalar soni (badge nisbati uchun)
-  const maxDistrictCount = useMemo(() => {
-    if (!districtsData || districtsData.length === 0) return 1;
-    return Math.max(...districtsData.map((d) => d.count), 1);
-  }, [districtsData]);
+  // Xarita ranglash rejimi (10 ming aholiga nisbatan vs Mutlaq soni)
+  const [userSelectedMode, setUserSelectedMode] = useState<MapColorMode | null>(() => {
+    try {
+      const saved = localStorage.getItem('uvd_dashboard_map_color_mode');
+      if (saved === 'per_capita' || saved === 'absolute') return saved;
+    } catch {
+      /* ignore */
+    }
+    return null;
+  });
+
+  const handleChangeColorMode = (mode: MapColorMode) => {
+    setUserSelectedMode(mode);
+    try {
+      localStorage.setItem('uvd_dashboard_map_color_mode', mode);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  // Viloyat o'rtachasi (10 ming aholiga) va eng yuqori son xulosasi
+  const riskSummary = useMemo(() => computeMapRiskSummary(districtsData || []), [districtsData]);
+
+  const effectiveColorMode: MapColorMode = useMemo(() => {
+    if (!riskSummary.canUsePerCapita) return 'absolute';
+    if (userSelectedMode) return userSelectedMode;
+    return riskSummary.canAutoDefaultPerCapita ? 'per_capita' : 'absolute';
+  }, [riskSummary.canUsePerCapita, riskSummary.canAutoDefaultPerCapita, userSelectedMode]);
 
   // GeoJSON ma'lumotlarni JS bundle dan chiqarib, public/geo/ dan lazy yuklaymiz
   const { data: realDistrictsData } = useQuery<GeoJsonFeatureCollection>({
@@ -985,7 +974,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           totalLoss: 0,
         };
 
-      const colors = getRiskBadgeColor(stat.count, maxDistrictCount);
+      const assessment = getDistrictRiskAssessment(stat, riskSummary, effectiveColorMode);
+      const { colors } = assessment;
 
       // GeoJSON [lng, lat] ni Yandex [lat, lng] formatiga o'tkazish
       const ymapsCoords = toYmapsPolygonCoords(feat.geometry.type, feat.geometry.coordinates);
@@ -996,11 +986,18 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         isDark,
       });
 
+      const rateHintLine =
+        assessment.per10k !== null
+          ? `<br/>10 ming aholiga: ${assessment.per10k.toFixed(2)} ta`
+          : effectiveColorMode === 'per_capita'
+            ? '<br/>Aholi soni: kiritilmagan'
+            : '';
+
       // Xavflilik darajasi bo'yicha shaffof rangli poligon
       const districtPolygon = new ymaps.Polygon(
         ymapsCoords,
         {
-          hintContent: `<b>${safeDName}</b><br/>${safeEntityLabel}: ${Number(stat.count) || 0} ta<br/>Zarar: ${escapeHtml(formatUZS(stat.totalLoss))}`,
+          hintContent: `<b>${safeDName}</b><br/>${safeEntityLabel}: ${Number(stat.count) || 0} ta${rateHintLine}<br/>Zarar: ${escapeHtml(formatUZS(stat.totalLoss))}`,
         },
         {
           ...defaultOptions,
@@ -1145,7 +1142,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     isYmapsReady,
     districtsData,
     districtStatsMap,
-    maxDistrictCount,
+    riskSummary,
+    effectiveColorMode,
     selectedDistrictName,
     handleSelectDistrict,
     customCenters,
@@ -1574,50 +1572,149 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 5. CHEGARA RANGLARI TAVSIFI (LEGEND) */}
-      <div className="absolute bottom-4 left-4 z-20 hidden sm:flex items-center gap-3 bg-card/95 border border-border px-3.5 py-2 rounded-xl text-[11px] text-foreground shadow-lg backdrop-blur-md font-semibold pointer-events-auto">
-        <span className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
-          <Layers className="h-3.5 w-3.5 text-primary" />
-          {entityLabel} darajasi:
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border-2 border-white bg-red-600 shadow"></span>
-          Ko'p
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow"></span>
-          O'rtacha
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600 shadow"></span>
-          Kam
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border-2 border-white bg-slate-500 shadow"></span>
-          Tinch
-        </span>
+      {/* 5. CHEGARA RANGLARI TAVSIFI (LEGEND) VA REJIM ALMASHTIRGICH */}
+      <div className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-2.5 bg-card/95 border border-border px-3 py-1.5 rounded-xl text-[11px] text-foreground shadow-lg backdrop-blur-md font-semibold pointer-events-auto max-w-[calc(100%-160px)]">
+        <div
+          className="inline-flex items-center rounded-lg border border-border/80 bg-muted/50 p-0.5 gap-0.5"
+          title={
+            riskSummary.canUsePerCapita
+              ? 'Xarita ranglash mezonini tanlang'
+              : '10 ming aholiga hisoblash uchun avval Ma’lumotnomalar → Tumanlar bo‘limidan aholi sonini kiriting'
+          }
+        >
+          <button
+            type="button"
+            disabled={!riskSummary.canUsePerCapita}
+            onClick={() => handleChangeColorMode('per_capita')}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold transition-all ${
+              !riskSummary.canUsePerCapita
+                ? 'opacity-45 cursor-not-allowed text-muted-foreground'
+                : effectiveColorMode === 'per_capita'
+                  ? 'bg-primary text-primary-foreground shadow-xs cursor-pointer'
+                  : 'text-muted-foreground hover:text-foreground cursor-pointer'
+            }`}
+          >
+            <Users className="h-3 w-3" />
+            <span>10 ming aholiga</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChangeColorMode('absolute')}
+            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold transition-all cursor-pointer ${
+              effectiveColorMode === 'absolute'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Layers className="h-3 w-3" />
+            <span>Mutlaq soni</span>
+          </button>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-2.5 flex-wrap border-l border-border/70 pl-2.5">
+          {effectiveColorMode === 'per_capita' && riskSummary.provincePer10k > 0 && (
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+              O‘rtacha: {riskSummary.provincePer10k.toFixed(2)} / 10 ming
+            </span>
+          )}
+          <span
+            className="flex items-center gap-1"
+            title={
+              effectiveColorMode === 'per_capita'
+                ? 'Viloyat o‘rtachasidan 1.25× va undan yuqori'
+                : 'Eng ko‘p tushgan tumandan 60% va yuqori'
+            }
+          >
+            <span className="h-3 w-3 rounded-full border-2 border-white bg-red-600 shadow"></span>
+            <span>Ko‘p</span>
+            <span className="text-[9px] text-muted-foreground font-mono">
+              {effectiveColorMode === 'per_capita' ? '(≥1.25×)' : '(≥60%)'}
+            </span>
+          </span>
+          <span
+            className="flex items-center gap-1"
+            title={
+              effectiveColorMode === 'per_capita'
+                ? 'Viloyat o‘rtachasining 0.75× – 1.25× oralig‘ida'
+                : '25% – 59%'
+            }
+          >
+            <span className="h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow"></span>
+            <span>O‘rtacha</span>
+            <span className="text-[9px] text-muted-foreground font-mono">
+              {effectiveColorMode === 'per_capita' ? '(0.75–1.25×)' : '(25–59%)'}
+            </span>
+          </span>
+          <span
+            className="flex items-center gap-1"
+            title={
+              effectiveColorMode === 'per_capita'
+                ? 'Viloyat o‘rtachasidan 0.75× dan past'
+                : '25% dan kam'
+            }
+          >
+            <span className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600 shadow"></span>
+            <span>Kam</span>
+            <span className="text-[9px] text-muted-foreground font-mono">
+              {effectiveColorMode === 'per_capita' ? '(<0.75×)' : '(<25%)'}
+            </span>
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-3 w-3 rounded-full border-2 border-white bg-slate-500 shadow"></span>
+            <span>Tinch</span>
+          </span>
+        </div>
       </div>
 
       {/* 6. HOVER TOOLTIP (Sichqoncha tuman chegarasi ustiga kelganda) */}
       {hoveredDistrict &&
         !selectedDistrictName &&
         (() => {
-          const hoveredStat =
-            districtStatsMap.get(hoveredDistrict) ||
-            districtStatsMap.get(hoveredDistrict.toLowerCase().replace(/['`‘’ʻʼ]/g, ''));
+          const hoveredStat = districtStatsMap.get(hoveredDistrict) ||
+            districtStatsMap.get(hoveredDistrict.toLowerCase().replace(/['`‘’ʻʼ]/g, '')) || {
+              id: '',
+              name: hoveredDistrict,
+              count: 0,
+              totalLoss: 0,
+            };
+          const hoveredAssessment = getDistrictRiskAssessment(
+            hoveredStat,
+            riskSummary,
+            effectiveColorMode,
+          );
           return (
-            <div className="absolute top-16 left-4 z-30 bg-card/95 text-foreground p-3 rounded-xl border border-border shadow-2xl pointer-events-none backdrop-blur-md animate-in fade-in duration-150 min-w-[210px]">
+            <div className="absolute top-16 left-4 z-30 bg-card/95 text-foreground p-3 rounded-xl border border-border shadow-2xl pointer-events-none backdrop-blur-md animate-in fade-in duration-150 min-w-[240px]">
               <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-2">
                 <span className="font-extrabold text-sm text-primary">{hoveredDistrict}</span>
                 <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
-                  {hoveredStat?.count || 0} ta {entityLabel.toLowerCase()}
+                  {hoveredStat.count || 0} ta {entityLabel.toLowerCase()}
                 </Badge>
               </div>
               <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between text-muted-foreground">
+                <div className="flex justify-between gap-3 text-muted-foreground">
+                  <span>Aholi soni:</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {hoveredAssessment.population
+                      ? `${hoveredAssessment.population.toLocaleString('uz-UZ')} kishi`
+                      : 'Kiritilmagan'}
+                  </span>
+                </div>
+                {hoveredAssessment.per10k !== null && (
+                  <div className="flex justify-between gap-3 text-muted-foreground">
+                    <span>10 ming aholiga:</span>
+                    <span className="font-mono font-bold text-foreground">
+                      {hoveredAssessment.per10k.toFixed(2)} ta
+                      {hoveredAssessment.relativeToAverage !== null &&
+                      hoveredAssessment.relativeToAverage > 0
+                        ? ` (${hoveredAssessment.relativeToAverage.toFixed(2)}×)`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 text-muted-foreground">
                   <span>Yetkazilgan zarar:</span>
                   <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                    {formatUZS(hoveredStat?.totalLoss)}
+                    {formatUZS(hoveredStat.totalLoss)}
                   </span>
                 </div>
                 <div className="text-[10px] text-muted-foreground mt-1">

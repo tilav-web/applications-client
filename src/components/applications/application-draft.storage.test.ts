@@ -96,7 +96,7 @@ describe('references helpers (cache invalidation & coordinates)', () => {
     const mockClient = { invalidateQueries } as unknown as QueryClient;
 
     invalidateReferenceTabCaches(mockClient, 'districts');
-    expect(invalidateQueries).toHaveBeenCalledTimes(5);
+    expect(invalidateQueries).toHaveBeenCalledTimes(6);
 
     invalidateQueries.mockClear();
     invalidateReferenceTabCaches(mockClient, 'custom_unknown_tab');

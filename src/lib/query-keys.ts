@@ -22,6 +22,7 @@ export const queryKeys = {
   detectedCrimes: {
     all: ['detected-crimes'] as const,
     stats: ['detected-crimes-stats'] as const,
+    mapStats: ['detected-crimes-map-stats'] as const,
     detail: (id?: string) => ['detected-crime', id] as const,
   },
   financialFlow: {

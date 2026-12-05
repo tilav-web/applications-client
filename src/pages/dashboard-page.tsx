@@ -185,7 +185,7 @@ export function DashboardPage() {
     isFetching: isDcMapFetching,
     refetch: refetchDcMap,
   } = useQuery({
-    queryKey: ['detected-crimes-map-stats', queryParams],
+    queryKey: [...queryKeys.detectedCrimes.mapStats, queryParams],
     queryFn: () => detectedCrimesApi.getMapStats(queryParams),
     placeholderData: keepPreviousData,
     staleTime: 45_000,

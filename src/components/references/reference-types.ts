@@ -78,6 +78,7 @@ export interface ReferenceFormData {
   district_id?: string | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
+  population?: number | string | null;
   group_name?: string | null;
   key?: string | null;
   label?: string | null;

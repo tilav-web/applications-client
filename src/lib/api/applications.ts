@@ -400,6 +400,7 @@ export interface DashboardStatistics {
     region_id?: string | null;
     latitude?: number | null;
     longitude?: number | null;
+    population?: number | null;
     count: number;
     percent: number;
     totalLoss: number;

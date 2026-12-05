@@ -75,6 +75,13 @@ const parseOptionalCoord = (val: unknown): number | null | undefined => {
   return Number.isFinite(num) ? num : null;
 };
 
+const parseOptionalPositiveInt = (val: unknown): number | null | undefined => {
+  if (val === undefined) return undefined;
+  if (val === null || val === '') return null;
+  const num = Math.round(Number(val));
+  return Number.isFinite(num) && num > 0 ? num : null;
+};
+
 export function ReferencesPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -352,6 +359,7 @@ export function ReferencesPage() {
           region_id: formData.region_id || null,
           latitude: parseOptionalCoord(formData.latitude),
           longitude: parseOptionalCoord(formData.longitude),
+          population: parseOptionalPositiveInt(formData.population),
         });
       if (activeTab === 'neighborhoods')
         return neighborhoodsApi.create({
@@ -521,6 +529,7 @@ export function ReferencesPage() {
           region_id: formData.region_id !== undefined ? formData.region_id || null : undefined,
           latitude: parseOptionalCoord(formData.latitude),
           longitude: parseOptionalCoord(formData.longitude),
+          population: parseOptionalPositiveInt(formData.population),
         });
       if (activeTab === 'neighborhoods')
         return neighborhoodsApi.update(targetItem.id, {
