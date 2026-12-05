@@ -64,4 +64,8 @@ export const queryKeys = {
     rowColorsAll: ['row-colors-all'] as const,
     rowColorsActive: ['row-colors-active'] as const,
   },
+  extensions: {
+    mine: ['extensions', 'my'] as const,
+    admin: ['extensions', 'admin'] as const,
+  },
 } as const;

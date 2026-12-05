@@ -1,5 +1,13 @@
-import { useIsFetching, useIsMutating } from '@tanstack/react-query';
-import { Suspense, useEffect, useRef } from 'react';
+import { useIsFetching, useIsMutating, useQuery } from '@tanstack/react-query';
+import {
+  type ComponentType,
+  lazy,
+  type LazyExoticComponent,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { GlobalImportTracker } from '@/components/import/global-import-tracker';
@@ -7,8 +15,24 @@ import { GlobalSearchModal } from '@/components/intelligence/global-search-modal
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { DashboardSkeleton, PageSkeleton } from '@/components/ui/page-skeletons';
+import { extensionsApi, type MyExtensionItem } from '@/lib/api/extensions';
+import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
-import { syncThemeClass, useAppStore } from '@/store';
+import { syncThemeClass, useAppStore, useAuthStore, useExtensionsStore } from '@/store';
+
+const LazyGlobalVoiceBridge = lazy(() =>
+  import('@/components/extensions/global-voice-bridge').then((m) => ({
+    default: m.GlobalVoiceBridge,
+  })),
+);
+
+/**
+ * Runtime adapters keyed by backend extension `code`.
+ * Only extensions permitted by backend (`GET /extensions/my`) and enabled by the user are mounted.
+ */
+const EXTENSION_RUNTIME_ADAPTERS: Record<string, LazyExoticComponent<ComponentType>> = {
+  local_voice_bridge: LazyGlobalVoiceBridge,
+};
 
 function GlobalTopLoadingBar() {
   const isFetching = useIsFetching();
@@ -27,6 +51,48 @@ function GlobalTopLoadingBar() {
         <div className="h-full w-1/3 bg-primary animate-[loading-bar_1.1s_ease-in-out_infinite]" />
       </div>
     </div>
+  );
+}
+
+const EMPTY_MY_EXTENSIONS: MyExtensionItem[] = [];
+
+function ExtensionsBootstrap() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const syncFromServer = useExtensionsStore((state) => state.syncFromServer);
+
+  const { data, isSuccess } = useQuery({
+    queryKey: queryKeys.extensions.mine,
+    queryFn: extensionsApi.getMine,
+    enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
+  useEffect(() => {
+    if (!isSuccess || !data) return;
+    syncFromServer(data);
+  }, [isSuccess, data, syncFromServer]);
+
+  const activeAdapters = useMemo(() => {
+    if (!isSuccess) return [];
+    return (data ?? EMPTY_MY_EXTENSIONS)
+      .filter((item) => item.is_enabled && Boolean(EXTENSION_RUNTIME_ADAPTERS[item.code]))
+      .map((item) => ({
+        code: item.code,
+        Component: EXTENSION_RUNTIME_ADAPTERS[item.code],
+      }));
+  }, [isSuccess, data]);
+
+  if (activeAdapters.length === 0) {
+    return null;
+  }
+
+  return (
+    <Suspense fallback={null}>
+      {activeAdapters.map(({ code, Component }) => (
+        <Component key={code} />
+      ))}
+    </Suspense>
   );
 }
 
@@ -67,6 +133,7 @@ export function AppLayout() {
       <AppSidebar />
       <GlobalSearchModal />
       <GlobalImportTracker />
+      <ExtensionsBootstrap />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}
       <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0">
