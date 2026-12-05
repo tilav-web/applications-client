@@ -218,11 +218,15 @@ const formatUZS = (val?: number | null) => {
   return `${val.toLocaleString('uz-UZ')} UZS`;
 };
 
-// Xavflilik darajasi bo'yicha badge rangi
+// Xavflilik darajasi bo'yicha badge va poligon ranglari
 function getRiskBadgeColor(count: number, maxCount: number) {
   if (count === 0) {
     return {
       badgeBg: '#64748b', // Tinch: Slate / Kulrang
+      fillColor: '#64748b',
+      strokeLight: '#475569',
+      strokeDark: '#94a3b8',
+      isNeutral: true,
       label: 'Tinch',
     };
   }
@@ -230,18 +234,75 @@ function getRiskBadgeColor(count: number, maxCount: number) {
   if (ratio >= 0.6) {
     return {
       badgeBg: '#dc2626', // Yuqori: Toza qizil
+      fillColor: '#ef4444',
+      strokeLight: '#b91c1c',
+      strokeDark: '#f87171',
+      isNeutral: false,
       label: 'Yuqori',
     };
   }
   if (ratio >= 0.25) {
     return {
       badgeBg: '#2563eb', // O'rtacha: To'q ko'k / Moviy
+      fillColor: '#3b82f6',
+      strokeLight: '#1d4ed8',
+      strokeDark: '#60a5fa',
+      isNeutral: false,
       label: 'O‘rtacha',
     };
   }
   return {
     badgeBg: '#059669', // Past: Zumrad yashil
+    fillColor: '#10b981',
+    strokeLight: '#047857',
+    strokeDark: '#34d399',
+    isNeutral: false,
     label: 'Kam',
+  };
+}
+
+function getDistrictPolygonOptions(
+  colors: ReturnType<typeof getRiskBadgeColor>,
+  opts: { isSelected: boolean; isZoomedIn: boolean; isDark: boolean },
+) {
+  const { isSelected, isZoomedIn, isDark } = opts;
+  const baseStroke = isDark ? colors.strokeDark : colors.strokeLight;
+  const selectedStroke = isDark ? '#f8fafc' : '#0f172a';
+  const defaultStroke = isSelected ? selectedStroke : baseStroke;
+  const hoverStroke = isSelected ? (isDark ? '#ffffff' : '#000000') : baseStroke;
+
+  let defaultFillOpacity: number;
+  if (isZoomedIn) {
+    defaultFillOpacity = isSelected ? (isDark ? 0.16 : 0.11) : colors.isNeutral ? 0.04 : 0.06;
+  } else if (colors.isNeutral) {
+    defaultFillOpacity = isDark ? 0.12 : 0.08;
+  } else {
+    defaultFillOpacity = isDark ? 0.26 : 0.22;
+  }
+
+  let hoverFillOpacity: number;
+  if (isZoomedIn && isSelected) {
+    hoverFillOpacity = isDark ? 0.24 : 0.18;
+  } else if (colors.isNeutral) {
+    hoverFillOpacity = isDark ? 0.24 : 0.18;
+  } else {
+    hoverFillOpacity = isDark ? 0.38 : 0.34;
+  }
+
+  return {
+    defaultOptions: {
+      fillColor: colors.fillColor,
+      fillOpacity: defaultFillOpacity,
+      strokeColor: defaultStroke,
+      strokeWidth: isSelected ? 2.5 : 1.5,
+      strokeOpacity: isZoomedIn && !isSelected ? 0.3 : 0.9,
+    },
+    hoverOptions: {
+      strokeColor: hoverStroke,
+      strokeWidth: 2.5,
+      fillOpacity: hoverFillOpacity,
+      strokeOpacity: 1,
+    },
   };
 }
 
@@ -857,7 +918,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     };
   }, [isYmapsReady]);
 
-  // 5. CHEGARALARNI CHIZISH (YUZASINI BO'YAMASDAN - FAQAT TINIQ BORDERLAR BILAN)
+  // 5. CHEGARALARNI CHIZISH (XAVFLILIK DARAJASI BO'YICHA SHAFFOF RANGLAR BILAN)
   useEffect(() => {
     const map = mapInstanceRef.current;
     const ymaps = window.ymaps;
@@ -917,7 +978,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const isSelected = selectedDistrictName?.toLowerCase() === dName.toLowerCase();
 
       const stat: DistrictStat = districtStatsMap.get(dName) ||
-        districtStatsMap.get(dName.toLowerCase().replace(/['`‘]/g, '')) || {
+        districtStatsMap.get(dName.toLowerCase().replace(/['`‘’ʻʼ]/g, '')) || {
           id: '',
           name: dName,
           count: 0,
@@ -929,33 +990,20 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       // GeoJSON [lng, lat] ni Yandex [lat, lng] formatiga o'tkazish
       const ymapsCoords = toYmapsPolygonCoords(feat.geometry.type, feat.geometry.coordinates);
 
-      const defaultStroke = isSelected
-        ? isDark
-          ? '#f8fafc'
-          : '#000000'
-        : isDark
-          ? '#60a5fa'
-          : '#1e40af';
-      const hoverStroke = isSelected
-        ? isDark
-          ? '#ffffff'
-          : '#000000'
-        : isDark
-          ? '#38bdf8'
-          : '#0284c7';
+      const { defaultOptions, hoverOptions } = getDistrictPolygonOptions(colors, {
+        isSelected,
+        isZoomedIn,
+        isDark,
+      });
 
-      // Shaffof poligon (Yuzasi bo'yalmaydi! Faqat nozik chegara chizig'i)
+      // Xavflilik darajasi bo'yicha shaffof rangli poligon
       const districtPolygon = new ymaps.Polygon(
         ymapsCoords,
         {
           hintContent: `<b>${safeDName}</b><br/>${safeEntityLabel}: ${Number(stat.count) || 0} ta<br/>Zarar: ${escapeHtml(formatUZS(stat.totalLoss))}`,
         },
         {
-          fillColor: isDark ? '#38bdf8' : '#0284c7',
-          fillOpacity: isSelected ? (isDark ? 0.14 : 0.08) : 0.001,
-          strokeColor: defaultStroke,
-          strokeWidth: isSelected ? 2.5 : 1.3,
-          strokeOpacity: isZoomedIn && !isSelected ? 0.25 : 0.9,
+          ...defaultOptions,
           cursor: 'pointer',
         },
       );
@@ -963,20 +1011,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       // Hover hodisalari
       districtPolygon.events.add('mouseenter', () => {
         setHoveredDistrict(dName);
-        districtPolygon.options.set({
-          strokeColor: hoverStroke,
-          strokeWidth: 2.5,
-          fillOpacity: isDark ? 0.2 : 0.15,
-        });
+        districtPolygon.options.set(hoverOptions);
       });
 
       districtPolygon.events.add('mouseleave', () => {
         setHoveredDistrict(null);
-        districtPolygon.options.set({
-          strokeColor: defaultStroke,
-          strokeWidth: isSelected ? 2.5 : 1.3,
-          fillOpacity: isSelected ? (isDark ? 0.14 : 0.08) : 0.001,
-        });
+        districtPolygon.options.set(defaultOptions);
       });
 
       districtPolygon.events.add('click', () => {
@@ -1085,20 +1125,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
         placemark.events.add('mouseenter', () => {
           setHoveredDistrict(dName);
-          districtPolygon.options.set({
-            strokeColor: '#0284c7',
-            strokeWidth: 2.5,
-            fillOpacity: 0.15,
-          });
+          districtPolygon.options.set(hoverOptions);
         });
 
         placemark.events.add('mouseleave', () => {
           setHoveredDistrict(null);
-          districtPolygon.options.set({
-            strokeColor: isSelected ? '#000000' : '#1e40af',
-            strokeWidth: isSelected ? 2.5 : 1.2,
-            fillOpacity: isSelected ? 0.08 : 0.001,
-          });
+          districtPolygon.options.set(defaultOptions);
         });
 
         map.geoObjects.add(placemark);
@@ -1546,7 +1578,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       <div className="absolute bottom-4 left-4 z-20 hidden sm:flex items-center gap-3 bg-card/95 border border-border px-3.5 py-2 rounded-xl text-[11px] text-foreground shadow-lg backdrop-blur-md font-semibold pointer-events-auto">
         <span className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
           <Layers className="h-3.5 w-3.5 text-primary" />
-          Arizalar darajasi:
+          {entityLabel} darajasi:
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full border-2 border-white bg-red-600 shadow"></span>
