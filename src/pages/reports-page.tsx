@@ -36,6 +36,7 @@ import type { Crime, District } from '@/types/models';
 
 const loadApplicationsStatistics = () => import('@/pages/applications-statistics-page');
 const loadCriminalCasesStatistics = () => import('@/pages/criminal-cases-statistics-page');
+const loadUnifiedDistrictReport = () => import('@/pages/unified-district-report-tab');
 
 const ApplicationsStatisticsTab = lazy(() =>
   loadApplicationsStatistics().then((m) => ({ default: m.ApplicationsStatisticsPage })),
@@ -43,11 +44,14 @@ const ApplicationsStatisticsTab = lazy(() =>
 const CriminalCasesStatisticsTab = lazy(() =>
   loadCriminalCasesStatistics().then((m) => ({ default: m.CriminalCasesStatisticsPage })),
 );
+const UnifiedDistrictReportTab = lazy(() =>
+  loadUnifiedDistrictReport().then((m) => ({ default: m.UnifiedDistrictReportTab })),
+);
 
 const EMPTY_DISTRICTS: District[] = [];
 const EMPTY_CRIMES: Crime[] = [];
 
-type ReportTab = 'matrix' | 'services' | 'registry' | 'applications' | 'criminal-cases';
+type ReportTab = 'matrix' | 'services' | 'registry' | 'applications' | 'criminal-cases' | 'unified';
 
 function parseReportTab(raw: string | null): ReportTab {
   if (
@@ -55,7 +59,8 @@ function parseReportTab(raw: string | null): ReportTab {
     raw === 'registry' ||
     raw === 'matrix' ||
     raw === 'applications' ||
-    raw === 'criminal-cases'
+    raw === 'criminal-cases' ||
+    raw === 'unified'
   ) {
     return raw;
   }
@@ -316,121 +321,127 @@ export function ReportsPage() {
           </div>
         </div>
 
-        {/* Global Controls: Date, Refresh & Excel Export (faqat 1-3 tablar uchun; 4-5 tablarda o'zining kengaytirilgan filtri bor) */}
-        {activeTab !== 'applications' && activeTab !== 'criminal-cases' && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Quick Date Shortcuts (for matrix and services) */}
-            {activeTab !== 'registry' && (
-              <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-800/50">
-                <Button
-                  type="button"
-                  variant={date === todayStr ? 'secondary' : 'ghost'}
-                  size="sm"
-                  className="h-7 text-xs font-medium"
-                  onClick={() => setQuickDate('today')}
-                >
-                  Bugun
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs font-medium"
-                  onClick={() => setQuickDate('yesterday')}
-                >
-                  Kecha
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs font-medium"
-                  onClick={() => setQuickDate('monthStart')}
-                >
-                  Oy boshi
-                </Button>
-              </div>
-            )}
+        {/* Global Controls: Date, Refresh & Excel Export (faqat 1-3 tablar uchun; 4-6 tablarda o'zining kengaytirilgan filtri bor) */}
+        {activeTab !== 'applications' &&
+          activeTab !== 'criminal-cases' &&
+          activeTab !== 'unified' && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Quick Date Shortcuts (for matrix and services) */}
+              {activeTab !== 'registry' && (
+                <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-800/50">
+                  <Button
+                    type="button"
+                    variant={date === todayStr ? 'secondary' : 'ghost'}
+                    size="sm"
+                    className="h-7 text-xs font-medium"
+                    onClick={() => setQuickDate('today')}
+                  >
+                    Bugun
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs font-medium"
+                    onClick={() => setQuickDate('yesterday')}
+                  >
+                    Kecha
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs font-medium"
+                    onClick={() => setQuickDate('monthStart')}
+                  >
+                    Oy boshi
+                  </Button>
+                </div>
+              )}
 
-            {/* Date Picker */}
-            {activeTab !== 'registry' ? (
-              <div className="flex items-center gap-1.5">
-                <div className="relative">
-                  <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              {/* Date Picker */}
+              {activeTab !== 'registry' ? (
+                <div className="flex items-center gap-1.5">
+                  <div className="relative">
+                    <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="h-9 w-38 pl-8 text-xs font-medium"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
                   <Input
                     type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="h-9 w-38 pl-8 text-xs font-medium"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    placeholder="Boshlanish"
+                    className="h-9 w-34 text-xs font-medium"
+                  />
+                  <span className="text-xs text-slate-400">—</span>
+                  <Input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    placeholder="Tugash"
+                    className="h-9 w-34 text-xs font-medium"
                   />
                 </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  placeholder="Boshlanish"
-                  className="h-9 w-34 text-xs font-medium"
-                />
-                <span className="text-xs text-slate-400">—</span>
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  placeholder="Tugash"
-                  className="h-9 w-34 text-xs font-medium"
-                />
-              </div>
-            )}
-
-            {/* Refresh */}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isLoading || isFetching}
-              className="h-9 gap-1.5 px-3 text-xs"
-              title="Ma’lumotlarni yangilash"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 text-slate-600 ${
-                  isFetching ? 'animate-spin text-emerald-600' : ''
-                }`}
-              />
-              <span className="hidden sm:inline">Yangilash</span>
-            </Button>
-
-            {/* Excel Export Button */}
-            <Button
-              type="button"
-              onClick={handleExportExcel}
-              disabled={isExporting || isLoading}
-              className="h-9 gap-1.5 bg-emerald-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-emerald-700 active:scale-98 dark:bg-emerald-700 dark:hover:bg-emerald-600"
-            >
-              {isExporting ? (
-                <Loader2 className="h-4 w-4 animate-spin text-white" />
-              ) : (
-                <FileSpreadsheet className="h-4 w-4 text-white" />
               )}
-              <span>Excel (.xlsx) yuklab olish</span>
-            </Button>
 
-            {/* Fullscreen Toggle */}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsFullscreen(!isFullscreen)}
-              className="h-9 w-9 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-              title={isFullscreen ? 'Odatdagi rejim' : 'To‘liq ekran'}
-            >
-              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </Button>
-          </div>
-        )}
+              {/* Refresh */}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRefresh}
+                disabled={isLoading || isFetching}
+                className="h-9 gap-1.5 px-3 text-xs"
+                title="Ma’lumotlarni yangilash"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 text-slate-600 ${
+                    isFetching ? 'animate-spin text-emerald-600' : ''
+                  }`}
+                />
+                <span className="hidden sm:inline">Yangilash</span>
+              </Button>
+
+              {/* Excel Export Button */}
+              <Button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={isExporting || isLoading}
+                className="h-9 gap-1.5 bg-emerald-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-emerald-700 active:scale-98 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              >
+                {isExporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-white" />
+                ) : (
+                  <FileSpreadsheet className="h-4 w-4 text-white" />
+                )}
+                <span>Excel (.xlsx) yuklab olish</span>
+              </Button>
+
+              {/* Fullscreen Toggle */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsFullscreen(!isFullscreen)}
+                className="h-9 w-9 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                title={isFullscreen ? 'Odatdagi rejim' : 'To‘liq ekran'}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          )}
       </div>
 
       {/* 2. Report Type Tabs */}
@@ -531,6 +542,27 @@ export function ReportsPage() {
             className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
             1-Shakl
+          </Badge>
+        </button>
+
+        <button
+          type="button"
+          onMouseEnter={() => void loadUnifiedDistrictReport()}
+          onFocus={() => void loadUnifiedDistrictReport()}
+          onClick={() => handleTabChange('unified')}
+          className={`relative flex items-center gap-2 border-b-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+            activeTab === 'unified'
+              ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300'
+              : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+          }`}
+        >
+          <TableIcon className="h-4 w-4" />
+          <span>6. Umumiy Svodka (Murojaat + J/I)</span>
+          <Badge
+            variant="outline"
+            className="ml-1 border-slate-200 bg-slate-100 text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          >
+            Yagona jadval
           </Badge>
         </button>
       </div>
@@ -1659,6 +1691,15 @@ export function ReportsPage() {
         {activeTab === 'criminal-cases' && (
           <Suspense fallback={<PageSkeleton />}>
             <CriminalCasesStatisticsTab />
+          </Suspense>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 6: YAGONA TUMANLAR KESIMI JADVALI (DASHBOARD JADVALI) */}
+        {/* ========================================================= */}
+        {activeTab === 'unified' && (
+          <Suspense fallback={<PageSkeleton />}>
+            <UnifiedDistrictReportTab />
           </Suspense>
         )}
       </div>

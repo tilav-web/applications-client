@@ -60,6 +60,7 @@ interface DistrictReportFiltersBarProps {
   crimes?: Crime[];
   crimeMethods?: CrimeMethod[];
   crimeLabelMode?: 'title' | 'article';
+  showCrimeFilters?: boolean;
   activeChips: ActiveFilterChipItem[];
   onClearAll: () => void;
   children?: ReactNode;
@@ -77,6 +78,7 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
   crimes = EMPTY_CRIMES_LIST,
   crimeMethods = EMPTY_METHODS_LIST,
   crimeLabelMode = 'title',
+  showCrimeFilters = true,
   activeChips,
   onClearAll,
   children,
@@ -252,42 +254,46 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
             />
           </div>
 
-          <ReportFilterSelect
-            id={`${idPrefix}-crime-id`}
-            label="Jinoyat turi / Modda"
-            value={crimeId}
-            onChange={(nextCrime) => {
-              onCrimeIdChange(nextCrime);
-              if (crimeMethodId) onCrimeMethodIdChange('');
-            }}
-          >
-            <option value="">Barchasi</option>
-            {crimes.map((c) => {
-              const label =
-                crimeLabelMode === 'article'
-                  ? c.article || c.title || 'Noma‘lum'
-                  : c.title || c.article || 'Noma‘lum';
-              return (
-                <option key={c.id} value={c.id}>
-                  {label}
-                </option>
-              );
-            })}
-          </ReportFilterSelect>
+          {showCrimeFilters && (
+            <>
+              <ReportFilterSelect
+                id={`${idPrefix}-crime-id`}
+                label="Jinoyat turi / Modda"
+                value={crimeId}
+                onChange={(nextCrime) => {
+                  onCrimeIdChange(nextCrime);
+                  if (crimeMethodId) onCrimeMethodIdChange('');
+                }}
+              >
+                <option value="">Barchasi</option>
+                {crimes.map((c) => {
+                  const label =
+                    crimeLabelMode === 'article'
+                      ? c.article || c.title || 'Noma‘lum'
+                      : c.title || c.article || 'Noma‘lum';
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </ReportFilterSelect>
 
-          <ReportFilterSelect
-            id={`${idPrefix}-crime-method-id`}
-            label="Jinoyat usuli"
-            value={crimeMethodId}
-            onChange={onCrimeMethodIdChange}
-          >
-            <option value="">Barchasi</option>
-            {crimeMethods.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.group_name ? `${m.name} (${m.group_name})` : m.name}
-              </option>
-            ))}
-          </ReportFilterSelect>
+              <ReportFilterSelect
+                id={`${idPrefix}-crime-method-id`}
+                label="Jinoyat usuli"
+                value={crimeMethodId}
+                onChange={onCrimeMethodIdChange}
+              >
+                <option value="">Barchasi</option>
+                {crimeMethods.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.group_name ? `${m.name} (${m.group_name})` : m.name}
+                  </option>
+                ))}
+              </ReportFilterSelect>
+            </>
+          )}
 
           {children}
         </div>

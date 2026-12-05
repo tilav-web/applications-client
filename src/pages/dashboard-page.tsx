@@ -37,7 +37,6 @@ import {
 import { DashboardStatsPanel } from '@/components/dashboard/dashboard-stats-panel';
 import { buildDashboardStatsPanelSummary } from '@/components/dashboard/dashboard-stats-summary';
 import { QashqadaryoYandexMap } from '@/components/dashboard/qashqadaryo-yandex-map';
-import { UnifiedDistrictReportTable } from '@/components/dashboard/unified-district-report-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -474,13 +473,6 @@ export function DashboardPage() {
           )}
         </div>
       </div>
-
-      {/* 2.4. YAGONA TUMANLAR KESIMI JADVALI (ARIZALAR + QO'ZG'ATILGAN JINOYATLAR) */}
-      <UnifiedDistrictReportTable
-        queryParams={queryParams}
-        period={period}
-        dateRange={displayedDateRange}
-      />
 
       {/* ===================================================================== */}
       {/* 3. DYNAMIC CHARTS (TIMELINE & STATUS PIE) */}

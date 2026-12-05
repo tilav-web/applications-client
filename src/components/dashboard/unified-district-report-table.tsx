@@ -45,12 +45,15 @@ interface UnifiedDistrictReportTableProps {
     period: CalendarPeriodKey;
     startDate?: string;
     endDate?: string;
+    min_amount?: number;
+    max_amount?: number;
   };
   period: CalendarPeriodKey;
   dateRange: {
     startDate?: string;
     endDate?: string;
   };
+  searchQuery?: string;
 }
 
 interface MergedDistrictRow {
@@ -73,6 +76,7 @@ export function UnifiedDistrictReportTable({
   queryParams,
   period,
   dateRange,
+  searchQuery = '',
 }: UnifiedDistrictReportTableProps) {
   const navigate = useNavigate();
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
@@ -156,7 +160,10 @@ export function UnifiedDistrictReportTable({
   };
 
   const sortedRows = useMemo(() => {
-    const rows = [...mergedRows];
+    const q = searchQuery.trim().toLowerCase();
+    const rows = q
+      ? mergedRows.filter((r) => r.districtName.toLowerCase().includes(q))
+      : [...mergedRows];
     if (sortField === 'default') return rows;
 
     const getVal = (row: MergedDistrictRow): number | string => {
@@ -197,7 +204,7 @@ export function UnifiedDistrictReportTable({
       const nb = Number(vb || 0);
       return sortDir === 'asc' ? na - nb : nb - na;
     });
-  }, [mergedRows, sortField, sortDir]);
+  }, [mergedRows, searchQuery, sortField, sortDir]);
 
   const toggleExpandRow = (districtId: string) => {
     setExpandedRowIds((prev) =>
@@ -211,6 +218,12 @@ export function UnifiedDistrictReportTable({
     if (period !== 'all' && start && end) {
       params.set('date_from', start);
       params.set('date_to', end);
+    }
+    if (queryParams.min_amount !== undefined) {
+      params.set('min_amount', String(queryParams.min_amount));
+    }
+    if (queryParams.max_amount !== undefined) {
+      params.set('max_amount', String(queryParams.max_amount));
     }
   };
 
