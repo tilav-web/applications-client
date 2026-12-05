@@ -22,6 +22,21 @@ import {
 import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import {
+  PLATFORM_LABELS,
+  PROCEDURAL_STAGE_META,
+} from '@/components/criminal-cases/criminal-case-badges';
+import {
+  DistrictReportFiltersBar,
+  ReportFilterSelect,
+} from '@/components/reports/district-report-filters';
+import {
+  type ActiveFilterChipItem,
+  EMPTY_CRIMES_LIST,
+  EMPTY_METHODS_LIST,
+  formatAmountChipLabel,
+  parseFilterAmountInput,
+} from '@/components/reports/district-report-filters.util';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -29,6 +44,8 @@ import { Input } from '@/components/ui/input';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
 import {
+  crimeMethodsApi,
+  crimesApi,
   type CriminalCaseDistrictReportCrimeMeta,
   type CriminalCaseDistrictReportRow,
   criminalCasesApi,
@@ -94,17 +111,64 @@ export function CriminalCasesStatisticsPage() {
   const [sortField, setSortField] = useState<SortField>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const queryParams = useMemo(
-    () =>
-      resolveCalendarPeriodParams({
-        period,
-        selectedYear,
-        selectedMonth,
-        customStartDate,
-        customEndDate,
-      }),
-    [period, selectedYear, selectedMonth, customStartDate, customEndDate],
-  );
+  // Statistika filtrlari
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [crimeId, setCrimeId] = useState('');
+  const [crimeMethodId, setCrimeMethodId] = useState('');
+  const [proceduralStage, setProceduralStage] = useState('');
+  const [platform, setPlatform] = useState('');
+  const [isSolved, setIsSolved] = useState('');
+  const [linkState, setLinkState] = useState<'' | 'linked' | 'unlinked'>('');
+
+  const { data: crimesRes } = useQuery({
+    queryKey: ['crimes-filter-all', 'CRIMINAL_CODE'],
+    queryFn: () => crimesApi.getAll({ limit: 500, scope: 'CRIMINAL_CODE' }),
+    staleTime: 5 * 60_000,
+  });
+  const criminalCrimes = crimesRes?.items ?? EMPTY_CRIMES_LIST;
+
+  const { data: crimeMethodsRes } = useQuery({
+    queryKey: ['crime-methods-active', crimeId || null],
+    queryFn: () => crimeMethodsApi.getAllActive(crimeId || undefined),
+    staleTime: 5 * 60_000,
+  });
+  const crimeMethods = crimeMethodsRes ?? EMPTY_METHODS_LIST;
+
+  const queryParams = useMemo(() => {
+    const base = resolveCalendarPeriodParams({
+      period,
+      selectedYear,
+      selectedMonth,
+      customStartDate,
+      customEndDate,
+    });
+    return {
+      ...base,
+      min_amount: parseFilterAmountInput(minAmount),
+      max_amount: parseFilterAmountInput(maxAmount),
+      crime_id: crimeId || undefined,
+      crime_method_id: crimeMethodId || undefined,
+      procedural_stage: proceduralStage || undefined,
+      platform: platform || undefined,
+      is_solved: isSolved || undefined,
+      link_state: linkState || undefined,
+    };
+  }, [
+    period,
+    selectedYear,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
+    minAmount,
+    maxAmount,
+    crimeId,
+    crimeMethodId,
+    proceduralStage,
+    platform,
+    isSolved,
+    linkState,
+  ]);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: queryKeys.criminalCases.districtReport(queryParams),
@@ -199,11 +263,24 @@ export function CriminalCasesStatisticsPage() {
     if (extra.districtId && extra.districtId !== '__UNASSIGNED__') {
       params.set('district_id', extra.districtId);
     }
-    if (extra.crimeId) params.set('crime_id', extra.crimeId);
-    if (extra.crimeMethodId) params.set('crime_method_id', extra.crimeMethodId);
-    if (extra.proceduralStage) params.set('procedural_stage', extra.proceduralStage);
-    if (extra.isSolved) params.set('is_solved', extra.isSolved);
-    if (extra.linkState) params.set('link_state', extra.linkState);
+    const effectiveCrimeId = extra.crimeId ?? crimeId;
+    const effectiveMethodId = extra.crimeMethodId ?? crimeMethodId;
+    const effectiveStage = extra.proceduralStage ?? proceduralStage;
+    const effectiveSolved = extra.isSolved ?? isSolved;
+    const effectiveLinkState = extra.linkState ?? linkState;
+
+    if (effectiveCrimeId) params.set('crime_id', effectiveCrimeId);
+    if (effectiveMethodId) params.set('crime_method_id', effectiveMethodId);
+    if (effectiveStage) params.set('procedural_stage', effectiveStage);
+    if (platform) params.set('platform', platform);
+    if (effectiveSolved) params.set('is_solved', effectiveSolved);
+    if (effectiveLinkState) params.set('link_state', effectiveLinkState);
+
+    const parsedMin = parseFilterAmountInput(minAmount);
+    const parsedMax = parseFilterAmountInput(maxAmount);
+    if (parsedMin !== undefined) params.set('min_amount', String(parsedMin));
+    if (parsedMax !== undefined) params.set('max_amount', String(parsedMax));
+
     const displayedStart = queryParams.startDate || data?.startDate?.slice(0, 10);
     const displayedEnd = queryParams.endDate || data?.endDate?.slice(0, 10);
     if (period !== 'all' && displayedStart && displayedEnd) {
@@ -212,6 +289,93 @@ export function CriminalCasesStatisticsPage() {
     }
     const qs = params.toString();
     navigate(qs ? `/criminal-cases?${qs}` : '/criminal-cases');
+  };
+
+  const activeFilterChips = useMemo<ActiveFilterChipItem[]>(() => {
+    const chips: ActiveFilterChipItem[] = [];
+    const amountChip = formatAmountChipLabel(minAmount, maxAmount);
+    if (amountChip) {
+      chips.push({
+        key: 'amount',
+        label: amountChip,
+        onClear: () => {
+          setMinAmount('');
+          setMaxAmount('');
+        },
+      });
+    }
+    if (crimeId) {
+      const c = criminalCrimes.find((item) => item.id === crimeId);
+      chips.push({
+        key: 'crime',
+        label: `Modda: ${c ? c.article || c.title : crimeId}`,
+        onClear: () => {
+          setCrimeId('');
+          setCrimeMethodId('');
+        },
+      });
+    }
+    if (crimeMethodId) {
+      const m = crimeMethods.find((item) => item.id === crimeMethodId);
+      chips.push({
+        key: 'method',
+        label: `Usul: ${m ? m.name : crimeMethodId}`,
+        onClear: () => setCrimeMethodId(''),
+      });
+    }
+    if (proceduralStage) {
+      const meta = PROCEDURAL_STAGE_META[proceduralStage as keyof typeof PROCEDURAL_STAGE_META];
+      chips.push({
+        key: 'stage',
+        label: `Bosqich: ${meta?.label || proceduralStage}`,
+        onClear: () => setProceduralStage(''),
+      });
+    }
+    if (platform) {
+      const label = PLATFORM_LABELS[platform as keyof typeof PLATFORM_LABELS] || platform;
+      chips.push({
+        key: 'platform',
+        label: `Platforma: ${label}`,
+        onClear: () => setPlatform(''),
+      });
+    }
+    if (isSolved) {
+      chips.push({
+        key: 'solved',
+        label: isSolved === 'true' ? 'Fosh etilgan' : 'Fosh etilmagan',
+        onClear: () => setIsSolved(''),
+      });
+    }
+    if (linkState) {
+      chips.push({
+        key: 'link_state',
+        label: linkState === 'linked' ? 'Ariza bog‘langan' : 'Ariza bog‘lanmagan',
+        onClear: () => setLinkState(''),
+      });
+    }
+    return chips;
+  }, [
+    minAmount,
+    maxAmount,
+    crimeId,
+    crimeMethodId,
+    proceduralStage,
+    platform,
+    isSolved,
+    linkState,
+    criminalCrimes,
+    crimeMethods,
+  ]);
+
+  const clearAllReportFilters = () => {
+    setMinAmount('');
+    setMaxAmount('');
+    setCrimeId('');
+    setCrimeMethodId('');
+    setProceduralStage('');
+    setPlatform('');
+    setIsSolved('');
+    setLinkState('');
   };
 
   const handleExportExcel = async () => {
@@ -384,6 +548,75 @@ export function CriminalCasesStatisticsPage() {
             </div>
           </div>
         )}
+
+        <DistrictReportFiltersBar
+          idPrefix="cc-report"
+          minAmount={minAmount}
+          maxAmount={maxAmount}
+          onAmountRangeCommit={(nextMin, nextMax) => {
+            setMinAmount(nextMin);
+            setMaxAmount(nextMax);
+          }}
+          crimeId={crimeId}
+          onCrimeIdChange={setCrimeId}
+          crimeMethodId={crimeMethodId}
+          onCrimeMethodIdChange={setCrimeMethodId}
+          crimes={criminalCrimes}
+          crimeMethods={crimeMethods}
+          crimeLabelMode="article"
+          activeChips={activeFilterChips}
+          onClearAll={clearAllReportFilters}
+        >
+          <ReportFilterSelect
+            id="cc-report-stage"
+            label="Protsessual bosqich"
+            value={proceduralStage}
+            onChange={setProceduralStage}
+          >
+            <option value="">Barchasi</option>
+            {Object.entries(PROCEDURAL_STAGE_META).map(([key, meta]) => (
+              <option key={key} value={key}>
+                {meta.label}
+              </option>
+            ))}
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="cc-report-platform"
+            label="Platforma"
+            value={platform}
+            onChange={setPlatform}
+          >
+            <option value="">Barchasi</option>
+            {Object.entries(PLATFORM_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="cc-report-solved"
+            label="Fosh etilganlik"
+            value={isSolved}
+            onChange={setIsSolved}
+          >
+            <option value="">Barchasi</option>
+            <option value="true">Fosh etilgan</option>
+            <option value="false">Fosh etilmagan</option>
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="cc-report-link-state"
+            label="Ariza bog‘lanishi"
+            value={linkState}
+            onChange={(val) => setLinkState(val === 'linked' || val === 'unlinked' ? val : '')}
+          >
+            <option value="">Barchasi</option>
+            <option value="linked">Ariza bog‘langan</option>
+            <option value="unlinked">Ariza bog‘lanmagan</option>
+          </ReportFilterSelect>
+        </DistrictReportFiltersBar>
       </Card>
 
       {/* 2. VILOYAT BO'YICHA QISQACHA KPI KARTALARI */}

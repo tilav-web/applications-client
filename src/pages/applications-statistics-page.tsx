@@ -23,13 +23,30 @@ import {
 import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import {
+  DistrictReportFiltersBar,
+  ReportFilterSelect,
+} from '@/components/reports/district-report-filters';
+import {
+  type ActiveFilterChipItem,
+  EMPTY_CRIMES_LIST,
+  EMPTY_METHODS_LIST,
+  formatAmountChipLabel,
+  parseFilterAmountInput,
+} from '@/components/reports/district-report-filters.util';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
-import { applicationsApi, type DistrictReportCrimeMeta, type DistrictReportRow } from '@/lib/api';
+import {
+  applicationsApi,
+  crimeMethodsApi,
+  crimesApi,
+  type DistrictReportCrimeMeta,
+  type DistrictReportRow,
+} from '@/lib/api';
 import { type CalendarPeriodKey, resolveCalendarPeriodParams } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -88,17 +105,71 @@ export function ApplicationsStatisticsPage() {
   const [sortField, setSortField] = useState<SortField>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
-  const queryParams = useMemo(
+  // Statistika filtrlari
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
+  const [crimeId, setCrimeId] = useState('');
+  const [crimeMethodId, setCrimeMethodId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [repeatType, setRepeatType] = useState('');
+  const [hasCriminalCase, setHasCriminalCase] = useState('');
+  const [slaFilter, setSlaFilter] = useState('');
+  const [informed, setInformed] = useState('');
+
+  const { data: crimesRes } = useQuery({
+    queryKey: queryKeys.references.crimesSelect,
+    queryFn: () => crimesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
+  });
+  const applicationCrimes = useMemo(
     () =>
-      resolveCalendarPeriodParams({
-        period,
-        selectedYear,
-        selectedMonth,
-        customStartDate,
-        customEndDate,
-      }),
-    [period, selectedYear, selectedMonth, customStartDate, customEndDate],
+      (crimesRes?.items ?? EMPTY_CRIMES_LIST).filter((c) => !c.scope || c.scope === 'APPLICATION'),
+    [crimesRes?.items],
   );
+
+  const { data: crimeMethodsRes } = useQuery({
+    queryKey: ['crime-methods-active', crimeId || null],
+    queryFn: () => crimeMethodsApi.getAllActive(crimeId || undefined),
+    staleTime: 5 * 60_000,
+  });
+  const crimeMethods = crimeMethodsRes ?? EMPTY_METHODS_LIST;
+
+  const queryParams = useMemo(() => {
+    const base = resolveCalendarPeriodParams({
+      period,
+      selectedYear,
+      selectedMonth,
+      customStartDate,
+      customEndDate,
+    });
+    return {
+      ...base,
+      min_amount: parseFilterAmountInput(minAmount),
+      max_amount: parseFilterAmountInput(maxAmount),
+      crime_id: crimeId || undefined,
+      crime_method_id: crimeMethodId || undefined,
+      status: statusFilter || undefined,
+      repeat_type: repeatType || undefined,
+      has_criminal_case: hasCriminalCase || undefined,
+      sla_filter: slaFilter || undefined,
+      informed: informed || undefined,
+    };
+  }, [
+    period,
+    selectedYear,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
+    minAmount,
+    maxAmount,
+    crimeId,
+    crimeMethodId,
+    statusFilter,
+    repeatType,
+    hasCriminalCase,
+    slaFilter,
+    informed,
+  ]);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: queryKeys.applications.districtReport(queryParams),
@@ -188,16 +259,32 @@ export function ApplicationsStatisticsPage() {
     status?: string;
     repeatType?: string;
     slaFilter?: string;
+    hasCriminalCase?: 'true' | 'false';
   }) => {
     const params = new URLSearchParams();
     if (extra.districtId && extra.districtId !== '__UNASSIGNED__') {
       params.set('district_id', extra.districtId);
     }
-    if (extra.crimeId) params.set('crime_id', extra.crimeId);
-    if (extra.crimeMethodId) params.set('crime_method_id', extra.crimeMethodId);
-    if (extra.status) params.set('status', extra.status);
-    if (extra.repeatType) params.set('repeat_type', extra.repeatType);
-    if (extra.slaFilter) params.set('sla_filter', extra.slaFilter);
+    const effectiveCrimeId = extra.crimeId ?? crimeId;
+    const effectiveMethodId = extra.crimeMethodId ?? crimeMethodId;
+    const effectiveStatus = extra.status ?? statusFilter;
+    const effectiveRepeat = extra.repeatType ?? repeatType;
+    const effectiveSla = extra.slaFilter ?? slaFilter;
+    const effectiveHasCc = extra.hasCriminalCase ?? hasCriminalCase;
+
+    if (effectiveCrimeId) params.set('crime_id', effectiveCrimeId);
+    if (effectiveMethodId) params.set('crime_method_id', effectiveMethodId);
+    if (effectiveStatus) params.set('status', effectiveStatus);
+    if (effectiveRepeat) params.set('repeat_type', effectiveRepeat);
+    if (effectiveSla) params.set('sla_filter', effectiveSla);
+    if (effectiveHasCc) params.set('has_criminal_case', effectiveHasCc);
+    if (informed) params.set('informed', informed);
+
+    const parsedMin = parseFilterAmountInput(minAmount);
+    const parsedMax = parseFilterAmountInput(maxAmount);
+    if (parsedMin !== undefined) params.set('min_amount', String(parsedMin));
+    if (parsedMax !== undefined) params.set('max_amount', String(parsedMax));
+
     const displayedStart = queryParams.startDate || data?.startDate?.slice(0, 10);
     const displayedEnd = queryParams.endDate || data?.endDate?.slice(0, 10);
     if (period !== 'all' && displayedStart && displayedEnd) {
@@ -206,6 +293,113 @@ export function ApplicationsStatisticsPage() {
     }
     const qs = params.toString();
     navigate(qs ? `/applications?${qs}` : '/applications');
+  };
+
+  const activeFilterChips = useMemo<ActiveFilterChipItem[]>(() => {
+    const chips: ActiveFilterChipItem[] = [];
+    const amountChip = formatAmountChipLabel(minAmount, maxAmount);
+    if (amountChip) {
+      chips.push({
+        key: 'amount',
+        label: amountChip,
+        onClear: () => {
+          setMinAmount('');
+          setMaxAmount('');
+        },
+      });
+    }
+    if (crimeId) {
+      const c = applicationCrimes.find((item) => item.id === crimeId);
+      chips.push({
+        key: 'crime',
+        label: `Jinoyat: ${c ? c.title || c.article : crimeId}`,
+        onClear: () => {
+          setCrimeId('');
+          setCrimeMethodId('');
+        },
+      });
+    }
+    if (crimeMethodId) {
+      const m = crimeMethods.find((item) => item.id === crimeMethodId);
+      chips.push({
+        key: 'method',
+        label: `Usul: ${m ? m.name : crimeMethodId}`,
+        onClear: () => setCrimeMethodId(''),
+      });
+    }
+    if (statusFilter) {
+      const statusLabels: Record<string, string> = {
+        NEW: 'Yangi',
+        IN_PROGRESS: 'Jarayonda',
+        RESOLVED: 'Hal qilindi',
+        REJECTED: 'Rad etildi',
+      };
+      chips.push({
+        key: 'status',
+        label: `Holat: ${statusLabels[statusFilter] || statusFilter}`,
+        onClear: () => setStatusFilter(''),
+      });
+    }
+    if (repeatType) {
+      const repeatLabels: Record<string, string> = {
+        PRIMARY: 'Birlamchi',
+        ALL_REPEAT: 'Barcha takroriy',
+        REPEAT: 'Takroriy',
+        DUPLICATE: 'Dublikat',
+        SUPPLEMENTAL: 'Qo‘shimcha',
+      };
+      chips.push({
+        key: 'repeat',
+        label: `Turi: ${repeatLabels[repeatType] || repeatType}`,
+        onClear: () => setRepeatType(''),
+      });
+    }
+    if (hasCriminalCase) {
+      chips.push({
+        key: 'criminal_case',
+        label: hasCriminalCase === 'true' ? 'J/I: Qo‘zg‘atilgan' : 'J/I: Qo‘zg‘atilmagan',
+        onClear: () => setHasCriminalCase(''),
+      });
+    }
+    if (slaFilter === 'overdue') {
+      chips.push({
+        key: 'sla',
+        label: 'SLA: Muddati o‘tgan',
+        onClear: () => setSlaFilter(''),
+      });
+    }
+    if (informed) {
+      chips.push({
+        key: 'informed',
+        label: informed === 'true' ? 'Targ‘ibot: Qilingan' : 'Targ‘ibot: Qilinmagan',
+        onClear: () => setInformed(''),
+      });
+    }
+    return chips;
+  }, [
+    minAmount,
+    maxAmount,
+    crimeId,
+    crimeMethodId,
+    statusFilter,
+    repeatType,
+    hasCriminalCase,
+    slaFilter,
+    informed,
+    applicationCrimes,
+    crimeMethods,
+  ]);
+
+  const clearAllReportFilters = () => {
+    setMinAmount('');
+    setMaxAmount('');
+    setCrimeId('');
+    setCrimeMethodId('');
+    setStatusFilter('');
+    setRepeatType('');
+    setHasCriminalCase('');
+    setSlaFilter('');
+    setInformed('');
   };
 
   const handleExportExcel = async () => {
@@ -377,6 +571,84 @@ export function ApplicationsStatisticsPage() {
             </div>
           </div>
         )}
+
+        <DistrictReportFiltersBar
+          idPrefix="app-report"
+          minAmount={minAmount}
+          maxAmount={maxAmount}
+          onAmountRangeCommit={(nextMin, nextMax) => {
+            setMinAmount(nextMin);
+            setMaxAmount(nextMax);
+          }}
+          crimeId={crimeId}
+          onCrimeIdChange={setCrimeId}
+          crimeMethodId={crimeMethodId}
+          onCrimeMethodIdChange={setCrimeMethodId}
+          crimes={applicationCrimes}
+          crimeMethods={crimeMethods}
+          crimeLabelMode="title"
+          activeChips={activeFilterChips}
+          onClearAll={clearAllReportFilters}
+        >
+          <ReportFilterSelect
+            id="app-report-status"
+            label="Ariza holati"
+            value={statusFilter}
+            onChange={setStatusFilter}
+          >
+            <option value="">Barchasi</option>
+            <option value="NEW">Yangi</option>
+            <option value="IN_PROGRESS">Jarayonda</option>
+            <option value="RESOLVED">Hal qilindi</option>
+            <option value="REJECTED">Rad etildi</option>
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="app-report-repeat"
+            label="Murojaat turi"
+            value={repeatType}
+            onChange={setRepeatType}
+          >
+            <option value="">Barchasi</option>
+            <option value="PRIMARY">Birlamchi</option>
+            <option value="ALL_REPEAT">Barcha takroriy</option>
+            <option value="REPEAT">Takroriy</option>
+            <option value="DUPLICATE">Dublikat</option>
+            <option value="SUPPLEMENTAL">Qo‘shimcha</option>
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="app-report-criminal-case"
+            label="Jinoyat ishi"
+            value={hasCriminalCase}
+            onChange={setHasCriminalCase}
+          >
+            <option value="">Barchasi</option>
+            <option value="true">J/I qo‘zg‘atilgan</option>
+            <option value="false">J/I qo‘zg‘atilmagan</option>
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="app-report-sla"
+            label="Muddat (SLA)"
+            value={slaFilter}
+            onChange={setSlaFilter}
+          >
+            <option value="">Barchasi</option>
+            <option value="overdue">Muddati o‘tganlar</option>
+          </ReportFilterSelect>
+
+          <ReportFilterSelect
+            id="app-report-informed"
+            label="Targ‘ibot holati"
+            value={informed}
+            onChange={setInformed}
+          >
+            <option value="">Barchasi</option>
+            <option value="true">Targ‘ibot qilingan</option>
+            <option value="false">Targ‘ibot qilinmagan</option>
+          </ReportFilterSelect>
+        </DistrictReportFiltersBar>
       </Card>
 
       {/* 2. QISQACHA VILOYAT KPI KARTALARI */}

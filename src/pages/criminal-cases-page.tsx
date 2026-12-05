@@ -25,6 +25,7 @@ import {
 } from '@/components/criminal-cases/criminal-case-badges';
 import { CriminalCasesStatsPanel } from '@/components/criminal-cases/criminal-cases-stats-panel';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
+import { parseFilterAmountInput } from '@/components/reports/district-report-filters.util';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -100,6 +101,8 @@ const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
   { id: 'dq_warning', label: 'Ma’lumot sifati', defaultVisible: false },
   { id: 'date_from', label: 'Qo‘zg‘atilgan (dan)', defaultVisible: false },
   { id: 'date_to', label: 'Qo‘zg‘atilgan (gacha)', defaultVisible: false },
+  { id: 'min_amount', label: 'Zarar (dan, so‘m)', defaultVisible: false },
+  { id: 'max_amount', label: 'Zarar (gacha, so‘m)', defaultVisible: false },
 ];
 
 export function CriminalCasesPage() {
@@ -135,6 +138,12 @@ export function CriminalCasesPage() {
   });
   const [dateFrom, setDateFrom] = useState(() => initialParams?.get('date_from') || '');
   const [dateTo, setDateTo] = useState(() => initialParams?.get('date_to') || '');
+  const [minAmount, setMinAmount] = useState(() => initialParams?.get('min_amount') || '');
+  const [maxAmount, setMaxAmount] = useState(() => initialParams?.get('max_amount') || '');
+  const debouncedMinAmount = useDebounce(minAmount, 350);
+  const debouncedMaxAmount = useDebounce(maxAmount, 350);
+  const parsedMinAmount = parseFilterAmountInput(debouncedMinAmount);
+  const parsedMaxAmount = parseFilterAmountInput(debouncedMaxAmount);
 
   const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -177,6 +186,8 @@ export function CriminalCasesPage() {
     is_solved: isSolved || undefined,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
+    min_amount: parsedMinAmount !== undefined ? String(parsedMinAmount) : undefined,
+    max_amount: parsedMaxAmount !== undefined ? String(parsedMaxAmount) : undefined,
   };
 
   const {
@@ -203,6 +214,8 @@ export function CriminalCasesPage() {
       isSolved,
       dateFrom,
       dateTo,
+      parsedMinAmount,
+      parsedMaxAmount,
     ],
     page,
     limit,
@@ -221,6 +234,8 @@ export function CriminalCasesPage() {
         is_solved: isSolved,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
+        min_amount: parsedMinAmount,
+        max_amount: parsedMaxAmount,
       });
       return { data: res.items || [], meta: res.meta };
     },
@@ -238,9 +253,11 @@ export function CriminalCasesPage() {
     isSolved,
     dateFrom,
     dateTo,
+    minAmount.trim(),
+    maxAmount.trim(),
   ].filter(Boolean).length;
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -308,6 +325,8 @@ export function CriminalCasesPage() {
     setIsSolved('');
     setDateFrom('');
     setDateTo('');
+    setMinAmount('');
+    setMaxAmount('');
     setPage(1);
     if (typeof window !== 'undefined' && window.location.search) {
       navigate('/criminal-cases', { replace: true });
@@ -327,6 +346,8 @@ export function CriminalCasesPage() {
       else if (id === 'is_solved') setIsSolved('');
       else if (id === 'date_from') setDateFrom('');
       else if (id === 'date_to') setDateTo('');
+      else if (id === 'min_amount') setMinAmount('');
+      else if (id === 'max_amount') setMaxAmount('');
       setPage(1);
     }
     tableFilters.toggleFilter(id);
@@ -517,6 +538,36 @@ export function CriminalCasesPage() {
             value={dateTo}
             onChange={(val) => {
               setDateTo(val);
+              setPage(1);
+            }}
+          />
+        );
+      case 'min_amount':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Zarar (dan, so‘m)"
+            type="number"
+            mono
+            placeholder="Masalan: 1000000"
+            value={minAmount}
+            onChange={(val) => {
+              setMinAmount(val);
+              setPage(1);
+            }}
+          />
+        );
+      case 'max_amount':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Zarar (gacha, so‘m)"
+            type="number"
+            mono
+            placeholder="Masalan: 12000000"
+            value={maxAmount}
+            onChange={(val) => {
+              setMaxAmount(val);
               setPage(1);
             }}
           />
@@ -967,7 +1018,15 @@ export function CriminalCasesPage() {
           </TableActionSelect>
         }
       >
-        {tableFilters.visibleFilters.map((f) => renderFilterField(f.id))}
+        {[
+          ...tableFilters.visibleFilters,
+          ...(minAmount && !tableFilters.visibleSet.has('min_amount')
+            ? CRIMINAL_CASE_FILTERS.filter((f) => f.id === 'min_amount')
+            : []),
+          ...(maxAmount && !tableFilters.visibleSet.has('max_amount')
+            ? CRIMINAL_CASE_FILTERS.filter((f) => f.id === 'max_amount')
+            : []),
+        ].map((f) => renderFilterField(f.id))}
       </TableFilterPanel>
 
       {/* 2. ALOHIDA AJRATILGAN JINOYATLAR JADVALI */}

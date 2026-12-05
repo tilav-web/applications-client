@@ -173,6 +173,7 @@ const APPLICATION_TABLE_FILTERS: readonly TableFilterDef[] = [
     hint: 'Juft: Zarar (dan) + Zarar (gacha)',
     defaultVisible: false,
   },
+  { id: 'informed', label: 'Targ‘ibot holati', defaultVisible: false },
 ] as const;
 
 const APPLICATION_FILTER_LEGACY_ID_MAP: Record<string, string> = {
@@ -240,13 +241,20 @@ export function ApplicationsPage() {
   const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useState<string>(
     () => searchParams.get('has_criminal_case') || '',
   );
+  const [informedFilter, setInformedFilter] = useState<string>(
+    () => searchParams.get('informed') || '',
+  );
   const [dateFromFilter, setDateFromFilter] = useState<string>(
     () => searchParams.get('date_from') || '',
   );
   const [dateToFilter, setDateToFilter] = useState<string>(() => searchParams.get('date_to') || '');
-  const [minAmountFilter, setMinAmountFilter] = useState<string>('');
+  const [minAmountFilter, setMinAmountFilter] = useState<string>(
+    () => searchParams.get('min_amount') || '',
+  );
   const debouncedMinAmount = useDebounce(minAmountFilter, 350);
-  const [maxAmountFilter, setMaxAmountFilter] = useState<string>('');
+  const [maxAmountFilter, setMaxAmountFilter] = useState<string>(
+    () => searchParams.get('max_amount') || '',
+  );
   const debouncedMaxAmount = useDebounce(maxAmountFilter, 350);
 
   const parseAmountParam = (val: string): number | undefined => {
@@ -346,6 +354,7 @@ export function ApplicationsPage() {
         external_system_id: externalSystemFilter || undefined,
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
         row_color: rowColorFilter || undefined,
+        informed: informedFilter || undefined,
         date_from: dateFromFilter || undefined,
         date_to: dateToFilter || undefined,
         min_amount: parseAmountParam(debouncedMinAmount),
@@ -505,6 +514,7 @@ export function ApplicationsPage() {
     Boolean(externalSystemFilter),
     Boolean(rowColorFilter),
     Boolean(hasCriminalCaseFilter),
+    Boolean(informedFilter),
     Boolean(dateFromFilter),
     Boolean(dateToFilter),
     Boolean(minAmountFilter.trim()),
@@ -530,21 +540,29 @@ export function ApplicationsPage() {
     setExternalSystemStatusFilter('not_entered');
     setRowColorFilter('');
     setHasCriminalCaseFilter('');
+    setInformedFilter('');
     setDateFromFilter('');
     setDateToFilter('');
     setMinAmountFilter('');
     setMaxAmountFilter('');
-    if (
-      searchParams.has('sla_filter') ||
-      searchParams.has('crime_id') ||
-      searchParams.has('crime_method_id') ||
-      searchParams.has('has_criminal_case')
-    ) {
+    const urlKeysToClear = [
+      'sla_filter',
+      'crime_id',
+      'crime_method_id',
+      'has_criminal_case',
+      'district_id',
+      'date_from',
+      'date_to',
+      'status',
+      'status_id',
+      'repeat_type',
+      'min_amount',
+      'max_amount',
+      'informed',
+    ];
+    if (urlKeysToClear.some((k) => searchParams.has(k))) {
       const next = new URLSearchParams(searchParams);
-      next.delete('sla_filter');
-      next.delete('crime_id');
-      next.delete('crime_method_id');
-      next.delete('has_criminal_case');
+      urlKeysToClear.forEach((k) => next.delete(k));
       setSearchParams(next, { replace: true });
     }
     setPage(1);
@@ -614,6 +632,9 @@ export function ApplicationsPage() {
         setMinAmountFilter('');
         setMaxAmountFilter('');
         break;
+      case 'informed':
+        setInformedFilter('');
+        break;
       default:
         return;
     }
@@ -637,10 +658,18 @@ export function ApplicationsPage() {
     tableFilters.resetDefaults();
   };
 
-  const visibleFilterDefs =
-    slaFilter && !tableFilters.visibleSet.has('sla')
-      ? [...tableFilters.visibleFilters, ...APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'sla')]
-      : tableFilters.visibleFilters;
+  const visibleFilterDefs = [
+    ...tableFilters.visibleFilters,
+    ...(slaFilter && !tableFilters.visibleSet.has('sla')
+      ? APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'sla')
+      : []),
+    ...(informedFilter && !tableFilters.visibleSet.has('informed')
+      ? APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'informed')
+      : []),
+    ...((minAmountFilter || maxAmountFilter) && !tableFilters.visibleSet.has('amount_range')
+      ? APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'amount_range')
+      : []),
+  ];
 
   const renderApplicationFilter = (filterId: string) => {
     switch (filterId) {
@@ -788,11 +817,24 @@ export function ApplicationsPage() {
           >
             <option value="">Barcha holatlar</option>
             {allApplicationStatuses.length > 0 ? (
-              allApplicationStatuses.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.name}
-                </option>
-              ))
+              <>
+                {allApplicationStatuses.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+                {(statusFilter === 'NEW' ||
+                  statusFilter === 'IN_PROGRESS' ||
+                  statusFilter === 'RESOLVED' ||
+                  statusFilter === 'REJECTED') && (
+                  <optgroup label="Hisobot guruhi">
+                    <option value="NEW">Yangi (guruh)</option>
+                    <option value="IN_PROGRESS">Jarayonda (guruh)</option>
+                    <option value="RESOLVED">Hal qilindi (guruh)</option>
+                    <option value="REJECTED">Rad etildi (guruh)</option>
+                  </optgroup>
+                )}
+              </>
             ) : (
               <>
                 <option value="YANGI">Yangi</option>
@@ -873,6 +915,22 @@ export function ApplicationsPage() {
                 {st.name}
               </option>
             ))}
+          </FilterSelect>
+        );
+      case 'informed':
+        return (
+          <FilterSelect
+            key="informed"
+            label="Targ‘ibot holati"
+            value={informedFilter}
+            onChange={(v) => {
+              setInformedFilter(v);
+              setPage(1);
+            }}
+          >
+            <option value="">Barchasi</option>
+            <option value="true">Targ‘ibot qilingan</option>
+            <option value="false">Targ‘ibot qilinmagan</option>
           </FilterSelect>
         );
       case 'external_system':

@@ -11,12 +11,12 @@ export const queryKeys = {
     draft: (id?: string) => ['application-draft', id] as const,
     documents: (id?: string) => ['application-documents', id] as const,
     dashboardStatistics: ['dashboard-statistics'] as const,
-    districtReport: (params: { period?: string; startDate?: string; endDate?: string }) =>
+    districtReport: (params: Record<string, string | number | undefined>) =>
       ['applications-district-report', params] as const,
   },
   criminalCases: {
     all: ['criminal-cases'] as const,
-    districtReport: (params: { period?: string; startDate?: string; endDate?: string }) =>
+    districtReport: (params: Record<string, string | number | undefined>) =>
       ['criminal-cases-district-report', params] as const,
   },
   detectedCrimes: {

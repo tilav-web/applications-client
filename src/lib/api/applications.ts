@@ -48,6 +48,7 @@ export const applicationsApi = {
     missing_external_system_id?: string;
     row_color?: string;
     has_criminal_case?: string;
+    informed?: string;
   }) => {
     const res = await apiClient.get<PaginatedResponse<Application>>('/applications', { params });
     return res.data;
@@ -171,7 +172,20 @@ export const applicationsApi = {
     const res = await apiClient.get<DashboardStatistics>('/applications/statistics', { params });
     return res.data;
   },
-  getDistrictReport: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+  getDistrictReport: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    min_amount?: number;
+    max_amount?: number;
+    crime_id?: string;
+    crime_method_id?: string;
+    status?: string;
+    repeat_type?: string;
+    has_criminal_case?: string;
+    sla_filter?: string;
+    informed?: string;
+  }) => {
     const res = await apiClient.get<DistrictReportResponse>('/applications/district-report', {
       params,
     });
@@ -182,6 +196,15 @@ export const applicationsApi = {
     startDate?: string;
     endDate?: string;
     expandedCrimeIds?: string[];
+    min_amount?: number;
+    max_amount?: number;
+    crime_id?: string;
+    crime_method_id?: string;
+    status?: string;
+    repeat_type?: string;
+    has_criminal_case?: string;
+    sla_filter?: string;
+    informed?: string;
   }) => {
     const res = await apiClient.get('/applications/district-report/export', {
       params: {
@@ -191,6 +214,15 @@ export const applicationsApi = {
         expandedCrimeIds: params?.expandedCrimeIds?.length
           ? params.expandedCrimeIds.join(',')
           : undefined,
+        min_amount: params?.min_amount,
+        max_amount: params?.max_amount,
+        crime_id: params?.crime_id,
+        crime_method_id: params?.crime_method_id,
+        status: params?.status,
+        repeat_type: params?.repeat_type,
+        has_criminal_case: params?.has_criminal_case,
+        sla_filter: params?.sla_filter,
+        informed: params?.informed,
       },
       responseType: 'blob',
     });

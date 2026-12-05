@@ -78,6 +78,8 @@ export interface CriminalCaseListParams {
   is_solved?: 'true' | 'false' | '';
   date_from?: string;
   date_to?: string;
+  min_amount?: number;
+  max_amount?: number;
 }
 
 export interface SaveCriminalCasePayload {
@@ -114,6 +116,20 @@ export interface SaveCriminalCasePayload {
   officer_notes?: string | null;
 }
 
+export interface CriminalCaseDistrictReportParams {
+  period?: string;
+  startDate?: string;
+  endDate?: string;
+  min_amount?: number;
+  max_amount?: number;
+  crime_id?: string;
+  crime_method_id?: string;
+  procedural_stage?: string;
+  platform?: string;
+  is_solved?: string;
+  link_state?: 'linked' | 'unlinked';
+}
+
 export const criminalCasesApi = {
   getAll: async (params?: CriminalCaseListParams) => {
     const cleanParams: Record<string, string | number> = {};
@@ -140,7 +156,7 @@ export const criminalCasesApi = {
     return res.data;
   },
 
-  getDistrictReport: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+  getDistrictReport: async (params?: CriminalCaseDistrictReportParams) => {
     const res = await apiClient.get<CriminalCaseDistrictReportResponse>(
       '/criminal-cases/district-report',
       { params },
@@ -148,11 +164,7 @@ export const criminalCasesApi = {
     return res.data;
   },
 
-  exportDistrictReportExcel: async (params?: {
-    period?: string;
-    startDate?: string;
-    endDate?: string;
-  }) => {
+  exportDistrictReportExcel: async (params?: CriminalCaseDistrictReportParams) => {
     const res = await apiClient.get<Blob>('/criminal-cases/district-report/export', {
       params,
       responseType: 'blob',
