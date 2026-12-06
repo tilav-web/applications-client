@@ -722,11 +722,6 @@ export function ApplicationDetailPage() {
               Qo‘shimcha
             </Badge>
           )}
-          {app.appeal_type && app.appeal_type !== 'APPEAL' && (
-            <Badge variant="secondary" className="text-xs py-1 px-2.5">
-              {app.appeal_type === 'COMPLAINT' ? 'Shikoyat' : 'Taklif'}
-            </Badge>
-          )}
           {getStatusBadge(app.status, app.application_status)}
           {app.crime && (
             <Badge

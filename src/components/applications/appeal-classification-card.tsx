@@ -12,60 +12,48 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useDebounce } from '@/hooks/use-debounce';
 import { applicationsApi } from '@/lib/api';
 import type {
-  AppealType,
-  ApplicantType,
   Application,
   ApplicationRepeatType,
   CitizenPreviousApplication,
-  SubmissionForm,
 } from '@/types/models';
-
-const APPEAL_TYPE_OPTIONS: { value: AppealType; label: string }[] = [
-  { value: 'APPEAL', label: 'Ariza' },
-  { value: 'COMPLAINT', label: 'Shikoyat' },
-  { value: 'PROPOSAL', label: 'Taklif' },
-];
-
-const SUBMISSION_FORM_OPTIONS: { value: SubmissionForm; label: string }[] = [
-  { value: 'WRITTEN', label: 'Yozma' },
-  { value: 'ORAL', label: 'Og‘zaki' },
-  { value: 'ELECTRONIC', label: 'Elektron' },
-];
-
-const APPLICANT_TYPE_OPTIONS: { value: ApplicantType; label: string }[] = [
-  { value: 'INDIVIDUAL', label: 'Yakka tartibdagi' },
-  { value: 'COLLECTIVE', label: 'Jamoaviy' },
-  { value: 'LEGAL_ENTITY', label: 'Yuridik shaxs / tashkilot' },
-  { value: 'ANONYMOUS', label: 'Anonim' },
-  { value: 'CONFESSION', label: 'Aybini bo‘yniga olish arzi' },
-];
 
 const REPEAT_TYPE_OPTIONS: {
   value: ApplicationRepeatType;
   label: string;
+  activeClass: string;
 }[] = [
-  { value: 'PRIMARY', label: 'Birlamchi' },
-  { value: 'REPEAT', label: 'Takroriy' },
-  { value: 'DUPLICATE', label: 'Dublikat' },
-  { value: 'SUPPLEMENTAL', label: 'Qo‘shimcha' },
+  {
+    value: 'PRIMARY',
+    label: 'Birlamchi',
+    activeClass: 'bg-primary text-primary-foreground border-primary shadow-xs',
+  },
+  {
+    value: 'REPEAT',
+    label: 'Takroriy',
+    activeClass: 'bg-amber-600 text-white border-amber-600 shadow-xs',
+  },
+  {
+    value: 'DUPLICATE',
+    label: 'Dublikat',
+    activeClass: 'bg-purple-600 text-white border-purple-600 shadow-xs',
+  },
+  {
+    value: 'SUPPLEMENTAL',
+    label: 'Qo‘shimcha',
+    activeClass: 'bg-blue-600 text-white border-blue-600 shadow-xs',
+  },
 ];
 
 interface AppealClassificationCardProps {
   currentApplicationId?: string;
   selectedCitizenId: string | null;
-  appealType: AppealType;
-  onAppealTypeChange: (val: AppealType) => void;
-  submissionForm: SubmissionForm;
-  onSubmissionFormChange: (val: SubmissionForm) => void;
-  applicantType: ApplicantType;
-  onApplicantTypeChange: (val: ApplicantType) => void;
   repeatType: ApplicationRepeatType;
   onRepeatTypeChange: (val: ApplicationRepeatType) => void;
   parentApplicationId: string | null;
@@ -96,15 +84,9 @@ const formatShortDate = (dateStr?: string | null) => {
   }
 };
 
-export function AppealClassificationCard({
+export const AppealClassificationCard = memo(function AppealClassificationCard({
   currentApplicationId,
   selectedCitizenId,
-  appealType,
-  onAppealTypeChange,
-  submissionForm,
-  onSubmissionFormChange,
-  applicantType,
-  onApplicantTypeChange,
   repeatType,
   onRepeatTypeChange,
   parentApplicationId,
@@ -187,7 +169,7 @@ export function AppealClassificationCard({
         <div className="flex items-center gap-2">
           <Scale className="h-4 w-4 text-primary shrink-0" />
           <h3 className="text-xs font-bold uppercase tracking-wide text-foreground">
-            Murojaat tasnifi va takroriylik
+            Takroriylik darajasi
           </h3>
         </div>
 
@@ -291,81 +273,36 @@ export function AppealClassificationCard({
         </div>
       )}
 
-      {/* 1-QATOR: Barcha tasnif maydonlari ixcham select ko'rinishida */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Murojaat turi */}
-        <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">Murojaat turi</label>
-          <select
-            value={appealType}
-            onChange={(e) => onAppealTypeChange(e.target.value as AppealType)}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            {APPEAL_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Berilish shakli */}
-        <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">Berilish shakli</label>
-          <select
-            value={submissionForm}
-            onChange={(e) => onSubmissionFormChange(e.target.value as SubmissionForm)}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            {SUBMISSION_FORM_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Murojaat etuvchi toifasi */}
-        <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">
-            Murojaat etuvchi toifasi
-          </label>
-          <select
-            value={applicantType}
-            onChange={(e) => onApplicantTypeChange(e.target.value as ApplicantType)}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            {APPLICANT_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Takroriylik darajasi */}
-        <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">
-            Takroriylik darajasi
-          </label>
-          <select
-            value={repeatType}
-            onChange={(e) => {
-              const val = e.target.value as ApplicationRepeatType;
-              onRepeatTypeChange(val);
-              if (val === 'PRIMARY') {
-                onParentApplicationChange(null, null);
-              }
-            }}
-            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs font-semibold shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            {REPEAT_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* 1-QATOR: Takroriylik darajasi — tez tanlash tugmalari (4 ta variant) */}
+      <div
+        role="radiogroup"
+        aria-label="Takroriylik darajasi"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+      >
+        {REPEAT_TYPE_OPTIONS.map((opt) => {
+          const isSelected = repeatType === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              onClick={() => {
+                onRepeatTypeChange(opt.value);
+                if (opt.value === 'PRIMARY') {
+                  onParentApplicationChange(null, null);
+                }
+              }}
+              className={`h-9 rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center ${
+                isSelected
+                  ? opt.activeClass
+                  : 'border-input bg-background text-foreground hover:bg-muted'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* 3-QATOR: Agar Takroriy / Dublikat / Qo'shimcha bo'lsa — Avvalgi arizaga bog'lash */}
@@ -637,4 +574,4 @@ export function AppealClassificationCard({
       )}
     </div>
   );
-}
+});

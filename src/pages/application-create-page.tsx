@@ -96,14 +96,11 @@ import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/forma
 import { isCrossScriptMatch } from '@/lib/transliterate';
 import { useAuthStore } from '@/store';
 import type {
-  AppealType,
-  ApplicantType,
   ApplicationRepeatType,
   ApplicationStatus,
   Citizen,
   CrimeMethod,
   CustomFieldType,
-  SubmissionForm,
 } from '@/types/models';
 
 export type {
@@ -340,16 +337,7 @@ export function ApplicationCreatePage() {
   );
   const [date, setDate] = useState(() => restoredDraft?.date || formatLocalDateISO());
 
-  // 1.1. Murojaat tasnifi va takroriy/dublikat zanjiri (O'RQ-445)
-  const [appealType, setAppealType] = useState<AppealType>(
-    () => restoredDraft?.appealType || 'APPEAL',
-  );
-  const [submissionForm, setSubmissionForm] = useState<SubmissionForm>(
-    () => restoredDraft?.submissionForm || 'WRITTEN',
-  );
-  const [applicantType, setApplicantType] = useState<ApplicantType>(
-    () => restoredDraft?.applicantType || 'INDIVIDUAL',
-  );
+  // 1.1. Takroriy/dublikat zanjiri (O'RQ-445)
   const [repeatType, setRepeatType] = useState<ApplicationRepeatType>(() =>
     initialParentParam ? validInitialRepeat : restoredDraft?.repeatType || validInitialRepeat,
   );
@@ -1080,9 +1068,6 @@ export function ApplicationCreatePage() {
     setDecisionNumber(initialApp.decision_number || '');
     setDecisionDate(toLocalDateInputValue(initialApp.decision_date));
     setDecisionNote(initialApp.decision_note || '');
-    setAppealType(initialApp.appeal_type || 'APPEAL');
-    setSubmissionForm(initialApp.submission_form || 'WRITTEN');
-    setApplicantType(initialApp.applicant_type || 'INDIVIDUAL');
     setRepeatType(initialApp.repeat_type || 'PRIMARY');
     setParentApplicationId(initialApp.parent_application_id || null);
     setRepeatReason(initialApp.repeat_reason || '');
@@ -1461,9 +1446,6 @@ export function ApplicationCreatePage() {
       awarenessNote,
       externalSystemIds,
       date,
-      appealType,
-      submissionForm,
-      applicantType,
       repeatType,
       parentApplicationId,
       repeatReason,
@@ -1520,9 +1502,6 @@ export function ApplicationCreatePage() {
     awarenessNote,
     externalSystemIds,
     date,
-    appealType,
-    submissionForm,
-    applicantType,
     repeatType,
     parentApplicationId,
     repeatReason,
@@ -1747,9 +1726,6 @@ export function ApplicationCreatePage() {
         decision_number: decisionNumber.trim() || null,
         decision_date: decisionDate || null,
         decision_note: decisionNote.trim() || null,
-        appeal_type: appealType,
-        submission_form: submissionForm,
-        applicant_type: applicantType,
         repeat_type: repeatType,
         parent_application_id: repeatType === 'PRIMARY' ? null : parentApplicationId || null,
         repeat_reason: repeatType === 'PRIMARY' ? null : repeatReason.trim() || null,
@@ -2533,12 +2509,6 @@ export function ApplicationCreatePage() {
           <AppealClassificationCard
             currentApplicationId={id}
             selectedCitizenId={selectedCitizenId}
-            appealType={appealType}
-            onAppealTypeChange={setAppealType}
-            submissionForm={submissionForm}
-            onSubmissionFormChange={setSubmissionForm}
-            applicantType={applicantType}
-            onApplicantTypeChange={setApplicantType}
             repeatType={repeatType}
             onRepeatTypeChange={setRepeatType}
             parentApplicationId={parentApplicationId}

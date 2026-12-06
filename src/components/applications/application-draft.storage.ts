@@ -1,12 +1,5 @@
 import type { UploadedFile } from '@/lib/api';
-import type {
-  AppealType,
-  ApplicantType,
-  ApplicationRepeatType,
-  ApplicationStatus,
-  SubmissionForm,
-  Workplace,
-} from '@/types/models';
+import type { ApplicationRepeatType, ApplicationStatus, Workplace } from '@/types/models';
 
 import type {
   AppCustomFieldState,
@@ -28,9 +21,6 @@ export interface ApplicationCreateDraft {
   awarenessNote?: string;
   externalSystemIds?: string[];
   date: string;
-  appealType: AppealType;
-  submissionForm: SubmissionForm;
-  applicantType: ApplicantType;
   repeatType: ApplicationRepeatType;
   parentApplicationId: string | null;
   repeatReason: string;

@@ -147,7 +147,6 @@ const APPLICATION_TABLE_FILTERS: readonly TableFilterDef[] = [
   { id: 'phone_number', label: 'Telefon raqami (aniq raqam)', defaultVisible: true },
   { id: 'crime', label: 'Jinoyat turi', defaultVisible: true },
   { id: 'crime_method', label: 'Jinoyat usuli', defaultVisible: true },
-  { id: 'appeal_type', label: 'Murojaat turi', defaultVisible: false },
   { id: 'status', label: 'Holati (Status)', defaultVisible: false },
   { id: 'description', label: 'Tafsilot / Xodim qaydi', defaultVisible: false },
   { id: 'relations', label: 'Bog‘liqliklar (Firibgar)', defaultVisible: false },
@@ -231,7 +230,6 @@ export function ApplicationsPage() {
   const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>(
     () => searchParams.get('repeat_type') || '',
   );
-  const [appealTypeFilter, setAppealTypeFilter] = useState<string>('');
   const [awarenessStatusFilter, setAwarenessStatusFilter] = useState<string>('');
   const [externalSystemFilter, setExternalSystemFilter] = useState<string>('');
   const [externalSystemStatusFilter, setExternalSystemStatusFilter] = useState<
@@ -349,7 +347,6 @@ export function ApplicationsPage() {
         status_id: statusFilter || undefined,
         relations_filter: relationsFilter || undefined,
         repeat_type: repeatTypeFilter || undefined,
-        appeal_type: appealTypeFilter || undefined,
         awareness_status_id: awarenessStatusFilter || undefined,
         external_system_id: externalSystemFilter || undefined,
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
@@ -509,7 +506,6 @@ export function ApplicationsPage() {
     Boolean(slaFilter),
     Boolean(relationsFilter),
     Boolean(repeatTypeFilter),
-    Boolean(appealTypeFilter),
     Boolean(awarenessStatusFilter),
     Boolean(externalSystemFilter),
     Boolean(rowColorFilter),
@@ -534,7 +530,6 @@ export function ApplicationsPage() {
     setSlaFilter('');
     setRelationsFilter('');
     setRepeatTypeFilter('');
-    setAppealTypeFilter('');
     setAwarenessStatusFilter('');
     setExternalSystemFilter('');
     setExternalSystemStatusFilter('not_entered');
@@ -602,9 +597,6 @@ export function ApplicationsPage() {
         break;
       case 'repeat_type':
         setRepeatTypeFilter('');
-        break;
-      case 'appeal_type':
-        setAppealTypeFilter('');
         break;
       case 'awareness_status':
         setAwarenessStatusFilter('');
@@ -881,23 +873,6 @@ export function ApplicationsPage() {
             <option value="SUPPLEMENTAL">Qo‘shimcha</option>
           </FilterSelect>
         );
-      case 'appeal_type':
-        return (
-          <FilterSelect
-            key="appeal_type"
-            label="Murojaat turi"
-            value={appealTypeFilter}
-            onChange={(v) => {
-              setAppealTypeFilter(v);
-              setPage(1);
-            }}
-          >
-            <option value="">Barchasi</option>
-            <option value="APPEAL">Ariza</option>
-            <option value="COMPLAINT">Shikoyat</option>
-            <option value="PROPOSAL">Taklif</option>
-          </FilterSelect>
-        );
       case 'awareness_status':
         return (
           <FilterSelect
@@ -1085,7 +1060,6 @@ export function ApplicationsPage() {
     relations_filter: relationsFilter || undefined,
     sla_filter: slaFilter || undefined,
     repeat_type: repeatTypeFilter || undefined,
-    appeal_type: appealTypeFilter || undefined,
     awareness_status_id: awarenessStatusFilter || undefined,
     external_system_id: externalSystemFilter || undefined,
     external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
@@ -1124,7 +1098,6 @@ export function ApplicationsPage() {
         relations_filter: relationsFilter,
         sla_filter: slaFilter,
         repeat_type: repeatTypeFilter,
-        appeal_type: appealTypeFilter,
         awareness_status_id: awarenessStatusFilter,
         external_system_id: externalSystemFilter,
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : '',

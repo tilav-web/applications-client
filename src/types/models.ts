@@ -923,9 +923,6 @@ export interface Application {
   decision_date?: string | null;
   decision_note?: string | null;
   closed_at?: string | null;
-  appeal_type?: AppealType;
-  submission_form?: SubmissionForm;
-  applicant_type?: ApplicantType;
   repeat_type?: ApplicationRepeatType;
   parent_application_id?: string | null;
   parent_application?: Pick<
@@ -1021,19 +1018,12 @@ export interface Application {
   };
 }
 
-export type AppealType = 'APPEAL' | 'COMPLAINT' | 'PROPOSAL';
-export type SubmissionForm = 'WRITTEN' | 'ORAL' | 'ELECTRONIC';
-export type ApplicantType =
-  'INDIVIDUAL' | 'COLLECTIVE' | 'LEGAL_ENTITY' | 'ANONYMOUS' | 'CONFESSION';
 export type ApplicationRepeatType = 'PRIMARY' | 'REPEAT' | 'DUPLICATE' | 'SUPPLEMENTAL';
 
 export interface ApplicationChainItem {
   id: string;
   application_number: string | null;
   date: string | null;
-  appeal_type: AppealType;
-  submission_form: SubmissionForm;
-  applicant_type: ApplicantType;
   repeat_type: ApplicationRepeatType;
   repeat_sequence: number;
   repeat_reason: string | null;
@@ -1063,7 +1053,6 @@ export interface CitizenPreviousApplication {
   id: string;
   application_number: string | null;
   date: string | null;
-  appeal_type: AppealType;
   repeat_type: ApplicationRepeatType;
   repeat_sequence: number;
   root_application_id: string | null;

@@ -1,5 +1,4 @@
 import type {
-  AppealType,
   Application,
   ApplicationChainResponse,
   ApplicationRelationsData,
@@ -40,8 +39,6 @@ export const applicationsApi = {
     relations_filter?: string;
     sla_filter?: string;
     repeat_type?: string;
-    appeal_type?: string;
-    submission_form?: string;
     awareness_status_id?: string;
     external_system_id?: string;
     external_system_status?: 'not_entered' | 'entered';
@@ -384,16 +381,6 @@ export interface DashboardStatistics {
     duplicate: number;
     supplemental: number;
   };
-  byAppealType?: {
-    appeal: number;
-    complaint: number;
-    proposal: number;
-  };
-  bySubmissionForm?: {
-    written: number;
-    oral: number;
-    electronic: number;
-  };
   byAwarenessStatus?: {
     informedCount: number;
     notInformedCount: number;
@@ -497,7 +484,6 @@ export interface DashboardStatistics {
     citizen_name: string | null;
     district_name: string | null;
     crime_article: string | null;
-    appeal_type?: AppealType;
     repeat_type?: ApplicationRepeatType;
     repeat_sequence?: number;
     amount: number | null;

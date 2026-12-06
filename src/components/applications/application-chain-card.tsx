@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { usePermissions } from '@/hooks/use-permissions';
 import { applicationsApi } from '@/lib/api';
-import type { AppealType, ApplicationRepeatType } from '@/types/models';
+import type { ApplicationRepeatType } from '@/types/models';
 
 const REPEAT_BADGE: Record<ApplicationRepeatType, { label: string; cls: string }> = {
   PRIMARY: {
@@ -26,12 +26,6 @@ const REPEAT_BADGE: Record<ApplicationRepeatType, { label: string; cls: string }
     label: 'Qo‘shimcha',
     cls: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
   },
-};
-
-const APPEAL_LABEL: Record<AppealType, string> = {
-  APPEAL: 'Ariza',
-  COMPLAINT: 'Shikoyat',
-  PROPOSAL: 'Taklif',
 };
 
 const formatDate = (d?: string | null) => {
@@ -184,9 +178,6 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                       </span>
                       <Badge variant="outline" className={`text-[10px] ${badge.cls}`}>
                         {badge.label}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {APPEAL_LABEL[item.appeal_type] || 'Ariza'}
                       </Badge>
                       <span className="font-mono text-xs font-bold text-primary">
                         {item.application_number || 'Raqamsiz'}
