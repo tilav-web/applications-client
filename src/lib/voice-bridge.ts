@@ -15,6 +15,9 @@ export interface VoiceBridgeHealth {
   active_model: string;
   active_lang: string;
   device: string | null;
+  update_server_url?: string;
+  latest_version?: string | null;
+  update_available?: boolean;
   models: VoiceBridgeModelInfo[];
 }
 
@@ -32,6 +35,8 @@ export interface VoiceBridgeConfigPatch {
   beam?: number;
   low_cpu?: boolean;
   use_paragraphs?: boolean;
+  update_server_url?: string;
+  auto_check_updates?: boolean;
 }
 
 export type VoiceBridgeWsEvent =
@@ -149,6 +154,39 @@ export async function updateVoiceBridgeConfig(
   }
 }
 
+export async function applyVoiceBridgeUpdate(
+  port: number,
+  token?: string,
+): Promise<{ ok: boolean; version: string; restarting: boolean }> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/update/apply`, {
+    method: 'POST',
+    headers: buildAuthHeaders(token),
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(errText || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as { ok: boolean; version: string; restarting: boolean };
+}
+
+export function compareSemver(current: string, latest: string): number {
+  const parse = (raw: string) =>
+    raw
+      .trim()
+      .replace(/^v/i, '')
+      .split(/[-+]/)[0]
+      .split('.')
+      .map((n) => Number.parseInt(n, 10) || 0);
+  const a = parse(current);
+  const b = parse(latest);
+  for (let i = 0; i < 3; i += 1) {
+    const diff = (b[i] ?? 0) - (a[i] ?? 0);
+    if (diff !== 0) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
 export function isEditableTextTarget(
   el: EventTarget | null,
 ): el is HTMLInputElement | HTMLTextAreaElement {
@@ -183,6 +221,85 @@ export function getEditableFieldLabel(el: HTMLInputElement | HTMLTextAreaElement
   return el instanceof HTMLTextAreaElement ? 'Matn maydoni' : 'Kiritish maydoni';
 }
 
+export interface LiveEditableRange {
+  el: HTMLInputElement | HTMLTextAreaElement;
+  start: number;
+  end: number;
+}
+
+function applyNativeEditableValue(
+  el: HTMLInputElement | HTMLTextAreaElement,
+  nextValue: string,
+  nextCaret: number,
+): void {
+  const proto =
+    el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+  if (descriptor?.set) {
+    descriptor.set.call(el, nextValue);
+  } else {
+    el.value = nextValue;
+  }
+
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+
+  try {
+    el.focus();
+    el.setSelectionRange(nextCaret, nextCaret);
+  } catch {
+    // Ignore selection errors on unsupported input types
+  }
+}
+
+/**
+ * Streams or finalizes recognized speech text directly inside a React-controlled
+ * <input> or <textarea> (including BufferedTextarea) while preserving surrounding text.
+ */
+export function upsertLiveTextInEditable(
+  el: HTMLInputElement | HTMLTextAreaElement,
+  rawText: string,
+  range: LiveEditableRange | null,
+  finalize: boolean,
+): LiveEditableRange | null {
+  if (el.disabled || el.readOnly || !el.isConnected) {
+    return null;
+  }
+
+  const current = el.value ?? '';
+  const hasValidRange =
+    range !== null &&
+    range.el === el &&
+    range.start >= 0 &&
+    range.end >= range.start &&
+    range.end <= current.length;
+
+  const replaceStart = hasValidRange ? range.start : (el.selectionStart ?? current.length);
+  const replaceEnd = hasValidRange ? range.end : (el.selectionEnd ?? current.length);
+
+  const before = current.slice(0, replaceStart);
+  const after = current.slice(replaceEnd);
+  const text = rawText.trim();
+
+  if (!text) {
+    if (hasValidRange && replaceEnd > replaceStart) {
+      applyNativeEditableValue(el, `${before}${after}`, before.length);
+    }
+    return null;
+  }
+
+  const needsSpaceBefore = before.length > 0 && !/\s$/.test(before);
+  const needsSpaceAfter = after.length > 0 && !/^\s/.test(after);
+  const inserted = `${needsSpaceBefore ? ' ' : ''}${text}${needsSpaceAfter ? ' ' : ''}`;
+  const nextRangeEnd = before.length + inserted.length;
+  const nextCaret = nextRangeEnd - (needsSpaceAfter ? 1 : 0);
+
+  if (current.slice(replaceStart, replaceEnd) !== inserted) {
+    applyNativeEditableValue(el, `${before}${inserted}${after}`, nextCaret);
+  }
+
+  return finalize ? null : { el, start: before.length, end: nextRangeEnd };
+}
+
 /**
  * Inserts recognized speech text at the current cursor position in a React-controlled
  * <input> or <textarea> (including BufferedTextarea) by invoking the native value setter
@@ -196,35 +313,6 @@ export function insertTextIntoEditable(
   if (!text || el.disabled || el.readOnly || !el.isConnected) {
     return false;
   }
-
-  const current = el.value ?? '';
-  const start = el.selectionStart ?? current.length;
-  const end = el.selectionEnd ?? current.length;
-  const before = current.slice(0, start);
-  const after = current.slice(end);
-
-  const needsSpaceBefore = before.length > 0 && !/\s$/.test(before);
-  const needsSpaceAfter = after.length > 0 && !/^\s/.test(after);
-  const inserted = `${needsSpaceBefore ? ' ' : ''}${text}${needsSpaceAfter ? ' ' : ''}`;
-  const nextValue = `${before}${inserted}${after}`;
-
-  const proto =
-    el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
-  if (descriptor?.set) {
-    descriptor.set.call(el, nextValue);
-  } else {
-    el.value = nextValue;
-  }
-
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-
-  const nextCaret = start + inserted.length - (needsSpaceAfter ? 1 : 0);
-  try {
-    el.focus();
-    el.setSelectionRange(nextCaret, nextCaret);
-  } catch {
-    // Ignore selection errors on unsupported input types
-  }
+  upsertLiveTextInEditable(el, text, null, true);
   return true;
 }

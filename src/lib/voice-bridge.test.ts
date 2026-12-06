@@ -5,6 +5,7 @@ import {
   getVoiceBridgeWsUrl,
   insertTextIntoEditable,
   isEditableTextTarget,
+  upsertLiveTextInEditable,
 } from './voice-bridge';
 
 describe('voice-bridge helpers', () => {
@@ -50,6 +51,31 @@ describe('voice-bridge helpers', () => {
     expect(ok).toBe(true);
     expect(textarea.value).toBe('Salom yangi dunyo');
     expect(onInput).toHaveBeenCalledTimes(1);
+
+    textarea.remove();
+  });
+
+  it('streams partial words directly inside editable and finalizes cleanly', () => {
+    const textarea = document.createElement('textarea');
+    document.body.appendChild(textarea);
+    textarea.value = 'Qashqadaryo';
+    textarea.setSelectionRange(11, 11);
+
+    let range = upsertLiveTextInEditable(textarea, 'viloyati', null, false);
+    expect(textarea.value).toBe('Qashqadaryo viloyati');
+    expect(range).not.toBeNull();
+
+    range = upsertLiveTextInEditable(textarea, 'viloyati qarshi', range, false);
+    expect(textarea.value).toBe('Qashqadaryo viloyati qarshi');
+    expect(range).not.toBeNull();
+
+    range = upsertLiveTextInEditable(textarea, 'viloyati Qarshi shahar.', range, true);
+    expect(textarea.value).toBe('Qashqadaryo viloyati Qarshi shahar.');
+    expect(range).toBeNull();
+
+    range = upsertLiveTextInEditable(textarea, 'Yangi gap', range, true);
+    expect(textarea.value).toBe('Qashqadaryo viloyati Qarshi shahar. Yangi gap');
+    expect(range).toBeNull();
 
     textarea.remove();
   });

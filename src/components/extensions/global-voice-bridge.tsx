@@ -5,8 +5,9 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
   getVoiceBridgeWsUrl,
-  insertTextIntoEditable,
   isEditableTextTarget,
+  type LiveEditableRange,
+  upsertLiveTextInEditable,
   type VoiceBridgeWsEvent,
 } from '@/lib/voice-bridge';
 import {
@@ -68,6 +69,8 @@ export function GlobalVoiceBridge() {
 
   const activeTargetRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const styledTargetRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const liveRangeRef = useRef<LiveEditableRange | null>(null);
+  const isApplyingVoiceRef = useRef(false);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const listeningRef = useRef(false);
@@ -77,7 +80,6 @@ export function GlobalVoiceBridge() {
   const [anchorRect, setAnchorRect] = useState<AnchorRect | null>(null);
   const [listening, setListening] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [partialText, setPartialText] = useState('');
 
   const measureTarget = useCallback(() => {
     const el = activeTargetRef.current;
@@ -131,9 +133,9 @@ export function GlobalVoiceBridge() {
     }
     listeningRef.current = false;
     connectingRef.current = false;
+    liveRangeRef.current = null;
     setListening(false);
     setConnecting(false);
-    setPartialText('');
     clearVisualState();
   }, [clearVisualState]);
 
@@ -144,9 +146,9 @@ export function GlobalVoiceBridge() {
     }
     listeningRef.current = false;
     connectingRef.current = false;
+    liveRangeRef.current = null;
     setListening(false);
     setConnecting(false);
-    setPartialText('');
     clearVisualState();
   }, [clearVisualState]);
 
@@ -196,19 +198,42 @@ export function GlobalVoiceBridge() {
             setConnecting(false);
             setListening(isNowListening);
             if (!isNowListening) {
-              setPartialText('');
+              liveRangeRef.current = null;
             }
             scheduleMeasure();
           } else if (msg.type === 'partial') {
-            if (listeningRef.current) {
-              setPartialText(msg.text || '');
-            }
-          } else if (msg.type === 'final') {
-            setPartialText('');
             const currentEl = activeTargetRef.current;
             if (listeningRef.current && currentEl) {
-              insertTextIntoEditable(currentEl, msg.text);
+              isApplyingVoiceRef.current = true;
+              try {
+                liveRangeRef.current = upsertLiveTextInEditable(
+                  currentEl,
+                  msg.text || '',
+                  liveRangeRef.current,
+                  false,
+                );
+              } finally {
+                isApplyingVoiceRef.current = false;
+              }
               scheduleMeasure();
+            }
+          } else if (msg.type === 'final') {
+            const currentEl = activeTargetRef.current;
+            if (listeningRef.current && currentEl) {
+              isApplyingVoiceRef.current = true;
+              try {
+                liveRangeRef.current = upsertLiveTextInEditable(
+                  currentEl,
+                  msg.text,
+                  liveRangeRef.current,
+                  true,
+                );
+              } finally {
+                isApplyingVoiceRef.current = false;
+              }
+              scheduleMeasure();
+            } else {
+              liveRangeRef.current = null;
             }
           } else if (msg.type === 'error') {
             toast.error(msg.message);
@@ -222,9 +247,9 @@ export function GlobalVoiceBridge() {
       ws.onerror = () => {
         connectingRef.current = false;
         listeningRef.current = false;
+        liveRangeRef.current = null;
         setConnecting(false);
         setListening(false);
-        setPartialText('');
         clearVisualState();
         toast.error(
           `Local Voice Bridge (127.0.0.1:${voiceBridgePort}) bilan bog'lanib bo'lmadi. .exe ishga tushganini tekshiring.`,
@@ -237,9 +262,9 @@ export function GlobalVoiceBridge() {
         }
         connectingRef.current = false;
         listeningRef.current = false;
+        liveRangeRef.current = null;
         setConnecting(false);
         setListening(false);
-        setPartialText('');
         clearVisualState();
       };
     },
@@ -333,7 +358,15 @@ export function GlobalVoiceBridge() {
       }
     };
 
+    const onInput = (e: Event) => {
+      if (isApplyingVoiceRef.current) return;
+      if (liveRangeRef.current && e.target === liveRangeRef.current.el) {
+        liveRangeRef.current = null;
+      }
+    };
+
     document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('input', onInput, true);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeyDown);
@@ -348,6 +381,7 @@ export function GlobalVoiceBridge() {
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;
       document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('input', onInput, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKeyDown);
@@ -382,59 +416,30 @@ export function GlobalVoiceBridge() {
     : anchorRect.top + Math.max(2, (anchorRect.height - orbSize) / 2);
   const orbRight = Math.max(8, anchorRect.viewportWidth - anchorRect.right + 8);
 
-  const liveWidth = Math.max(180, Math.min(anchorRect.width - 16, anchorRect.viewportWidth - 24));
-  const liveLeft = Math.max(
-    12,
-    Math.min(anchorRect.left + 8, anchorRect.viewportWidth - liveWidth - 12),
-  );
-  const placeWhisperAbove =
-    anchorRect.viewportHeight - anchorRect.bottom < 42 && anchorRect.top > 42;
-
   return (
-    <>
-      {/* Glowing circular soundwave orb inside the active input's right corner */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed z-[60] flex items-center justify-center voice-status-orb"
-        style={{
-          width: `${orbSize}px`,
-          height: `${orbSize}px`,
-          top: `${orbTop}px`,
-          right: `${orbRight}px`,
-        }}
-      >
-        <div className="flex items-center justify-center gap-[2px]">
-          {ORB_BARS.map((bar) => (
-            <span
-              key={bar.delay}
-              className={cn(
-                'w-[2.5px] bg-white voice-orb-bar',
-                anchorRect.height >= 44 ? bar.heightClass : 'h-3',
-                connecting && 'opacity-70',
-              )}
-              style={{ animationDelay: bar.delay }}
-            />
-          ))}
-        </div>
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed z-[60] flex items-center justify-center voice-status-orb"
+      style={{
+        width: `${orbSize}px`,
+        height: `${orbSize}px`,
+        top: `${orbTop}px`,
+        right: `${orbRight}px`,
+      }}
+    >
+      <div className="flex items-center justify-center gap-[2px]">
+        {ORB_BARS.map((bar) => (
+          <span
+            key={bar.delay}
+            className={cn(
+              'w-[2.5px] bg-white voice-orb-bar',
+              anchorRect.height >= 44 ? bar.heightClass : 'h-3',
+              connecting && 'opacity-70',
+            )}
+            style={{ animationDelay: bar.delay }}
+          />
+        ))}
       </div>
-
-      {/* Live spoken words whisper (appears only while words are forming, zero buttons) */}
-      {partialText && (
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed z-[60] border border-sky-400/35 bg-background/92 px-2.5 py-1 text-xs font-medium text-sky-600 shadow-sm dark:text-sky-400"
-          style={{
-            maxWidth: `${liveWidth}px`,
-            left: `${liveLeft}px`,
-            ...(placeWhisperAbove
-              ? { bottom: `${anchorRect.viewportHeight - anchorRect.top + 4}px` }
-              : { top: `${anchorRect.bottom + 4}px` }),
-          }}
-        >
-          <span>{partialText}</span>
-          <span className="ml-0.5 inline-block h-3.5 w-[2px] align-middle bg-sky-500 animate-pulse" />
-        </div>
-      )}
-    </>
+    </div>
   );
 }

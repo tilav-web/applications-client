@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertCircle,
   Check,
   Download,
+  Keyboard,
   Laptop,
   Mic,
+  Pencil,
   Plus,
   Puzzle,
   RefreshCw,
@@ -16,11 +19,19 @@ import { toast } from 'sonner';
 
 import {
   type ExtensionExtraWidgetProps,
+  VoiceBridgeCardBadge,
   VoiceBridgeExtraWidget,
 } from '@/components/extensions/voice-bridge-extra-widget';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
   type AdminCreateExtensionDto,
@@ -65,6 +76,10 @@ const EXTENSION_ICON_OVERRIDES: Record<string, ComponentType<{ className?: strin
   local_voice_bridge: Mic,
 };
 
+const EXTENSION_CARD_BADGES: Record<string, ComponentType<ExtensionExtraWidgetProps>> = {
+  local_voice_bridge: VoiceBridgeCardBadge,
+};
+
 const EXTENSION_EXTRA_WIDGETS: Record<string, ComponentType<ExtensionExtraWidgetProps>> = {
   local_voice_bridge: VoiceBridgeExtraWidget,
 };
@@ -78,6 +93,25 @@ interface UnifiedExtensionItem {
   download_url: string | null;
   myExtension: MyExtensionItem | null;
   adminExtension: AdminExtensionItem | null;
+}
+
+function summarizeConfig(myExt: MyExtensionItem | null): string | null {
+  if (!myExt) return null;
+  const schema = myExt.config_schema ?? EMPTY_SCHEMA;
+  const parts: string[] = [];
+  for (const field of schema.slice(0, 3)) {
+    const val = myExt.effective_config?.[field.key];
+    if (val === undefined || val === null || val === '') continue;
+    if (field.type === 'select') {
+      const optLabel = field.options?.find((o) => o.value === val)?.label ?? String(val);
+      parts.push(optLabel);
+    } else if (field.type === 'boolean') {
+      parts.push(`${field.label}: ${val ? 'Ha' : "Yo'q"}`);
+    } else {
+      parts.push(`${field.label}: ${String(val)}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(' • ') : null;
 }
 
 interface ConfigFieldsProps {
@@ -226,46 +260,124 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
   );
 });
 
-interface UnifiedExtensionCardProps {
-  item: UnifiedExtensionItem;
-  isSuperAdmin: boolean;
-  isSavingMine: boolean;
+interface AdminRolesMatrixProps {
+  adminExt: AdminExtensionItem;
   isSavingAdmin: boolean;
-  onToggleEnabled: (ext: MyExtensionItem) => Promise<void>;
-  onSaveConfig: (code: string, patch: Record<string, unknown>) => Promise<void>;
   onToggleGlobalEnabled: (ext: AdminExtensionItem) => void;
   onToggleRoleAccess: (ext: AdminExtensionItem, role: UserRole) => void;
   onSelectAllRoles: (ext: AdminExtensionItem) => void;
 }
 
-const UnifiedExtensionCard = memo(function UnifiedExtensionCard({
-  item,
-  isSuperAdmin,
-  isSavingMine,
+const AdminRolesMatrix = memo(function AdminRolesMatrix({
+  adminExt,
   isSavingAdmin,
-  onToggleEnabled,
-  onSaveConfig,
   onToggleGlobalEnabled,
   onToggleRoleAccess,
   onSelectAllRoles,
-}: UnifiedExtensionCardProps) {
+}: AdminRolesMatrixProps) {
+  return (
+    <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-primary" />
+          <span className="text-xs font-semibold text-foreground">
+            Rollar ruxsati va tizim holati
+          </span>
+          <Badge variant="outline" className="text-[11px] font-normal">
+            {adminExt.allowed_roles.length}/{ROLE_OPTIONS.length} rol
+          </Badge>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {adminExt.allowed_roles.length < ROLE_OPTIONS.length && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={isSavingAdmin}
+              onClick={() => onSelectAllRoles(adminExt)}
+              className="h-7 px-2.5 text-xs text-muted-foreground cursor-pointer"
+            >
+              Barcha rollarga ruxsat
+            </Button>
+          )}
+
+          <Button
+            type="button"
+            size="sm"
+            variant={adminExt.is_globally_enabled ? 'default' : 'outline'}
+            disabled={isSavingAdmin}
+            onClick={() => onToggleGlobalEnabled(adminExt)}
+            className="h-7 px-3 text-xs cursor-pointer"
+          >
+            {adminExt.is_globally_enabled ? 'Tizimda faol' : "Tizimda o'chirilgan"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {ROLE_OPTIONS.map((roleOpt) => {
+          const active = adminExt.allowed_roles.includes(roleOpt.value);
+          return (
+            <button
+              key={roleOpt.value}
+              type="button"
+              disabled={isSavingAdmin}
+              aria-pressed={active}
+              onClick={() => onToggleRoleAccess(adminExt, roleOpt.value)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50',
+                active
+                  ? 'border-primary/40 bg-primary/12 text-primary hover:bg-primary/18'
+                  : 'border-border/70 bg-background/80 text-muted-foreground hover:border-border hover:text-foreground',
+              )}
+            >
+              {active && <Check className="h-3 w-3 shrink-0" />}
+              <span>{roleOpt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+
+interface CompactExtensionCardProps {
+  item: UnifiedExtensionItem;
+  isSuperAdmin: boolean;
+  isSavingMine: boolean;
+  onToggleEnabled: (ext: MyExtensionItem) => Promise<void>;
+  onOpenEdit: (code: string) => void;
+  onOpenInfo: (code: string) => void;
+}
+
+const CompactExtensionCard = memo(function CompactExtensionCard({
+  item,
+  isSuperAdmin,
+  isSavingMine,
+  onToggleEnabled,
+  onOpenEdit,
+  onOpenInfo,
+}: CompactExtensionCardProps) {
   const kindInfo = KIND_META[item.kind] ?? KIND_META.local_bridge;
   const Icon = EXTENSION_ICON_OVERRIDES[item.code] ?? kindInfo.icon;
-  const ExtraWidget = EXTENSION_EXTRA_WIDGETS[item.code];
+  const CardStatusBadge = EXTENSION_CARD_BADGES[item.code];
   const myExt = item.myExtension;
   const adminExt = item.adminExtension;
   const isGloballyDisabled = adminExt ? !adminExt.is_globally_enabled : false;
+  const configSummary = summarizeConfig(myExt);
 
   return (
     <Card
       className={cn(
-        'overflow-hidden border-border/70 bg-card/95 shadow-sm transition-colors',
+        'border-border/70 bg-card/95 shadow-xs transition-colors hover:border-border',
         myExt?.is_enabled && 'border-primary/35',
         isGloballyDisabled && 'border-amber-500/35 opacity-95',
       )}
     >
-      <CardHeader className="flex flex-col gap-3 border-b border-border/50 bg-muted/15 pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
+      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Left: compact identity & essential status */}
+        <div className="flex items-start gap-3 min-w-0">
           <div
             className={cn(
               'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 transition-colors',
@@ -277,32 +389,74 @@ const UnifiedExtensionCard = memo(function UnifiedExtensionCard({
             <Icon className="h-5 w-5" />
           </div>
 
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-base leading-snug">{item.name}</CardTitle>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="text-sm font-semibold text-foreground leading-snug">{item.name}</h3>
               <Badge variant="outline" className="text-[11px] font-normal">
                 {kindInfo.label} • v{item.version}
               </Badge>
-              <Badge variant="secondary" className="font-mono text-[10px] font-normal">
-                {item.code}
-              </Badge>
+              {myExt && (
+                <Badge
+                  variant={myExt.is_enabled ? 'default' : 'secondary'}
+                  className={cn(
+                    'text-[11px]',
+                    myExt.is_enabled && 'bg-primary text-primary-foreground',
+                  )}
+                >
+                  {myExt.is_enabled ? 'Yoqilgan' : "O'chirilgan"}
+                </Badge>
+              )}
               {isGloballyDisabled && (
                 <Badge variant="destructive" className="text-[11px]">
                   Tizimda o&apos;chirilgan
                 </Badge>
               )}
+              {myExt && CardStatusBadge && <CardStatusBadge extension={myExt} />}
             </div>
+
             {item.description && (
-              <CardDescription className="text-xs leading-relaxed">
-                {item.description}
-              </CardDescription>
+              <p className="text-xs text-muted-foreground line-clamp-1">{item.description}</p>
             )}
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+              {configSummary && <span>{configSummary}</span>}
+              {isSuperAdmin && adminExt && (
+                <span className="font-medium text-foreground/75">
+                  {configSummary ? '• ' : ''}
+                  {adminExt.allowed_roles.length}/{ROLE_OPTIONS.length} rol
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {/* Right: compact action buttons */}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            title="Qo'llanma va ma'lumot"
+            aria-label="Qo'llanma va ma'lumot"
+            onClick={() => onOpenInfo(item.code)}
+            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <AlertCircle className="h-4 w-4" />
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenEdit(item.code)}
+            className="h-8 gap-1.5 px-2.5 text-xs cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Sozlash
+          </Button>
+
           {item.download_url && (
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs">
               <a href={item.download_url} download>
                 <Download className="h-3.5 w-3.5" />
                 Yuklab olish
@@ -311,112 +465,18 @@ const UnifiedExtensionCard = memo(function UnifiedExtensionCard({
           )}
 
           {myExt && (
-            <>
-              <Badge
-                variant={myExt.is_enabled ? 'default' : 'secondary'}
-                className={cn('text-xs', myExt.is_enabled && 'bg-primary text-primary-foreground')}
-              >
-                {myExt.is_enabled ? 'Yoqilgan' : "O'chirilgan"}
-              </Badge>
-
-              <Button
-                type="button"
-                size="sm"
-                disabled={isSavingMine}
-                variant={myExt.is_enabled ? 'destructive' : 'default'}
-                onClick={() => void onToggleEnabled(myExt)}
-                className="cursor-pointer"
-              >
-                {myExt.is_enabled ? "O'chirish" : 'Yoqish'}
-              </Button>
-            </>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSavingMine}
+              variant={myExt.is_enabled ? 'destructive' : 'default'}
+              onClick={() => void onToggleEnabled(myExt)}
+              className="h-8 px-3 text-xs cursor-pointer"
+            >
+              {myExt.is_enabled ? "O'chirish" : 'Yoqish'}
+            </Button>
           )}
         </div>
-      </CardHeader>
-
-      <CardContent className="space-y-4 pt-4">
-        {myExt ? (
-          <>
-            <ExtensionDynamicConfigFields
-              extension={myExt}
-              disabled={isSavingMine}
-              onSaveConfig={onSaveConfig}
-            />
-
-            {ExtraWidget && <ExtraWidget extension={myExt} />}
-          </>
-        ) : (
-          <div className="rounded-xl border border-dashed border-border/70 bg-muted/15 px-3.5 py-2.5 text-xs text-muted-foreground">
-            Sizning joriy rolingiz uchun bu imkoniyat faol emas yoki tizim bo&apos;yicha
-            o&apos;chirilgan. Quyida rollar ruxsatini boshqarishingiz mumkin.
-          </div>
-        )}
-
-        {isSuperAdmin && adminExt && (
-          <div className="rounded-xl border border-border/70 bg-muted/20 p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                <span className="text-xs font-semibold text-foreground">
-                  Rollar ruxsati va tizim holati
-                </span>
-                <Badge variant="outline" className="text-[11px] font-normal">
-                  {adminExt.allowed_roles.length}/{ROLE_OPTIONS.length} rol
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {adminExt.allowed_roles.length < ROLE_OPTIONS.length && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={isSavingAdmin}
-                    onClick={() => onSelectAllRoles(adminExt)}
-                    className="h-7 px-2.5 text-xs text-muted-foreground cursor-pointer"
-                  >
-                    Barcha rollarga ruxsat
-                  </Button>
-                )}
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={adminExt.is_globally_enabled ? 'default' : 'outline'}
-                  disabled={isSavingAdmin}
-                  onClick={() => onToggleGlobalEnabled(adminExt)}
-                  className="h-7 px-3 text-xs cursor-pointer"
-                >
-                  {adminExt.is_globally_enabled ? 'Tizimda faol' : "Tizimda o'chirilgan"}
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {ROLE_OPTIONS.map((roleOpt) => {
-                const active = adminExt.allowed_roles.includes(roleOpt.value);
-                return (
-                  <button
-                    key={roleOpt.value}
-                    type="button"
-                    disabled={isSavingAdmin}
-                    aria-pressed={active}
-                    onClick={() => onToggleRoleAccess(adminExt, roleOpt.value)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50',
-                      active
-                        ? 'border-primary/40 bg-primary/12 text-primary hover:bg-primary/18'
-                        : 'border-border/70 bg-background/80 text-muted-foreground hover:border-border hover:text-foreground',
-                    )}
-                  >
-                    {active && <Check className="h-3 w-3 shrink-0" />}
-                    <span>{roleOpt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
@@ -498,12 +558,24 @@ export function ExtensionsSettingsPanel() {
     }));
   }, [isSuperAdmin, adminExtensions, myExtensions]);
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [infoCode, setInfoCode] = useState<string | null>(null);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+
   const [newCode, setNewCode] = useState('');
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newKind, setNewKind] = useState<ExtensionKind>('server_tool');
   const [newDownloadUrl, setNewDownloadUrl] = useState('');
+
+  const editingItem = useMemo(
+    () => unifiedExtensions.find((item) => item.code === editingCode) ?? null,
+    [unifiedExtensions, editingCode],
+  );
+  const infoItem = useMemo(
+    () => unifiedExtensions.find((item) => item.code === infoCode) ?? null,
+    [unifiedExtensions, infoCode],
+  );
 
   const updateMyMutation = useMutation({
     mutationFn: ({
@@ -528,7 +600,7 @@ export function ExtensionsSettingsPanel() {
         created,
       ]);
       void queryClient.invalidateQueries({ queryKey: queryKeys.extensions.mine });
-      setShowCreateForm(false);
+      setShowCreateDialog(false);
       setNewCode('');
       setNewName('');
       setNewDesc('');
@@ -651,8 +723,10 @@ export function ExtensionsSettingsPanel() {
     });
   };
 
+  const EditingExtraWidget = editingItem ? EXTENSION_EXTRA_WIDGETS[editingItem.code] : undefined;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/90 px-4 py-3 shadow-xs">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -662,8 +736,8 @@ export function ExtensionsSettingsPanel() {
             <h2 className="text-sm font-semibold text-foreground">Qo&apos;shimcha imkoniyatlar</h2>
             <p className="text-xs text-muted-foreground">
               {isSuperAdmin
-                ? 'Har bir modulning shaxsiy sozlamalari, lokal dastur va rollar ruxsati bitta kartada'
-                : 'Sizning rolingiz uchun ruxsat etilgan qo‘shimcha vositalar va sozlamalar'}
+                ? 'Modullarni yoqing, sozlash yoki qo‘llanma uchun tugmalardan foydalaning'
+                : 'Sizning rolingiz uchun ruxsat etilgan qo‘shimcha vositalar'}
             </p>
           </div>
         </div>
@@ -672,26 +746,201 @@ export function ExtensionsSettingsPanel() {
           <Button
             type="button"
             size="sm"
-            variant={showCreateForm ? 'ghost' : 'outline'}
-            onClick={() => setShowCreateForm((v) => !v)}
+            variant="outline"
+            onClick={() => setShowCreateDialog(true)}
             className="gap-1.5 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            {showCreateForm ? 'Formani yopish' : "Yangi qo'shimcha"}
+            Yangi qo&apos;shimcha
           </Button>
         )}
       </div>
 
-      {isSuperAdmin && showCreateForm && (
-        <Card className="border-primary/30 bg-card/95 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Yangi qo&apos;shimcha imkoniyat qo&apos;shish</CardTitle>
-            <CardDescription className="text-xs">
-              Katalogga yangi modul qo&apos;shing — yaratilgach rollar ruxsatini kartaning
-              o&apos;zidan boshqarishingiz mumkin.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+      {isLoadingMine ? (
+        <div className="p-8 text-center text-xs text-muted-foreground">
+          Qo&apos;shimcha imkoniyatlar yuklanmoqda...
+        </div>
+      ) : isMineError && unifiedExtensions.length === 0 ? (
+        <Card className="border-destructive/40 bg-card/90 shadow-sm">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs">
+            <span className="text-muted-foreground">
+              Qo&apos;shimcha imkoniyatlar ro&apos;yxatini serverdan yuklab bo&apos;lmadi.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void refetchMine()}
+              className="gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Qayta urinish
+            </Button>
+          </CardContent>
+        </Card>
+      ) : unifiedExtensions.length === 0 ? (
+        <Card className="border-border/70 bg-card/90 shadow-sm">
+          <CardContent className="flex items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+            <Puzzle className="h-4 w-4 text-muted-foreground/70" />
+            <span>
+              Sizning rolingiz ({userRole || '—'}) uchun hozircha faol qo&apos;shimcha imkoniyatlar
+              mavjud emas.
+            </span>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2.5">
+          {unifiedExtensions.map((item) => (
+            <CompactExtensionCard
+              key={item.code}
+              item={item}
+              isSuperAdmin={isSuperAdmin}
+              isSavingMine={updateMyMutation.isPending}
+              onToggleEnabled={handleToggleEnabled}
+              onOpenEdit={setEditingCode}
+              onOpenInfo={setInfoCode}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Edit Settings Dialog */}
+      <Dialog
+        open={Boolean(editingItem)}
+        onOpenChange={(open) => {
+          if (!open) setEditingCode(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl">
+          {editingItem && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-base">{editingItem.name} — Sozlamalar</DialogTitle>
+                <DialogDescription className="text-xs">
+                  <code>{editingItem.code}</code> • v{editingItem.version}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                {editingItem.myExtension ? (
+                  <>
+                    <ExtensionDynamicConfigFields
+                      extension={editingItem.myExtension}
+                      disabled={updateMyMutation.isPending}
+                      onSaveConfig={handleSaveConfig}
+                    />
+                    {EditingExtraWidget && (
+                      <EditingExtraWidget extension={editingItem.myExtension} />
+                    )}
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-border/70 bg-muted/15 px-3.5 py-3 text-xs text-muted-foreground">
+                    Sizning joriy rolingiz uchun bu imkoniyat faol emas yoki tizim bo&apos;yicha
+                    o&apos;chirilgan. Quyida rollar ruxsatini boshqarishingiz mumkin.
+                  </div>
+                )}
+
+                {isSuperAdmin && editingItem.adminExtension && (
+                  <AdminRolesMatrix
+                    adminExt={editingItem.adminExtension}
+                    isSavingAdmin={adminUpdateMutation.isPending}
+                    onToggleGlobalEnabled={handleToggleGlobalEnabled}
+                    onToggleRoleAccess={handleToggleRoleAccess}
+                    onSelectAllRoles={handleSelectAllRoles}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Info / How-to Dialog */}
+      <Dialog
+        open={Boolean(infoItem)}
+        onOpenChange={(open) => {
+          if (!open) setInfoCode(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {infoItem && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <AlertCircle className="h-4 w-4 text-primary" />
+                  <span>{infoItem.name}</span>
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  {(KIND_META[infoItem.kind] ?? KIND_META.local_bridge).label} • v{infoItem.version}{' '}
+                  • <code>{infoItem.code}</code>
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 text-xs text-muted-foreground">
+                {infoItem.description && (
+                  <p className="text-foreground/90 leading-relaxed">{infoItem.description}</p>
+                )}
+
+                {infoItem.code === 'local_voice_bridge' ? (
+                  <div className="space-y-3 rounded-xl border border-border/60 bg-muted/25 p-4">
+                    <div className="flex items-center gap-2 font-semibold text-foreground">
+                      <Keyboard className="h-4 w-4 text-primary" />
+                      <span>Qanday ishlatiladi?</span>
+                    </div>
+                    <ol className="list-decimal pl-4 space-y-1.5">
+                      <li>
+                        <strong>Yuklab olish</strong> tugmasi orqali{' '}
+                        <code>local-voice-bridge.exe</code> ni kompyuteringizga yuklab, ishga
+                        tushiring (soat yonida ko&apos;k mikrofon belgisi paydo bo&apos;ladi).
+                      </li>
+                      <li>
+                        Kartadagi <strong>Yoqish</strong> tugmasini bosing.
+                      </li>
+                      <li>
+                        Istalgan sahifadagi <strong>Fabula</strong>, izoh yoki matn maydoniga kursor
+                        qo&apos;yib,{' '}
+                        <kbd className="rounded border px-1 py-0.5 font-mono text-[11px]">Alt</kbd>{' '}
+                        + <kbd className="rounded border px-1 py-0.5 font-mono text-[11px]">V</kbd>{' '}
+                        ni bosing va gapiring — matn jonli ravishda maydon ichiga yoziladi.
+                      </li>
+                    </ol>
+                    <div className="border-t border-border/50 pt-2.5 space-y-1 text-[11px]">
+                      <div>
+                        <strong>• Mikrofonni to&apos;xtatish:</strong> faqat hozirgi ovoz yozishni
+                        to&apos;xtatadi, dastur fonda kutishda qoladi.
+                      </div>
+                      <div>
+                        <strong>• Dasturdan chiqish:</strong> Tray ikonkasi va lokal servisni
+                        kompyuterdan to&apos;liq yopadi.
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-border/60 bg-muted/25 p-3.5">
+                    Ushbu modulni <strong>Yoqish</strong> tugmasi bilan faollashtiring va kerakli
+                    parametrlarni <strong>Sozlash</strong> oynasidan o&apos;zgartiring.
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Super Admin: Create Extension Dialog */}
+      {isSuperAdmin && (
+        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-base">
+                Yangi qo&apos;shimcha imkoniyat qo&apos;shish
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Katalogga yangi modul qo&apos;shing — yaratilgach rollar ruxsatini Sozlash oynasidan
+                boshqarishingiz mumkin.
+              </DialogDescription>
+            </DialogHeader>
+
             <form
               onSubmit={handleCreateExtension}
               className="grid grid-cols-1 gap-3 md:grid-cols-2"
@@ -759,12 +1008,12 @@ export function ExtensionsSettingsPanel() {
                   placeholder="Qisqacha vazifasi"
                 />
               </div>
-              <div className="md:col-span-2 flex justify-end gap-2">
+              <div className="md:col-span-2 flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() => setShowCreateForm(false)}
+                  onClick={() => setShowCreateDialog(false)}
                   className="cursor-pointer"
                 >
                   Bekor qilish
@@ -779,57 +1028,8 @@ export function ExtensionsSettingsPanel() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {isLoadingMine ? (
-        <div className="p-8 text-center text-xs text-muted-foreground">
-          Qo&apos;shimcha imkoniyatlar yuklanmoqda...
-        </div>
-      ) : isMineError && unifiedExtensions.length === 0 ? (
-        <Card className="border-destructive/40 bg-card/90 shadow-sm">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs">
-            <span className="text-muted-foreground">
-              Qo&apos;shimcha imkoniyatlar ro&apos;yxatini serverdan yuklab bo&apos;lmadi.
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void refetchMine()}
-              className="gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Qayta urinish
-            </Button>
-          </CardContent>
-        </Card>
-      ) : unifiedExtensions.length === 0 ? (
-        <Card className="border-border/70 bg-card/90 shadow-sm">
-          <CardContent className="flex items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
-            <Puzzle className="h-4 w-4 text-muted-foreground/70" />
-            <span>
-              Sizning rolingiz ({userRole || '—'}) uchun hozircha faol qo&apos;shimcha imkoniyatlar
-              mavjud emas.
-            </span>
-          </CardContent>
-        </Card>
-      ) : (
-        unifiedExtensions.map((item) => (
-          <UnifiedExtensionCard
-            key={item.code}
-            item={item}
-            isSuperAdmin={isSuperAdmin}
-            isSavingMine={updateMyMutation.isPending}
-            isSavingAdmin={adminUpdateMutation.isPending}
-            onToggleEnabled={handleToggleEnabled}
-            onSaveConfig={handleSaveConfig}
-            onToggleGlobalEnabled={handleToggleGlobalEnabled}
-            onToggleRoleAccess={handleToggleRoleAccess}
-            onSelectAllRoles={handleSelectAllRoles}
-          />
-        ))
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

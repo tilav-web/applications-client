@@ -1,11 +1,4 @@
-import {
-  CheckCircle2,
-  ExternalLink,
-  Keyboard,
-  RefreshCw,
-  SlidersHorizontal,
-  WifiOff,
-} from 'lucide-react';
+import { ArrowUpCircle, CheckCircle2, ExternalLink, RefreshCw, WifiOff } from 'lucide-react';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -14,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { MyExtensionItem } from '@/lib/api/extensions';
 import {
+  applyVoiceBridgeUpdate,
   type AudioDeviceInfo,
   checkVoiceBridgeHealth,
+  compareSemver,
   getVoiceBridgeBaseUrl,
   getVoiceBridgeDevices,
   updateVoiceBridgeConfig,
@@ -29,27 +24,148 @@ export interface ExtensionExtraWidgetProps {
   extension: MyExtensionItem;
 }
 
+function getEffectiveVoiceParams(extension: MyExtensionItem) {
+  return {
+    port:
+      typeof extension.effective_config?.port === 'number'
+        ? extension.effective_config.port
+        : DEFAULT_VOICE_BRIDGE_PORT,
+    lang:
+      typeof extension.effective_config?.lang === 'string'
+        ? extension.effective_config.lang
+        : 'uz-Latn',
+  };
+}
+
+/**
+ * Lightweight inline status badge + 1-click update pill shown on the compact extension card.
+ */
+export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
+  extension,
+}: ExtensionExtraWidgetProps) {
+  const entry = useExtensionsStore((s) => s.entries[extension.code] ?? EMPTY_EXTENSION_ENTRY);
+  const { port } = getEffectiveVoiceParams(extension);
+  const authToken = entry.localSecrets.auth_token ?? '';
+
+  const [health, setHealth] = useState<VoiceBridgeHealth | null>(null);
+  const [probed, setProbed] = useState(false);
+  const [updating, setUpdating] = useState(false);
+
+  const probe = useCallback(async () => {
+    try {
+      const res = await checkVoiceBridgeHealth(port, authToken);
+      setHealth(res);
+    } catch {
+      setHealth(null);
+    } finally {
+      setProbed(true);
+    }
+  }, [port, authToken]);
+
+  useEffect(() => {
+    if (!extension.is_enabled) {
+      setHealth(null);
+      setProbed(false);
+      return;
+    }
+    let cancelled = false;
+    void checkVoiceBridgeHealth(port, authToken)
+      .then((res) => {
+        if (!cancelled) {
+          setHealth(res);
+          setProbed(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHealth(null);
+          setProbed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [extension.is_enabled, port, authToken]);
+
+  if (!extension.is_enabled || !probed) {
+    return null;
+  }
+
+  const targetLatestVersion =
+    health?.latest_version && compareSemver(extension.version, health.latest_version) > 0
+      ? health.latest_version
+      : extension.version;
+  const hasNewerVersion =
+    Boolean(health) &&
+    (Boolean(health?.update_available) ||
+      (health ? compareSemver(health.version, targetLatestVersion) > 0 : false));
+
+  const handleUpdate = async () => {
+    setUpdating(true);
+    try {
+      const res = await applyVoiceBridgeUpdate(port, authToken);
+      toast.success(`Yangi versiya (v${res.version}) yuklandi — qayta ishga tushmoqda...`);
+      setTimeout(() => {
+        void probe();
+      }, 3000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Yangilashda xatolik yuz berdi');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {health ? (
+        <Badge className="gap-1 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[11px]">
+          <CheckCircle2 className="h-3 w-3" />
+          Ulangan (v{health.version})
+        </Badge>
+      ) : (
+        <Badge
+          variant="outline"
+          className="gap-1 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[11px]"
+        >
+          <WifiOff className="h-3 w-3" />
+          .exe ishga tushmagan
+        </Badge>
+      )}
+
+      {hasNewerVersion && (
+        <Button
+          type="button"
+          size="sm"
+          disabled={updating}
+          onClick={() => void handleUpdate()}
+          className="h-6 gap-1 px-2 text-[11px] bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+        >
+          <ArrowUpCircle className="h-3 w-3" />
+          {updating ? 'Yangilanmoqda...' : `Yangilash (v${targetLatestVersion})`}
+        </Button>
+      )}
+    </div>
+  );
+});
+
+/**
+ * Full local bridge controls rendered inside the Edit Settings dialog.
+ */
 export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
   extension,
 }: ExtensionExtraWidgetProps) {
   const entry = useExtensionsStore((s) => s.entries[extension.code] ?? EMPTY_EXTENSION_ENTRY);
   const setExtensionSecret = useExtensionsStore((s) => s.setExtensionSecret);
 
-  const effectivePort =
-    typeof extension.effective_config?.port === 'number'
-      ? extension.effective_config.port
-      : DEFAULT_VOICE_BRIDGE_PORT;
-  const effectiveLang =
-    typeof extension.effective_config?.lang === 'string'
-      ? extension.effective_config.lang
-      : 'uz-Latn';
+  const { port: effectivePort, lang: effectiveLang } = getEffectiveVoiceParams(extension);
   const authToken = entry.localSecrets.auth_token ?? '';
 
   const [checking, setChecking] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [health, setHealth] = useState<VoiceBridgeHealth | null>(null);
   const [devices, setDevices] = useState<AudioDeviceInfo[]>(EMPTY_DEVICES);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const [showToken, setShowToken] = useState(false);
+  const [serverUrlDraft, setServerUrlDraft] = useState('');
 
   const handleCheckConnection = useCallback(
     async (silent = false) => {
@@ -58,6 +174,9 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       try {
         const res = await checkVoiceBridgeHealth(effectivePort, authToken);
         setHealth(res);
+        if (res.update_server_url) {
+          setServerUrlDraft(res.update_server_url);
+        }
         const devs = await getVoiceBridgeDevices(effectivePort, authToken).catch(
           () => EMPTY_DEVICES,
         );
@@ -81,20 +200,15 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     [effectivePort, authToken],
   );
 
-  // Only probe localhost automatically when this extension is enabled
   useEffect(() => {
-    if (!extension.is_enabled) {
-      setHealth(null);
-      setDevices(EMPTY_DEVICES);
-      setCheckError(null);
-      return;
-    }
     let cancelled = false;
-
     void checkVoiceBridgeHealth(effectivePort, authToken)
       .then(async (res) => {
         if (cancelled) return;
         setHealth(res);
+        if (res.update_server_url) {
+          setServerUrlDraft(res.update_server_url);
+        }
         setCheckError(null);
         const devs = await getVoiceBridgeDevices(effectivePort, authToken).catch(
           () => EMPTY_DEVICES,
@@ -115,9 +229,8 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     return () => {
       cancelled = true;
     };
-  }, [extension.is_enabled, effectivePort, authToken]);
+  }, [effectivePort, authToken]);
 
-  // Sync language change to running local bridge when connected
   useEffect(() => {
     if (!health) return;
     void updateVoiceBridgeConfig(effectivePort, { active_lang: effectiveLang }, authToken).catch(
@@ -136,54 +249,111 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     }
   };
 
+  const handleSaveUpdateServer = async () => {
+    const trimmed = serverUrlDraft.trim();
+    if (!trimmed) {
+      toast.error('Server manzilini kiriting');
+      return;
+    }
+    try {
+      await updateVoiceBridgeConfig(effectivePort, { update_server_url: trimmed }, authToken);
+      toast.success(`Kuzatiladigan server saqlandi: ${trimmed}`);
+      await handleCheckConnection(true);
+    } catch {
+      toast.error('Server manzilini lokal dasturga saqlab bo‘lmadi');
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    setUpdating(true);
+    try {
+      const res = await applyVoiceBridgeUpdate(effectivePort, authToken);
+      toast.success(`Yangi versiya (v${res.version}) yuklandi — dastur qayta ishga tushmoqda...`);
+      setTimeout(() => {
+        void handleCheckConnection(true);
+      }, 3000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Yangilashda xatolik yuz berdi');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const targetLatestVersion =
+    health?.latest_version && compareSemver(extension.version, health.latest_version) > 0
+      ? health.latest_version
+      : extension.version;
+  const hasNewerVersion =
+    Boolean(health) &&
+    (Boolean(health?.update_available) ||
+      (health ? compareSemver(health.version, targetLatestVersion) > 0 : false));
+
   return (
-    <div className="space-y-4 border-t border-border/50 pt-4">
-      <div className="flex flex-wrap items-center gap-2.5">
-        {health ? (
-          <Badge className="gap-1.5 bg-emerald-500/15 text-emerald-500 border-emerald-500/30">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Lokal servis ulangan (v{health.version})
-          </Badge>
-        ) : extension.is_enabled ? (
-          <Badge variant="outline" className="gap-1.5 text-amber-500 border-amber-500/40">
-            <WifiOff className="h-3.5 w-3.5" />
-            Lokal servis ishga tushmagan
-          </Badge>
-        ) : null}
+    <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {health ? (
+            <Badge className="gap-1.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Lokal servis ulangan (v{health.version})
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="gap-1.5 text-amber-500 border-amber-500/40">
+              <WifiOff className="h-3.5 w-3.5" />
+              Lokal servis ishga tushmagan
+            </Badge>
+          )}
+        </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handleCheckConnection(false)}
-          disabled={checking}
-          className="gap-2 cursor-pointer"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
-          Ulanishni tekshirish
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleCheckConnection(false)}
+            disabled={checking}
+            className="gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+            Tekshirish
+          </Button>
 
-        <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs">
-          <a href={`${getVoiceBridgeBaseUrl(effectivePort)}/test`} target="_blank" rel="noreferrer">
-            <ExternalLink className="h-3.5 w-3.5" />
-            Lokal sinov sahifasi
-          </a>
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowToken((v) => !v)}
-          className="ml-auto gap-1.5 text-xs text-muted-foreground cursor-pointer"
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          Lokal token
-        </Button>
+          <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs">
+            <a
+              href={`${getVoiceBridgeBaseUrl(effectivePort)}/test`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Lokal sinov
+            </a>
+          </Button>
+        </div>
       </div>
 
-      {checkError && extension.is_enabled && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+      {hasNewerVersion && health && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-300 font-medium">
+            <ArrowUpCircle className="h-4 w-4 shrink-0" />
+            <span>
+              Yangi versiya mavjud (v{targetLatestVersion}) — sizda v{health.version}.
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={updating}
+            onClick={() => void handleApplyUpdate()}
+            className="h-7 gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+          >
+            <ArrowUpCircle className="h-3.5 w-3.5" />
+            {updating ? 'Yangilanmoqda...' : 'Yangilash'}
+          </Button>
+        </div>
+      )}
+
+      {checkError && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-200">
           {checkError}
         </div>
       )}
@@ -210,10 +380,36 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
         </select>
       </div>
 
-      {showToken && (
-        <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5 space-y-1.5">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="space-y-1.5">
+          <label htmlFor="vb-update-server" className="text-xs font-medium text-muted-foreground">
+            Kuzatiladigan server (Yangilanish manzili)
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="vb-update-server"
+              data-voice-ignore="true"
+              disabled={!health}
+              value={serverUrlDraft}
+              onChange={(e) => setServerUrlDraft(e.target.value)}
+              placeholder="http://10.106.0.132:83"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={!health}
+              onClick={() => void handleSaveUpdateServer()}
+              className="cursor-pointer"
+            >
+              Saqlash
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
           <label htmlFor="vb-token" className="text-xs font-medium text-muted-foreground">
-            Ixtiyoriy Auth Token (faqat shu brauzerda saqlanadi, serverga yuborilmaydi)
+            Ixtiyoriy Auth Token (faqat shu brauzerda)
           </label>
           <Input
             id="vb-token"
@@ -224,28 +420,6 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             placeholder="Bo'sh qoldirish mumkin"
           />
         </div>
-      )}
-
-      <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5 text-xs text-muted-foreground space-y-2">
-        <div className="flex items-center gap-2 font-semibold text-foreground">
-          <Keyboard className="h-3.5 w-3.5 text-primary" />
-          <span>Qanday ishlatiladi?</span>
-        </div>
-        <ol className="list-decimal pl-4 space-y-1">
-          <li>
-            Yuqoridagi yuklab olish tugmasi orqali <code>local-voice-bridge.exe</code> ni
-            kompyuteringizda ishga tushiring (soat yonida ko&apos;k mikrofon belgisi chiqadi).
-          </li>
-          <li>
-            Ushbu kartada <strong>Yoqish</strong> tugmasini bosing.
-          </li>
-          <li>
-            Istalgan sahifadagi <strong>Fabula</strong>, izoh yoki matn maydoniga kursor
-            qo&apos;ying — pastki o&apos;ng burchakda mikrofon tugmasi chiqadi (yoki{' '}
-            <kbd className="rounded border px-1 py-0.5 font-mono text-[11px]">Alt</kbd> +{' '}
-            <kbd className="rounded border px-1 py-0.5 font-mono text-[11px]">V</kbd> bosing).
-          </li>
-        </ol>
       </div>
     </div>
   );
