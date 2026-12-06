@@ -918,8 +918,13 @@ export function ExtensionsSettingsPanel() {
                     <ol className="list-decimal pl-4 space-y-1.5">
                       <li>
                         <strong>Yuklab olish</strong> tugmasi orqali{' '}
-                        <code>local-voice-bridge.exe</code> ni kompyuteringizga yuklab, ishga
+                        <code>applications-agent.exe</code> ni kompyuteringizga yuklab, ishga
                         tushiring (soat yonida ko&apos;k mikrofon belgisi paydo bo&apos;ladi).
+                      </li>
+                      <li>
+                        Birinchi marta <strong>Sozlash</strong> oynasidan{' '}
+                        <strong>O&apos;zbek tili modelini</strong> bir bosishda lokal papkaga yuklab
+                        oling (~35 MB, faqat bir marta bajariladi).
                       </li>
                       <li>
                         Kartadagi <strong>Yoqish</strong> tugmasini bosing.

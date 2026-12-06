@@ -1,23 +1,61 @@
 import type { VoiceBridgeLang } from '@/store/use-extensions-store';
 
+export interface ModelDownloadProgress {
+  state: 'idle' | 'downloading' | 'verifying' | 'done' | 'error';
+  model_id: string | null;
+  model_name: string | null;
+  downloaded_bytes: number;
+  total_bytes: number | null;
+  percent: number;
+  message: string | null;
+}
+
 export interface VoiceBridgeModelInfo {
   id: string;
+  name?: string;
+  kind?: 'asr' | 'vad' | 'punct' | string;
+  filename?: string;
   source: string;
   langs: string[];
+  installed?: boolean;
   loaded: boolean;
+  required?: boolean;
+  size_bytes?: number | null;
+  local_size_bytes?: number | null;
+  download_url?: string | null;
+  sha256?: string | null;
 }
 
 export interface VoiceBridgeHealth {
   status: string;
+  agent_name?: string;
   version: string;
   engine: string;
-  state: 'idle' | 'listening';
+  capabilities?: string[];
+  state: 'idle' | 'listening' | 'protected';
+  voice_ready?: boolean;
   active_model: string;
   active_lang: string;
   device: string | null;
+  models_dir?: string;
   update_server_url?: string;
   latest_version?: string | null;
   update_available?: boolean;
+  model_download?: ModelDownloadProgress;
+  models: VoiceBridgeModelInfo[];
+}
+
+export interface InstallModelsResponse {
+  ok: boolean;
+  installed: string[];
+  voice_ready: boolean;
+  models: VoiceBridgeModelInfo[];
+}
+
+export interface DeleteModelResponse {
+  ok: boolean;
+  deleted: string;
+  voice_ready: boolean;
   models: VoiceBridgeModelInfo[];
 }
 
@@ -168,6 +206,82 @@ export async function applyVoiceBridgeUpdate(
     throw new Error(errText || `HTTP ${res.status}`);
   }
   return (await res.json()) as { ok: boolean; version: string; restarting: boolean };
+}
+
+export async function getVoiceBridgeModels(
+  port: number,
+  token?: string,
+): Promise<VoiceBridgeModelInfo[]> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/models`, {
+    headers: buildAuthHeaders(token),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return (await res.json()) as VoiceBridgeModelInfo[];
+}
+
+export async function getVoiceBridgeModelStatus(
+  port: number,
+  token?: string,
+): Promise<ModelDownloadProgress> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/models/status`, {
+    headers: buildAuthHeaders(token),
+    signal: AbortSignal.timeout(2000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return (await res.json()) as ModelDownloadProgress;
+}
+
+export async function installVoiceBridgeModels(
+  port: number,
+  ids: string[],
+  token?: string,
+): Promise<InstallModelsResponse> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/models/install`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...buildAuthHeaders(token),
+    },
+    body: JSON.stringify({ ids }),
+    signal: AbortSignal.timeout(300_000),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(errText || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as InstallModelsResponse;
+}
+
+export async function deleteVoiceBridgeModel(
+  port: number,
+  modelId: string,
+  token?: string,
+): Promise<DeleteModelResponse> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/models/${encodeURIComponent(modelId)}`, {
+    method: 'DELETE',
+    headers: buildAuthHeaders(token),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(errText || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as DeleteModelResponse;
+}
+
+export function formatBytes(bytes: number | null | undefined): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  const mb = kb / 1024;
+  if (mb < 1024) return `${mb.toFixed(1)} MB`;
+  return `${(mb / 1024).toFixed(2)} GB`;
 }
 
 export function compareSemver(current: string, latest: string): number {

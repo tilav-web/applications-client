@@ -1,19 +1,111 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  deleteVoiceBridgeModel,
+  formatBytes,
   getVoiceBridgeBaseUrl,
+  getVoiceBridgeModelStatus,
   getVoiceBridgeWsUrl,
   insertTextIntoEditable,
+  installVoiceBridgeModels,
   isEditableTextTarget,
   upsertLiveTextInEditable,
 } from './voice-bridge';
 
 describe('voice-bridge helpers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('builds HTTP and WebSocket URLs cleanly', () => {
     expect(getVoiceBridgeBaseUrl(18490)).toBe('http://127.0.0.1:18490');
     expect(getVoiceBridgeWsUrl(18490)).toBe('ws://127.0.0.1:18490/ws');
     expect(getVoiceBridgeWsUrl(18490, 'secret token')).toBe(
       'ws://127.0.0.1:18490/ws?token=secret%20token',
+    );
+  });
+
+  it('formats byte sizes cleanly for model manager UI', () => {
+    expect(formatBytes(null)).toBe('—');
+    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(714_848)).toBe('698.1 KB');
+    expect(formatBytes(34_192_850)).toBe('32.6 MB');
+  });
+
+  it('calls model status, install, and delete endpoints with auth headers', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            state: 'downloading',
+            model_id: 'uz',
+            model_name: "O'zbek tili",
+            downloaded_bytes: 1000,
+            total_bytes: 2000,
+            percent: 50,
+            message: null,
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            installed: ['silero_vad', 'tinypar', 'uz'],
+            voice_ready: true,
+            models: [],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            deleted: 'en-ru-uk',
+            voice_ready: true,
+            models: [],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const status = await getVoiceBridgeModelStatus(18490, 'tok123');
+    expect(status.state).toBe('downloading');
+    expect(status.percent).toBe(50);
+
+    const installed = await installVoiceBridgeModels(18490, ['uz'], 'tok123');
+    expect(installed.ok).toBe(true);
+    expect(installed.voice_ready).toBe(true);
+    expect(installed.installed).toContain('uz');
+
+    const deleted = await deleteVoiceBridgeModel(18490, 'en-ru-uk', 'tok123');
+    expect(deleted.ok).toBe(true);
+    expect(deleted.deleted).toBe('en-ru-uk');
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'http://127.0.0.1:18490/models/status',
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer tok123' },
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'http://127.0.0.1:18490/models/install',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ ids: ['uz'] }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      'http://127.0.0.1:18490/models/en-ru-uk',
+      expect.objectContaining({
+        method: 'DELETE',
+      }),
     );
   });
 
