@@ -183,7 +183,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       </div>
 
       {checkError && extension.is_enabled && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
           {checkError}
         </div>
       )}
