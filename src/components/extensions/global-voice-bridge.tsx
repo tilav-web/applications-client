@@ -1,11 +1,9 @@
-import { Mic, Square } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import {
-  getEditableFieldLabel,
   getVoiceBridgeWsUrl,
   insertTextIntoEditable,
   isEditableTextTarget,
@@ -29,7 +27,12 @@ interface AnchorRect {
   viewportHeight: number;
 }
 
-const WAVE_BAR_DELAYS = ['0ms', '140ms', '280ms', '90ms'] as const;
+const ORB_BARS = [
+  { delay: '0ms', heightClass: 'h-2.5' },
+  { delay: '150ms', heightClass: 'h-4' },
+  { delay: '290ms', heightClass: 'h-3' },
+  { delay: '90ms', heightClass: 'h-2' },
+] as const;
 
 function readTargetRect(el: HTMLInputElement | HTMLTextAreaElement): AnchorRect | null {
   if (!el.isConnected) return null;
@@ -55,6 +58,7 @@ function readTargetRect(el: HTMLInputElement | HTMLTextAreaElement): AnchorRect 
 export function GlobalVoiceBridge() {
   const { pathname } = useLocation();
   const prevPathRef = useRef(pathname);
+
   const entry = useExtensionsStore((s) => s.entries.local_voice_bridge ?? EMPTY_EXTENSION_ENTRY);
   const voiceBridgePort =
     typeof entry.config.port === 'number' ? entry.config.port : DEFAULT_VOICE_BRIDGE_PORT;
@@ -64,13 +68,13 @@ export function GlobalVoiceBridge() {
 
   const activeTargetRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const styledTargetRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const listeningRef = useRef(false);
   const connectingRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
   const [anchorRect, setAnchorRect] = useState<AnchorRect | null>(null);
-  const [targetLabel, setTargetLabel] = useState('');
   const [listening, setListening] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [partialText, setPartialText] = useState('');
@@ -92,6 +96,26 @@ export function GlobalVoiceBridge() {
     });
   }, [measureTarget]);
 
+  const observeTarget = useCallback(
+    (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      if (el && typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => scheduleMeasure());
+        ro.observe(el);
+        resizeObserverRef.current = ro;
+      }
+    },
+    [scheduleMeasure],
+  );
+
+  const clearVisualState = useCallback(() => {
+    if (styledTargetRef.current) {
+      styledTargetRef.current.removeAttribute('data-voice-state');
+      styledTargetRef.current = null;
+    }
+  }, []);
+
   const closeSocket = useCallback(() => {
     const ws = wsRef.current;
     wsRef.current = null;
@@ -110,7 +134,8 @@ export function GlobalVoiceBridge() {
     setListening(false);
     setConnecting(false);
     setPartialText('');
-  }, []);
+    clearVisualState();
+  }, [clearVisualState]);
 
   const stopListening = useCallback(() => {
     const ws = wsRef.current;
@@ -122,101 +147,115 @@ export function GlobalVoiceBridge() {
     setListening(false);
     setConnecting(false);
     setPartialText('');
-  }, []);
+    clearVisualState();
+  }, [clearVisualState]);
 
-  const startListening = useCallback(() => {
-    const target = activeTargetRef.current;
-    if (!target || !target.isConnected) {
-      toast.info('Avval matn kiritiladigan maydonni bosing');
-      return;
-    }
+  const startListening = useCallback(
+    (targetEl?: HTMLInputElement | HTMLTextAreaElement | null) => {
+      const target = targetEl ?? activeTargetRef.current;
+      if (!target || !target.isConnected) {
+        return;
+      }
 
-    const existing = wsRef.current;
-    if (existing && existing.readyState === WebSocket.OPEN) {
-      existing.send(JSON.stringify({ action: 'start', lang: voiceBridgeLang }));
-      return;
-    }
+      activeTargetRef.current = target;
+      observeTarget(target);
+      setAnchorRect(readTargetRect(target));
 
-    closeSocket();
-    connectingRef.current = true;
-    setConnecting(true);
-    measureTarget();
+      const existing = wsRef.current;
+      if (existing && existing.readyState === WebSocket.OPEN) {
+        connectingRef.current = true;
+        setConnecting(true);
+        existing.send(JSON.stringify({ action: 'start', lang: voiceBridgeLang }));
+        return;
+      }
 
-    const ws = new WebSocket(getVoiceBridgeWsUrl(voiceBridgePort, voiceBridgeToken));
-    wsRef.current = ws;
+      closeSocket();
+      activeTargetRef.current = target;
+      connectingRef.current = true;
+      setConnecting(true);
+      setAnchorRect(readTargetRect(target));
 
-    ws.onopen = () => {
-      connectingRef.current = false;
-      setConnecting(false);
-      ws.send(JSON.stringify({ action: 'start', lang: voiceBridgeLang }));
-    };
+      const ws = new WebSocket(getVoiceBridgeWsUrl(voiceBridgePort, voiceBridgeToken));
+      wsRef.current = ws;
 
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
-        if (msg.type === 'status') {
-          const isNowListening = msg.state === 'listening';
-          listeningRef.current = isNowListening;
-          setListening(isNowListening);
-          if (!isNowListening) {
-            setPartialText('');
-          }
-          scheduleMeasure();
-        } else if (msg.type === 'partial') {
-          setPartialText(msg.text || '');
-        } else if (msg.type === 'final') {
-          setPartialText('');
-          const currentEl = activeTargetRef.current;
-          if (currentEl) {
-            insertTextIntoEditable(currentEl, msg.text);
-            scheduleMeasure();
-          }
-        } else if (msg.type === 'error') {
-          toast.error(msg.message);
+      ws.onopen = () => {
+        if (!activeTargetRef.current || !activeTargetRef.current.isConnected) {
+          closeSocket();
+          return;
         }
-      } catch {
-        // Ignore malformed payloads
-      }
-    };
+        ws.send(JSON.stringify({ action: 'start', lang: voiceBridgeLang }));
+      };
 
-    ws.onerror = () => {
-      connectingRef.current = false;
-      listeningRef.current = false;
-      setConnecting(false);
-      setListening(false);
-      toast.error(
-        `Local Voice Bridge (127.0.0.1:${voiceBridgePort}) bilan bog'lanib bo'lmadi. .exe ishga tushganini tekshiring.`,
-      );
-    };
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
+          if (msg.type === 'status') {
+            const isNowListening = msg.state === 'listening';
+            connectingRef.current = false;
+            listeningRef.current = isNowListening;
+            setConnecting(false);
+            setListening(isNowListening);
+            if (!isNowListening) {
+              setPartialText('');
+            }
+            scheduleMeasure();
+          } else if (msg.type === 'partial') {
+            if (listeningRef.current) {
+              setPartialText(msg.text || '');
+            }
+          } else if (msg.type === 'final') {
+            setPartialText('');
+            const currentEl = activeTargetRef.current;
+            if (listeningRef.current && currentEl) {
+              insertTextIntoEditable(currentEl, msg.text);
+              scheduleMeasure();
+            }
+          } else if (msg.type === 'error') {
+            toast.error(msg.message);
+            stopListening();
+          }
+        } catch {
+          // Ignore malformed payloads
+        }
+      };
 
-    ws.onclose = () => {
-      if (wsRef.current === ws) {
-        wsRef.current = null;
-      }
-      connectingRef.current = false;
-      listeningRef.current = false;
-      setListening(false);
-      setConnecting(false);
-      setPartialText('');
-    };
-  }, [
-    closeSocket,
-    measureTarget,
-    scheduleMeasure,
-    voiceBridgeLang,
-    voiceBridgePort,
-    voiceBridgeToken,
-  ]);
+      ws.onerror = () => {
+        connectingRef.current = false;
+        listeningRef.current = false;
+        setConnecting(false);
+        setListening(false);
+        setPartialText('');
+        clearVisualState();
+        toast.error(
+          `Local Voice Bridge (127.0.0.1:${voiceBridgePort}) bilan bog'lanib bo'lmadi. .exe ishga tushganini tekshiring.`,
+        );
+      };
 
-  const toggleListening = useCallback(() => {
-    if (listeningRef.current) {
-      stopListening();
-    } else {
-      startListening();
-    }
-  }, [startListening, stopListening]);
+      ws.onclose = () => {
+        if (wsRef.current === ws) {
+          wsRef.current = null;
+        }
+        connectingRef.current = false;
+        listeningRef.current = false;
+        setConnecting(false);
+        setListening(false);
+        setPartialText('');
+        clearVisualState();
+      };
+    },
+    [
+      clearVisualState,
+      closeSocket,
+      observeTarget,
+      scheduleMeasure,
+      stopListening,
+      voiceBridgeLang,
+      voiceBridgePort,
+      voiceBridgeToken,
+    ],
+  );
 
-  // Apply direct visual highlight state onto the active DOM <input> / <textarea>
+  // Sync direct glowing attribute onto the active <input> / <textarea>
   useEffect(() => {
     const prev = styledTargetRef.current;
     const current = activeTargetRef.current;
@@ -225,14 +264,8 @@ export function GlobalVoiceBridge() {
       prev.removeAttribute('data-voice-state');
     }
 
-    if (current && current.isConnected) {
-      if (listening) {
-        current.setAttribute('data-voice-state', 'listening');
-      } else if (connecting) {
-        current.setAttribute('data-voice-state', 'connecting');
-      } else {
-        current.removeAttribute('data-voice-state');
-      }
+    if (current && current.isConnected && (listening || connecting)) {
+      current.setAttribute('data-voice-state', listening ? 'listening' : 'connecting');
       styledTargetRef.current = current;
     } else {
       if (prev) prev.removeAttribute('data-voice-state');
@@ -240,70 +273,68 @@ export function GlobalVoiceBridge() {
     }
   }, [anchorRect, listening, connecting]);
 
-  // Track focused editable element, geometry, scroll/resize, and Alt+V / Esc shortcuts
+  // Listen to Alt+V, Esc, outside clicks, focus changes, scroll and resize
   useEffect(() => {
-    let resizeObserver: ResizeObserver | null = null;
-
-    const observeElement = (el: HTMLInputElement | HTMLTextAreaElement | null) => {
-      resizeObserver?.disconnect();
-      resizeObserver = null;
-      if (el && typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(() => scheduleMeasure());
-        resizeObserver.observe(el);
-      }
-    };
-
-    const syncFromElement = (el: EventTarget | null) => {
-      if (isEditableTextTarget(el)) {
-        const changed = activeTargetRef.current !== el;
-        activeTargetRef.current = el;
-        setTargetLabel(getEditableFieldLabel(el));
-        setAnchorRect(readTargetRect(el));
-        if (changed) {
-          observeElement(el);
-        }
-      }
-    };
-
-    syncFromElement(document.activeElement);
-
     const onFocusIn = (e: FocusEvent) => {
-      syncFromElement(e.target);
+      if (isEditableTextTarget(e.target)) {
+        // Switching directly into a different field stops any previous field's dictation
+        if (
+          activeTargetRef.current &&
+          activeTargetRef.current !== e.target &&
+          (listeningRef.current || connectingRef.current)
+        ) {
+          stopListening();
+        }
+        activeTargetRef.current = e.target;
+        observeTarget(e.target);
+        setAnchorRect(readTargetRect(e.target));
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (!listeningRef.current && !connectingRef.current) return;
+      const activeEl = activeTargetRef.current;
+      if (!activeEl || e.target !== activeEl) {
+        stopListening();
+      }
     };
 
     const onFocusOut = () => {
+      if (!listeningRef.current && !connectingRef.current) return;
       window.requestAnimationFrame(() => {
-        if (listeningRef.current || connectingRef.current) return;
-        const active = document.activeElement;
-        if (isEditableTextTarget(active)) {
-          syncFromElement(active);
-        } else {
-          if (styledTargetRef.current) {
-            styledTargetRef.current.removeAttribute('data-voice-state');
-            styledTargetRef.current = null;
-          }
-          activeTargetRef.current = null;
-          observeElement(null);
-          setAnchorRect(null);
+        const activeEl = activeTargetRef.current;
+        if (!activeEl || document.activeElement !== activeEl) {
+          stopListening();
         }
       });
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && (e.key === 'v' || e.key === 'V')) {
-        if (activeTargetRef.current?.isConnected || isEditableTextTarget(document.activeElement)) {
-          if (isEditableTextTarget(document.activeElement)) {
-            syncFromElement(document.activeElement);
-          }
+        const focused = isEditableTextTarget(document.activeElement)
+          ? document.activeElement
+          : null;
+        if (listeningRef.current || connectingRef.current) {
           e.preventDefault();
-          toggleListening();
+          stopListening();
+          return;
         }
-      } else if (e.key === 'Escape' && listeningRef.current) {
+        if (focused) {
+          e.preventDefault();
+          startListening(focused);
+        } else if (activeTargetRef.current?.isConnected) {
+          e.preventDefault();
+          activeTargetRef.current.focus();
+          startListening(activeTargetRef.current);
+        }
+      } else if (e.key === 'Escape' && (listeningRef.current || connectingRef.current)) {
+        e.preventDefault();
         stopListening();
       }
     };
 
     document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true });
@@ -314,148 +345,96 @@ export function GlobalVoiceBridge() {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
-      if (styledTargetRef.current) {
-        styledTargetRef.current.removeAttribute('data-voice-state');
-        styledTargetRef.current = null;
-      }
-      resizeObserver?.disconnect();
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
       document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('scroll', scheduleMeasure, { capture: true });
       window.removeEventListener('resize', scheduleMeasure);
       closeSocket();
     };
-  }, [closeSocket, scheduleMeasure, stopListening, toggleListening]);
+  }, [closeSocket, observeTarget, scheduleMeasure, startListening, stopListening]);
 
-  // Reset active target and stop dictation only when route actually changes
+  // Stop immediately on route change
   useEffect(() => {
     if (prevPathRef.current === pathname) return;
     prevPathRef.current = pathname;
 
-    if (styledTargetRef.current) {
-      styledTargetRef.current.removeAttribute('data-voice-state');
-      styledTargetRef.current = null;
-    }
     activeTargetRef.current = null;
+    observeTarget(null);
     setAnchorRect(null);
     if (listeningRef.current || connectingRef.current) {
       stopListening();
     }
-  }, [pathname, stopListening]);
+  }, [observeTarget, pathname, stopListening]);
 
-  if (!anchorRect) {
+  // Render NOTHING when idle — zero extra buttons anywhere
+  if (!anchorRect || (!listening && !connecting)) {
     return null;
   }
 
-  const isActive = listening || connecting;
   const isMultiline = anchorRect.height >= 56;
-  const isWideEnoughForLabel = anchorRect.width >= 190;
+  const orbSize = anchorRect.height >= 44 ? 32 : 24;
+  const orbTop = isMultiline
+    ? anchorRect.top + 8
+    : anchorRect.top + Math.max(2, (anchorRect.height - orbSize) / 2);
+  const orbRight = Math.max(8, anchorRect.viewportWidth - anchorRect.right + 8);
 
-  // Idle mode: compact inline trigger tucked cleanly inside the right edge of the focused input
-  if (!isActive) {
-    const triggerTop = isMultiline
-      ? anchorRect.top + 6
-      : anchorRect.top + Math.max(2, (anchorRect.height - 24) / 2);
-    const triggerRight = Math.max(8, anchorRect.viewportWidth - anchorRect.right + 6);
-
-    return (
-      <div
-        className="pointer-events-auto fixed z-[60]"
-        style={{
-          top: `${triggerTop}px`,
-          right: `${triggerRight}px`,
-        }}
-      >
-        <button
-          type="button"
-          title="Ovozli yozishni boshlash (Alt + V)"
-          aria-label="Ovozli yozishni boshlash (Alt + V)"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={toggleListening}
-          className={cn(
-            'inline-flex h-6 items-center gap-1.5 border border-border/80 bg-background/95 text-[11px] font-medium text-muted-foreground shadow-xs transition-colors cursor-pointer',
-            'hover:border-primary/60 hover:bg-primary hover:text-primary-foreground',
-            isWideEnoughForLabel ? 'px-2' : 'w-6 justify-center px-0',
-          )}
-        >
-          <Mic className="h-3 w-3 shrink-0" />
-          {isWideEnoughForLabel && <span className="font-mono text-[10px]">Alt+V</span>}
-        </button>
-      </div>
-    );
-  }
-
-  // Active mode: sleek dictation dock flush-attached directly below (or above) the active input
-  const panelWidth = Math.max(260, Math.min(anchorRect.width, anchorRect.viewportWidth - 24));
-  const clampedLeft = Math.max(
+  const liveWidth = Math.max(180, Math.min(anchorRect.width - 16, anchorRect.viewportWidth - 24));
+  const liveLeft = Math.max(
     12,
-    Math.min(anchorRect.left, anchorRect.viewportWidth - panelWidth - 12),
+    Math.min(anchorRect.left + 8, anchorRect.viewportWidth - liveWidth - 12),
   );
-  const placeAbove = anchorRect.viewportHeight - anchorRect.bottom < 86 && anchorRect.top > 86;
+  const placeWhisperAbove =
+    anchorRect.viewportHeight - anchorRect.bottom < 42 && anchorRect.top > 42;
 
   return (
-    <div
-      role="region"
-      aria-label="Ovozli yozish boshqaruvi"
-      className="pointer-events-auto fixed z-[60] border border-primary/55 bg-card text-foreground shadow-lg"
-      style={{
-        width: `${panelWidth}px`,
-        left: `${clampedLeft}px`,
-        ...(placeAbove
-          ? { bottom: `${anchorRect.viewportHeight - anchorRect.top}px` }
-          : { top: `${anchorRect.bottom}px` }),
-      }}
-    >
-      <div className="h-0.5 w-full bg-gradient-to-r from-primary via-sky-400 to-primary" />
-
-      <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-primary/5 border-b border-border/50">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-4 items-center gap-0.5 shrink-0" aria-hidden="true">
-            {WAVE_BAR_DELAYS.map((delay) => (
-              <span
-                key={delay}
-                className={cn(
-                  'w-0.5 bg-primary',
-                  listening ? 'h-3.5 voice-wave-bar' : 'h-1.5 opacity-60',
-                )}
-                style={listening ? { animationDelay: delay } : undefined}
-              />
-            ))}
-          </div>
-
-          <span className="text-xs font-semibold text-primary truncate">
-            {connecting ? 'Ulanmoqda...' : targetLabel || 'Ovozli yozish'}
-          </span>
-
-          <span className="hidden sm:inline-flex border border-primary/25 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] text-primary shrink-0">
-            {voiceBridgeLang}
-          </span>
+    <>
+      {/* Glowing circular soundwave orb inside the active input's right corner */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed z-[60] flex items-center justify-center voice-status-orb"
+        style={{
+          width: `${orbSize}px`,
+          height: `${orbSize}px`,
+          top: `${orbTop}px`,
+          right: `${orbRight}px`,
+        }}
+      >
+        <div className="flex items-center justify-center gap-[2px]">
+          {ORB_BARS.map((bar) => (
+            <span
+              key={bar.delay}
+              className={cn(
+                'w-[2.5px] bg-white voice-orb-bar',
+                anchorRect.height >= 44 ? bar.heightClass : 'h-3',
+                connecting && 'opacity-70',
+              )}
+              style={{ animationDelay: bar.delay }}
+            />
+          ))}
         </div>
+      </div>
 
-        <button
-          type="button"
-          disabled={connecting}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={toggleListening}
-          className="inline-flex h-6 shrink-0 items-center gap-1.5 border border-destructive/40 bg-destructive/10 px-2.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground cursor-pointer disabled:opacity-50"
+      {/* Live spoken words whisper (appears only while words are forming, zero buttons) */}
+      {partialText && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed z-[60] border border-sky-400/35 bg-background/92 px-2.5 py-1 text-xs font-medium text-sky-600 shadow-sm dark:text-sky-400"
+          style={{
+            maxWidth: `${liveWidth}px`,
+            left: `${liveLeft}px`,
+            ...(placeWhisperAbove
+              ? { bottom: `${anchorRect.viewportHeight - anchorRect.top + 4}px` }
+              : { top: `${anchorRect.bottom + 4}px` }),
+          }}
         >
-          <Square className="h-2.5 w-2.5 fill-current" />
-          <span>To&apos;xtatish (Esc)</span>
-        </button>
-      </div>
-
-      <div className="px-3 py-2 text-xs leading-relaxed">
-        {partialText ? (
-          <p className="text-foreground font-medium break-words">{partialText}</p>
-        ) : (
-          <p className="text-muted-foreground">
-            {connecting
-              ? `127.0.0.1:${voiceBridgePort} ga ulanmoqda...`
-              : 'Gapiring — tanilgan matn kursor turgan joyga avtomatik yoziladi...'}
-          </p>
-        )}
-      </div>
-    </div>
+          <span>{partialText}</span>
+          <span className="ml-0.5 inline-block h-3.5 w-[2px] align-middle bg-sky-500 animate-pulse" />
+        </div>
+      )}
+    </>
   );
 }
