@@ -393,8 +393,14 @@ export function UnifiedExcelImportDialog() {
               </div>
             </div>
 
-            {/* 4 ta jonli hisoblagich */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {/* Jonli hisoblagichlar */}
+            <div
+              className={
+                effectiveType === 'APPLICATIONS'
+                  ? 'grid grid-cols-3 gap-2.5'
+                  : 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
+              }
+            >
               <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 text-center">
                 <div className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
                   {activeJob.createdCount}
@@ -407,16 +413,18 @@ export function UnifiedExcelImportDialog() {
                     ? activeJob.skippedCount
                     : activeJob.updatedCount}
                 </div>
-                <div className="text-[11px] text-muted-foreground">{config.updatedLabel}</div>
-              </div>
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
-                  {effectiveType === 'APPLICATIONS'
-                    ? activeJob.skippedCount
-                    : activeJob.caseNumberChangedCount}
+                <div className="text-[11px] text-muted-foreground">
+                  {effectiveType === 'APPLICATIONS' ? 'Dublikat / O‘tkazildi' : config.updatedLabel}
                 </div>
-                <div className="text-[11px] text-muted-foreground">{config.thirdLabel}</div>
               </div>
+              {effectiveType !== 'APPLICATIONS' && (
+                <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
+                  <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
+                    {activeJob.caseNumberChangedCount}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">{config.thirdLabel}</div>
+                </div>
+              )}
               <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 text-center">
                 <div className="text-lg font-extrabold font-mono text-red-600 dark:text-red-400">
                   {activeJob.errorCount}
@@ -465,7 +473,13 @@ export function UnifiedExcelImportDialog() {
 
             {isCompleted && (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div
+                  className={
+                    effectiveType === 'APPLICATIONS'
+                      ? 'grid grid-cols-3 gap-2.5'
+                      : 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
+                  }
+                >
                   <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 text-center">
                     <div className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
                       {activeJob.createdCount}
@@ -478,16 +492,20 @@ export function UnifiedExcelImportDialog() {
                         ? activeJob.skippedCount
                         : activeJob.updatedCount}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">{config.updatedLabel}</div>
-                  </div>
-                  <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
-                    <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
+                    <div className="text-[11px] text-muted-foreground">
                       {effectiveType === 'APPLICATIONS'
-                        ? activeJob.skippedCount
-                        : activeJob.caseNumberChangedCount}
+                        ? 'Dublikat / O‘tkazildi'
+                        : config.updatedLabel}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">{config.thirdLabel}</div>
                   </div>
+                  {effectiveType !== 'APPLICATIONS' && (
+                    <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
+                      <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
+                        {activeJob.caseNumberChangedCount}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">{config.thirdLabel}</div>
+                    </div>
+                  )}
                   <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 text-center">
                     <div className="text-lg font-extrabold font-mono text-red-600 dark:text-red-400">
                       {activeJob.errorCount}

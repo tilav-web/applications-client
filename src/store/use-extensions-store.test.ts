@@ -51,5 +51,14 @@ describe('useExtensionsStore', () => {
     expect(entries.local_voice_bridge.localSecrets.auth_token).toBe('my-local-secret');
     expect(entries.pdf_transfer_parser.config).toEqual({ max_pages: 50 });
     expect(entries.removed_ext).toBeUndefined();
+
+    // Temporarily disabling an extension globally must not erase its localSecrets when restored
+    store.syncFromServer([]);
+    expect(useExtensionsStore.getState().entries.local_voice_bridge).toBeUndefined();
+
+    store.syncFromServer([makeItem({ code: 'local_voice_bridge', is_enabled: true })]);
+    expect(useExtensionsStore.getState().entries.local_voice_bridge.localSecrets.auth_token).toBe(
+      'my-local-secret',
+    );
   });
 });

@@ -33,23 +33,37 @@ export function GlobalImportTracker() {
 
   const prevStatusMapRef = useRef<Map<string, string>>(new Map());
   const initializedRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const cleanupTimersRef = useRef<number[]>([]);
   const [recentFinishedIds, setRecentFinishedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const t of cleanupTimersRef.current) {
+        window.clearTimeout(t);
+      }
+      cleanupTimersRef.current = [];
+    };
+  }, []);
 
   const invalidateForEntity = useCallback(
     (entityType: ImportJobEntityType) => {
       void queryClient.invalidateQueries({ queryKey: ['my-notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-notifications-infinite'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
 
       if (entityType === 'CRIMINAL_CASES') {
         void queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-        void queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
         void queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
         void queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
+        void queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
+        void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
       } else if (entityType === 'APPLICATIONS') {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
         void queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'] });
         void queryClient.invalidateQueries({ queryKey: ['applications-side-statistics'] });
+        void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
         void queryClient.invalidateQueries({ queryKey: ['citizens'] });
         void queryClient.invalidateQueries({ queryKey: ['cards'] });
         void queryClient.invalidateQueries({ queryKey: ['transfers'] });
@@ -85,12 +99,14 @@ export function GlobalImportTracker() {
 
   const hasActiveJobs = jobs.some((j) => isJobActive(j.status));
 
-  // Faol import ketayotganda har 1 soniyada jonli holatni yangilab borish
+  // Faol import ketayotganda har 1 soniyada jonli holatni yangilab borish (yashirin tabda to'xtatiladi)
   useEffect(() => {
     if (!isAuthenticated || !hasActiveJobs) return;
     let cancelled = false;
 
-    const timer = window.setInterval(() => {
+    const pollOnce = () => {
+      if (cancelled || document.hidden || inFlightRef.current) return;
+      inFlightRef.current = true;
       importJobsApi
         .getMyJobs()
         .then((list) => {
@@ -108,16 +124,21 @@ export function GlobalImportTracker() {
               setRecentFinishedIds((prev) =>
                 prev.includes(job.jobId) ? prev : [...prev, job.jobId],
               );
-              window.setTimeout(() => {
+              const timerId = window.setTimeout(() => {
                 setRecentFinishedIds((prev) => prev.filter((id) => id !== job.jobId));
               }, 25_000);
+              cleanupTimersRef.current.push(timerId);
 
               const viewingThisJob = isDialogCurrentlyOpen && openJobId === job.jobId;
               if (!viewingThisJob) {
                 const label = ENTITY_SHORT_LABEL[job.entityType];
                 if (job.status === 'COMPLETED') {
+                  const secondMetric =
+                    job.entityType === 'APPLICATIONS'
+                      ? `${job.skippedCount} ta dublikat`
+                      : `${job.updatedCount} ta yangilandi`;
                   toast.success(`${label}: Excel import yakunlandi`, {
-                    description: `${job.fileName} — ${job.createdCount} ta yangi, ${job.updatedCount} ta yangilandi${job.errorCount > 0 ? `, ${job.errorCount} ta xato` : ''}`,
+                    description: `${job.fileName} — ${job.createdCount} ta yangi, ${secondMetric}${job.errorCount > 0 ? `, ${job.errorCount} ta xato` : ''}`,
                     action: {
                       label: 'Natijani ko‘rish',
                       onClick: () => openJobDialog(job.jobId),
@@ -140,12 +161,22 @@ export function GlobalImportTracker() {
           }
           setJobs(list);
         })
-        .catch(() => undefined);
-    }, 1000);
+        .catch(() => undefined)
+        .finally(() => {
+          inFlightRef.current = false;
+        });
+    };
+
+    const timer = window.setInterval(pollOnce, 1000);
+    const onVisibility = () => {
+      if (!document.hidden) pollOnce();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [isAuthenticated, hasActiveJobs, setJobs, openJobDialog, invalidateForEntity]);
 
@@ -241,7 +272,10 @@ export function GlobalImportTracker() {
                 <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
                   <span className="truncate">{job.phaseLabel}</span>
                   <span className="shrink-0 ml-2">
-                    +{job.createdCount} / ↻{job.updatedCount}
+                    +{job.createdCount} /{' '}
+                    {job.entityType === 'APPLICATIONS'
+                      ? `⊘${job.skippedCount}`
+                      : `↻${job.updatedCount}`}
                   </span>
                 </div>
               </div>

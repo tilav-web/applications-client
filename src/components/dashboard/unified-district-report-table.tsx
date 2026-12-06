@@ -306,12 +306,14 @@ export function UnifiedDistrictReportTable({
                   Murojaat → Jinoyat Ishi Bog‘liqligi
                 </th>
 
-                <th
-                  colSpan={crimeColsSpan}
-                  className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
-                >
-                  Jinoyat Turlari Kesimida (Murojaat / J/I)
-                </th>
+                {crimeColsSpan > 0 && (
+                  <th
+                    colSpan={crimeColsSpan}
+                    className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
+                  >
+                    Jinoyat Turlari Kesimida (Murojaat / J/I)
+                  </th>
+                )}
 
                 <th
                   colSpan={4}

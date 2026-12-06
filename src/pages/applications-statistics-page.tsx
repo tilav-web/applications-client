@@ -42,7 +42,11 @@ import {
   type DistrictReportCrimeMeta,
   type DistrictReportRow,
 } from '@/lib/api';
-import { type CalendarPeriodKey, resolveCalendarPeriodParams } from '@/lib/date';
+import {
+  type CalendarPeriodKey,
+  formatLocalDateISO,
+  resolveCalendarPeriodParams,
+} from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -170,7 +174,7 @@ export function ApplicationsStatisticsPage() {
     queryKey: queryKeys.applications.districtReport(queryParams),
     queryFn: () => applicationsApi.getDistrictReport(queryParams),
     placeholderData: keepPreviousData,
-    staleTime: 30_000,
+    staleTime: 45_000,
   });
 
   const handlePeriodChange = (next: CalendarPeriodKey) => {
@@ -417,7 +421,7 @@ export function ApplicationsStatisticsPage() {
           : period === 'year'
             ? String(selectedYear)
             : period;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = formatLocalDateISO(new Date());
       a.download = `Arizalar_Tumanlar_Statistikasi_${periodTag}_${today}.xlsx`;
       document.body.appendChild(a);
       a.click();

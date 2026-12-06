@@ -46,7 +46,11 @@ import {
   type CriminalCaseDistrictReportRow,
   criminalCasesApi,
 } from '@/lib/api';
-import { type CalendarPeriodKey, resolveCalendarPeriodParams } from '@/lib/date';
+import {
+  type CalendarPeriodKey,
+  formatLocalDateISO,
+  resolveCalendarPeriodParams,
+} from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -170,7 +174,7 @@ export function CriminalCasesStatisticsPage() {
     queryKey: queryKeys.criminalCases.districtReport(queryParams),
     queryFn: () => criminalCasesApi.getDistrictReport(queryParams),
     placeholderData: keepPreviousData,
-    staleTime: 30_000,
+    staleTime: 45_000,
   });
 
   const handlePeriodChange = (next: CalendarPeriodKey) => {
@@ -394,7 +398,7 @@ export function CriminalCasesStatisticsPage() {
           : period === 'year'
             ? String(selectedYear)
             : period;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = formatLocalDateISO(new Date());
       a.download = `Jinoyat_Ishlari_Tumanlar_Statistikasi_${periodTag}_${today}.xlsx`;
       document.body.appendChild(a);
       a.click();
@@ -651,12 +655,14 @@ export function CriminalCasesStatisticsPage() {
                     Umumiy
                   </th>
 
-                  <th
-                    colSpan={crimeCatalog.length + (showUnspecifiedCrimeCol ? 1 : 0)}
-                    className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
-                  >
-                    Jinoyat Moddalari (JK)
-                  </th>
+                  {(crimeCatalog.length > 0 || showUnspecifiedCrimeCol) && (
+                    <th
+                      colSpan={crimeCatalog.length + (showUnspecifiedCrimeCol ? 1 : 0)}
+                      className="border-r border-border bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 py-1.5 px-2 whitespace-nowrap"
+                    >
+                      Jinoyat Moddalari (JK)
+                    </th>
+                  )}
 
                   <th
                     colSpan={6}
@@ -1090,7 +1096,7 @@ export function CriminalCasesStatisticsPage() {
 interface CriminalCaseExpandedMethodsDrawerProps {
   row: CriminalCaseDistrictReportRow;
   crimeCatalog: CriminalCaseDistrictReportCrimeMeta[];
-  onOpenFiltered: (crimeId: string, crimeMethodId?: string) => void;
+  onOpenFiltered: (crimeId?: string, crimeMethodId?: string) => void;
 }
 
 function CriminalCaseExpandedMethodsDrawer({
@@ -1147,7 +1153,7 @@ function CriminalCaseExpandedMethodsDrawer({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => onOpenFiltered('', undefined)}
+          onClick={() => onOpenFiltered(undefined, undefined)}
           className="h-7 text-[11px] gap-1 text-primary cursor-pointer"
         >
           <span>Ro‘yxatda ochish</span>

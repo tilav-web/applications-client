@@ -1,5 +1,5 @@
 import { ArrowUpCircle, CheckCircle2, ExternalLink, RefreshCw, WifiOff } from 'lucide-react';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
@@ -87,6 +87,17 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
     };
   }, [extension.is_enabled, port, authToken]);
 
+  const retryTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, []);
+
   if (!extension.is_enabled || !probed) {
     return null;
   }
@@ -105,7 +116,11 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
     try {
       const res = await applyVoiceBridgeUpdate(port, authToken);
       toast.success(`Yangi versiya (v${res.version}) yuklandi — qayta ishga tushmoqda...`);
-      setTimeout(() => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+      }
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
         void probe();
       }, 3000);
     } catch (err) {
@@ -166,6 +181,16 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
   const [devices, setDevices] = useState<AudioDeviceInfo[]>(EMPTY_DEVICES);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [serverUrlDraft, setServerUrlDraft] = useState('');
+  const reconnectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleCheckConnection = useCallback(
     async (silent = false) => {
@@ -231,12 +256,15 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     };
   }, [effectivePort, authToken]);
 
+  const isConnected = Boolean(health);
+  const currentBridgeLang = health?.active_lang;
+
   useEffect(() => {
-    if (!health) return;
+    if (!isConnected || currentBridgeLang === effectiveLang) return;
     void updateVoiceBridgeConfig(effectivePort, { active_lang: effectiveLang }, authToken).catch(
       () => undefined,
     );
-  }, [health, effectivePort, effectiveLang, authToken]);
+  }, [isConnected, currentBridgeLang, effectivePort, effectiveLang, authToken]);
 
   const handleDeviceChange = async (deviceName: string) => {
     const nextDevice = deviceName || null;
@@ -256,6 +284,16 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       return;
     }
     try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        toast.error('Server manzili faqat http:// yoki https:// bilan boshlanishi kerak');
+        return;
+      }
+    } catch {
+      toast.error('Server manzili noto‘g‘ri URL formatida');
+      return;
+    }
+    try {
       await updateVoiceBridgeConfig(effectivePort, { update_server_url: trimmed }, authToken);
       toast.success(`Kuzatiladigan server saqlandi: ${trimmed}`);
       await handleCheckConnection(true);
@@ -269,7 +307,11 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     try {
       const res = await applyVoiceBridgeUpdate(effectivePort, authToken);
       toast.success(`Yangi versiya (v${res.version}) yuklandi — dastur qayta ishga tushmoqda...`);
-      setTimeout(() => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
         void handleCheckConnection(true);
       }, 3000);
     } catch (err) {

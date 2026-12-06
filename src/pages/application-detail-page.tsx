@@ -30,16 +30,29 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ApplicationChainCard } from '@/components/applications/application-chain-card';
 import { SlaProgressCard, StatusTimelineCard } from '@/components/applications/sla-components';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
-import { CreateWordDialog } from '@/components/documents/create-word-dialog';
-import { DocumentEditorModal } from '@/components/documents/document-editor-modal';
-import { TemplateGeneratorModal } from '@/components/documents/template-generator-modal';
 import { Badge } from '@/components/ui/badge';
+
+const CreateWordDialog = lazy(() =>
+  import('@/components/documents/create-word-dialog').then((m) => ({
+    default: m.CreateWordDialog,
+  })),
+);
+const DocumentEditorModal = lazy(() =>
+  import('@/components/documents/document-editor-modal').then((m) => ({
+    default: m.DocumentEditorModal,
+  })),
+);
+const TemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/template-generator-modal').then((m) => ({
+    default: m.TemplateGeneratorModal,
+  })),
+);
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -167,10 +180,11 @@ export function ApplicationDetailPage() {
     },
   });
 
-  // 2.1. Dynamic Statuses Query
+  // 2.1. Dynamic Statuses Query (AGENTS.md 2.D.1: unified staleTime >= 5 min)
   const { data: statusesData } = useQuery({
-    queryKey: ['application-statuses-all'],
+    queryKey: ['application-statuses-autocomplete'],
     queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
   });
   const allApplicationStatuses = statusesData?.items || [];
 
@@ -209,6 +223,7 @@ export function ApplicationDetailPage() {
   const { data: activeExternalSystems = [] } = useQuery({
     queryKey: ['external-systems-active'],
     queryFn: () => externalSystemsApi.getAll(),
+    staleTime: 5 * 60_000,
   });
 
   const toggleExternalSystemMutation = useMutation({
@@ -1959,46 +1974,52 @@ export function ApplicationDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Word Hujjatini Yaratish yoki Yuklashda Nomini So'rash Dialogi */}
-      <CreateWordDialog
-        isOpen={wordDialogState.isOpen}
-        fileToUpload={wordDialogState.file}
-        applicationNumber={app?.application_number}
-        isLoading={createBlankDocMutation.isPending || uploadWordMutation.isPending}
-        onClose={() => setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }))}
-        onSubmit={async (title, file) => {
-          if (wordDialogState.mode === 'upload' && file) {
-            await uploadWordMutation.mutateAsync({ file, title });
-            setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
-          } else {
-            await createBlankDocMutation.mutateAsync(title);
-            setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
-          }
-        }}
-      />
+      {/* Og'ir Word / Shablon / ONLYOFFICE modallari faqat ochilganda React.lazy() bilan yuklanadi */}
+      <Suspense fallback={null}>
+        {wordDialogState.isOpen && (
+          <CreateWordDialog
+            isOpen={wordDialogState.isOpen}
+            fileToUpload={wordDialogState.file}
+            applicationNumber={app?.application_number}
+            isLoading={createBlankDocMutation.isPending || uploadWordMutation.isPending}
+            onClose={() => setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }))}
+            onSubmit={async (title, file) => {
+              if (wordDialogState.mode === 'upload' && file) {
+                await uploadWordMutation.mutateAsync({ file, title });
+                setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
+              } else {
+                await createBlankDocMutation.mutateAsync(title);
+                setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
+              }
+            }}
+          />
+        )}
 
-      {/* Rasmiy Shablon yoki Bo'sh Word Asosida Hujjat Yaratish Modali */}
-      <TemplateGeneratorModal
-        isOpen={templateModalState.isOpen}
-        onClose={() => setTemplateModalState((prev) => ({ ...prev, isOpen: false }))}
-        applicationId={id as string}
-        applicationNumber={app?.application_number}
-        initialTemplateId={templateModalState.initialTemplateId}
-        onSuccess={(newDocId) => {
-          queryClient.invalidateQueries({ queryKey: ['application-documents', id] });
-          queryClient.invalidateQueries({ queryKey: ['application-detail', id] });
-          setActiveEditingDocId(newDocId);
-        }}
-      />
+        {templateModalState.isOpen && (
+          <TemplateGeneratorModal
+            isOpen={templateModalState.isOpen}
+            onClose={() => setTemplateModalState((prev) => ({ ...prev, isOpen: false }))}
+            applicationId={id as string}
+            applicationNumber={app?.application_number}
+            initialTemplateId={templateModalState.initialTemplateId}
+            onSuccess={(newDocId) => {
+              queryClient.invalidateQueries({ queryKey: ['application-documents', id] });
+              queryClient.invalidateQueries({ queryKey: ['application-detail', id] });
+              setActiveEditingDocId(newDocId);
+            }}
+          />
+        )}
 
-      {/* ONLYOFFICE Word Muharriri va Tezkor Amallar Modali */}
-      <DocumentEditorModal
-        documentId={activeEditingDocId}
-        application={app}
-        isOpen={!!activeEditingDocId}
-        onClose={() => setActiveEditingDocId(null)}
-        onSaved={() => refetchDocuments()}
-      />
+        {activeEditingDocId && (
+          <DocumentEditorModal
+            documentId={activeEditingDocId}
+            application={app}
+            isOpen={!!activeEditingDocId}
+            onClose={() => setActiveEditingDocId(null)}
+            onSaved={() => refetchDocuments()}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

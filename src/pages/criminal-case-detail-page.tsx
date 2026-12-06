@@ -38,6 +38,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { criminalCasesApi } from '@/lib/api';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { useAuthStore } from '@/store';
 
 function formatDate(iso?: string | null, withTime = false): string {
@@ -96,7 +97,10 @@ export function CriminalCaseDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['criminal-case', id] });
       queryClient.invalidateQueries({ queryKey: ['criminal-case-suggestions', id] });
       queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
+      queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
     },
     onError: (err: unknown) => {
       const msg =
@@ -146,7 +150,10 @@ export function CriminalCaseDetailPage() {
     .join(' ');
 
   const copyText = (txt: string, label: string) => {
-    navigator.clipboard.writeText(txt).then(() => toast.success(`${label} nusxalandi`));
+    void copyTextToClipboard(txt).then((ok) => {
+      if (ok) toast.success(`${label} nusxalandi`);
+      else toast.error('Nusxalab bo‘lmadi');
+    });
   };
 
   return (
@@ -777,7 +784,10 @@ export function CriminalCaseDetailPage() {
         onLinked={() => {
           refetch();
           queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-          queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+          queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
+          queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
+          queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
+          queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
         }}
       />
     </div>

@@ -307,15 +307,17 @@ export function SlaDashboardWidget() {
 export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [extendDays, setExtendDays] = useState(30);
+  const [extendDaysInput, setExtendDaysInput] = useState('30');
   const [reason, setReason] = useState('');
   const [approvalNumber, setApprovalNumber] = useState('');
   const [approvalDate, setApprovalDate] = useState('');
 
+  const parsedExtendDays = Math.min(365, Math.max(1, Number.parseInt(extendDaysInput, 10) || 30));
+
   const extendMut = useMutation({
     mutationFn: () =>
       applicationsApi.extendDeadline(app.id, {
-        extend_days: extendDays,
+        extend_days: parsedExtendDays,
         reason,
         prosecutor_approval_number: approvalNumber || undefined,
         prosecutor_approval_date: approvalDate || undefined,
@@ -323,11 +325,13 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
       }),
     onSuccess: () => {
       setOpen(false);
+      setExtendDaysInput('30');
       setReason('');
       setApprovalNumber('');
       setApprovalDate('');
       void queryClient.invalidateQueries({ queryKey: ['application', app.id] });
       void queryClient.invalidateQueries({ queryKey: ['application-detail', app.id] });
+      void queryClient.invalidateQueries({ queryKey: ['applications'] });
       void queryClient.invalidateQueries({ queryKey: ['applications-sla-overview'] });
       toast.success('Ariza muddati JPK 329-modda bo‘yicha uzaytirildi');
     },
@@ -358,71 +362,59 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
 
   return (
     <>
-      <Card className="border-border/80 bg-card/70">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-primary" />
-              <span className="text-xs font-bold">Protsessual muddat (JPK 329-modda)</span>
-              <SlaBadge app={app} />
-            </div>
+      <div className="rounded-xl border border-border/80 bg-card/70 px-3.5 py-2 shadow-2xs space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <CalendarClock className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span className="text-xs font-semibold text-foreground">Protsessual muddat:</span>
+            <SlaBadge app={app} />
 
-            {canEdit && state.kind !== 'closed' && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setOpen(true)}
-                className="h-7 text-xs gap-1.5 cursor-pointer"
-              >
-                <Clock className="h-3.5 w-3.5 text-indigo-600" />
-                Muddatni uzaytirish (1 oygacha)
-              </Button>
+            {deadlineMs && (
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <div className="hidden sm:block w-24 h-1.5 rounded-full bg-muted overflow-hidden shrink-0">
+                  <div
+                    className={`h-full transition-all ${barColor}`}
+                    style={{ width: `${state.kind === 'overdue' ? 100 : progress}%` }}
+                  />
+                </div>
+                <span className="tabular-nums">
+                  {new Date(baseMs).toLocaleDateString('uz-UZ')} →{' '}
+                  <b className="text-foreground">
+                    {new Date(deadlineMs).toLocaleDateString('uz-UZ')}
+                  </b>{' '}
+                  <span className="opacity-80">({app.sla_days || 10} kun)</span>
+                </span>
+              </div>
             )}
           </div>
 
-          {deadlineMs && (
-            <div className="space-y-1.5">
-              <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                <div
-                  className={`h-full transition-all ${barColor}`}
-                  style={{ width: `${state.kind === 'overdue' ? 100 : progress}%` }}
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between text-[11px] text-muted-foreground gap-2">
-                <span>
-                  Ro‘yxatga olingan:{' '}
-                  <b className="text-foreground">{new Date(baseMs).toLocaleDateString('uz-UZ')}</b>
-                </span>
-                <span>
-                  Muddat ({app.sla_days || 10} kun):{' '}
-                  <b className="text-foreground">
-                    {new Date(deadlineMs).toLocaleString('uz-UZ', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </b>
-                </span>
-              </div>
-            </div>
+          {canEdit && state.kind !== 'closed' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setOpen(true)}
+              className="h-7 px-2.5 text-[11px] gap-1.5 cursor-pointer shrink-0"
+            >
+              <Clock className="h-3 w-3 text-indigo-600" />
+              Muddatni uzaytirish
+            </Button>
           )}
+        </div>
 
-          {app.extension_reason && (
-            <div className="rounded-lg border border-indigo-500/20 bg-indigo-500/5 px-3 py-2 text-xs space-y-0.5">
-              <div className="font-semibold text-indigo-700">
-                Muddat uzaytirilgan
-                {app.prosecutor_approval_number
-                  ? ` • Prokuror roziligi: № ${app.prosecutor_approval_number}`
-                  : ''}
-              </div>
-              <div className="text-muted-foreground">Sabab: {app.extension_reason}</div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        {app.extension_reason && (
+          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-indigo-700 dark:text-indigo-300 border-t border-border/50 pt-1">
+            <span className="font-semibold">
+              Uzaytirilgan
+              {app.prosecutor_approval_number
+                ? ` (Prokuror roziligi № ${app.prosecutor_approval_number})`
+                : ''}
+              :
+            </span>
+            <span className="text-muted-foreground">{app.extension_reason}</span>
+          </div>
+        )}
+      </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
@@ -443,8 +435,13 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
                 type="number"
                 min={1}
                 max={365}
-                value={extendDays}
-                onChange={(e) => setExtendDays(Number(e.target.value) || 30)}
+                value={extendDaysInput}
+                onChange={(e) => setExtendDaysInput(e.target.value)}
+                onBlur={() => {
+                  const n = Number.parseInt(extendDaysInput, 10);
+                  if (!Number.isFinite(n) || n < 1) setExtendDaysInput('30');
+                  else if (n > 365) setExtendDaysInput('365');
+                }}
                 className="h-9 font-mono font-bold"
               />
             </div>

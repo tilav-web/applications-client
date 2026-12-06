@@ -276,9 +276,11 @@ function getDistrictPolygonOptions(
   };
 }
 
+const EMPTY_NEIGHBORHOODS_DATA: NonNullable<Props['neighborhoodsData']> = [];
+
 export const QashqadaryoYandexMap: React.FC<Props> = ({
   districtsData,
-  neighborhoodsData = [],
+  neighborhoodsData = EMPTY_NEIGHBORHOODS_DATA,
   allowedDistrictNames,
   selectedDistrict,
   isLoading = false,
@@ -898,6 +900,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       mapInstanceRef.current = null;
       districtPolygonsRef.current = [];
       placemarksRef.current = [];
+      mahallaPlacemarksRef.current = [];
       if (mapToDestroy) {
         // Sahifa almashishini bloklamaslik uchun Yandex Map tozalashni keyingi bo'sh kadrga qoldiramiz
         setTimeout(() => {

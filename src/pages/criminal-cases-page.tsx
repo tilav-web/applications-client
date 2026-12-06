@@ -1085,8 +1085,8 @@ export function CriminalCasesPage() {
                     <TableCell
                       data-nav-stop="true"
                       className={cn(
-                        'w-[52px] px-2.5 text-center sticky left-0 z-10 backdrop-blur-xs transition-colors',
-                        selected ? 'bg-primary/[0.08]' : 'bg-card/95 group-hover:bg-muted/40',
+                        'w-[52px] px-2.5 text-center sticky left-0 z-10 transition-colors',
+                        selected ? 'bg-primary/[0.08]' : 'bg-card group-hover:bg-muted',
                       )}
                       onClick={(e) => {
                         e.stopPropagation();

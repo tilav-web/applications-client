@@ -105,9 +105,12 @@ export function NotificationBell() {
   });
 
   const previewItems = previewData?.items || [];
-  const unreadCount = infiniteData?.pages[0]?.unreadCount ?? previewData?.unreadCount ?? 0;
-  const totalCount =
-    infiniteData?.pages[0]?.meta.total ?? previewData?.meta.total ?? previewItems.length;
+  const unreadCount = open
+    ? (infiniteData?.pages[0]?.unreadCount ?? previewData?.unreadCount ?? 0)
+    : (previewData?.unreadCount ?? 0);
+  const totalCount = open
+    ? (infiniteData?.pages[0]?.meta.total ?? previewData?.meta.total ?? previewItems.length)
+    : (previewData?.meta.total ?? previewItems.length);
 
   const infinitePages = infiniteData?.pages;
   const sheetItems = useMemo(() => {
@@ -198,11 +201,13 @@ export function NotificationBell() {
       markRead(item.id);
     }
     if (item.link_url) {
+      setOpen(false);
       navigate(item.link_url);
     }
     const importJobId =
       typeof item.metadata?.importJobId === 'string' ? item.metadata.importJobId : null;
     if (importJobId) {
+      setOpen(false);
       useImportJobsStore.getState().openJobDialog(importJobId);
     }
   };

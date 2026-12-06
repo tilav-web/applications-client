@@ -146,18 +146,22 @@ const createDefaultTransferEntry = (
 
 function sanitizeRestoredTransfers(rawList: FinancialTransferEntry[]): FinancialTransferEntry[] {
   const seenIds = new Set<string>();
+  let firstSanitizedId: string | null = null;
   return rawList.map((item, idx) => {
     let cid = item.clientId;
     if (!cid || seenIds.has(cid)) {
       cid = nextTransferClientId();
     }
     seenIds.add(cid);
+    if (idx === 0) {
+      firstSanitizedId = cid;
+    }
     const parentCid =
       item.isTransit && item.parentClientId && item.parentClientId !== cid
         ? item.parentClientId
         : item.isTransit && idx > 0
-          ? rawList[0]?.clientId && rawList[0].clientId !== cid
-            ? rawList[0].clientId
+          ? firstSanitizedId && firstSanitizedId !== cid
+            ? firstSanitizedId
             : null
           : null;
     return {

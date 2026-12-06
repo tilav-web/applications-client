@@ -43,25 +43,17 @@ export function LoginPage() {
       setAuth(data.access_token, data.user);
       navigate('/', { replace: true });
     } catch (err: unknown) {
-      if (
-        typeof err === 'object' &&
-        err !== null &&
-        'response' in err &&
-        typeof (err as { response?: { data?: { message?: string | string[] } } }).response?.data
-          ?.message === 'string'
-      ) {
-        setErrorMessage((err as { response: { data: { message: string } } }).response.data.message);
-      } else if (
-        typeof err === 'object' &&
-        err !== null &&
-        'response' in err &&
-        Array.isArray(
-          (err as { response?: { data?: { message?: string[] } } }).response?.data?.message,
-        )
-      ) {
-        setErrorMessage(
-          (err as { response: { data: { message: string[] } } }).response.data.message.join(', '),
-        );
+      const response =
+        typeof err === 'object' && err !== null && 'response' in err
+          ? (err as { response?: { data?: { message?: string | string[] } } }).response
+          : undefined;
+
+      if (!response) {
+        setErrorMessage('Server bilan aloqa yo‘q. Backend ishlayotganini tekshiring.');
+      } else if (typeof response.data?.message === 'string') {
+        setErrorMessage(response.data.message);
+      } else if (Array.isArray(response.data?.message)) {
+        setErrorMessage(response.data.message.join(', '));
       } else {
         setErrorMessage('Login yoki parol noto‘g‘ri');
       }

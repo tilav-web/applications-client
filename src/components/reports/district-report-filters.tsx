@@ -101,6 +101,13 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+  }, [minAmount, maxAmount]);
+
+  useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
@@ -322,7 +329,13 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
               <span>{chip.label}</span>
               <button
                 type="button"
-                onClick={chip.onClear}
+                onClick={() => {
+                  if (debounceRef.current) {
+                    clearTimeout(debounceRef.current);
+                    debounceRef.current = null;
+                  }
+                  chip.onClear();
+                }}
                 aria-label={`${chip.label} filtrini olib tashlash`}
                 className="rounded-full p-0.5 hover:bg-primary/20 cursor-pointer"
               >

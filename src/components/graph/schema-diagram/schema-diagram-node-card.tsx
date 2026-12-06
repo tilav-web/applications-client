@@ -14,7 +14,7 @@ import {
   ShieldAlert,
   User,
 } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { toast } from '@/components/ui/sonner';
@@ -76,6 +76,19 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
     const [copied, setCopied] = useState(false);
     const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
     const didDragRef = useRef(false);
+    const copyTimerRef = useRef<number | null>(null);
+    const activePointerCleanupRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+          copyTimerRef.current = null;
+        }
+        activePointerCleanupRef.current?.();
+        activePointerCleanupRef.current = null;
+      };
+    }, []);
 
     const visual = getRoleVisualConfig(node);
     const nonCard = isNonCardNode(node);
@@ -98,41 +111,62 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
         }
         setCopied(true);
         toast.success('Karta raqami nusxalandi');
-        setTimeout(() => setCopied(false), 1800);
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopied(false);
+        }, 1800);
       });
     };
 
     const handleHeaderPointerDown = (e: React.PointerEvent) => {
       if (e.button !== 0) return;
       e.stopPropagation();
+      activePointerCleanupRef.current?.();
       pointerDownRef.current = { x: e.clientX, y: e.clientY };
       didDragRef.current = false;
 
       const startX = e.clientX;
       const startY = e.clientY;
 
+      const cleanup = () => {
+        window.removeEventListener('pointermove', handleMove);
+        window.removeEventListener('pointerup', handleUp);
+        window.removeEventListener('pointercancel', handleCancel);
+        if (activePointerCleanupRef.current === cleanup) {
+          activePointerCleanupRef.current = null;
+        }
+      };
+
       const handleMove = (ev: PointerEvent) => {
         if (didDragRef.current) return;
         const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
         if (dist > 4) {
           didDragRef.current = true;
+          cleanup();
           onStartDrag(node.id, startX, startY);
-          window.removeEventListener('pointermove', handleMove);
-          window.removeEventListener('pointerup', handleUp);
         }
       };
 
       const handleUp = () => {
-        window.removeEventListener('pointermove', handleMove);
-        window.removeEventListener('pointerup', handleUp);
+        cleanup();
         if (!didDragRef.current) {
           onTogglePin(node.id);
         }
         pointerDownRef.current = null;
       };
 
+      const handleCancel = () => {
+        cleanup();
+        pointerDownRef.current = null;
+      };
+
+      activePointerCleanupRef.current = cleanup;
       window.addEventListener('pointermove', handleMove);
       window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleCancel);
     };
 
     const zIndexClass = isDragging

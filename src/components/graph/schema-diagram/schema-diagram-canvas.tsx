@@ -43,11 +43,12 @@ interface SchemaDiagramCanvasProps {
 
 const MIN_ZOOM = 0.22;
 const MAX_ZOOM = 2.0;
+const EMPTY_HIGHLIGHTED_IDS: string[] = [];
 
 export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   nodes: rawNodes,
   edges: rawEdges,
-  highlightedNodeIds = [],
+  highlightedNodeIds = EMPTY_HIGHLIGHTED_IDS,
   focusTargetId = null,
   cardsOnly = false,
   hideIsolated = true,
@@ -237,19 +238,37 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [layoutSignature, nodes, baseLayout, manualPositions, fitToView]);
 
-  // Joylashuv, kamera va panel sozlamalarini shu kompyuterning localStorage xotirasida saqlash (250ms debounce)
+  // Joylashuv, kamera va panel sozlamalarini shu kompyuterning localStorage xotirasida saqlash (450ms debounce + unmount flush)
+  const latestPersistRef = useRef({
+    positions: manualPositions,
+    transform,
+    showAllEdgeLabels,
+    sidebarOpen,
+  });
+  useEffect(() => {
+    latestPersistRef.current = {
+      positions: manualPositions,
+      transform,
+      showAllEdgeLabels,
+      sidebarOpen,
+    };
+  }, [manualPositions, transform, showAllEdgeLabels, sidebarOpen]);
+
   useEffect(() => {
     if (!hasUserInteractedRef.current) return;
     const timer = window.setTimeout(() => {
-      savePersistedSchemaLayout({
-        positions: manualPositions,
-        transform,
-        showAllEdgeLabels,
-        sidebarOpen,
-      });
-    }, 250);
+      savePersistedSchemaLayout(latestPersistRef.current);
+    }, 450);
     return () => window.clearTimeout(timer);
   }, [manualPositions, transform, showAllEdgeLabels, sidebarOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (hasUserInteractedRef.current) {
+        savePersistedSchemaLayout(latestPersistRef.current);
+      }
+    };
+  }, []);
 
   // Berilgan tugunga kamerani silliq markazlash
   const focusOnNode = useCallback(
@@ -292,28 +311,40 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   }, [focusTargetId, nodePositions, focusOnNode]);
 
   // Hover timerlarini tozalash
+  const draggingNodeIdRef = useRef<string | null>(draggingNodeId);
+  const isPanningRef = useRef(isPanning);
+  const hoveredNodeIdRef = useRef<string | null>(hoveredNodeId);
+  const nodePositionsRef = useRef(nodePositions);
+  const activePointerCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    draggingNodeIdRef.current = draggingNodeId;
+    isPanningRef.current = isPanning;
+    hoveredNodeIdRef.current = hoveredNodeId;
+    nodePositionsRef.current = nodePositions;
+  }, [draggingNodeId, isPanning, hoveredNodeId, nodePositions]);
+
   useEffect(() => {
     return () => {
       if (hoverOpenTimerRef.current) window.clearTimeout(hoverOpenTimerRef.current);
       if (hoverCloseTimerRef.current) window.clearTimeout(hoverCloseTimerRef.current);
+      activePointerCleanupRef.current?.();
+      activePointerCleanupRef.current = null;
     };
   }, []);
 
-  const handleNodeMouseEnter = useCallback(
-    (nodeId: string) => {
-      if (draggingNodeId || isPanning) return;
-      if (hoverCloseTimerRef.current) {
-        window.clearTimeout(hoverCloseTimerRef.current);
-        hoverCloseTimerRef.current = null;
-      }
-      if (hoveredNodeId === nodeId) return;
-      if (hoverOpenTimerRef.current) window.clearTimeout(hoverOpenTimerRef.current);
-      hoverOpenTimerRef.current = window.setTimeout(() => {
-        setHoveredNodeId(nodeId);
-      }, 75);
-    },
-    [draggingNodeId, isPanning, hoveredNodeId],
-  );
+  const handleNodeMouseEnter = useCallback((nodeId: string) => {
+    if (draggingNodeIdRef.current || isPanningRef.current) return;
+    if (hoverCloseTimerRef.current) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+    if (hoveredNodeIdRef.current === nodeId) return;
+    if (hoverOpenTimerRef.current) window.clearTimeout(hoverOpenTimerRef.current);
+    hoverOpenTimerRef.current = window.setTimeout(() => {
+      setHoveredNodeId(nodeId);
+    }, 75);
+  }, []);
 
   const handleNodeMouseLeave = useCallback((nodeId: string) => {
     if (hoverOpenTimerRef.current) {
@@ -335,11 +366,12 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     });
   }, []);
 
-  // Tugunni sudrab joyini o'zgartirish
+  // Tugunni sudrab joyini o'zgartirish (ref orqali barqaror callback — React.memo buzilmaydi)
   const handleStartNodeDrag = useCallback(
     (nodeId: string, startClientX: number, startClientY: number) => {
-      const initialPos = nodePositions[nodeId];
+      const initialPos = nodePositionsRef.current[nodeId];
       if (!initialPos) return;
+      activePointerCleanupRef.current?.();
       setDraggingNodeId(nodeId);
       setHoveredNodeId(null);
 
@@ -357,16 +389,26 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
         }));
       };
 
-      const handleUp = () => {
-        setDraggingNodeId(null);
+      const cleanup = () => {
         window.removeEventListener('pointermove', handleMove);
         window.removeEventListener('pointerup', handleUp);
+        window.removeEventListener('pointercancel', handleUp);
+        if (activePointerCleanupRef.current === cleanup) {
+          activePointerCleanupRef.current = null;
+        }
       };
 
+      const handleUp = () => {
+        setDraggingNodeId(null);
+        cleanup();
+      };
+
+      activePointerCleanupRef.current = cleanup;
       window.addEventListener('pointermove', handleMove);
       window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleUp);
     },
-    [nodePositions],
+    [],
   );
 
   // Canvas fonini ushlab surish (Pan)
@@ -375,6 +417,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
     // Tugun ichidan kelgan eventlarni e'tiborsiz qoldirish
     if ((e.target as HTMLElement).closest('[data-schema-node-id]')) return;
 
+    activePointerCleanupRef.current?.();
     setIsPanning(true);
     const startX = e.clientX;
     const startY = e.clientY;
@@ -390,14 +433,24 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
       }));
     };
 
-    const handleUp = () => {
-      setIsPanning(false);
+    const cleanup = () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+      if (activePointerCleanupRef.current === cleanup) {
+        activePointerCleanupRef.current = null;
+      }
     };
 
+    const handleUp = () => {
+      setIsPanning(false);
+      cleanup();
+    };
+
+    activePointerCleanupRef.current = cleanup;
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
   };
 
   // Kursor nuqtasi bo'yicha Zoom (Wheel)

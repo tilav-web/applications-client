@@ -21,6 +21,7 @@ export const EMPTY_EXTENSION_ENTRY: ExtensionRuntimeEntry = {
 
 interface ExtensionsState {
   entries: Record<string, ExtensionRuntimeEntry>;
+  secretsByCode: Record<string, Record<string, string>>;
   syncFromServer: (items: MyExtensionItem[]) => void;
   setExtensionEnabled: (code: string, enabled: boolean) => void;
   setExtensionConfig: (code: string, patch: Record<string, unknown>) => void;
@@ -31,19 +32,29 @@ export const useExtensionsStore = create<ExtensionsState>()(
   persist(
     (set) => ({
       entries: {},
+      secretsByCode: {},
 
       syncFromServer: (items) =>
         set((state) => {
           const nextEntries: Record<string, ExtensionRuntimeEntry> = {};
+          const nextSecrets: Record<string, Record<string, string>> = {
+            ...(state.secretsByCode ?? {}),
+          };
+          for (const [code, entry] of Object.entries(state.entries)) {
+            if (entry.localSecrets && Object.keys(entry.localSecrets).length > 0) {
+              nextSecrets[code] = { ...(nextSecrets[code] ?? {}), ...entry.localSecrets };
+            }
+          }
           for (const item of items) {
-            const prev = state.entries[item.code];
+            const prevSecrets =
+              state.entries[item.code]?.localSecrets ?? nextSecrets[item.code] ?? {};
             nextEntries[item.code] = {
               enabled: item.is_enabled,
               config: item.effective_config ?? {},
-              localSecrets: prev?.localSecrets ?? {},
+              localSecrets: prevSecrets,
             };
           }
-          return { entries: nextEntries };
+          return { entries: nextEntries, secretsByCode: nextSecrets };
         }),
 
       setExtensionEnabled: (code, enabled) =>
@@ -80,16 +91,22 @@ export const useExtensionsStore = create<ExtensionsState>()(
       setExtensionSecret: (code, key, value) =>
         set((state) => {
           const prev = state.entries[code] ?? EMPTY_EXTENSION_ENTRY;
+          const nextLocalSecrets = {
+            ...(state.secretsByCode?.[code] ?? {}),
+            ...prev.localSecrets,
+            [key]: value.trim(),
+          };
           return {
             entries: {
               ...state.entries,
               [code]: {
                 ...prev,
-                localSecrets: {
-                  ...prev.localSecrets,
-                  [key]: value.trim(),
-                },
+                localSecrets: nextLocalSecrets,
               },
+            },
+            secretsByCode: {
+              ...(state.secretsByCode ?? {}),
+              [code]: nextLocalSecrets,
             },
           };
         }),

@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Large standalone Windows binaries served separately
+public/downloads/*.exe

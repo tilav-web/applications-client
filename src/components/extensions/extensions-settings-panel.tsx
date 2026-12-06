@@ -120,6 +120,21 @@ interface ConfigFieldsProps {
   onSaveConfig: (code: string, patch: Record<string, unknown>) => Promise<void>;
 }
 
+function isSafeDownloadUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.includes('..');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields({
   extension,
   disabled,
@@ -154,10 +169,22 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
         return;
       }
       await onSaveConfig(extension.code, { [field.key]: parsed });
+      setDraftValues((prev) => {
+        if (!(field.key in prev)) return prev;
+        const next = { ...prev };
+        delete next[field.key];
+        return next;
+      });
       return;
     }
 
     await onSaveConfig(extension.code, { [field.key]: raw.trim() });
+    setDraftValues((prev) => {
+      if (!(field.key in prev)) return prev;
+      const next = { ...prev };
+      delete next[field.key];
+      return next;
+    });
   };
 
   return (
@@ -455,9 +482,9 @@ const CompactExtensionCard = memo(function CompactExtensionCard({
             Sozlash
           </Button>
 
-          {item.download_url && (
+          {isSafeDownloadUrl(item.download_url) && (
             <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs">
-              <a href={item.download_url} download>
+              <a href={item.download_url} download rel="noopener noreferrer">
                 <Download className="h-3.5 w-3.5" />
                 Yuklab olish
               </a>
@@ -825,6 +852,7 @@ export function ExtensionsSettingsPanel() {
                 {editingItem.myExtension ? (
                   <>
                     <ExtensionDynamicConfigFields
+                      key={editingItem.code}
                       extension={editingItem.myExtension}
                       disabled={updateMyMutation.isPending}
                       onSaveConfig={handleSaveConfig}

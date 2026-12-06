@@ -76,12 +76,16 @@ export function GlobalVoiceBridge() {
   const listeningRef = useRef(false);
   const connectingRef = useRef(false);
   const rafRef = useRef<number | null>(null);
+  const focusOutRafRef = useRef<number | null>(null);
 
   const [anchorRect, setAnchorRect] = useState<AnchorRect | null>(null);
   const [listening, setListening] = useState(false);
   const [connecting, setConnecting] = useState(false);
 
   const measureTarget = useCallback(() => {
+    if (!listeningRef.current && !connectingRef.current) {
+      return;
+    }
     const el = activeTargetRef.current;
     if (!el) {
       setAnchorRect(null);
@@ -91,6 +95,9 @@ export function GlobalVoiceBridge() {
   }, []);
 
   const scheduleMeasure = useCallback(() => {
+    if (!listeningRef.current && !connectingRef.current) {
+      return;
+    }
     if (rafRef.current !== null) return;
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null;
@@ -134,8 +141,11 @@ export function GlobalVoiceBridge() {
     listeningRef.current = false;
     connectingRef.current = false;
     liveRangeRef.current = null;
+    resizeObserverRef.current?.disconnect();
+    resizeObserverRef.current = null;
     setListening(false);
     setConnecting(false);
+    setAnchorRect(null);
     clearVisualState();
   }, [clearVisualState]);
 
@@ -147,8 +157,11 @@ export function GlobalVoiceBridge() {
     listeningRef.current = false;
     connectingRef.current = false;
     liveRangeRef.current = null;
+    resizeObserverRef.current?.disconnect();
+    resizeObserverRef.current = null;
     setListening(false);
     setConnecting(false);
+    setAnchorRect(null);
     clearVisualState();
   }, [clearVisualState]);
 
@@ -181,6 +194,7 @@ export function GlobalVoiceBridge() {
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (wsRef.current !== ws) return;
         if (!activeTargetRef.current || !activeTargetRef.current.isConnected) {
           closeSocket();
           return;
@@ -189,6 +203,7 @@ export function GlobalVoiceBridge() {
       };
 
       ws.onmessage = (event) => {
+        if (wsRef.current !== ws) return;
         try {
           const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
           if (msg.type === 'status') {
@@ -201,7 +216,7 @@ export function GlobalVoiceBridge() {
               liveRangeRef.current = null;
             }
             scheduleMeasure();
-          } else if (msg.type === 'partial') {
+          } else if (msg.type === 'partial' || msg.type === 'replace') {
             const currentEl = activeTargetRef.current;
             if (listeningRef.current && currentEl) {
               isApplyingVoiceRef.current = true;
@@ -245,11 +260,15 @@ export function GlobalVoiceBridge() {
       };
 
       ws.onerror = () => {
+        if (wsRef.current !== ws) return;
         connectingRef.current = false;
         listeningRef.current = false;
         liveRangeRef.current = null;
+        resizeObserverRef.current?.disconnect();
+        resizeObserverRef.current = null;
         setConnecting(false);
         setListening(false);
+        setAnchorRect(null);
         clearVisualState();
         toast.error(
           `Local Voice Bridge (127.0.0.1:${voiceBridgePort}) bilan bog'lanib bo'lmadi. .exe ishga tushganini tekshiring.`,
@@ -257,14 +276,16 @@ export function GlobalVoiceBridge() {
       };
 
       ws.onclose = () => {
-        if (wsRef.current === ws) {
-          wsRef.current = null;
-        }
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
         connectingRef.current = false;
         listeningRef.current = false;
         liveRangeRef.current = null;
+        resizeObserverRef.current?.disconnect();
+        resizeObserverRef.current = null;
         setConnecting(false);
         setListening(false);
+        setAnchorRect(null);
         clearVisualState();
       };
     },
@@ -311,8 +332,11 @@ export function GlobalVoiceBridge() {
           stopListening();
         }
         activeTargetRef.current = e.target;
-        observeTarget(e.target);
-        setAnchorRect(readTargetRect(e.target));
+        // Avoid attaching ResizeObserver or re-rendering while completely idle
+        if (listeningRef.current || connectingRef.current) {
+          observeTarget(e.target);
+          setAnchorRect(readTargetRect(e.target));
+        }
       }
     };
 
@@ -326,7 +350,11 @@ export function GlobalVoiceBridge() {
 
     const onFocusOut = () => {
       if (!listeningRef.current && !connectingRef.current) return;
-      window.requestAnimationFrame(() => {
+      if (focusOutRafRef.current !== null) {
+        window.cancelAnimationFrame(focusOutRafRef.current);
+      }
+      focusOutRafRef.current = window.requestAnimationFrame(() => {
+        focusOutRafRef.current = null;
         const activeEl = activeTargetRef.current;
         if (!activeEl || document.activeElement !== activeEl) {
           stopListening();
@@ -377,6 +405,10 @@ export function GlobalVoiceBridge() {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
+      }
+      if (focusOutRafRef.current !== null) {
+        window.cancelAnimationFrame(focusOutRafRef.current);
+        focusOutRafRef.current = null;
       }
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;

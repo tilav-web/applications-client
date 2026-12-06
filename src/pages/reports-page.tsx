@@ -231,6 +231,7 @@ export function ReportsPage() {
     queryKey: ['reports', 'matrix', matrixFilterParams],
     queryFn: () => reportsApi.getOperationalMatrix(matrixFilterParams),
     enabled: activeTab === 'matrix',
+    staleTime: 45_000,
   });
 
   // 2. Department Services Query
@@ -238,6 +239,7 @@ export function ReportsPage() {
     queryKey: ['reports', 'services', servicesFilterParams],
     queryFn: () => reportsApi.getDepartmentServices(servicesFilterParams),
     enabled: activeTab === 'services',
+    staleTime: 45_000,
   });
 
   // 3. Registry Report Query
@@ -282,6 +284,7 @@ export function ReportsPage() {
         limit,
       }),
     enabled: activeTab === 'registry',
+    staleTime: 45_000,
   });
 
   const activeChipsForTab = useMemo<ActiveFilterChipItem[]>(() => {
@@ -449,11 +452,20 @@ export function ReportsPage() {
     (activeTab === 'registry' && registryQuery.isFetching);
 
   // Refresh handler
-  const handleRefresh = () => {
-    if (activeTab === 'matrix') matrixQuery.refetch();
-    if (activeTab === 'services') servicesQuery.refetch();
-    if (activeTab === 'registry') registryQuery.refetch();
-    toast.info('Hisobot ma’lumotlari yangilandi');
+  const handleRefresh = async () => {
+    const res =
+      activeTab === 'matrix'
+        ? await matrixQuery.refetch()
+        : activeTab === 'services'
+          ? await servicesQuery.refetch()
+          : activeTab === 'registry'
+            ? await registryQuery.refetch()
+            : null;
+    if (res?.isError) {
+      toast.error('Hisobot ma’lumotlarini yangilashda xatolik yuz berdi');
+    } else if (res) {
+      toast.info('Hisobot ma’lumotlari yangilandi');
+    }
   };
 
   // Quick Date setters (mahalliy vaqt mintaqasi bo'yicha)
@@ -686,7 +698,9 @@ export function ReportsPage() {
                   </span>
                   <span className="text-border">|</span>
                   <span>
-                    Zarar:{' '}
+                    {(registryQuery.data?.total || 0) > (registryQuery.data?.items?.length || 0)
+                      ? 'Sahifadagi zarar:'
+                      : 'Zarar:'}{' '}
                     <strong className="text-rose-600 dark:text-rose-400 font-mono">
                       {(
                         registryQuery.data?.items?.reduce(
