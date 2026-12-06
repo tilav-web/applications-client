@@ -10,13 +10,12 @@ import {
   Loader2,
   Lock,
   Phone,
-  Puzzle,
   RefreshCw,
   Save,
   User,
 } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -30,12 +29,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiClient } from '@/lib/axios';
 import { useAuthStore } from '@/store';
 import type { AuthUser, UpdateProfileDto } from '@/types/auth';
-
-const ExtensionsSettingsPanel = lazy(() =>
-  import('@/components/extensions/extensions-settings-panel').then((m) => ({
-    default: m.ExtensionsSettingsPanel,
-  })),
-);
 
 interface ProfileEditProps {
   user: AuthUser;
@@ -433,10 +426,7 @@ export function ProfilePage() {
 
   const rawTab = searchParams.get('tab');
   const activeTab =
-    rawTab === 'password' ||
-    rawTab === 'notifications' ||
-    rawTab === 'extensions' ||
-    (rawTab === 'bot' && isSuperAdmin)
+    rawTab === 'password' || rawTab === 'notifications' || (rawTab === 'bot' && isSuperAdmin)
       ? rawTab
       : 'personal';
 
@@ -533,13 +523,6 @@ export function ProfilePage() {
             <Bell className="h-3.5 w-3.5 shrink-0" />
             <span>Bildirishnomalar & Telegram</span>
           </TabsTrigger>
-          <TabsTrigger
-            value="extensions"
-            className="gap-1.5 px-3.5 py-2 text-xs sm:text-sm whitespace-nowrap cursor-pointer"
-          >
-            <Puzzle className="h-3.5 w-3.5 shrink-0" />
-            <span>Qo&apos;shimcha imkoniyatlar</span>
-          </TabsTrigger>
           {isSuperAdmin && (
             <TabsTrigger
               value="bot"
@@ -580,18 +563,7 @@ export function ProfilePage() {
           <TelegramProfileCard />
         </TabsContent>
 
-        {/* Tab 4: Local Extensions / Voice Bridge */}
-        <TabsContent value="extensions" className="mt-0">
-          <Suspense
-            fallback={
-              <div className="p-8 text-center text-muted-foreground text-xs">Yuklanmoqda...</div>
-            }
-          >
-            <ExtensionsSettingsPanel />
-          </Suspense>
-        </TabsContent>
-
-        {/* Tab 5: Super Admin Telegram Bot & Rules */}
+        {/* Tab 4: Super Admin Telegram Bot & Rules */}
         {isSuperAdmin && (
           <TabsContent value="bot" className="mt-0">
             <TelegramAdminSettingsPanel />
