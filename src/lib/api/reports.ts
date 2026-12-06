@@ -111,6 +111,10 @@ export interface RegistryReportItem {
   phone_number: string;
   birth_date: string;
   awareness_status: string;
+  occupation_category?: string;
+  occupation?: string;
+  workplace?: string;
+  work_position?: string;
 }
 
 export interface RegistryReportResponse {
