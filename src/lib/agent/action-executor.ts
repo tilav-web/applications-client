@@ -1,0 +1,430 @@
+import {
+  closeActiveDialog,
+  getActiveAgentPageController,
+  scrollActiveViewport,
+  type ScrollDirection,
+  startDictationOnElement,
+} from '@/lib/agent/page-registry';
+import {
+  type AgentCommandResponse,
+  SITE_AGENT_MANIFEST,
+  type SiteToolDef,
+} from '@/lib/agent/site-manifest';
+
+const TOOL_BY_ID = new Map<string, SiteToolDef>(SITE_AGENT_MANIFEST.tools.map((t) => [t.id, t]));
+const ALLOWED_ROUTES = new Set<string>(
+  SITE_AGENT_MANIFEST.tools.map((t) => t.route).filter((r): r is string => Boolean(r)),
+);
+
+export interface AgentExecutorDeps {
+  isAuthenticated: boolean;
+  userRole: string | null | undefined;
+  isRoot?: boolean;
+  navigate: (to: string) => void;
+  navigateBack?: () => void;
+  refreshActiveData?: () => void;
+  openGlobalSearch: (initialQuery?: string) => void;
+  onAnalyze?: (response: AgentCommandResponse) => void;
+}
+
+export interface AgentExecutionResult {
+  executed: boolean;
+  reason: 'ok' | 'unauthenticated' | 'forbidden' | 'disambiguate' | 'invalid_route' | 'none';
+  message: string;
+  targetUrl?: string;
+}
+
+export function isSafeInternalAgentRoute(route: string | null | undefined): route is string {
+  if (!route) return false;
+  const trimmed = route.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('..')) {
+    return false;
+  }
+  return ALLOWED_ROUTES.has(trimmed);
+}
+
+export function canUserAccessTool(
+  tool: SiteToolDef | undefined,
+  userRole: string | null | undefined,
+  isRoot?: boolean,
+): { allowed: boolean; message?: string } {
+  if (!tool) return { allowed: true };
+  if (!userRole) {
+    return { allowed: false, message: 'Avval tizimga kiring.' };
+  }
+  if (tool.disallowed_roles && tool.disallowed_roles.includes(userRole)) {
+    return {
+      allowed: false,
+      message: `"${tool.title}" bo'limi sizning rolingiz (${userRole}) uchun ruxsat etilmagan.`,
+    };
+  }
+  if (tool.allowed_roles && !tool.allowed_roles.includes(userRole)) {
+    return {
+      allowed: false,
+      message: `"${tool.title}" bo'limi faqat ruxsat etilgan rollar uchun ochiq.`,
+    };
+  }
+  if (tool.requires_root && !(userRole === 'SUPER_ADMIN' && isRoot === true)) {
+    return {
+      allowed: false,
+      message: `"${tool.title}" bo'limi faqat Root Super Admin uchun ruxsat etilgan.`,
+    };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Executes a structured client-side UI action returned by applications-agent.exe.
+ * Never bypasses auth or RBAC: unauthenticated users are redirected to /login and
+ * role-restricted routes are blocked both here (for instant UX feedback) and by RoleRoute.
+ */
+export function executeAgentAction(
+  response: AgentCommandResponse,
+  deps: AgentExecutorDeps,
+): AgentExecutionResult {
+  if (!deps.isAuthenticated) {
+    deps.navigate('/login');
+    return {
+      executed: false,
+      reason: 'unauthenticated',
+      message: 'Tizimga kirmagansiz — login sahifasiga yo‘naltirilmoqda.',
+      targetUrl: '/login',
+    };
+  }
+
+  if (response.action === 'disambiguate') {
+    return {
+      executed: false,
+      reason: 'disambiguate',
+      message: response.reply || "Quyidagi bo'limlardan birini tanlang.",
+    };
+  }
+
+  if (!response.ok || response.action === 'none') {
+    return {
+      executed: false,
+      reason: 'none',
+      message: response.reply || 'Buyruq bajarilmadi.',
+    };
+  }
+
+  const tool = response.tool_id ? TOOL_BY_ID.get(response.tool_id) : undefined;
+  const perm = canUserAccessTool(tool, deps.userRole, deps.isRoot);
+  if (!perm.allowed) {
+    return {
+      executed: false,
+      reason: 'forbidden',
+      message: perm.message || "Ushbu bo'limga ruxsat yo'q.",
+    };
+  }
+
+  if (response.action === 'analyze') {
+    if (deps.onAnalyze) {
+      deps.onAnalyze(response);
+      return {
+        executed: true,
+        reason: 'ok',
+        message: response.reply || 'Tahlil bajarilmoqda...',
+      };
+    }
+    return {
+      executed: false,
+      reason: 'none',
+      message: 'Tahlil moduli ulanmagan.',
+    };
+  }
+
+  if (response.action === 'global_search') {
+    const query = response.search_text?.trim() ?? '';
+    deps.openGlobalSearch(query);
+    return {
+      executed: true,
+      reason: 'ok',
+      message: response.reply || 'Global qidiruv ochildi.',
+    };
+  }
+
+  if (response.action === 'ui_action') {
+    const params = response.params ?? {};
+    const controller = getActiveAgentPageController();
+    const tid = response.tool_id ?? '';
+
+    if (tid === 'ui.form_mode') {
+      const enabled = params.enabled === 'true';
+      if (enabled && response.route) {
+        const createTool = TOOL_BY_ID.get('applications.create');
+        const createPerm = canUserAccessTool(createTool, deps.userRole, deps.isRoot);
+        if (!createPerm.allowed) {
+          return {
+            executed: false,
+            reason: 'forbidden',
+            message: createPerm.message || 'Yangi ariza yaratishga ruxsat yo‘q.',
+          };
+        }
+        if (isSafeInternalAgentRoute(response.route)) {
+          deps.navigate(response.route);
+        }
+      }
+      return {
+        executed: true,
+        reason: 'ok',
+        message:
+          response.reply || (enabled ? 'Forma rejimi yoqildi.' : 'Suhbat rejimi to‘xtatildi.'),
+      };
+    }
+
+    if (tid === 'ui.scroll') {
+      const dir = (params.direction as ScrollDirection) || 'down';
+      const ok = scrollActiveViewport(dir, params.section);
+      return {
+        executed: ok,
+        reason: ok ? 'ok' : 'none',
+        message: ok
+          ? response.reply || 'Sahifa surildi.'
+          : 'Ko‘rsatilgan bo‘lim ushbu sahifada topilmadi.',
+      };
+    }
+
+    if (tid === 'ui.back') {
+      if (deps.navigateBack) {
+        deps.navigateBack();
+      } else {
+        window.history.back();
+      }
+      return {
+        executed: true,
+        reason: 'ok',
+        message: response.reply || 'Oldingi sahifaga qaytildi.',
+      };
+    }
+
+    if (tid === 'ui.close_modal') {
+      const closed = closeActiveDialog();
+      return {
+        executed: closed,
+        reason: closed ? 'ok' : 'none',
+        message: closed ? 'Ochiq oyna yopildi.' : 'Hozir ochiq oyna yo‘q.',
+      };
+    }
+
+    if (tid === 'ui.cancel') {
+      if (controller?.handlers.onCancel?.()) {
+        return { executed: true, reason: 'ok', message: response.reply || 'Bekor qilish ochildi.' };
+      }
+      if (closeActiveDialog()) {
+        return { executed: true, reason: 'ok', message: 'Ochiq oyna yopildi.' };
+      }
+      if (deps.navigateBack) {
+        deps.navigateBack();
+        return { executed: true, reason: 'ok', message: 'Oldingi sahifaga qaytildi.' };
+      }
+      return { executed: false, reason: 'none', message: 'Bekor qilinadigan amal topilmadi.' };
+    }
+
+    if (tid === 'ui.refresh') {
+      if (controller?.handlers.onRefresh?.()) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Ma‘lumotlar yangilandi.',
+        };
+      }
+      deps.refreshActiveData?.();
+      return {
+        executed: true,
+        reason: 'ok',
+        message: response.reply || 'Ma‘lumotlar yangilanmoqda.',
+      };
+    }
+
+    if (tid === 'ui.export_excel') {
+      if (controller?.handlers.onExportExcel?.()) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Excel yuklab olinmoqda.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada Excel eksport tugmasi mavjud emas.',
+      };
+    }
+
+    if (tid === 'ui.clear_filters') {
+      if (controller?.handlers.onClearFilters?.()) {
+        return { executed: true, reason: 'ok', message: response.reply || 'Filtrlar tozalandi.' };
+      }
+      return { executed: false, reason: 'none', message: 'Ushbu sahifada faol filtr topilmadi.' };
+    }
+
+    if (tid === 'ui.fullscreen') {
+      if (controller?.handlers.onToggleFullscreen?.()) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'To‘liq ekran almashtirildi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada to‘liq ekran rejimi yo‘q.',
+      };
+    }
+
+    if (tid === 'ui.toggle_stats') {
+      if (controller?.handlers.onToggleStats?.()) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Statistika paneli almashtirildi.',
+        };
+      }
+      return { executed: false, reason: 'none', message: 'Ushbu sahifada statistika paneli yo‘q.' };
+    }
+
+    if (tid === 'ui.switch_tab' && params.tab) {
+      if (controller?.handlers.onSwitchTab?.(params.tab)) {
+        return { executed: true, reason: 'ok', message: response.reply || 'Tab almashtirildi.' };
+      }
+      return { executed: false, reason: 'none', message: 'Ushbu sahifada bunday tab topilmadi.' };
+    }
+  }
+
+  if (response.action === 'fill_form') {
+    const canWrite = Boolean(deps.userRole) && deps.userRole !== 'BOSS' && deps.userRole !== 'USER';
+    if (!canWrite) {
+      return {
+        executed: false,
+        reason: 'forbidden',
+        message: 'Sizning rolingiz faqat ko‘rish uchun — formani to‘ldirish ruxsat etilmagan.',
+      };
+    }
+    const controller = getActiveAgentPageController();
+    if (!controller?.handlers.onFillFields) {
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Avval ariza yaratish yoki tahrirlash sahifasini oching.',
+      };
+    }
+    const outcome = controller.handlers.onFillFields(response.prefill ?? {});
+    if (outcome.appliedCount === 0) {
+      return {
+        executed: false,
+        reason: 'none',
+        message: outcome.summary || 'Formaga mos maydon qiymati topilmadi.',
+      };
+    }
+    return {
+      executed: true,
+      reason: 'ok',
+      message:
+        outcome.summary || response.reply || `${outcome.appliedCount} ta maydon to‘ldirildi.`,
+    };
+  }
+
+  if (response.action === 'form_action') {
+    const canWrite = Boolean(deps.userRole) && deps.userRole !== 'BOSS' && deps.userRole !== 'USER';
+    if (!canWrite) {
+      return {
+        executed: false,
+        reason: 'forbidden',
+        message: 'Sizning rolingizda forma amallarini bajarish ruxsat etilmagan.',
+      };
+    }
+    const params = response.params ?? {};
+    const op = params.op ?? '';
+    const controller = getActiveAgentPageController();
+
+    if (op === 'dictate_field') {
+      const field = params.field || 'fabula';
+      if (controller?.handlers.onDictateField?.(field)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Ovozli yozish yoqildi.',
+        };
+      }
+      const domId = field === 'officer_notes' ? 'app-officer-notes' : 'app-fabula';
+      if (startDictationOnElement(domId)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Ovozli yozish yoqildi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada Fabula yoki Ko‘rsatma maydoni topilmadi.',
+      };
+    }
+
+    if (op === 'add_row' && params.row_kind) {
+      if (controller?.handlers.onAddRow?.(params.row_kind)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Yangi qator qo‘shildi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada qator qo‘shib bo‘lmaydi.',
+      };
+    }
+
+    if (op === 'save') {
+      if (controller?.handlers.onSave?.()) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Saqlash oynasi ochildi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada saqlanadigan forma yo‘q.',
+      };
+    }
+  }
+
+  if (response.action === 'navigate') {
+    if (!isSafeInternalAgentRoute(response.route)) {
+      return {
+        executed: false,
+        reason: 'invalid_route',
+        message: "Noto'g'ri yoki ruxsat etilmagan sahifa manzili.",
+      };
+    }
+
+    const params = new URLSearchParams();
+    const allowedParams = new Set(tool?.allowed_query_params ?? []);
+    for (const [k, v] of Object.entries(response.query ?? {})) {
+      if (allowedParams.has(k) && typeof v === 'string' && v.trim()) {
+        params.set(k, v.trim());
+      }
+    }
+    const qs = params.toString();
+    const targetUrl = qs ? `${response.route}?${qs}` : response.route;
+    deps.navigate(targetUrl);
+
+    return {
+      executed: true,
+      reason: 'ok',
+      message: response.reply || `${tool?.title ?? targetUrl} ochildi.`,
+      targetUrl,
+    };
+  }
+
+  return {
+    executed: false,
+    reason: 'none',
+    message: response.reply || "Ushbu amal turi hali qo'llab-quvvatlanmaydi.",
+  };
+}

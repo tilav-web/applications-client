@@ -363,7 +363,7 @@ export function GlobalVoiceBridge() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && (e.key === 'v' || e.key === 'V')) {
+      if (e.altKey && (e.code === 'KeyV' || e.key === 'v' || e.key === 'V')) {
         const focused = isEditableTextTarget(document.activeElement)
           ? document.activeElement
           : null;
@@ -393,11 +393,22 @@ export function GlobalVoiceBridge() {
       }
     };
 
+    const onVoiceDictateEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ elementId?: string }>).detail;
+      const targetEl = detail?.elementId ? document.getElementById(detail.elementId) : null;
+      if (isEditableTextTarget(targetEl)) {
+        targetEl.focus();
+        activeTargetRef.current = targetEl;
+        startListening(targetEl);
+      }
+    };
+
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('input', onInput, true);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('app:voice-dictate', onVoiceDictateEvent);
     window.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
 
@@ -417,6 +428,7 @@ export function GlobalVoiceBridge() {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('app:voice-dictate', onVoiceDictateEvent);
       window.removeEventListener('scroll', scheduleMeasure, { capture: true });
       window.removeEventListener('resize', scheduleMeasure);
       closeSocket();

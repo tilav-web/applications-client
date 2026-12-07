@@ -23,5 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
-# Large standalone Windows binaries served separately
+# Large standalone Windows binaries & AI models served separately
 public/downloads/*.exe
+public/downloads/models/

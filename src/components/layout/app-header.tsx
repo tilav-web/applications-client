@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
+import { AgentHeaderButton } from '@/components/extensions/agent-analyst-hud';
 import { openGlobalSearchModal } from '@/components/intelligence/global-search-modal';
 import { NotificationBell } from '@/components/layout/notification-bell';
 import { Badge } from '@/components/ui/badge';
@@ -122,6 +123,9 @@ export const AppHeader = memo(function AppHeader() {
             Ctrl K
           </kbd>
         </button>
+
+        {/* E-Cyber Tahliliy Agent HUD trigger */}
+        <AgentHeaderButton />
 
         {/* Notifications Bell */}
         <NotificationBell />

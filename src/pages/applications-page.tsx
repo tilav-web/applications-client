@@ -73,6 +73,7 @@ import {
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationsApi,
   applicationStatusesApi,
@@ -1361,6 +1362,32 @@ export function ApplicationsPage() {
 
     return <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/30">{label}</Badge>;
   };
+
+  useAgentPageController(
+    {
+      page_id: 'applications',
+      title: 'Arizalar va Murojaatlar',
+      available_actions: ['scroll', 'refresh', 'clear_filters', 'export_excel', 'toggle_stats'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        return true;
+      },
+      onClearFilters: () => {
+        handleClearAllFilters();
+        return true;
+      },
+      onExportExcel: () => {
+        void handleExportExcel();
+        return true;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+    },
+  );
 
   return (
     <div className="w-full space-y-3">

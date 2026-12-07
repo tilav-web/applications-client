@@ -33,6 +33,7 @@ import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { crimeMethodsApi, crimesApi, districtsApi, reportsApi } from '@/lib/api';
 import { formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
@@ -498,6 +499,45 @@ export function ReportsPage() {
       setIsExporting(false);
     }
   };
+
+  useAgentPageController(
+    {
+      page_id: 'reports',
+      title: 'Statistika va Hisobotlar',
+      available_tabs: ['matrix', 'registry', 'applications', 'criminal-cases', 'unified'],
+      available_actions: ['scroll', 'switch_tab', 'refresh', 'export_excel', 'fullscreen'],
+    },
+    {
+      onSwitchTab: (tabId) => {
+        if (
+          tabId === 'matrix' ||
+          tabId === 'registry' ||
+          tabId === 'applications' ||
+          tabId === 'criminal-cases' ||
+          tabId === 'unified'
+        ) {
+          handleTabChange(tabId);
+          return true;
+        }
+        return false;
+      },
+      onRefresh: () => {
+        void handleRefresh();
+        return true;
+      },
+      onExportExcel: () => {
+        if (activeTab === 'matrix' || activeTab === 'registry') {
+          void handleExportExcel();
+          return true;
+        }
+        return false;
+      },
+      onToggleFullscreen: () => {
+        setIsFullscreen((prev) => !prev);
+        return true;
+      },
+    },
+  );
 
   return (
     <div

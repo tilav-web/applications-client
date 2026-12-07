@@ -1,3 +1,4 @@
+import type { AgentCommandResponse } from '@/lib/agent/site-manifest';
 import type { VoiceBridgeLang } from '@/store/use-extensions-store';
 
 export interface ModelDownloadProgress {
@@ -43,6 +44,10 @@ export interface VoiceBridgeHealth {
   update_available?: boolean;
   model_download?: ModelDownloadProgress;
   models: VoiceBridgeModelInfo[];
+  wake_word_enabled?: boolean;
+  wake_word?: string;
+  wake_listening?: boolean;
+  site_url?: string;
 }
 
 export interface InstallModelsResponse {
@@ -114,6 +119,19 @@ export type VoiceBridgeWsEvent =
       message: string;
     }
   | {
+      type: 'wake_armed';
+      wake_word: string;
+    }
+  | {
+      type: 'wake_heard';
+      text: string;
+      stage: string;
+    }
+  | {
+      type: 'agent_command';
+      command: AgentCommandResponse;
+    }
+  | {
       type: 'pong';
     };
 
@@ -133,10 +151,14 @@ export function getVoiceBridgeBaseUrl(port: number): string {
   return `http://127.0.0.1:${port}`;
 }
 
-export function getVoiceBridgeWsUrl(port: number, token?: string): string {
+export function getVoiceBridgeWsUrl(port: number, token?: string, client?: string): string {
   const base = `ws://127.0.0.1:${port}/ws`;
+  const parts: string[] = [];
   const trimmed = token?.trim();
-  return trimmed ? `${base}?token=${encodeURIComponent(trimmed)}` : base;
+  if (trimmed) parts.push(`token=${encodeURIComponent(trimmed)}`);
+  const trimmedClient = client?.trim();
+  if (trimmedClient) parts.push(`client=${encodeURIComponent(trimmedClient)}`);
+  return parts.length > 0 ? `${base}?${parts.join('&')}` : base;
 }
 
 function buildAuthHeaders(token?: string): HeadersInit {

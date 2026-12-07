@@ -1,0 +1,90 @@
+import { create } from 'zustand';
+
+export type AgentHudStatus = 'offline' | 'ready' | 'armed' | 'analyzing';
+
+export interface AnalystKpiItem {
+  label: string;
+  value: string;
+  tone?: 'default' | 'primary' | 'warning' | 'danger' | 'success';
+}
+
+export interface AnalystActionLink {
+  label: string;
+  route: string;
+}
+
+export interface AnalystCardEntry {
+  id: string;
+  question: string;
+  topic: string;
+  createdAt: number;
+  loading: boolean;
+  aiLoading?: boolean;
+  mode: 'facts' | 'llm' | 'error';
+  kpis: AnalystKpiItem[];
+  summary: string;
+  highlights: string[];
+  links: AnalystActionLink[];
+  error?: string;
+}
+
+interface AgentHudState {
+  connected: boolean;
+  wakeWord: string;
+  status: AgentHudStatus;
+  lastHeardText: string | null;
+  lastHeardAt: number | null;
+  panelOpen: boolean;
+  entries: AnalystCardEntry[];
+
+  setConnected: (connected: boolean, wakeWord?: string) => void;
+  setStatus: (status: AgentHudStatus) => void;
+  setHeardText: (text: string | null) => void;
+  setPanelOpen: (open: boolean) => void;
+  togglePanel: () => void;
+  addEntry: (entry: AnalystCardEntry) => void;
+  updateEntry: (id: string, patch: Partial<AnalystCardEntry>) => void;
+  clearEntries: () => void;
+}
+
+export const useAgentHudStore = create<AgentHudState>((set) => ({
+  connected: false,
+  wakeWord: 'Agent',
+  status: 'offline',
+  lastHeardText: null,
+  lastHeardAt: null,
+  panelOpen: false,
+  entries: [],
+
+  setConnected: (connected, wakeWord) =>
+    set((s) => ({
+      connected,
+      wakeWord: wakeWord ?? s.wakeWord,
+      status: connected ? (s.status === 'offline' ? 'ready' : s.status) : 'offline',
+    })),
+
+  setStatus: (status) => set({ status }),
+
+  setHeardText: (text) =>
+    set({
+      lastHeardText: text,
+      lastHeardAt: text ? Date.now() : null,
+    }),
+
+  setPanelOpen: (panelOpen) => set({ panelOpen }),
+
+  togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
+
+  addEntry: (entry) =>
+    set((s) => ({
+      entries: [entry, ...s.entries].slice(0, 8),
+      panelOpen: true,
+    })),
+
+  updateEntry: (id, patch) =>
+    set((s) => ({
+      entries: s.entries.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    })),
+
+  clearEntries: () => set({ entries: [] }),
+}));

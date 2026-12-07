@@ -26,12 +26,36 @@ const LazyGlobalVoiceBridge = lazy(() =>
   })),
 );
 
+const LazyGlobalAgentCommand = lazy(() =>
+  import('@/components/extensions/global-agent-command').then((m) => ({
+    default: m.GlobalAgentCommand,
+  })),
+);
+
+const LazyAgentAnalystHud = lazy(() =>
+  import('@/components/extensions/agent-analyst-hud').then((m) => ({
+    default: m.AgentAnalystHud,
+  })),
+);
+
+function VoiceAndCommandAdapters() {
+  return (
+    <>
+      <LazyGlobalVoiceBridge />
+      <LazyGlobalAgentCommand />
+    </>
+  );
+}
+
 /**
  * Runtime adapters keyed by backend extension `code`.
  * Only extensions permitted by backend (`GET /extensions/my`) and enabled by the user are mounted.
  */
-const EXTENSION_RUNTIME_ADAPTERS: Record<string, LazyExoticComponent<ComponentType>> = {
-  local_voice_bridge: LazyGlobalVoiceBridge,
+const EXTENSION_RUNTIME_ADAPTERS: Record<
+  string,
+  LazyExoticComponent<ComponentType> | ComponentType
+> = {
+  local_voice_bridge: VoiceAndCommandAdapters,
 };
 
 function GlobalTopLoadingBar() {
@@ -133,6 +157,9 @@ export function AppLayout() {
       <AppSidebar />
       <GlobalSearchModal />
       <GlobalImportTracker />
+      <Suspense fallback={null}>
+        <LazyAgentAnalystHud />
+      </Suspense>
       <ExtensionsBootstrap />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}

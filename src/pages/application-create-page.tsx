@@ -66,6 +66,17 @@ import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
+  matchBestReferenceItem,
+  parseSpokenUzbekAmount,
+  parseSpokenUzbekDate,
+} from '@/lib/agent/form-entity-resolver';
+import {
+  flashAgentHighlight,
+  scrollActiveViewport,
+  startDictationOnElement,
+  useAgentPageController,
+} from '@/lib/agent/page-registry';
+import {
   applicationsApi,
   applicationSourcesApi,
   applicationStatusesApi,
@@ -2322,6 +2333,334 @@ export function ApplicationCreatePage() {
     saveMutation.mutate();
   };
 
+  useAgentPageController(
+    {
+      page_id: 'application_create',
+      title: isEditMode ? 'Arizani Tahrirlash' : 'Yangi Ariza Yaratish',
+      available_sections: [
+        'protocol',
+        'citizen',
+        'employment',
+        'incident',
+        'fabula',
+        'suspects',
+        'transfers',
+        'damages',
+        'evidence',
+      ],
+      available_actions: ['scroll', 'fill_form', 'add_row', 'dictate_field', 'save', 'cancel'],
+    },
+    {
+      onCancel: () => {
+        if (!isEditMode && id) {
+          setIsDeleteModalOpen(true);
+        } else {
+          setIsCancelModalOpen(true);
+        }
+        return true;
+      },
+      onSave: () => {
+        handlePrimarySaveClick();
+        return true;
+      },
+      onDictateField: (field) => {
+        const domId = field === 'officer_notes' ? 'app-officer-notes' : 'app-fabula';
+        return startDictationOnElement(domId);
+      },
+      onAddRow: (rowKind) => {
+        if (rowKind === 'transfer') {
+          setHasFinancialLoss(true);
+          handleAddTransferEntry();
+          window.setTimeout(() => scrollActiveViewport('section', 'transfers'), 60);
+          return true;
+        }
+        if (rowKind === 'transit_transfer') {
+          setHasFinancialLoss(true);
+          const lastCardParent = [...financialTransfers]
+            .reverse()
+            .find((t) => (t.destinationType || 'CARD') === 'CARD');
+          if (lastCardParent) {
+            handleAddTransitStep(lastCardParent.clientId);
+          } else {
+            handleAddTransferEntry();
+          }
+          window.setTimeout(() => scrollActiveViewport('section', 'transfers'), 60);
+          return true;
+        }
+        if (rowKind === 'non_card_damage') {
+          setHasNonCardDamage(true);
+          handleAddDamageEntry();
+          window.setTimeout(() => scrollActiveViewport('section', 'damages'), 60);
+          return true;
+        }
+        if (rowKind === 'suspect_clue') {
+          setSuspectTree((prev) => [
+            ...prev,
+            {
+              id: `clue-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              field_key: 'telegram_username',
+              field_label: 'Telegram Username',
+              value: '',
+              note: '',
+            },
+          ]);
+          window.setTimeout(() => scrollActiveViewport('section', 'suspects'), 60);
+          return true;
+        }
+        if (rowKind === 'extra_citizen') {
+          handleAddCustomFieldItem('CITIZEN');
+          window.setTimeout(() => scrollActiveViewport('section', 'evidence'), 60);
+          return true;
+        }
+        return false;
+      },
+      onFillFields: (prefill) => {
+        const appliedLabels: string[] = [];
+        let scrollTarget: string | null = null;
+
+        // 0. Select matched DB citizen from autocomplete popover ("Birinchi fuqaroni tanla")
+        if (prefill.select_citizen_index) {
+          const idx = Number.parseInt(prefill.select_citizen_index, 10) - 1;
+          const targetCitizen = matchedCitizens[idx];
+          if (targetCitizen) {
+            handleSelectCitizen(targetCitizen);
+            appliedLabels.push(`Fuqaro biriktirildi: ${targetCitizen.full_name || ''}`);
+            scrollTarget = 'citizen';
+          }
+        }
+
+        // 1. Citizen personal fields
+        const citizenPatch: Partial<typeof citizenForm> = {};
+        if (prefill.citizen_name?.trim()) {
+          citizenPatch.full_name = prefill.citizen_name.trim().toUpperCase();
+          appliedLabels.push(`F.I.SH.: ${citizenPatch.full_name}`);
+          setShowCitizenPopover(true);
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (prefill.gender === 'male' || prefill.gender === 'female') {
+          citizenPatch.gender = prefill.gender;
+          appliedLabels.push(`Jinsi: ${prefill.gender === 'male' ? 'Erkak' : 'Ayol'}`);
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (prefill.phone?.trim()) {
+          citizenPatch.phone_number = prefill.phone.trim();
+          appliedLabels.push(`Telefon: ${citizenPatch.phone_number}`);
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (prefill.passport?.trim()) {
+          citizenPatch.passport = prefill.passport.trim().toUpperCase();
+          appliedLabels.push(`Pasport: ${citizenPatch.passport}`);
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (prefill.pinfl?.trim()) {
+          citizenPatch.pinfl = prefill.pinfl.replace(/\D/g, '').slice(0, 14);
+          appliedLabels.push('JSHSHIR');
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (prefill.birth_date?.trim()) {
+          const parsedBd = parseSpokenUzbekDate(prefill.birth_date);
+          if (parsedBd) {
+            citizenPatch.birth_date = parsedBd;
+            appliedLabels.push(`Tug‘ilgan sana: ${parsedBd}`);
+            scrollTarget = scrollTarget ?? 'citizen';
+          }
+        }
+        if (prefill.address?.trim()) {
+          citizenPatch.address = prefill.address.trim().toUpperCase();
+          appliedLabels.push('Manzil');
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (Object.keys(citizenPatch).length > 0) {
+          setCitizenForm((prev) => ({ ...prev, ...citizenPatch }));
+        }
+
+        // 2. Application number, Source, Status, Repeat type
+        if (prefill.application_number?.trim()) {
+          setApplicationNumber(prefill.application_number.trim().toUpperCase());
+          appliedLabels.push(`Ariza № ${prefill.application_number.trim().toUpperCase()}`);
+          scrollTarget = scrollTarget ?? 'citizen';
+        }
+        if (
+          prefill.repeat_type === 'PRIMARY' ||
+          prefill.repeat_type === 'REPEAT' ||
+          prefill.repeat_type === 'DUPLICATE' ||
+          prefill.repeat_type === 'SUPPLEMENTAL'
+        ) {
+          setRepeatType(prefill.repeat_type);
+          appliedLabels.push(`Murojaat turi: ${prefill.repeat_type}`);
+        }
+        if (prefill.source?.trim()) {
+          const matchedSrc = matchBestReferenceItem(prefill.source, allApplicationSources);
+          if (matchedSrc) {
+            setSourceId(matchedSrc.id);
+            appliedLabels.push(`Manba: ${matchedSrc.name}`);
+          }
+        }
+        if (prefill.status?.trim()) {
+          const matchedStatus = matchBestReferenceItem(prefill.status, allApplicationStatuses);
+          if (matchedStatus) {
+            setStatusId(matchedStatus.id);
+            if (matchedStatus.code) {
+              setStatus(matchedStatus.code as ApplicationStatus);
+            }
+            appliedLabels.push(`Status: ${matchedStatus.name}`);
+          }
+        }
+
+        // 3. District & Mahalla (select existing master DB record — never create duplicates)
+        const districtQuery = prefill.district || prefill.citizen_district;
+        if (districtQuery?.trim()) {
+          const matchedDist = matchBestReferenceItem(districtQuery, allDistricts);
+          if (matchedDist) {
+            if (!prefill.citizen_district) {
+              setSelectedDistrictId(matchedDist.id);
+              setDistrictForm({ name: matchedDist.name || '' });
+            }
+            if (prefill.citizen_district || !citizenDistrictId) {
+              setCitizenDistrictId(matchedDist.id);
+              setCitizenMahallaId(null);
+            }
+            appliedLabels.push(`Tuman: ${matchedDist.name}`);
+            scrollTarget = scrollTarget ?? 'incident';
+          }
+        }
+        if (prefill.citizen_mahalla?.trim() && allCitizenMahallas.length > 0) {
+          const matchedMah = matchBestReferenceItem(prefill.citizen_mahalla, allCitizenMahallas);
+          if (matchedMah) {
+            setCitizenMahallaId(matchedMah.id);
+            appliedLabels.push(`Mahalla: ${matchedMah.name}`);
+            scrollTarget = scrollTarget ?? 'citizen';
+          }
+        }
+
+        // 4. Crime & Crime Method
+        if (prefill.crime?.trim()) {
+          const matchedCrime = matchBestReferenceItem(prefill.crime, sortedCrimes);
+          if (matchedCrime) {
+            setSelectedCrimeId(matchedCrime.id);
+            setCrimeForm({ article: matchedCrime.article || '' });
+            setSelectedCrimeMethodId(null);
+            appliedLabels.push(`Modda: ${matchedCrime.article}`);
+            scrollTarget = scrollTarget ?? 'incident';
+          }
+        }
+        if (prefill.crime_method?.trim()) {
+          const matchedMethod = matchBestReferenceItem(prefill.crime_method, allCrimeMethods);
+          if (matchedMethod) {
+            setSelectedCrimeMethodId(matchedMethod.id);
+            appliedLabels.push(`Usul: ${matchedMethod.name}`);
+            scrollTarget = scrollTarget ?? 'incident';
+          }
+        }
+
+        // 5. Fabula & Officer Notes
+        if (prefill.fabula?.trim()) {
+          const nextDesc = descriptionRef.current.trim()
+            ? `${descriptionRef.current.trim()} ${prefill.fabula.trim()}`
+            : prefill.fabula.trim();
+          descriptionRef.current = nextDesc;
+          setDescription(nextDesc);
+          appliedLabels.push('Fabula');
+          scrollTarget = scrollTarget ?? 'fabula';
+        }
+        if (prefill.officer_notes?.trim()) {
+          const nextNote = officerNotesRef.current.trim()
+            ? `${officerNotesRef.current.trim()} ${prefill.officer_notes.trim()}`
+            : prefill.officer_notes.trim();
+          officerNotesRef.current = nextNote;
+          setOfficerNotes(nextNote);
+          appliedLabels.push('Xodim ko‘rsatmasi');
+          scrollTarget = scrollTarget ?? 'fabula';
+        }
+
+        // 6. Financial transfer fields
+        const transferPatch: Partial<FinancialTransferEntry> = {};
+        if (prefill.amount?.trim()) {
+          const parsedAmt = parseSpokenUzbekAmount(prefill.amount);
+          if (parsedAmt) {
+            transferPatch.amount = formatAmountInput(parsedAmt.amount);
+            transferPatch.currency = parsedAmt.currency;
+            appliedLabels.push(`Summa: ${transferPatch.amount} ${parsedAmt.currency}`);
+          }
+        }
+        if (prefill.provider?.trim()) {
+          const matchedProv = matchBestReferenceItem(prefill.provider, allProviders);
+          if (matchedProv) {
+            transferPatch.providerId = matchedProv.id;
+            transferPatch.providerName = matchedProv.name || '';
+            appliedLabels.push(`Provayder: ${matchedProv.name}`);
+          }
+        }
+        if (prefill.victim_card?.trim()) {
+          const digits = prefill.victim_card.replace(/\D/g, '').slice(0, 16);
+          if (digits.length >= 12) {
+            transferPatch.victimCardNumber = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+            appliedLabels.push('Jabrlanuvchi kartasi');
+          }
+        }
+        if (prefill.receiver_card?.trim()) {
+          const digits = prefill.receiver_card.replace(/\D/g, '').slice(0, 16);
+          if (digits.length >= 12) {
+            transferPatch.destinationType = 'CARD';
+            transferPatch.receiverCardNumber = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+            appliedLabels.push('Firibgar kartasi');
+          }
+        }
+        if (prefill.victim_bank?.trim()) {
+          const matchedBank = matchBestReferenceItem(prefill.victim_bank, allBanks);
+          if (matchedBank) {
+            transferPatch.victimBankName = matchedBank.name || '';
+            appliedLabels.push(`Bank: ${matchedBank.name}`);
+          }
+        }
+        if (prefill.receiver_bank?.trim()) {
+          const matchedBank = matchBestReferenceItem(prefill.receiver_bank, allBanks);
+          if (matchedBank) {
+            transferPatch.receiverBankName = matchedBank.name || '';
+            appliedLabels.push(`Firibgar banki: ${matchedBank.name}`);
+          }
+        }
+        if (
+          prefill.destination_type === 'CARD' ||
+          prefill.destination_type === 'CRYPTO' ||
+          prefill.destination_type === 'CASH' ||
+          prefill.destination_type === 'PLATFORM' ||
+          prefill.destination_type === 'BANK_ACCOUNT'
+        ) {
+          transferPatch.destinationType = prefill.destination_type;
+          appliedLabels.push(`Yo‘nalish: ${prefill.destination_type}`);
+        }
+        if (Object.keys(transferPatch).length > 0) {
+          setHasFinancialLoss(true);
+          const targetIdx = Math.max(0, financialTransfers.length - 1);
+          handleUpdateTransferEntry(targetIdx, transferPatch);
+          scrollTarget = 'transfers';
+        }
+
+        if (scrollTarget) {
+          const targetSec = scrollTarget;
+          window.setTimeout(() => {
+            const el = document.querySelector<HTMLElement>(
+              `[data-agent-section="${CSS.escape(targetSec)}"]`,
+            );
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              flashAgentHighlight(el);
+            }
+          }, 50);
+        }
+
+        return {
+          appliedCount: appliedLabels.length,
+          summary:
+            appliedLabels.length > 0
+              ? `To‘ldirildi: ${appliedLabels.join(', ')}`
+              : 'Aytilgan ma‘lumotga mos forma maydoni topilmadi.',
+        };
+      },
+    },
+  );
+
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-3">
@@ -2552,7 +2891,10 @@ export function ApplicationCreatePage() {
         {/* ================================================================= */}
         {/* 1-QISM: ARIZACHI (JABRLANUVCHI FUQARO) SHAXSIY ANKETASI */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 space-y-4 bg-red-50 dark:bg-red-950/20 transition-colors">
+        <div
+          data-agent-section="citizen"
+          className="p-5 sm:p-6 space-y-4 bg-red-50 dark:bg-red-950/20 transition-colors"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-red-200/70 dark:border-red-800/40 pb-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="flex items-center gap-2.5">
@@ -2976,7 +3318,10 @@ export function ApplicationCreatePage() {
         {/* ================================================================= */}
         {/* 1.5-QISM: KASB VA ISH JOYI MA'LUMOTLARI (ALOHIDA BO'LIM) */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 bg-indigo-50/60 dark:bg-indigo-950/15 transition-colors">
+        <div
+          data-agent-section="employment"
+          className="p-5 sm:p-6 bg-indigo-50/60 dark:bg-indigo-950/15 transition-colors"
+        >
           <EmploymentSectionCard
             occupationCategoryId={occupationCategoryId}
             onOccupationCategoryChange={setOccupationCategoryId}
@@ -2994,7 +3339,10 @@ export function ApplicationCreatePage() {
         {/* ================================================================= */}
         {/* 2-QISM: YO‘NALTIRILGAN HUDUD VA JINOYAT TURI */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 space-y-4 bg-orange-50 dark:bg-orange-950/20 transition-colors">
+        <div
+          data-agent-section="incident"
+          className="p-5 sm:p-6 space-y-4 bg-orange-50 dark:bg-orange-950/20 transition-colors"
+        >
           <div className="flex items-center gap-2.5 border-b border-orange-200/70 dark:border-orange-800/40 pb-3">
             <div className="p-1.5 rounded-lg bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">
               <MapPin className="h-4 w-4" />
@@ -3496,7 +3844,7 @@ export function ApplicationCreatePage() {
             )}
           </div>
 
-          <div className="space-y-1.5">
+          <div data-agent-section="fabula" className="space-y-1.5">
             <label htmlFor="app-fabula" className="text-xs font-semibold text-foreground">
               Fabula
             </label>
@@ -3533,7 +3881,7 @@ export function ApplicationCreatePage() {
           </div>
 
           {/* FIRIBGAR / GUMONLANUVCHI MA'LUMOTLARI DARAXTI (MINDMAP) */}
-          <div className="pt-2 border-t border-border/50">
+          <div data-agent-section="suspects" className="pt-2 border-t border-border/50">
             <SuspectTreeBuilder
               value={suspectTree}
               onChange={setSuspectTree}
@@ -3542,65 +3890,71 @@ export function ApplicationCreatePage() {
           </div>
         </div>
 
-        <FinancialTransfersSection
-          hasFinancialLoss={hasFinancialLoss}
-          setHasFinancialLoss={setHasFinancialLoss}
-          transferContainerRef={transferContainerRef}
-          financialTransfers={financialTransfers}
-          activeTransferPopover={activeTransferPopover}
-          setActiveTransferPopover={setActiveTransferPopover}
-          filteredVictimCards={filteredVictimCards}
-          filteredReceiverCards={filteredReceiverCards}
-          allBanks={allBanks}
-          allProviders={allProviders}
-          excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
-          onUpdateTransferEntry={handleUpdateTransferEntry}
-          onAddTransferEntry={handleAddTransferEntry}
-          onAddTransitStep={handleAddTransitStep}
-          onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
-          onRemoveTransferEntry={handleRemoveTransferEntry}
-          onFillApplicantName={handleFillApplicantName}
-        />
+        <div data-agent-section="transfers">
+          <FinancialTransfersSection
+            hasFinancialLoss={hasFinancialLoss}
+            setHasFinancialLoss={setHasFinancialLoss}
+            transferContainerRef={transferContainerRef}
+            financialTransfers={financialTransfers}
+            activeTransferPopover={activeTransferPopover}
+            setActiveTransferPopover={setActiveTransferPopover}
+            filteredVictimCards={filteredVictimCards}
+            filteredReceiverCards={filteredReceiverCards}
+            allBanks={allBanks}
+            allProviders={allProviders}
+            excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
+            onUpdateTransferEntry={handleUpdateTransferEntry}
+            onAddTransferEntry={handleAddTransferEntry}
+            onAddTransitStep={handleAddTransitStep}
+            onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
+            onRemoveTransferEntry={handleRemoveTransferEntry}
+            onFillApplicantName={handleFillApplicantName}
+          />
+        </div>
 
-        <NonCardDamagesSection
-          hasNonCardDamage={hasNonCardDamage}
-          setHasNonCardDamage={setHasNonCardDamage}
-          nonCardDamages={nonCardDamages}
-          allBanks={allBanks}
-          allProviders={allProviders}
-          onUpdateDamageEntry={handleUpdateDamageEntry}
-          onAddDamageEntry={handleAddDamageEntry}
-          onRemoveDamageEntry={handleRemoveDamageEntry}
-          onAddSuspectClue={handleAddSuspectClueFromDamage}
-        />
+        <div data-agent-section="damages">
+          <NonCardDamagesSection
+            hasNonCardDamage={hasNonCardDamage}
+            setHasNonCardDamage={setHasNonCardDamage}
+            nonCardDamages={nonCardDamages}
+            allBanks={allBanks}
+            allProviders={allProviders}
+            onUpdateDamageEntry={handleUpdateDamageEntry}
+            onAddDamageEntry={handleAddDamageEntry}
+            onRemoveDamageEntry={handleRemoveDamageEntry}
+            onAddSuspectClue={handleAddSuspectClueFromDamage}
+          />
+        </div>
 
-        <EvidenceAndCitizensSection
-          applicationId={id}
-          excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
-          evidenceFiles={evidenceFiles}
-          isUploadingEvidence={isUploadingEvidence}
-          isDraggingEvidence={isDraggingEvidence}
-          setIsDraggingEvidence={setIsDraggingEvidence}
-          evidenceInputRef={evidenceInputRef}
-          onUploadEvidenceFiles={handleUploadEvidenceFiles}
-          onRemoveEvidenceFile={handleRemoveEvidenceFile}
-          appDocuments={appDocuments}
-          wordFileInputRef={wordFileInputRef}
-          isUploadingWord={uploadWordMutation.isPending}
-          onOpenWordUploadDialog={(file) =>
-            setWordDialogState({ isOpen: true, mode: 'upload', file })
-          }
-          onOpenTemplateModal={(initialTemplateId) =>
-            setTemplateModalState({ isOpen: true, initialTemplateId })
-          }
-          onEditDocument={(docId) => setActiveEditingDocId(docId)}
-          onRequestDeleteDocument={(doc) => setDocToDelete(doc)}
-          customFields={customFields}
-          allDistricts={allDistricts}
-          onAddCustomFieldItem={handleAddCustomFieldItem}
-          onRemoveCustomFieldItem={handleRemoveCustomFieldItem}
-          onUpdateCustomFieldItem={handleUpdateCustomFieldItem}
-        />
+        <div data-agent-section="evidence">
+          <EvidenceAndCitizensSection
+            applicationId={id}
+            excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
+            evidenceFiles={evidenceFiles}
+            isUploadingEvidence={isUploadingEvidence}
+            isDraggingEvidence={isDraggingEvidence}
+            setIsDraggingEvidence={setIsDraggingEvidence}
+            evidenceInputRef={evidenceInputRef}
+            onUploadEvidenceFiles={handleUploadEvidenceFiles}
+            onRemoveEvidenceFile={handleRemoveEvidenceFile}
+            appDocuments={appDocuments}
+            wordFileInputRef={wordFileInputRef}
+            isUploadingWord={uploadWordMutation.isPending}
+            onOpenWordUploadDialog={(file) =>
+              setWordDialogState({ isOpen: true, mode: 'upload', file })
+            }
+            onOpenTemplateModal={(initialTemplateId) =>
+              setTemplateModalState({ isOpen: true, initialTemplateId })
+            }
+            onEditDocument={(docId) => setActiveEditingDocId(docId)}
+            onRequestDeleteDocument={(doc) => setDocToDelete(doc)}
+            customFields={customFields}
+            allDistricts={allDistricts}
+            onAddCustomFieldItem={handleAddCustomFieldItem}
+            onRemoveCustomFieldItem={handleRemoveCustomFieldItem}
+            onUpdateCustomFieldItem={handleUpdateCustomFieldItem}
+          />
+        </div>
       </div>
 
       {/* ===================================================================== */}
