@@ -1035,7 +1035,7 @@ export function ReportsPage() {
         {/* TAB 1: VILOYAT TEZKOR SVODKASI (Image 1 replica)          */}
         {/* ========================================================= */}
         {activeTab === 'matrix' && (
-          <Card className="overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <Card className="p-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
             {/* Table Information banner */}
             <div className="flex flex-wrap items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
               <div className="flex items-center gap-2 font-medium">
@@ -1066,10 +1066,10 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* Scrollable multi-header operational table */}
-            <div className="relative max-h-[75vh] overflow-x-auto overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full min-w-[2400px] border-collapse text-center text-xs">
-                <thead className="sticky top-0 z-30 shadow-xs">
+            {/* Multi-header operational table (ichki vertikal scrollsiz) */}
+            <div className="relative w-full overflow-x-auto">
+              <table className="w-full border-collapse text-center text-xs">
+                <thead className="shadow-xs">
                   {/* Header Row 1 */}
                   <tr className="border-b border-slate-300 font-bold text-slate-800 dark:border-slate-700 dark:text-slate-200">
                     <th
@@ -1589,11 +1589,11 @@ export function ReportsPage() {
               </div>
             </div>
 
-            {/* Registry Table */}
-            <Card className="py-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="relative max-h-[72vh] overflow-x-auto overflow-y-auto">
-                <table className="w-full min-w-[2400px] border-collapse text-left text-xs">
-                  <thead className="sticky top-0 z-30 shadow-xs">
+            {/* Registry Table (ichki vertikal scrollsiz) */}
+            <Card className="p-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="relative w-full overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead className="shadow-xs">
                     <tr className="border-b border-emerald-300 bg-emerald-100 font-bold text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
                       <th className="w-12 whitespace-nowrap border-r border-emerald-300 bg-emerald-100 px-2 py-3 text-center dark:border-emerald-900 dark:bg-emerald-950">
                         Д
