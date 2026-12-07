@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
+import { AgentFloatingButton } from '@/components/extensions/agent-floating-button';
 import { GlobalImportTracker } from '@/components/import/global-import-tracker';
 import { GlobalSearchModal } from '@/components/intelligence/global-search-modal';
 import { AppHeader } from '@/components/layout/app-header';
@@ -170,6 +171,7 @@ export function AppLayout() {
       <AppSidebar />
       <GlobalSearchModal />
       <GlobalImportTracker />
+      <AgentFloatingButton />
       <AgentAnalystHudGate />
       <ExtensionsBootstrap />
 

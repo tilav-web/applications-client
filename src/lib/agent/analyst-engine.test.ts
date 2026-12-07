@@ -164,7 +164,18 @@ describe('analyst-engine', () => {
       makeAnalyzeResponse('audit.security_summary', { question: 'Audit holati qanday?' }),
       { port: 18490, userRole: 'SUPER_ADMIN', currentRoute: '/audit' },
     );
-    expect(useAgentHudStore.getState().entries[0].mode).toBe('facts');
-    expect(useAgentHudStore.getState().entries[0].kpis[0].value).toBe('19');
+    const latest = useAgentHudStore.getState().entries.at(-1);
+    expect(latest?.mode).toBe('facts');
+    expect(latest?.kpis[0].value).toBe('19');
+  });
+
+  it('tracks chronological chat entries and resets expanded state on panel close', () => {
+    const hud = useAgentHudStore.getState();
+    hud.setPanelOpen(true);
+    hud.toggleExpanded();
+    expect(useAgentHudStore.getState().expanded).toBe(true);
+    hud.setPanelOpen(false);
+    expect(useAgentHudStore.getState().panelOpen).toBe(false);
+    expect(useAgentHudStore.getState().expanded).toBe(false);
   });
 });

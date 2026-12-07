@@ -4,14 +4,16 @@ import {
   Check,
   Copy,
   Loader2,
+  Maximize2,
   Mic,
+  Minimize2,
   Send,
   ShieldAlert,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import { type FormEvent, memo, useState } from 'react';
+import { type FormEvent, memo, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -39,6 +41,14 @@ function dispatchAgentVoicePrompt(): void {
   window.dispatchEvent(new Event('app:open-agent-command'));
 }
 
+function formatChatTime(ts: number): string {
+  try {
+    return new Date(ts).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
 function kpiToneClass(tone: AnalystKpiItem['tone']): string {
   switch (tone) {
     case 'primary':
@@ -54,11 +64,13 @@ function kpiToneClass(tone: AnalystKpiItem['tone']): string {
   }
 }
 
-const AnalystCard = memo(function AnalystCard({
+const ChatTurn = memo(function ChatTurn({
   entry,
+  expanded,
   onNavigate,
 }: {
   entry: AnalystCardEntry;
+  expanded: boolean;
   onNavigate: (route: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -79,110 +91,132 @@ const AnalystCard = memo(function AnalystCard({
   };
 
   return (
-    <div className="rounded-xl border border-border/80 bg-background p-3 space-y-2.5 shadow-2xs">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[11px] text-muted-foreground truncate">“{entry.question}”</div>
-          <div className="text-xs font-semibold text-foreground mt-0.5 flex items-center gap-1.5">
-            <span className="truncate">{entry.topic}</span>
-            {entry.mode === 'llm' && (
-              <Badge variant="outline" className="text-[9px] px-1.5 py-0 gap-0.5 shrink-0">
-                <Sparkles className="h-2.5 w-2.5 text-primary" />
-                Lokal AI
-              </Badge>
-            )}
+    <div className="space-y-2.5">
+      {/* User message bubble (right) */}
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-primary-foreground px-3.5 py-2 text-xs leading-relaxed shadow-2xs">
+          <div>{entry.question}</div>
+          <div className="text-[9px] text-primary-foreground/70 text-right mt-1">
+            {formatChatTime(entry.createdAt)}
           </div>
         </div>
-        {!entry.loading && !entry.error && (
-          <button
-            type="button"
-            onClick={handleCopy}
-            title="Xulosani nusxalash"
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer shrink-0"
-          >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
-          </button>
-        )}
       </div>
 
-      {entry.loading ? (
-        <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          <span>Tizim ma‘lumotlari yig‘ilmoqda...</span>
+      {/* Assistant message bubble (left) */}
+      <div className="flex items-start gap-2">
+        <div className="h-7 w-7 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
+          <Bot className="h-3.5 w-3.5" />
         </div>
-      ) : entry.error ? (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
-          <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{entry.error}</span>
-        </div>
-      ) : (
-        <>
-          {entry.kpis.length > 0 && (
-            <div className="grid grid-cols-2 gap-1.5">
-              {entry.kpis.map((kpi) => (
-                <div
-                  key={kpi.label}
-                  className={cn('rounded-lg border px-2.5 py-1.5', kpiToneClass(kpi.tone))}
-                >
-                  <div className="text-[10px] opacity-80 truncate">{kpi.label}</div>
-                  <div className="text-xs font-bold mt-0.5 truncate">{kpi.value}</div>
-                </div>
-              ))}
-            </div>
-          )}
 
-          {entry.summary && (
-            <div className="text-xs leading-relaxed text-foreground/90">
-              {entry.summary}
-              {entry.aiLoading && (
-                <span className="inline-flex items-center gap-1 ml-1.5 text-[10px] text-primary">
-                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                  AI tahlil...
-                </span>
+        <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm border border-border/80 bg-muted/25 px-3.5 py-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs font-semibold text-foreground truncate">{entry.topic}</span>
+              {entry.mode === 'llm' && (
+                <Badge variant="outline" className="text-[9px] px-1.5 py-0 gap-0.5 shrink-0">
+                  <Sparkles className="h-2.5 w-2.5 text-primary" />
+                  Lokal AI
+                </Badge>
               )}
             </div>
-          )}
+            {!entry.loading && !entry.error && (
+              <button
+                type="button"
+                onClick={handleCopy}
+                title="Xulosani nusxalash"
+                className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer shrink-0"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+          </div>
 
-          {entry.highlights.length > 0 && (
-            <ul className="space-y-1 text-[11px] text-muted-foreground border-t border-border/50 pt-2">
-              {entry.highlights.map((h, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <span className="text-primary mt-0.5">•</span>
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {entry.links.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              {entry.links.map((lnk) => (
-                <button
-                  key={`${lnk.route}-${lnk.label}`}
-                  type="button"
-                  onClick={() => onNavigate(lnk.route)}
-                  className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/5 hover:bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary transition-colors cursor-pointer"
-                >
-                  <span>{lnk.label}</span>
-                  <ArrowUpRight className="h-3 w-3" />
-                </button>
-              ))}
+          {entry.loading ? (
+            <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+              <span>Tizim ma‘lumotlari yig‘ilmoqda...</span>
             </div>
+          ) : entry.error ? (
+            <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
+              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{entry.error}</span>
+            </div>
+          ) : (
+            <>
+              {entry.kpis.length > 0 && (
+                <div
+                  className={cn(
+                    'grid gap-1.5',
+                    expanded ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2',
+                  )}
+                >
+                  {entry.kpis.map((kpi) => (
+                    <div
+                      key={kpi.label}
+                      className={cn('rounded-lg border px-2.5 py-1.5', kpiToneClass(kpi.tone))}
+                    >
+                      <div className="text-[10px] opacity-80 truncate">{kpi.label}</div>
+                      <div className="text-xs font-bold mt-0.5 truncate">{kpi.value}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {entry.summary && (
+                <div className="text-xs leading-relaxed text-foreground/95">
+                  {entry.summary}
+                  {entry.aiLoading && (
+                    <span className="inline-flex items-center gap-1 ml-1.5 text-[10px] text-primary">
+                      <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                      AI tahlil...
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {entry.highlights.length > 0 && (
+                <ul className="space-y-1 text-[11px] text-muted-foreground border-t border-border/50 pt-2">
+                  {entry.highlights.map((h, i) => (
+                    <li key={i} className="flex items-start gap-1.5">
+                      <span className="text-primary mt-0.5">•</span>
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {entry.links.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {entry.links.map((lnk) => (
+                    <button
+                      key={`${lnk.route}-${lnk.label}`}
+                      type="button"
+                      onClick={() => onNavigate(lnk.route)}
+                      className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/5 hover:bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary transition-colors cursor-pointer"
+                    >
+                      <span>{lnk.label}</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 });
 
 /**
  * Live Agent HUD:
- * 1. Compact live-hearing indicator right below AppHeader when wake word triggers (never blocks forms/tables).
- * 2. Slide-over E-Cyber Analyst Panel with verified KPIs, local Qwen2.5 insights, quick prompts, and 1-click links.
+ * 1. Compact live-hearing pill below header when wake word triggers while chat is closed.
+ * 2. Floating bottom-right AI Chat Widget with optional Fullscreen expansion,
+ *    text + voice command input, KPI/chained-search cards, and 1-click navigation links.
  */
 export const AgentAnalystHud = memo(function AgentAnalystHud() {
   const navigate = useNavigate();
@@ -201,10 +235,14 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     status,
     lastHeardText,
     panelOpen,
+    expanded,
     entries,
     setPanelOpen,
+    setExpanded,
+    toggleExpanded,
     setHeardText,
     setStatus,
+    addEntry,
     clearEntries,
   } = useAgentHudStore(
     useShallow((s) => ({
@@ -213,15 +251,49 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
       status: s.status,
       lastHeardText: s.lastHeardText,
       panelOpen: s.panelOpen,
+      expanded: s.expanded,
       entries: s.entries,
       setPanelOpen: s.setPanelOpen,
+      setExpanded: s.setExpanded,
+      toggleExpanded: s.toggleExpanded,
       setHeardText: s.setHeardText,
       setStatus: s.setStatus,
+      addEntry: s.addEntry,
       clearEntries: s.clearEntries,
     })),
   );
 
   const [questionInput, setQuestionInput] = useState('');
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Auto-scroll to newest chat turn
+  useEffect(() => {
+    if (!panelOpen) return;
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [panelOpen, entries]);
+
+  // Focus text input when opening chat
+  useEffect(() => {
+    if (!panelOpen) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
+    return () => window.clearTimeout(timer);
+  }, [panelOpen, expanded]);
+
+  // Escape minimizes fullscreen first, or closes compact chat
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (expanded) {
+        setExpanded(false);
+      } else {
+        setPanelOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [panelOpen, expanded, setExpanded, setPanelOpen]);
 
   const isOnDetailPage =
     (/^\/applications\/[^/]+/.test(location.pathname) &&
@@ -229,6 +301,13 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
       !location.pathname.startsWith('/applications/edit')) ||
     /^\/cards\/[^/]+/.test(location.pathname) ||
     /^\/citizens\/[^/]+/.test(location.pathname);
+
+  const handleNavigate = (route: string) => {
+    if (expanded) {
+      setExpanded(false);
+    }
+    void navigate(route);
+  };
 
   const askQuestion = (rawText: string) => {
     const q = rawText.trim();
@@ -247,24 +326,49 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     )
       .then((res) => {
         if (res.action === 'analyze') {
-          void runAnalystQuery(res, { port, token, userRole, currentRoute: location.pathname });
+          void runAnalystQuery(res, {
+            port,
+            token,
+            userRole,
+            isRoot,
+            currentRoute: location.pathname,
+          });
           return;
         }
         executeAgentAction(res, {
           isAuthenticated,
           userRole,
           isRoot,
-          navigate: (to) => {
-            void navigate(to);
-          },
+          navigate: (to) => handleNavigate(to),
           navigateBack: () => {
+            if (expanded) setExpanded(false);
             void navigate(-1);
           },
           openGlobalSearch: (sq) => openGlobalSearchModal(sq),
           onAnalyze: (ar) => {
-            void runAnalystQuery(ar, { port, token, userRole, currentRoute: location.pathname });
+            void runAnalystQuery(ar, {
+              port,
+              token,
+              userRole,
+              isRoot,
+              currentRoute: location.pathname,
+            });
           },
         });
+        if (res.ok && res.reply) {
+          addEntry({
+            id: `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            question: q,
+            topic: 'Topshiriq bajarildi',
+            createdAt: Date.now(),
+            loading: false,
+            mode: 'facts',
+            kpis: [],
+            summary: res.reply,
+            highlights: [],
+            links: res.route ? [{ label: 'Sahifaga o‘tish', route: res.route }] : [],
+          });
+        }
       })
       .catch(() => {
         const lower = q.toLowerCase();
@@ -277,6 +381,8 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
         } else if (lower.includes('bu sahifa') || lower.includes('bu ariza')) {
           toolId = 'intel.analyze_current_page';
           params.route = location.pathname;
+        } else if (lower.includes('jinoyat ish')) {
+          toolId = 'analytics.criminal_cases';
         } else if (lower.includes('bugun')) {
           params.period = 'today';
         } else {
@@ -298,7 +404,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             reply: 'Tahlil qilinmoqda...',
             candidates: [],
           },
-          { port, token, userRole, currentRoute: location.pathname },
+          { port, token, userRole, isRoot, currentRoute: location.pathname },
         );
       });
   };
@@ -320,6 +426,10 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     { label: 'Bugungi statistika', query: 'Bugun nechta ariza tushdi?' },
     { label: 'Muddati o‘tganlar', query: 'Muddati o‘tgan arizalar nechta?' },
     { label: 'Top tumanlar', query: 'Bu oy qaysi tumanda eng ko‘p ariza tushdi?' },
+    {
+      label: 'Qarshi · 168 · 50 mln+',
+      query: "Qarshi shahrida 168-modda bo'yicha 50 mln dan ko'p hal qilinmagan arizalarni top",
+    },
   ];
   if (isOnDetailPage) {
     quickPrompts.unshift({
@@ -335,7 +445,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     <>
       {/* 1. Compact live-hearing HUD pill (top-right, below header, zero interference with forms/tables) */}
       {!panelOpen && (status === 'armed' || status === 'analyzing' || Boolean(lastHeardText)) && (
-        <div className="fixed top-[72px] right-4 z-40 max-w-sm rounded-xl border border-primary/30 bg-card/95 backdrop-blur-md px-3 py-2 shadow-lg flex items-center gap-2.5">
+        <div className="fixed top-[72px] right-4 z-40 max-w-sm rounded-xl border border-primary/30 bg-card/95 px-3 py-2 shadow-lg flex items-center gap-2.5">
           {status === 'analyzing' ? (
             <Loader2 className="h-3.5 w-3.5 text-primary animate-spin shrink-0" />
           ) : (
@@ -363,7 +473,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             onClick={() => setPanelOpen(true)}
             className="text-[11px] font-medium text-primary hover:underline cursor-pointer shrink-0"
           >
-            Ochish
+            Chat
           </button>
           <button
             type="button"
@@ -376,41 +486,55 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
         </div>
       )}
 
-      {/* 2. Slide-over E-Cyber Analyst Panel */}
+      {/* 2. Backdrop in Fullscreen Chat Mode */}
+      {panelOpen && expanded && (
+        <div
+          aria-hidden="true"
+          onClick={() => setExpanded(false)}
+          className="fixed inset-0 z-40 bg-background/60 backdrop-blur-[2px]"
+        />
+      )}
+
+      {/* 3. Floating Bottom-Right AI Chat Widget (compact or expanded fullscreen) */}
       {panelOpen && (
-        <aside
-          aria-label="E-Cyber Tahliliy Agent"
-          className="fixed top-16 right-0 bottom-0 z-40 w-full sm:w-[420px] border-l border-border bg-card shadow-2xl flex flex-col"
+        <section
+          aria-label="E-Cyber AI Agent Chati"
+          className={cn(
+            'fixed z-50 border border-border/90 bg-card shadow-2xl flex flex-col overflow-hidden transition-[inset,width,height,border-radius] duration-200',
+            expanded
+              ? 'inset-3 sm:inset-6 rounded-2xl'
+              : 'bottom-5 right-5 w-[calc(100vw-2rem)] sm:w-[440px] h-[min(640px,calc(100vh-5.5rem))] rounded-2xl',
+          )}
         >
-          {/* Header */}
-          <div className="px-4 py-3 border-b border-border/80 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          {/* Chat Header */}
+          <div className="px-4 py-3 border-b border-border/80 bg-muted/20 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
                 <Bot className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-foreground truncate">
-                  E-Cyber Tahliliy Agent
-                </div>
+                <div className="text-xs font-bold text-foreground truncate">E-Cyber AI Agent</div>
                 <div className="text-[10px] text-muted-foreground flex items-center gap-1.5">
                   <span
                     className={cn(
                       'h-1.5 w-1.5 rounded-full',
                       status === 'armed'
                         ? 'bg-destructive animate-pulse'
-                        : connected
-                          ? 'bg-emerald-500'
-                          : 'bg-muted-foreground/50',
+                        : status === 'analyzing'
+                          ? 'bg-amber-500 animate-pulse'
+                          : connected
+                            ? 'bg-emerald-500'
+                            : 'bg-muted-foreground/50',
                     )}
                   />
                   <span>
                     {status === 'armed'
                       ? `"${wakeWord}" eshitmoqda...`
                       : status === 'analyzing'
-                        ? 'Lokal AI tahlil qilmoqda...'
+                        ? 'Ma‘lumotlar tahlil qilinmoqda...'
                         : connected
-                          ? `Kalit so‘z: "${wakeWord}"`
-                          : 'Desktop agent ulanmagan'}
+                          ? `Desktop agent faol · "${wakeWord}"`
+                          : 'Brauzer rejimi (matnli so‘rov faol)'}
                   </span>
                 </div>
               </div>
@@ -423,8 +547,8 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                   variant="ghost"
                   size="icon"
                   onClick={clearEntries}
-                  title="Tarixni tozalash"
-                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  title="Chat tarixini tozalash"
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
@@ -433,33 +557,31 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                 type="button"
                 variant="ghost"
                 size="icon"
+                onClick={toggleExpanded}
+                title={expanded ? 'Kichraytirish' : 'To‘liq ekranda ochish'}
+                className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {expanded ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => setPanelOpen(false)}
                 title="Yopish"
-                className="h-8 w-8"
+                className="h-8 w-8 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           </div>
 
-          {/* Live heard transcript strip */}
-          {lastHeardText && (
-            <div className="px-4 py-1.5 bg-muted/40 border-b border-border/60 flex items-center justify-between gap-2 text-[11px] shrink-0">
-              <span className="text-muted-foreground truncate">
-                Eshitildi: <strong className="text-foreground">“{lastHeardText}”</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setHeardText(null)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          )}
-
           {/* Quick 1-click analytical prompts */}
-          <div className="px-4 py-2.5 border-b border-border/60 flex flex-wrap gap-1.5 shrink-0 bg-muted/15">
+          <div className="px-4 py-2 border-b border-border/60 flex flex-wrap gap-1.5 shrink-0 bg-muted/10">
             {quickPrompts.map((p) => (
               <button
                 key={p.label}
@@ -472,70 +594,77 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             ))}
           </div>
 
-          {/* Analyst Answer Cards */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-            {entries.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-5 text-center space-y-2 mt-4">
-                <Bot className="h-7 w-7 mx-auto text-primary/70" />
-                <div className="text-xs font-semibold text-foreground">
-                  Tahliliy savol bering — ovozda yoki yozib
+          {/* Chat Message Stream */}
+          <div className="flex-1 overflow-y-auto px-4 py-3.5">
+            <div className={cn('space-y-4', expanded && 'max-w-3xl mx-auto w-full')}>
+              {entries.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border p-6 text-center space-y-2.5 mt-6">
+                  <div className="h-11 w-11 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                    <Bot className="h-6 w-6" />
+                  </div>
+                  <div className="text-sm font-semibold text-foreground">
+                    E-Cyber AI yordamchisi bilan suhbat
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed max-w-md mx-auto">
+                    Savol yoki topshirig‘ingizni yozing yoki ovozda ayting. Masalan: “Qarshi
+                    shahrida 168-modda 50 mln dan ko‘p arizalar”, “8600... kartani tahlil qil” yoki
+                    “Muddati o‘tgan arizalar nechta?”.
+                  </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Masalan: “{wakeWord}, bugun nechta ariza tushdi?”, “{wakeWord}, Qarshi tumani
-                  bo‘yicha hisobot ber”, “{wakeWord}, 8600... kartani tahlil qil” yoki biror arizani
-                  ochib “{wakeWord}, bu arizani tushuntirib ber”.
-                </p>
-              </div>
-            ) : (
-              entries.map((entry) => (
-                <AnalystCard
-                  key={entry.id}
-                  entry={entry}
-                  onNavigate={(route) => {
-                    void navigate(route);
-                  }}
-                />
-              ))
-            )}
+              ) : (
+                entries.map((entry) => (
+                  <ChatTurn
+                    key={entry.id}
+                    entry={entry}
+                    expanded={expanded}
+                    onNavigate={handleNavigate}
+                  />
+                ))
+              )}
+              <div ref={scrollEndRef} />
+            </div>
           </div>
 
-          {/* Bottom Question Input */}
+          {/* Bottom Composer (Text + Voice) */}
           <form
             onSubmit={handleSubmit}
-            className="p-3 border-t border-border/80 bg-background/80 flex items-center gap-2 shrink-0"
+            className="p-3 border-t border-border/80 bg-background/90 shrink-0"
           >
-            <Input
-              data-voice-ignore="true"
-              value={questionInput}
-              onChange={(e) => setQuestionInput(e.target.value)}
-              placeholder="Savol yozing (masalan: Bugun nechta ariza tushdi?)"
-              className="h-9 text-xs"
-            />
-            <Button
-              type="button"
-              size="icon"
-              variant="outline"
-              onClick={dispatchAgentVoicePrompt}
-              title="Ovoz bilan so‘rash (Alt + K)"
-              className="h-9 w-9 shrink-0 cursor-pointer"
-            >
-              <Mic className="h-4 w-4" />
-            </Button>
-            <Button
-              type="submit"
-              size="icon"
-              disabled={!questionInput.trim() || status === 'analyzing'}
-              title="Tahlil qilish"
-              className="h-9 w-9 shrink-0 cursor-pointer"
-            >
-              {status === 'analyzing' ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </Button>
+            <div className={cn('flex items-center gap-2', expanded && 'max-w-3xl mx-auto w-full')}>
+              <Input
+                ref={inputRef}
+                data-voice-ignore="true"
+                value={questionInput}
+                onChange={(e) => setQuestionInput(e.target.value)}
+                placeholder="Savol yoki topshiriq yozing..."
+                className="h-10 text-xs rounded-xl"
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                onClick={dispatchAgentVoicePrompt}
+                title="Ovoz bilan so‘rash (Alt + K)"
+                className="h-10 w-10 rounded-xl shrink-0 cursor-pointer"
+              >
+                <Mic className="h-4 w-4" />
+              </Button>
+              <Button
+                type="submit"
+                size="icon"
+                disabled={!questionInput.trim() || status === 'analyzing'}
+                title="Yuborish"
+                className="h-10 w-10 rounded-xl shrink-0 cursor-pointer"
+              >
+                {status === 'analyzing' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
           </form>
-        </aside>
+        </section>
       )}
     </>
   );

@@ -35,6 +35,7 @@ interface AgentHudState {
   lastHeardText: string | null;
   lastHeardAt: number | null;
   panelOpen: boolean;
+  expanded: boolean;
   entries: AnalystCardEntry[];
 
   setConnected: (connected: boolean, wakeWord?: string) => void;
@@ -42,6 +43,8 @@ interface AgentHudState {
   setHeardText: (text: string | null) => void;
   setPanelOpen: (open: boolean) => void;
   togglePanel: () => void;
+  setExpanded: (expanded: boolean) => void;
+  toggleExpanded: () => void;
   addEntry: (entry: AnalystCardEntry) => void;
   updateEntry: (id: string, patch: Partial<AnalystCardEntry>) => void;
   clearEntries: () => void;
@@ -54,6 +57,7 @@ export const useAgentHudStore = create<AgentHudState>((set) => ({
   lastHeardText: null,
   lastHeardAt: null,
   panelOpen: false,
+  expanded: false,
   entries: [],
 
   setConnected: (connected, wakeWord) =>
@@ -71,13 +75,22 @@ export const useAgentHudStore = create<AgentHudState>((set) => ({
       lastHeardAt: text ? Date.now() : null,
     }),
 
-  setPanelOpen: (panelOpen) => set({ panelOpen }),
+  setPanelOpen: (panelOpen) =>
+    set((s) => ({ panelOpen, expanded: panelOpen ? s.expanded : false })),
 
-  togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
+  togglePanel: () =>
+    set((s) => ({
+      panelOpen: !s.panelOpen,
+      expanded: !s.panelOpen ? s.expanded : false,
+    })),
+
+  setExpanded: (expanded) => set({ expanded }),
+
+  toggleExpanded: () => set((s) => ({ expanded: !s.expanded })),
 
   addEntry: (entry) =>
     set((s) => ({
-      entries: [entry, ...s.entries].slice(0, 8),
+      entries: [...s.entries, entry].slice(-25),
       panelOpen: true,
     })),
 
