@@ -19,6 +19,7 @@ import { extensionsApi, type MyExtensionItem } from '@/lib/api/extensions';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { syncThemeClass, useAppStore, useAuthStore, useExtensionsStore } from '@/store';
+import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const LazyGlobalVoiceBridge = lazy(() =>
   import('@/components/extensions/global-voice-bridge').then((m) => ({
@@ -120,6 +121,18 @@ function ExtensionsBootstrap() {
   );
 }
 
+function AgentAnalystHudGate() {
+  const shouldMount = useAgentHudStore(
+    (s) => s.panelOpen || s.status === 'armed' || s.status === 'analyzing',
+  );
+  if (!shouldMount) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyAgentAnalystHud />
+    </Suspense>
+  );
+}
+
 export function AppLayout() {
   const theme = useAppStore((state) => state.theme);
   const location = useLocation();
@@ -157,9 +170,7 @@ export function AppLayout() {
       <AppSidebar />
       <GlobalSearchModal />
       <GlobalImportTracker />
-      <Suspense fallback={null}>
-        <LazyAgentAnalystHud />
-      </Suspense>
+      <AgentAnalystHudGate />
       <ExtensionsBootstrap />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}

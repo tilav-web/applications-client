@@ -130,6 +130,7 @@ export type VoiceBridgeWsEvent =
   | {
       type: 'agent_command';
       command: AgentCommandResponse;
+      target_tab_id?: string;
     }
   | {
       type: 'pong';

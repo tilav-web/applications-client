@@ -53,6 +53,8 @@ export interface ClientContextSnapshot {
     crimes: ReferenceHintItem[];
     statuses: ReferenceHintItem[];
   };
+  tab_id?: string;
+  is_focused?: boolean;
 }
 
 export interface CommandCandidate {

@@ -36,6 +36,10 @@ import {
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const EMPTY_CANDIDATES: CommandCandidate[] = [];
+const CLIENT_TAB_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 function extractReferenceHints(raw: unknown): ReferenceHintItem[] {
   if (!raw) return [];
@@ -157,6 +161,9 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       is_authenticated: isAuthenticated,
       active_page: getActivePageContextSnapshot(),
       reference_hints: { districts, crimes, statuses },
+      tab_id: CLIENT_TAB_ID,
+      is_focused:
+        !document.hidden && (typeof document.hasFocus === 'function' ? document.hasFocus() : true),
     };
   }, [isAuthenticated, isRoot, location.pathname, queryClient, userRole]);
 
@@ -317,6 +324,13 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
                 hud.setStatus('ready');
               }
             } else if (msg.type === 'agent_command') {
+              // Single-tab guard: ignore commands addressed to another tab (or received while hidden)
+              if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
+                return;
+              }
+              if (!msg.target_tab_id && document.hidden) {
+                return;
+              }
               applyResponseRef.current(msg.command);
             }
           } catch {
@@ -348,16 +362,25 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         backoffMs = 5000;
         clearReconnect();
         connect();
+        sendLivePageContext();
+      }
+    };
+
+    const onWindowFocus = () => {
+      if (!closed && !document.hidden) {
+        sendLivePageContext();
       }
     };
 
     connect();
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', onWindowFocus);
 
     return () => {
       closed = true;
       clearReconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onWindowFocus);
       if (socket) {
         try {
           socket.close(1000, 'unmount');

@@ -2415,6 +2415,26 @@ export function ApplicationCreatePage() {
         return false;
       },
       onFillFields: (prefill) => {
+        const prevSnapshot = {
+          citizenForm: { ...citizenForm },
+          selectedCitizenId,
+          applicationNumber,
+          repeatType,
+          sourceId,
+          statusId,
+          status,
+          selectedDistrictId,
+          districtForm: { ...districtForm },
+          citizenDistrictId,
+          citizenMahallaId,
+          selectedCrimeId,
+          crimeForm: { ...crimeForm },
+          selectedCrimeMethodId,
+          description: descriptionRef.current,
+          officerNotes: officerNotesRef.current,
+          hasFinancialLoss,
+          financialTransfers: financialTransfers.map((t) => ({ ...t })),
+        };
         const appliedLabels: string[] = [];
         let scrollTarget: string | null = null;
 
@@ -2648,6 +2668,38 @@ export function ApplicationCreatePage() {
               flashAgentHighlight(el);
             }
           }, 50);
+        }
+
+        if (appliedLabels.length > 0) {
+          toast.info(`Agent to‘ldirdi: ${appliedLabels.join(', ')}`, {
+            duration: 8000,
+            action: {
+              label: 'Bekor qilish',
+              onClick: () => {
+                setCitizenForm(prevSnapshot.citizenForm);
+                setSelectedCitizenId(prevSnapshot.selectedCitizenId);
+                setApplicationNumber(prevSnapshot.applicationNumber);
+                setRepeatType(prevSnapshot.repeatType);
+                setSourceId(prevSnapshot.sourceId);
+                setStatusId(prevSnapshot.statusId);
+                setStatus(prevSnapshot.status);
+                setSelectedDistrictId(prevSnapshot.selectedDistrictId);
+                setDistrictForm(prevSnapshot.districtForm);
+                setCitizenDistrictId(prevSnapshot.citizenDistrictId);
+                setCitizenMahallaId(prevSnapshot.citizenMahallaId);
+                setSelectedCrimeId(prevSnapshot.selectedCrimeId);
+                setCrimeForm(prevSnapshot.crimeForm);
+                setSelectedCrimeMethodId(prevSnapshot.selectedCrimeMethodId);
+                descriptionRef.current = prevSnapshot.description;
+                setDescription(prevSnapshot.description);
+                officerNotesRef.current = prevSnapshot.officerNotes;
+                setOfficerNotes(prevSnapshot.officerNotes);
+                setHasFinancialLoss(prevSnapshot.hasFinancialLoss);
+                setFinancialTransfers(prevSnapshot.financialTransfers);
+                toast.success('Agent kiritgan maydonlar bekor qilindi.');
+              },
+            },
+          });
         }
 
         return {
