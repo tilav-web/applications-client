@@ -99,6 +99,9 @@ export interface RegistryReportResponse {
 
 export interface OperationalMatrixFilterParams {
   date?: string;
+  period?: string;
+  startDate?: string;
+  endDate?: string;
   districtId?: string;
   crimeId?: string;
   minAmount?: number;

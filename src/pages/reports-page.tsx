@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  Calendar,
   FileSpreadsheet,
   FileText,
   Gavel,
@@ -31,11 +30,16 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { crimeMethodsApi, crimesApi, districtsApi, reportsApi } from '@/lib/api';
-import { formatLocalDateISO } from '@/lib/date';
+import {
+  type CalendarPeriodKey,
+  formatLocalDateISO,
+  resolveCalendarPeriodParams,
+} from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -57,6 +61,8 @@ const UnifiedDistrictReportTab = lazy(() =>
 
 const EMPTY_DISTRICTS: District[] = [];
 const EMPTY_CRIMES: Crime[] = [];
+const PERIOD_STORAGE_KEY = 'uvd_reports_main_period';
+const VALID_STORED_PERIODS: CalendarPeriodKey[] = ['today', 'week', 'month', 'year', 'all'];
 
 type ReportTab = 'matrix' | 'registry' | 'applications' | 'criminal-cases' | 'unified';
 
@@ -75,18 +81,59 @@ function parseReportTab(raw: string | null): ReportTab {
 
 export function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const nowRef = useMemo(() => new Date(), []);
+  const currentYear = nowRef.getFullYear();
   const todayStr = formatLocalDateISO();
 
   const activeTab: ReportTab = parseReportTab(searchParams.get('tab'));
   const urlDateParam = searchParams.get('date');
-  const [manualDate, setManualDate] = useState<string | null>(null);
-  const date =
-    manualDate ??
-    (urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam) ? urlDateParam : todayStr);
+  const validUrlDate =
+    urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam) ? urlDateParam : null;
 
-  const setDate = (nextDate: string) => {
-    setManualDate(nextDate);
+  const [period, setPeriod] = useState<CalendarPeriodKey>(() => {
+    if (validUrlDate) return 'custom';
+    try {
+      const saved = window.localStorage.getItem(PERIOD_STORAGE_KEY) as CalendarPeriodKey | null;
+      if (saved && VALID_STORED_PERIODS.includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage error
+    }
+    return 'month';
+  });
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
+  const [customStartDate, setCustomStartDate] = useState<string>(() => validUrlDate || '');
+  const [customEndDate, setCustomEndDate] = useState<string>(() => validUrlDate || '');
+  const [page, setPage] = useState<number>(1);
+
+  const handlePeriodChange = (next: CalendarPeriodKey) => {
+    setPeriod(next);
+    setPage(1);
+    if (next !== 'custom') {
+      try {
+        window.localStorage.setItem(PERIOD_STORAGE_KEY, next);
+      } catch {
+        // ignore storage error
+      }
+    }
   };
+
+  const resolvedPeriodParams = useMemo(
+    () =>
+      resolveCalendarPeriodParams({
+        period,
+        selectedYear,
+        selectedMonth,
+        customStartDate,
+        customEndDate,
+      }),
+    [period, selectedYear, selectedMonth, customStartDate, customEndDate],
+  );
+
+  const displayedStartDate = resolvedPeriodParams.startDate;
+  const displayedEndDate = resolvedPeriodParams.endDate;
 
   const handleTabChange = (nextTab: ReportTab) => {
     setSearchParams(
@@ -98,10 +145,10 @@ export function ReportsPage() {
       { replace: true },
     );
   };
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
 
   // Batafsil Reestr alohida aniq filtrlari (AND mantiqida)
+  const [regSearch, setRegSearch] = useState<string>('');
+  const debouncedRegSearch = useDebounce(regSearch, 300);
   const [regAppNum, setRegAppNum] = useState<string>('');
   const debouncedRegAppNum = useDebounce(regAppNum, 300);
   const [regCitizen, setRegCitizen] = useState<string>('');
@@ -122,7 +169,6 @@ export function ReportsPage() {
   const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>('');
   const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useState<string>('');
   const [searchDistrictText, setSearchDistrictText] = useState<string>('');
-  const [page, setPage] = useState<number>(1);
   const [limit, setLimit] = useState<number>(50);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -131,6 +177,7 @@ export function ReportsPage() {
   const parsedMaxAmount = parseFilterAmountInput(maxAmountFilter);
 
   const clearSharedReportFilters = () => {
+    setRegSearch('');
     setRegAppNum('');
     setRegCitizen('');
     setRegCard('');
@@ -183,7 +230,9 @@ export function ReportsPage() {
 
   const matrixFilterParams = useMemo(
     () => ({
-      date: date || undefined,
+      period: resolvedPeriodParams.period,
+      startDate: resolvedPeriodParams.startDate,
+      endDate: resolvedPeriodParams.endDate,
       districtId: districtFilter || undefined,
       crimeId: crimeFilter || undefined,
       minAmount: parsedMinAmount,
@@ -192,7 +241,9 @@ export function ReportsPage() {
       hasCriminalCase: hasCriminalCaseFilter || undefined,
     }),
     [
-      date,
+      resolvedPeriodParams.period,
+      resolvedPeriodParams.startDate,
+      resolvedPeriodParams.endDate,
       districtFilter,
       crimeFilter,
       parsedMinAmount,
@@ -215,6 +266,7 @@ export function ReportsPage() {
     queryKey: [
       'reports',
       'registry',
+      debouncedRegSearch,
       debouncedRegAppNum,
       debouncedRegCitizen,
       debouncedRegCard,
@@ -227,13 +279,14 @@ export function ReportsPage() {
       hasCriminalCaseFilter,
       parsedMinAmount,
       parsedMaxAmount,
-      startDate,
-      endDate,
+      resolvedPeriodParams.startDate,
+      resolvedPeriodParams.endDate,
       page,
       limit,
     ],
     queryFn: () =>
       reportsApi.getRegistryReport({
+        search: debouncedRegSearch.trim() || undefined,
         applicationNumber: debouncedRegAppNum.trim() || undefined,
         citizenName: debouncedRegCitizen.trim() || undefined,
         cardNumber: debouncedRegCard.trim() || undefined,
@@ -246,8 +299,8 @@ export function ReportsPage() {
         hasCriminalCase: hasCriminalCaseFilter || undefined,
         minAmount: parsedMinAmount,
         maxAmount: parsedMaxAmount,
-        startDate: startDate || undefined,
-        endDate: endDate || undefined,
+        startDate: resolvedPeriodParams.startDate,
+        endDate: resolvedPeriodParams.endDate,
         page,
         limit,
       }),
@@ -432,21 +485,6 @@ export function ReportsPage() {
     }
   };
 
-  // Quick Date setters (mahalliy vaqt mintaqasi bo'yicha)
-  const setQuickDate = (type: 'today' | 'yesterday' | 'monthStart') => {
-    const now = new Date();
-    if (type === 'today') {
-      setDate(formatLocalDateISO(now));
-    } else if (type === 'yesterday') {
-      const yesterday = new Date(now);
-      yesterday.setDate(now.getDate() - 1);
-      setDate(formatLocalDateISO(yesterday));
-    } else if (type === 'monthStart') {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      setDate(formatLocalDateISO(start));
-    }
-  };
-
   // Excel Export Handler
   const handleExportExcel = async () => {
     try {
@@ -455,12 +493,19 @@ export function ReportsPage() {
 
       let blob: Blob;
       let filename = 'Hisobot.xlsx';
+      const periodTag =
+        period === 'month'
+          ? `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}`
+          : period === 'year'
+            ? String(selectedYear)
+            : period;
 
       if (activeTab === 'matrix') {
         blob = await reportsApi.exportOperationalMatrixExcel(matrixFilterParams);
-        filename = `Viloyat_Tezkor_Svodkasi_${date || todayStr}.xlsx`;
+        filename = `Viloyat_Tezkor_Svodkasi_${periodTag}_${todayStr}.xlsx`;
       } else {
         blob = await reportsApi.exportRegistryExcel({
+          search: debouncedRegSearch.trim() || undefined,
           applicationNumber: debouncedRegAppNum.trim() || undefined,
           citizenName: debouncedRegCitizen.trim() || undefined,
           cardNumber: debouncedRegCard.trim() || undefined,
@@ -473,10 +518,10 @@ export function ReportsPage() {
           hasCriminalCase: hasCriminalCaseFilter || undefined,
           minAmount: parsedMinAmount,
           maxAmount: parsedMaxAmount,
-          startDate: startDate || undefined,
-          endDate: endDate || undefined,
+          startDate: resolvedPeriodParams.startDate,
+          endDate: resolvedPeriodParams.endDate,
         });
-        filename = `Batafsil_Analitik_Reestr_${todayStr}.xlsx`;
+        filename = `Batafsil_Analitik_Reestr_${periodTag}_${todayStr}.xlsx`;
       }
 
       const url = window.URL.createObjectURL(
@@ -612,127 +657,78 @@ export function ReportsPage() {
       {/* 2. 1-2 Tablar uchun Yagona Boshqaruv va Filtr Paneli */}
       {(activeTab === 'matrix' || activeTab === 'registry') && (
         <Card className="p-3 gap-2.5 border-border/80 bg-card shadow-2xs">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {activeTab !== 'registry' ? (
-                <>
-                  <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/50 p-0.5 gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setQuickDate('today')}
-                      className={cn(
-                        'px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer',
-                        date === todayStr
-                          ? 'bg-card text-foreground shadow-2xs font-semibold'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      Bugun
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQuickDate('yesterday')}
-                      className="px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                    >
-                      Kecha
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQuickDate('monthStart')}
-                      className="px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground transition-all cursor-pointer"
-                    >
-                      Oy boshi
-                    </button>
-                  </div>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <PeriodFilterControl
+              period={period}
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
+              currentYear={currentYear}
+              displayedStartDate={displayedStartDate}
+              displayedEndDate={displayedEndDate}
+              onPeriodChange={handlePeriodChange}
+              onYearAdjust={setSelectedYear}
+              onSelectMonth={(year, monthIndex) => {
+                setSelectedYear(year);
+                setSelectedMonth(monthIndex);
+                handlePeriodChange('month');
+              }}
+              onSelectYear={(year) => {
+                setSelectedYear(year);
+                handlePeriodChange('year');
+              }}
+            />
 
-                  <div className="relative">
-                    <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                {activeTab !== 'registry' ? (
+                  <>
                     <Input
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className="h-8 w-36 pl-8 text-xs font-mono"
+                      value={searchDistrictText}
+                      onChange={(e) => setSearchDistrictText(e.target.value)}
+                      placeholder="Tuman / shahar qidirish..."
+                      aria-label="Tuman nomi bo‘yicha qidirish"
+                      className="h-8 pl-8 pr-7 text-xs"
                     />
-                  </div>
-                </>
-              ) : null}
-
-              {activeTab === 'registry' && (
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                      setPage(1);
-                    }}
-                    aria-label="Boshlanish sanasi"
-                    className="h-8 w-34 text-xs font-mono"
-                  />
-                  <span className="text-xs text-muted-foreground">—</span>
-                  <Input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => {
-                      setEndDate(e.target.value);
-                      setPage(1);
-                    }}
-                    aria-label="Tugash sanasi"
-                    className="h-8 w-34 text-xs font-mono"
-                  />
-                </div>
-              )}
-
-              {activeTab === 'registry' && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground pl-1">
-                  <span>
-                    Topildi:{' '}
-                    <strong className="text-foreground font-mono">
-                      {registryQuery.data?.total || 0} ta
-                    </strong>
-                  </span>
-                  <span className="text-border">|</span>
-                  <span>
-                    {(registryQuery.data?.total || 0) > (registryQuery.data?.items?.length || 0)
-                      ? 'Sahifadagi zarar:'
-                      : 'Zarar:'}{' '}
-                    <strong className="text-rose-600 dark:text-rose-400 font-mono">
-                      {(
-                        registryQuery.data?.items?.reduce(
-                          (sum, it) => sum + (Number(it.loss_amount) || 0),
-                          0,
-                        ) || 0
-                      ).toLocaleString()}{' '}
-                      UZS
-                    </strong>
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {activeTab !== 'registry' && (
-                <div className="relative w-full sm:w-52">
-                  <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <Input
-                    value={searchDistrictText}
-                    onChange={(e) => setSearchDistrictText(e.target.value)}
-                    placeholder="Tuman / shahar qidirish..."
-                    aria-label="Tuman nomi bo‘yicha qidirish"
-                    className="h-8 pl-8 pr-7 text-xs"
-                  />
-                  {searchDistrictText && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchDistrictText('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                      aria-label="Qidiruvni tozalash"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
+                    {searchDistrictText && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchDistrictText('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                        aria-label="Qidiruvni tozalash"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      value={regSearch}
+                      onChange={(e) => {
+                        setRegSearch(e.target.value);
+                        setPage(1);
+                      }}
+                      placeholder="Reestrdan qidirish..."
+                      aria-label="Reestr bo‘yicha qidirish"
+                      className="h-8 pl-8 pr-7 text-xs"
+                    />
+                    {regSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegSearch('');
+                          setPage(1);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                        aria-label="Qidiruvni tozalash"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
 
               <Button
                 type="button"
@@ -779,6 +775,47 @@ export function ReportsPage() {
               </Button>
             </div>
           </div>
+
+          {period === 'custom' && (
+            <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-border/60">
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={`reports-${activeTab}-date-from`}
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Boshlanish:
+                </label>
+                <Input
+                  id={`reports-${activeTab}-date-from`}
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => {
+                    setCustomStartDate(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-8 w-40 text-xs font-mono"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={`reports-${activeTab}-date-to`}
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Tugash:
+                </label>
+                <Input
+                  id={`reports-${activeTab}-date-to`}
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => {
+                    setCustomEndDate(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-8 w-40 text-xs font-mono"
+                />
+              </div>
+            </div>
+          )}
 
           <DistrictReportFiltersBar
             idPrefix={`reports-${activeTab}`}
@@ -1004,16 +1041,23 @@ export function ReportsPage() {
               <div className="flex items-center gap-2 font-medium">
                 <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
                 <span>
-                  Viloyat bo‘yicha hisobot sanasi:{' '}
+                  Viloyat bo‘yicha hisobot davri:{' '}
                   <strong className="text-slate-900 dark:text-slate-100">
-                    {matrixQuery.data?.date || date}
+                    {period === 'all'
+                      ? 'Barcha davr'
+                      : matrixQuery.data?.date ||
+                        (displayedStartDate &&
+                        displayedEndDate &&
+                        displayedStartDate !== displayedEndDate
+                          ? `${displayedStartDate} — ${displayedEndDate}`
+                          : displayedEndDate || displayedStartDate || todayStr)}
                   </strong>
                 </span>
                 <span className="text-slate-300 dark:text-slate-700">|</span>
                 <span>
                   Oylik davr:{' '}
                   <strong className="text-slate-900 dark:text-slate-100">
-                    {(matrixQuery.data?.date || date).substring(0, 7)}
+                    {(displayedEndDate || displayedStartDate || todayStr).substring(0, 7)}
                   </strong>
                 </span>
               </div>
@@ -1044,7 +1088,18 @@ export function ReportsPage() {
                       colSpan={7}
                       className="whitespace-nowrap border-r border-rose-300 bg-rose-100 py-2 text-rose-950 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200"
                     >
-                      1 kunda, shundan
+                      {period === 'today' ||
+                      (period === 'custom' && customStartDate && customStartDate === customEndDate)
+                        ? '1 kunda, shundan'
+                        : period === 'week'
+                          ? 'Haftada, shundan'
+                          : period === 'month'
+                            ? 'Oyda, shundan'
+                            : period === 'year'
+                              ? 'Yilda, shundan'
+                              : period === 'all'
+                                ? 'Barcha davrda, shundan'
+                                : 'Tanlangan davrda, shundan'}
                     </th>
                     <th
                       colSpan={2}
@@ -1100,7 +1155,13 @@ export function ReportsPage() {
                   <tr className="border-b border-slate-300 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300">
                     {/* 1 kunda */}
                     <th className="w-24 whitespace-nowrap border-b border-r border-rose-200 bg-rose-50 px-2 py-1.5 text-rose-900 dark:border-rose-900 dark:bg-rose-900/40 dark:text-rose-200">
-                      {date ? `${date} кунидаги` : 'Кунидаги'}
+                      {period === 'all'
+                        ? 'Jami'
+                        : displayedStartDate &&
+                            displayedEndDate &&
+                            displayedStartDate !== displayedEndDate
+                          ? 'Davrdagi jami'
+                          : `${displayedEndDate || displayedStartDate || todayStr} kunidagi`}
                     </th>
                     <th className="w-20 whitespace-nowrap border-b border-r border-rose-200 bg-rose-50 px-2 py-1.5 text-rose-900 dark:border-rose-900 dark:bg-rose-900/40 dark:text-rose-200">
                       Firibgarlik
@@ -1500,7 +1561,34 @@ export function ReportsPage() {
         {/* TAB 2: BATAFSIL ANALITIK REESTR (Image 2 replica)         */}
         {/* ========================================================= */}
         {activeTab === 'registry' && (
-          <div className="space-y-4">
+          <div className="space-y-3">
+            {/* Qisqa natija ko'rsatkichi */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span>
+                  Topildi:{' '}
+                  <strong className="text-foreground font-mono">
+                    {registryQuery.data?.total || 0} ta
+                  </strong>
+                </span>
+                <span className="text-border">|</span>
+                <span>
+                  {(registryQuery.data?.total || 0) > (registryQuery.data?.items?.length || 0)
+                    ? 'Sahifadagi zarar:'
+                    : 'Jami zarar:'}{' '}
+                  <strong className="text-rose-600 dark:text-rose-400 font-mono">
+                    {(
+                      registryQuery.data?.items?.reduce(
+                        (sum, it) => sum + (Number(it.loss_amount) || 0),
+                        0,
+                      ) || 0
+                    ).toLocaleString()}{' '}
+                    UZS
+                  </strong>
+                </span>
+              </div>
+            </div>
+
             {/* Registry Table */}
             <Card className="py-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="relative max-h-[72vh] overflow-x-auto overflow-y-auto">
