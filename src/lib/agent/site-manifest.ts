@@ -504,6 +504,97 @@ export async function analyzeFactsWithAgent(
   return (await res.json()) as AgentAnalyzeResponse;
 }
 
+export interface AgentDirectQueryResult {
+  ok: boolean;
+  mode: 'facts' | 'llm' | string;
+  topic: string;
+  kpis: Array<{
+    label: string;
+    value: string;
+    tone?: 'default' | 'primary' | 'danger' | 'warning' | 'success';
+  }>;
+  summary: string;
+  highlights: string[];
+  links: Array<{ label: string; route: string }>;
+}
+
+export class AgentDirectQueryError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'AgentDirectQueryError';
+    this.status = status;
+  }
+}
+
+export function resolveAbsoluteApiBaseUrl(): string {
+  const raw = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || '/api';
+  if (/^https?:\/\//i.test(raw)) {
+    return raw.replace(/\/+$/, '');
+  }
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:5173';
+  const normalizedPath = raw.startsWith('/') ? raw : `/${raw}`;
+  return `${origin}${normalizedPath}`.replace(/\/+$/, '');
+}
+
+export async function syncAgentBackendSession(
+  port: number,
+  payload: {
+    agent_token: string;
+    api_base_url: string;
+    expires_in_sec: number;
+    user_role?: string | null;
+    is_root?: boolean;
+  },
+  token?: string,
+): Promise<void> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/agent/session`, {
+    method: 'POST',
+    headers: buildHeaders(token),
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+}
+
+export async function clearAgentBackendSession(port: number, token?: string): Promise<void> {
+  try {
+    await fetch(`${getVoiceBridgeBaseUrl(port)}/agent/session`, {
+      method: 'DELETE',
+      headers: buildHeaders(token),
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    // Ignore when agent is offline
+  }
+}
+
+export async function runDirectAgentQuery(
+  port: number,
+  payload: {
+    question: string;
+    tool_id: string;
+    params: Record<string, string>;
+    current_route: string;
+  },
+  token?: string,
+): Promise<AgentDirectQueryResult> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/agent/query`, {
+    method: 'POST',
+    headers: buildHeaders(token),
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new AgentDirectQueryError(res.status, errText || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as AgentDirectQueryResult;
+}
+
 export async function unloadAgentLlm(port: number, token?: string): Promise<void> {
   const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/agent/llm/unload`, {
     method: 'POST',

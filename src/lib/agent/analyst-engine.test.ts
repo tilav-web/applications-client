@@ -1,98 +1,45 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
-import type { AgentCommandResponse } from '@/lib/agent/site-manifest';
+import {
+  type AgentCommandResponse,
+  AgentDirectQueryError,
+  runDirectAgentQuery,
+  syncAgentBackendSession,
+} from '@/lib/agent/site-manifest';
+import { agentApi } from '@/lib/api';
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 vi.mock('@/lib/api', () => ({
-  applicationsApi: {
-    getStatistics: vi.fn(async () => ({
-      period: 'today',
-      startDate: '2026-12-07',
-      endDate: '2026-12-07',
-      summary: {
-        totalApplications: 14,
-        newApplications: 6,
-        inProgressApplications: 5,
-        resolvedApplications: 3,
-        rejectedApplications: 0,
-        totalLoss: 85_000_000,
-        resolvedLoss: 12_000_000,
-        avgLoss: 6_071_428,
-        maxLoss: 25_000_000,
-        resolutionRate: 21.4,
-        comparison: { totalPercentChange: 12.5, lossPercentChange: 8.1 },
-      },
-      timeline: [],
-      byStatus: [],
-      byDistrict: [
-        { id: 'd1', name: 'Qarshi shahri', count: 6, percent: 42.8, totalLoss: 40_000_000 },
-      ],
-      byCrime: [
-        {
-          id: 'c1',
-          article: '168-modda',
-          title: 'Firibgarlik',
-          gravity: null,
-          count: 11,
-          percent: 78.5,
-        },
-      ],
+  agentApi: {
+    createToken: vi.fn(async () => ({
+      agent_token: 'fresh-agent-read-token-1234567890',
+      expires_in_sec: 900,
+      expires_at: '2026-12-07T12:00:00.000Z',
+      scope: 'agent:read' as const,
     })),
-    getSlaOverview: vi.fn(async () => ({
-      totalActive: 12,
-      overdueCount: 3,
-      due24hCount: 2,
-      due72hCount: 4,
-      extendedCount: 1,
-      onTrackCount: 3,
-      urgentItems: [
-        {
-          id: 'app-9',
-          application_number: '124/2026',
-          citizen_name: 'Karimov A.',
-          district_name: 'Qarshi',
-        },
-      ],
+    getOverview: vi.fn(async () => ({
+      topic: 'Umumiy statistika (Bugun)',
+      kpis: [{ label: 'Arizalar (Bugun)', value: '14', tone: 'primary' as const }],
+      summary: 'Bugun 14 ta ariza tushdi.',
+      highlights: ['Qarshi shahri: 6 ta ariza'],
+      links: [{ label: 'Arizalar ro‘yxati', route: '/applications' }],
+      facts: { totalApplications: 14 },
     })),
-    getOne: vi.fn(),
-    getRelations: vi.fn(),
-  },
-  reportsApi: {
-    getOperationalMatrix: vi.fn(),
-  },
-  intelligenceApi: {
-    globalSearch: vi.fn(),
-    getCardDossier: vi.fn(),
-    getCitizenDossier: vi.fn(),
-    getPhoneDossier: vi.fn(),
-    getIdentifierDossier: vi.fn(),
-  },
-  auditApi: {
-    getStats: vi.fn(async () => ({
-      total_logs: 420,
-      today_count: 19,
-      failed_auth_24h: 2,
-      exports_24h: 4,
-      deletes_24h: 1,
-      critical_24h: 0,
-    })),
-    getTraffic: vi.fn(async () => ({
-      timeline: [],
-      status_breakdown: {
-        total: 100,
-        '2xx': 95,
-        '3xx': 0,
-        '4xx': 5,
-        '401': 2,
-        '403': 0,
-        '429': 0,
-        '5xx': 0,
-      },
-      top_ips: [],
-      top_endpoints: [],
-      blocked_ips: [],
-      crowdsec: { connected: true, decisions: [] },
+    getDistrict: vi.fn(),
+    getSlaRisks: vi.fn(),
+    search: vi.fn(),
+    getEntityByQuery: vi.fn(),
+    getEntityById: vi.fn(),
+    getApplication: vi.fn(),
+    getCriminalCasesSummary: vi.fn(),
+    getAuditSummary: vi.fn(async () => ({
+      topic: 'Audit va Xavfsizlik tahlili',
+      kpis: [{ label: 'Bugungi loglar', value: '19', tone: 'primary' as const }],
+      summary: 'Bugun 19 ta audit hodisasi qayd etildi.',
+      highlights: [],
+      links: [{ label: 'Audit & Xavfsizlik sahifasi', route: '/audit' }],
+      facts: { todayLogs: 19 },
     })),
   },
 }));
@@ -103,12 +50,8 @@ vi.mock('@/lib/agent/site-manifest', async () => {
   );
   return {
     ...actual,
-    analyzeFactsWithAgent: vi.fn(async () => ({
-      ok: true,
-      summary: 'Bugun 14 ta ariza tushdi, eng ko‘pi Qarshi shahrida.',
-      highlights: ['Qarshi shahri: 6 ta ariza'],
-      mode: 'llm',
-    })),
+    runDirectAgentQuery: vi.fn(),
+    syncAgentBackendSession: vi.fn(async () => undefined),
   };
 });
 
@@ -132,11 +75,22 @@ function makeAnalyzeResponse(toolId: string, params: Record<string, string>): Ag
 
 describe('analyst-engine', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     useAgentHudStore.getState().clearEntries();
     useAgentHudStore.getState().setPanelOpen(false);
   });
 
-  it('produces verified KPIs + local AI summary for BOSS on analytics.overview', async () => {
+  it('uses direct agent -> backend flow and renders LLM-enhanced result', async () => {
+    vi.mocked(runDirectAgentQuery).mockResolvedValueOnce({
+      ok: true,
+      mode: 'llm',
+      topic: 'Umumiy statistika (Bugun)',
+      kpis: [{ label: 'Arizalar (Bugun)', value: '14', tone: 'primary' }],
+      summary: 'Bugun 14 ta ariza tushdi, eng ko‘pi Qarshi shahrida.',
+      highlights: ['Qarshi shahri: 6 ta ariza'],
+      links: [{ label: 'Arizalar ro‘yxati', route: '/applications' }],
+    });
+
     await runAnalystQuery(
       makeAnalyzeResponse('analytics.overview', {
         period: 'today',
@@ -151,6 +105,50 @@ describe('analyst-engine', () => {
     expect(entries[0].mode).toBe('llm');
     expect(entries[0].kpis[0].value).toBe('14');
     expect(entries[0].summary).toContain('14 ta ariza');
+    expect(agentApi.getOverview).not.toHaveBeenCalled();
+  });
+
+  it('auto-refreshes scoped agent:read token on 401 and retries direct query', async () => {
+    vi.mocked(runDirectAgentQuery)
+      .mockRejectedValueOnce(new AgentDirectQueryError(401, 'Token expired'))
+      .mockResolvedValueOnce({
+        ok: true,
+        mode: 'facts',
+        topic: 'Umumiy statistika (Bugun)',
+        kpis: [{ label: 'Arizalar (Bugun)', value: '14', tone: 'primary' }],
+        summary: 'Yangilangan token bilan olindi.',
+        highlights: [],
+        links: [],
+      });
+
+    await runAnalystQuery(
+      makeAnalyzeResponse('analytics.overview', {
+        period: 'today',
+        question: 'Bugun nechta ariza?',
+      }),
+      { port: 18490, userRole: 'BOSS', currentRoute: '/' },
+    );
+
+    expect(agentApi.createToken).toHaveBeenCalledTimes(1);
+    expect(syncAgentBackendSession).toHaveBeenCalledTimes(1);
+    expect(runDirectAgentQuery).toHaveBeenCalledTimes(2);
+    expect(useAgentHudStore.getState().entries[0].summary).toContain('Yangilangan token');
+  });
+
+  it('falls back cleanly to browser GET /api/agent/* when desktop agent is offline', async () => {
+    vi.mocked(runDirectAgentQuery).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await runAnalystQuery(
+      makeAnalyzeResponse('analytics.overview', {
+        period: 'today',
+        question: 'Bugun nechta ariza?',
+      }),
+      { port: 18490, userRole: 'BOSS', currentRoute: '/' },
+    );
+
+    expect(agentApi.getOverview).toHaveBeenCalledWith('today');
+    expect(useAgentHudStore.getState().entries[0].mode).toBe('facts');
+    expect(useAgentHudStore.getState().entries[0].kpis[0].value).toBe('14');
   });
 
   it('strictly blocks audit.security_summary for non-SUPER_ADMIN and allows SUPER_ADMIN', async () => {
@@ -161,11 +159,12 @@ describe('analyst-engine', () => {
     expect(useAgentHudStore.getState().entries[0].mode).toBe('error');
     expect(useAgentHudStore.getState().entries[0].error).toContain('SUPER_ADMIN');
 
+    vi.mocked(runDirectAgentQuery).mockRejectedValueOnce(new TypeError('Offline'));
     await runAnalystQuery(
       makeAnalyzeResponse('audit.security_summary', { question: 'Audit holati qanday?' }),
       { port: 18490, userRole: 'SUPER_ADMIN', currentRoute: '/audit' },
     );
-    expect(useAgentHudStore.getState().entries[0].mode).toBe('llm');
+    expect(useAgentHudStore.getState().entries[0].mode).toBe('facts');
     expect(useAgentHudStore.getState().entries[0].kpis[0].value).toBe('19');
   });
 });

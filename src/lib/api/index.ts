@@ -1,3 +1,4 @@
+export * from './agent';
 export * from './applications';
 export * from './criminal-cases';
 export * from './detected-crimes';

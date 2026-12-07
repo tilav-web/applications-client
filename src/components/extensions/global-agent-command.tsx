@@ -14,12 +14,16 @@ import { runAnalystQuery } from '@/lib/agent/analyst-engine';
 import { getActivePageContextSnapshot, subscribeAgentPageChange } from '@/lib/agent/page-registry';
 import {
   type AgentCommandResponse,
+  clearAgentBackendSession,
   type ClientContextSnapshot,
   type CommandCandidate,
   type ReferenceHintItem,
+  resolveAbsoluteApiBaseUrl,
   sendAgentCommand,
+  syncAgentBackendSession,
   syncAgentManifest,
 } from '@/lib/agent/site-manifest';
+import { agentApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import {
@@ -203,6 +207,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             port,
             token,
             userRole,
+            isRoot,
             currentRoute: location.pathname,
           });
         },
@@ -241,6 +246,49 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   useEffect(() => {
     applyResponseRef.current = applyResponse;
   }, [applyResponse]);
+
+  const pushBackendSession = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const issued = await agentApi.createToken();
+      await syncAgentBackendSession(
+        port,
+        {
+          agent_token: issued.agent_token,
+          api_base_url: resolveAbsoluteApiBaseUrl(),
+          expires_in_sec: issued.expires_in_sec,
+          user_role: userRole,
+          is_root: isRoot,
+        },
+        token,
+      );
+    } catch {
+      // Ignore transient auth/agent errors; on-demand 401 retry handles query time
+    }
+  }, [isAuthenticated, isRoot, port, token, userRole]);
+
+  const pushBackendSessionRef = useRef(pushBackendSession);
+  useEffect(() => {
+    pushBackendSessionRef.current = pushBackendSession;
+  }, [pushBackendSession]);
+
+  // Clear RAM-only session on desktop agent immediately when user logs out
+  useEffect(() => {
+    if (!isAuthenticated) {
+      void clearAgentBackendSession(port, token);
+    }
+  }, [isAuthenticated, port, token]);
+
+  // Keep short-lived agent:read token refreshed every 12 minutes while tab is active
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && passiveWsRef.current?.readyState === WebSocket.OPEN) {
+        void pushBackendSessionRef.current();
+      }
+    }, 12 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [isAuthenticated]);
 
   // Passive background WebSocket listener so hands-free Wake Word commands from
   // applications-agent.exe control the open browser tab without pressing Alt + K.
@@ -294,6 +342,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             })
             .catch(() => undefined);
           sendLivePageContext();
+          void pushBackendSessionRef.current();
           if (!manifestSyncedRef.current) {
             manifestSyncedRef.current = true;
             void syncAgentManifest(port, token).catch(() => {
