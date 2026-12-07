@@ -10,7 +10,6 @@ import {
   Loader2,
   Lock,
   Phone,
-  Puzzle,
   RefreshCw,
   Save,
   User,
@@ -517,8 +516,8 @@ export function ProfilePage() {
             value="extensions"
             className="gap-1.5 px-3.5 py-2 text-xs sm:text-sm whitespace-nowrap cursor-pointer"
           >
-            <Puzzle className="h-3.5 w-3.5 shrink-0" />
-            <span>Qo&apos;shimcha imkoniyatlar</span>
+            <Bot className="h-3.5 w-3.5 shrink-0" />
+            <span>Desktop Agent</span>
           </TabsTrigger>
           {isSuperAdmin && (
             <TabsTrigger

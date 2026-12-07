@@ -1,24 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
+  Bot,
   Check,
+  CheckCircle2,
+  Cpu,
   Download,
-  Keyboard,
-  Laptop,
+  HardDrive,
   Mic,
   Pencil,
-  Plus,
-  Puzzle,
   RefreshCw,
-  Server,
+  Settings2,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { type ComponentType, type FormEvent, memo, useCallback, useMemo, useState } from 'react';
+import { type FormEvent, memo, useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
-  type ExtensionExtraWidgetProps,
   VoiceBridgeCardBadge,
   VoiceBridgeExtraWidget,
 } from '@/components/extensions/voice-bridge-extra-widget';
@@ -34,23 +33,26 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
-  type AdminCreateExtensionDto,
   type AdminExtensionItem,
   type ExtensionConfigField,
   type ExtensionConfigOption,
-  type ExtensionKind,
   extensionsApi,
   type MyExtensionItem,
+  type PublicExtensionModelAsset,
 } from '@/lib/api/extensions';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
+import { formatBytes } from '@/lib/voice-bridge';
 import { useAuthStore } from '@/store';
 import type { UserRole } from '@/types/auth';
+
+const AGENT_EXTENSION_CODE = 'local_voice_bridge';
 
 const EMPTY_MY_EXTENSIONS: MyExtensionItem[] = [];
 const EMPTY_ADMIN_EXTENSIONS: AdminExtensionItem[] = [];
 const EMPTY_SCHEMA: ExtensionConfigField[] = [];
 const EMPTY_OPTIONS: ExtensionConfigOption[] = [];
+const EMPTY_MODELS: PublicExtensionModelAsset[] = [];
 
 const ROLE_OPTIONS: ReadonlyArray<{ value: UserRole; label: string }> = [
   { value: 'SUPER_ADMIN', label: 'Super Admin' },
@@ -63,36 +65,30 @@ const ROLE_OPTIONS: ReadonlyArray<{ value: UserRole; label: string }> = [
   { value: 'USER', label: 'Foydalanuvchi' },
 ];
 
-const KIND_META: Record<
-  ExtensionKind,
-  { label: string; icon: ComponentType<{ className?: string }> }
+const MODEL_KIND_META: Record<
+  PublicExtensionModelAsset['kind'],
+  { label: string; group: 'voice' | 'llm' }
 > = {
-  local_bridge: { label: 'Lokal dastur (.exe)', icon: Laptop },
-  server_tool: { label: 'Server vositasi', icon: Server },
-  ui_helper: { label: 'Interfeys yordamchisi', icon: Sparkles },
+  vad: { label: 'Nutq detektori', group: 'voice' },
+  punct: { label: 'Tinish belgilari', group: 'voice' },
+  asr: { label: 'Ovoz modeli', group: 'voice' },
+  llm_runtime: { label: 'AI dvigatel', group: 'llm' },
+  llm: { label: 'Lokal LLM', group: 'llm' },
 };
 
-const EXTENSION_ICON_OVERRIDES: Record<string, ComponentType<{ className?: string }>> = {
-  local_voice_bridge: Mic,
-};
-
-const EXTENSION_CARD_BADGES: Record<string, ComponentType<ExtensionExtraWidgetProps>> = {
-  local_voice_bridge: VoiceBridgeCardBadge,
-};
-
-const EXTENSION_EXTRA_WIDGETS: Record<string, ComponentType<ExtensionExtraWidgetProps>> = {
-  local_voice_bridge: VoiceBridgeExtraWidget,
-};
-
-interface UnifiedExtensionItem {
-  code: string;
-  name: string;
-  description: string | null;
-  kind: ExtensionKind;
-  version: string;
-  download_url: string | null;
-  myExtension: MyExtensionItem | null;
-  adminExtension: AdminExtensionItem | null;
+function isSafeDownloadUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.includes('..');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 function summarizeConfig(myExt: MyExtensionItem | null): string | null {
@@ -120,22 +116,7 @@ interface ConfigFieldsProps {
   onSaveConfig: (code: string, patch: Record<string, unknown>) => Promise<void>;
 }
 
-function isSafeDownloadUrl(url: string | null | undefined): url is string {
-  if (!url) return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//') && !trimmed.includes('..');
-  }
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
-const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields({
+const AgentDynamicConfigFields = memo(function AgentDynamicConfigFields({
   extension,
   disabled,
   onSaveConfig,
@@ -143,9 +124,7 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
   const schema = extension.config_schema ?? EMPTY_SCHEMA;
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
 
-  if (schema.length === 0) {
-    return null;
-  }
+  if (schema.length === 0) return null;
 
   const handleNumberOrStringSave = async (field: ExtensionConfigField) => {
     const raw =
@@ -160,61 +139,45 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
         toast.error(`${field.label}: raqam kiriting`);
         return;
       }
-      if (typeof field.min === 'number' && parsed < field.min) {
-        toast.error(`${field.label} kamida ${field.min} bo'lishi kerak`);
+      if (field.min !== undefined && parsed < field.min) {
+        toast.error(`${field.label}: kamida ${field.min} bo'lishi kerak`);
         return;
       }
-      if (typeof field.max === 'number' && parsed > field.max) {
-        toast.error(`${field.label} ko'pi bilan ${field.max} bo'lishi kerak`);
+      if (field.max !== undefined && parsed > field.max) {
+        toast.error(`${field.label}: ko'pi bilan ${field.max} bo'lishi kerak`);
         return;
       }
       await onSaveConfig(extension.code, { [field.key]: parsed });
-      setDraftValues((prev) => {
-        if (!(field.key in prev)) return prev;
-        const next = { ...prev };
-        delete next[field.key];
-        return next;
-      });
       return;
     }
 
     await onSaveConfig(extension.code, { [field.key]: raw.trim() });
-    setDraftValues((prev) => {
-      if (!(field.key in prev)) return prev;
-      const next = { ...prev };
-      delete next[field.key];
-      return next;
-    });
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 rounded-xl border border-border/60 bg-muted/20 p-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       {schema.map((field) => {
         const currentValue = extension.effective_config?.[field.key];
-        const fieldId = `ext-${extension.code}-${field.key}`;
 
         if (field.type === 'select') {
+          const options = field.options ?? EMPTY_OPTIONS;
           return (
-            <div key={field.key} className="space-y-1.5">
-              <label htmlFor={fieldId} className="text-xs font-medium text-muted-foreground">
+            <div key={field.key} className="space-y-1">
+              <label className="text-[11px] font-medium text-muted-foreground block">
                 {field.label}
               </label>
               <select
-                id={fieldId}
+                value={typeof currentValue === 'string' ? currentValue : (options[0]?.value ?? '')}
                 disabled={disabled}
-                value={typeof currentValue === 'string' ? currentValue : ''}
                 onChange={(e) => void onSaveConfig(extension.code, { [field.key]: e.target.value })}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
-                {(field.options ?? EMPTY_OPTIONS).map((opt) => (
+                {options.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
                 ))}
               </select>
-              {field.description && (
-                <p className="text-[11px] text-muted-foreground">{field.description}</p>
-              )}
             </div>
           );
         }
@@ -224,23 +187,18 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
           return (
             <div
               key={field.key}
-              className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-background/80 px-3 py-2"
+              className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-3 py-2"
             >
-              <div className="space-y-0.5">
-                <div className="text-xs font-medium text-foreground">{field.label}</div>
-                {field.description && (
-                  <div className="text-[11px] text-muted-foreground">{field.description}</div>
-                )}
-              </div>
+              <span className="text-xs font-medium">{field.label}</span>
               <Button
                 type="button"
                 size="sm"
                 variant={checked ? 'default' : 'outline'}
                 disabled={disabled}
                 onClick={() => void onSaveConfig(extension.code, { [field.key]: !checked })}
-                className="h-7 px-3 text-xs cursor-pointer"
+                className="h-7 px-2.5 text-xs"
               >
-                {checked ? 'Faol' : "O'chiq"}
+                {checked ? 'Yoqilgan' : "O'chirilgan"}
               </Button>
             </div>
           );
@@ -251,35 +209,34 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
           (currentValue !== undefined && currentValue !== null ? String(currentValue) : '');
 
         return (
-          <div key={field.key} className="space-y-1.5">
-            <label htmlFor={fieldId} className="text-xs font-medium text-muted-foreground">
+          <div key={field.key} className="space-y-1">
+            <label className="text-[11px] font-medium text-muted-foreground block">
               {field.label}
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <Input
-                id={fieldId}
-                data-voice-ignore="true"
-                disabled={disabled}
-                value={displayVal}
+                type={field.type === 'number' ? 'number' : 'text'}
+                min={field.min}
+                max={field.max}
                 placeholder={field.placeholder}
+                value={displayVal}
+                disabled={disabled}
                 onChange={(e) =>
                   setDraftValues((prev) => ({ ...prev, [field.key]: e.target.value }))
                 }
+                className="h-9 text-xs"
               />
               <Button
                 type="button"
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 disabled={disabled}
                 onClick={() => void handleNumberOrStringSave(field)}
-                className="cursor-pointer"
+                className="h-9 px-2.5 shrink-0"
               >
-                Saqlash
+                <Check className="h-3.5 w-3.5" />
               </Button>
             </div>
-            {field.description && (
-              <p className="text-[11px] text-muted-foreground">{field.description}</p>
-            )}
           </div>
         );
       })}
@@ -287,783 +244,523 @@ const ExtensionDynamicConfigFields = memo(function ExtensionDynamicConfigFields(
   );
 });
 
-interface AdminRolesMatrixProps {
-  adminExt: AdminExtensionItem;
-  isSavingAdmin: boolean;
-  onToggleGlobalEnabled: (ext: AdminExtensionItem) => void;
-  onToggleRoleAccess: (ext: AdminExtensionItem, role: UserRole) => void;
-  onSelectAllRoles: (ext: AdminExtensionItem) => void;
-}
+const BackendModelRow = memo(function BackendModelRow({
+  model,
+}: {
+  model: PublicExtensionModelAsset;
+}) {
+  const meta = MODEL_KIND_META[model.kind] ?? { label: 'Model', group: 'voice' };
+  const safeUrl = isSafeDownloadUrl(model.download_url) ? model.download_url : null;
+  const hasServerHash = Boolean(model.sha256);
 
-const AdminRolesMatrix = memo(function AdminRolesMatrix({
-  adminExt,
-  isSavingAdmin,
-  onToggleGlobalEnabled,
-  onToggleRoleAccess,
-  onSelectAllRoles,
-}: AdminRolesMatrixProps) {
   return (
-    <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-primary" />
-          <span className="text-xs font-semibold text-foreground">
-            Rollar ruxsati va tizim holati
-          </span>
-          <Badge variant="outline" className="text-[11px] font-normal">
-            {adminExt.allowed_roles.length}/{ROLE_OPTIONS.length} rol
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-border/70 bg-background/80 px-3.5 py-2.5">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-foreground">{model.name}</span>
+          <Badge variant="outline" className="text-[10px] h-4.5 px-1.5 font-normal">
+            {meta.label}
           </Badge>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {adminExt.allowed_roles.length < ROLE_OPTIONS.length && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={isSavingAdmin}
-              onClick={() => onSelectAllRoles(adminExt)}
-              className="h-7 px-2.5 text-xs text-muted-foreground cursor-pointer"
-            >
-              Barcha rollarga ruxsat
-            </Button>
+          {model.required && (
+            <Badge className="text-[10px] h-4.5 px-1.5 bg-primary/15 text-primary border-primary/25">
+              Majburiy
+            </Badge>
           )}
-
-          <Button
-            type="button"
-            size="sm"
-            variant={adminExt.is_globally_enabled ? 'default' : 'outline'}
-            disabled={isSavingAdmin}
-            onClick={() => onToggleGlobalEnabled(adminExt)}
-            className="h-7 px-3 text-xs cursor-pointer"
-          >
-            {adminExt.is_globally_enabled ? 'Tizimda faol' : "Tizimda o'chirilgan"}
-          </Button>
+          {hasServerHash && (
+            <Badge
+              variant="outline"
+              className="text-[10px] h-4.5 px-1.5 gap-0.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+              title={`SHA-256: ${model.sha256}`}
+            >
+              <CheckCircle2 className="h-2.5 w-2.5" />
+              Serverda tayyor
+            </Badge>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+          <code className="text-[10px] bg-muted/70 px-1.5 py-0.5 rounded">{model.filename}</code>
+          {model.size_bytes !== null && <span>{formatBytes(model.size_bytes)}</span>}
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {ROLE_OPTIONS.map((roleOpt) => {
-          const active = adminExt.allowed_roles.includes(roleOpt.value);
-          return (
-            <button
-              key={roleOpt.value}
-              type="button"
-              disabled={isSavingAdmin}
-              aria-pressed={active}
-              onClick={() => onToggleRoleAccess(adminExt, roleOpt.value)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50',
-                active
-                  ? 'border-primary/40 bg-primary/12 text-primary hover:bg-primary/18'
-                  : 'border-border/70 bg-background/80 text-muted-foreground hover:border-border hover:text-foreground',
-              )}
-            >
-              {active && <Check className="h-3 w-3 shrink-0" />}
-              <span>{roleOpt.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {safeUrl && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          asChild
+          className="h-8 gap-1.5 text-xs shrink-0 self-start sm:self-center"
+        >
+          <a href={safeUrl} download>
+            <Download className="h-3.5 w-3.5" />
+            Yuklab olish
+          </a>
+        </Button>
+      )}
     </div>
   );
 });
 
-interface CompactExtensionCardProps {
-  item: UnifiedExtensionItem;
-  isSuperAdmin: boolean;
-  isSavingMine: boolean;
-  onToggleEnabled: (ext: MyExtensionItem) => Promise<void>;
-  onOpenEdit: (code: string) => void;
-  onOpenInfo: (code: string) => void;
+interface AdminReleaseEditorProps {
+  item: AdminExtensionItem;
+  saving: boolean;
+  onSave: (dto: {
+    version: string;
+    download_url: string | null;
+    is_globally_enabled: boolean;
+    allowed_roles: UserRole[];
+  }) => Promise<void>;
 }
 
-const CompactExtensionCard = memo(function CompactExtensionCard({
+const AdminReleaseEditor = memo(function AdminReleaseEditor({
   item,
-  isSuperAdmin,
-  isSavingMine,
-  onToggleEnabled,
-  onOpenEdit,
-  onOpenInfo,
-}: CompactExtensionCardProps) {
-  const kindInfo = KIND_META[item.kind] ?? KIND_META.local_bridge;
-  const Icon = EXTENSION_ICON_OVERRIDES[item.code] ?? kindInfo.icon;
-  const CardStatusBadge = EXTENSION_CARD_BADGES[item.code];
-  const myExt = item.myExtension;
-  const adminExt = item.adminExtension;
-  const isGloballyDisabled = adminExt ? !adminExt.is_globally_enabled : false;
-  const configSummary = summarizeConfig(myExt);
+  saving,
+  onSave,
+}: AdminReleaseEditorProps) {
+  const [version, setVersion] = useState(item.version);
+  const [downloadUrl, setDownloadUrl] = useState(item.download_url ?? '');
+  const [globallyEnabled, setGloballyEnabled] = useState(item.is_globally_enabled);
+  const [allowedRoles, setAllowedRoles] = useState<UserRole[]>(item.allowed_roles);
+
+  const toggleRole = (role: UserRole) => {
+    setAllowedRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
+    );
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (allowedRoles.length === 0) {
+      toast.error('Kamida bitta rol tanlang');
+      return;
+    }
+    await onSave({
+      version: version.trim() || item.version,
+      download_url: downloadUrl.trim() || null,
+      is_globally_enabled: globallyEnabled,
+      allowed_roles: allowedRoles,
+    });
+  };
 
   return (
-    <Card
-      className={cn(
-        'border-border/70 bg-card/95 shadow-xs transition-colors hover:border-border',
-        myExt?.is_enabled && 'border-primary/35',
-        isGloballyDisabled && 'border-amber-500/35 opacity-95',
-      )}
-    >
-      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Left: compact identity & essential status */}
-        <div className="flex items-start gap-3 min-w-0">
-          <div
-            className={cn(
-              'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 transition-colors',
-              myExt?.is_enabled
-                ? 'bg-primary/15 text-primary ring-primary/30'
-                : 'bg-muted text-muted-foreground ring-border/80',
-            )}
-          >
-            <Icon className="h-5 w-5" />
-          </div>
-
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className="text-sm font-semibold text-foreground leading-snug">{item.name}</h3>
-              <Badge variant="outline" className="text-[11px] font-normal">
-                {kindInfo.label} • v{item.version}
-              </Badge>
-              {myExt && (
-                <Badge
-                  variant={myExt.is_enabled ? 'default' : 'secondary'}
-                  className={cn(
-                    'text-[11px]',
-                    myExt.is_enabled && 'bg-primary text-primary-foreground',
-                  )}
-                >
-                  {myExt.is_enabled ? 'Yoqilgan' : "O'chirilgan"}
-                </Badge>
-              )}
-              {isGloballyDisabled && (
-                <Badge variant="destructive" className="text-[11px]">
-                  Tizimda o&apos;chirilgan
-                </Badge>
-              )}
-              {myExt && CardStatusBadge && <CardStatusBadge extension={myExt} />}
-            </div>
-
-            {item.description && (
-              <p className="text-xs text-muted-foreground line-clamp-1">{item.description}</p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-              {configSummary && <span>{configSummary}</span>}
-              {isSuperAdmin && adminExt && (
-                <span className="font-medium text-foreground/75">
-                  {configSummary ? '• ' : ''}
-                  {adminExt.allowed_roles.length}/{ROLE_OPTIONS.length} rol
-                </span>
-              )}
-            </div>
-          </div>
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 pt-3 border-t border-border">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <ShieldCheck className="h-4 w-4 text-primary" />
+          <span>Server relizi va ruxsatlar (Super Admin)</span>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          variant={globallyEnabled ? 'default' : 'outline'}
+          onClick={() => setGloballyEnabled((v) => !v)}
+          className="h-7 px-2.5 text-[11px]"
+        >
+          {globallyEnabled ? 'Global: Faol' : 'Global: O‘chiq'}
+        </Button>
+      </div>
 
-        {/* Right: compact action buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            title="Qo'llanma va ma'lumot"
-            aria-label="Qo'llanma va ma'lumot"
-            onClick={() => onOpenInfo(item.code)}
-            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <AlertCircle className="h-4 w-4" />
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenEdit(item.code)}
-            className="h-8 gap-1.5 px-2.5 text-xs cursor-pointer"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            Sozlash
-          </Button>
-
-          {isSafeDownloadUrl(item.download_url) && (
-            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs">
-              <a href={item.download_url} download rel="noopener noreferrer">
-                <Download className="h-3.5 w-3.5" />
-                Yuklab olish
-              </a>
-            </Button>
-          )}
-
-          {myExt && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={isSavingMine}
-              variant={myExt.is_enabled ? 'destructive' : 'default'}
-              onClick={() => void onToggleEnabled(myExt)}
-              className="h-8 px-3 text-xs cursor-pointer"
-            >
-              {myExt.is_enabled ? "O'chirish" : 'Yoqish'}
-            </Button>
-          )}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="space-y-1">
+          <label className="text-[11px] font-medium text-muted-foreground">Versiya</label>
+          <Input
+            value={version}
+            onChange={(e) => setVersion(e.target.value)}
+            placeholder="0.4.0"
+            className="h-8 text-xs"
+          />
         </div>
-      </CardContent>
-    </Card>
+        <div className="space-y-1 sm:col-span-2">
+          <label className="text-[11px] font-medium text-muted-foreground">
+            Yuklab olish manzili (.exe)
+          </label>
+          <Input
+            value={downloadUrl}
+            onChange={(e) => setDownloadUrl(e.target.value)}
+            placeholder="/downloads/applications-agent.exe"
+            className="h-8 text-xs"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="text-[11px] font-medium text-muted-foreground block">
+          Ruxsat etilgan rollar ({allowedRoles.length}/{ROLE_OPTIONS.length})
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          {ROLE_OPTIONS.map((opt) => {
+            const active = allowedRoles.includes(opt.value);
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => toggleRole(opt.value)}
+                className={cn(
+                  'px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer',
+                  active
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background text-muted-foreground border-border hover:border-primary/40',
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <Button type="submit" size="sm" disabled={saving} className="h-8 text-xs gap-1.5">
+          <Check className="h-3.5 w-3.5" />
+          Reliz sozlamalarini saqlash
+        </Button>
+      </div>
+    </form>
   );
 });
 
 export function ExtensionsSettingsPanel() {
   const queryClient = useQueryClient();
-  const userRole = useAuthStore((s) => s.user?.role);
-  const isSuperAdmin = userRole === 'SUPER_ADMIN';
+  const isSuperAdmin = useAuthStore((s) => s.user?.role === 'SUPER_ADMIN');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const {
-    data: myExtensionsData,
-    isLoading: isLoadingMine,
-    isError: isMineError,
-    refetch: refetchMine,
-  } = useQuery({
+  const myQuery = useQuery({
     queryKey: queryKeys.extensions.mine,
     queryFn: extensionsApi.getMine,
     staleTime: 5 * 60_000,
-    retry: 1,
   });
 
-  const { data: adminExtensionsData } = useQuery({
+  const releaseQuery = useQuery({
+    queryKey: queryKeys.extensions.release(AGENT_EXTENSION_CODE),
+    queryFn: () => extensionsApi.getPublicRelease(AGENT_EXTENSION_CODE),
+    staleTime: 5 * 60_000,
+  });
+
+  const adminQuery = useQuery({
     queryKey: queryKeys.extensions.admin,
     queryFn: extensionsApi.getAdminAll,
     enabled: isSuperAdmin,
     staleTime: 5 * 60_000,
-    retry: 1,
   });
 
-  const myExtensions = myExtensionsData ?? EMPTY_MY_EXTENSIONS;
-  const adminExtensions = adminExtensionsData ?? EMPTY_ADMIN_EXTENSIONS;
-
-  const unifiedExtensions = useMemo<UnifiedExtensionItem[]>(() => {
-    const myByCode = new Map(myExtensions.map((item) => [item.code, item]));
-
-    if (isSuperAdmin && adminExtensions.length > 0) {
-      const seen = new Set<string>();
-      const merged: UnifiedExtensionItem[] = adminExtensions.map((adminExt) => {
-        seen.add(adminExt.code);
-        return {
-          code: adminExt.code,
-          name: adminExt.name,
-          description: adminExt.description,
-          kind: adminExt.kind,
-          version: adminExt.version,
-          download_url: adminExt.download_url,
-          myExtension: myByCode.get(adminExt.code) ?? null,
-          adminExtension: adminExt,
-        };
-      });
-
-      for (const myExt of myExtensions) {
-        if (!seen.has(myExt.code)) {
-          merged.push({
-            code: myExt.code,
-            name: myExt.name,
-            description: myExt.description,
-            kind: myExt.kind,
-            version: myExt.version,
-            download_url: myExt.download_url,
-            myExtension: myExt,
-            adminExtension: null,
-          });
-        }
-      }
-      return merged;
-    }
-
-    return myExtensions.map((myExt) => ({
-      code: myExt.code,
-      name: myExt.name,
-      description: myExt.description,
-      kind: myExt.kind,
-      version: myExt.version,
-      download_url: myExt.download_url,
-      myExtension: myExt,
-      adminExtension: null,
-    }));
-  }, [isSuperAdmin, adminExtensions, myExtensions]);
-
-  const [editingCode, setEditingCode] = useState<string | null>(null);
-  const [infoCode, setInfoCode] = useState<string | null>(null);
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
-
-  const [newCode, setNewCode] = useState('');
-  const [newName, setNewName] = useState('');
-  const [newDesc, setNewDesc] = useState('');
-  const [newKind, setNewKind] = useState<ExtensionKind>('server_tool');
-  const [newDownloadUrl, setNewDownloadUrl] = useState('');
-
-  const editingItem = useMemo(
-    () => unifiedExtensions.find((item) => item.code === editingCode) ?? null,
-    [unifiedExtensions, editingCode],
-  );
-  const infoItem = useMemo(
-    () => unifiedExtensions.find((item) => item.code === infoCode) ?? null,
-    [unifiedExtensions, infoCode],
-  );
+  const invalidateAll = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.extensions.mine }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.extensions.release(AGENT_EXTENSION_CODE),
+      }),
+      isSuperAdmin
+        ? queryClient.invalidateQueries({ queryKey: queryKeys.extensions.admin })
+        : Promise.resolve(),
+    ]);
+  }, [queryClient, isSuperAdmin]);
 
   const updateMyMutation = useMutation({
-    mutationFn: ({
-      code,
-      payload,
-    }: {
-      code: string;
-      payload: { is_enabled?: boolean; user_config?: Record<string, unknown> };
-    }) => extensionsApi.updateMine(code, payload),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<MyExtensionItem[]>(queryKeys.extensions.mine, (prev) =>
-        (prev ?? EMPTY_MY_EXTENSIONS).map((item) => (item.code === updated.code ? updated : item)),
-      );
-    },
-  });
-
-  const adminCreateMutation = useMutation({
-    mutationFn: (dto: AdminCreateExtensionDto) => extensionsApi.adminCreate(dto),
-    onSuccess: (created) => {
-      queryClient.setQueryData<AdminExtensionItem[]>(queryKeys.extensions.admin, (prev) => [
-        ...(prev ?? EMPTY_ADMIN_EXTENSIONS),
-        created,
-      ]);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.extensions.mine });
-      setShowCreateDialog(false);
-      setNewCode('');
-      setNewName('');
-      setNewDesc('');
-      setNewDownloadUrl('');
-      toast.success(`"${created.name}" qo'shildi`);
-    },
-    onError: () => {
-      toast.error("Yangi qo'shimchani yaratishda xatolik yuz berdi");
-    },
-  });
-
-  const adminUpdateMutation = useMutation({
     mutationFn: ({
       code,
       dto,
     }: {
       code: string;
-      dto: { is_globally_enabled?: boolean; allowed_roles?: UserRole[] };
-    }) => extensionsApi.adminUpdate(code, dto),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<AdminExtensionItem[]>(queryKeys.extensions.admin, (prev) =>
-        (prev ?? EMPTY_ADMIN_EXTENSIONS).map((item) =>
-          item.code === updated.code ? updated : item,
-        ),
-      );
-      void queryClient.invalidateQueries({ queryKey: queryKeys.extensions.mine });
-      toast.success('Rollar ruxsati yangilandi');
+      dto: { is_enabled?: boolean; user_config?: Record<string, unknown> };
+    }) => extensionsApi.updateMine(code, dto),
+    onSuccess: async () => {
+      await invalidateAll();
+      toast.success('Desktop Agent sozlamasi saqlandi');
     },
-    onError: () => {
-      toast.error('Sozlamani saqlashda xatolik yuz berdi');
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Sozlamani saqlashda xatolik yuz berdi';
+      toast.error(msg);
     },
   });
 
-  const { mutateAsync: updateMineAsync } = updateMyMutation;
-  const { mutate: adminUpdateMutate } = adminUpdateMutation;
-
-  const handleToggleEnabled = useCallback(
-    async (ext: MyExtensionItem) => {
-      const next = !ext.is_enabled;
-      try {
-        await updateMineAsync({
-          code: ext.code,
-          payload: { is_enabled: next },
-        });
-        toast.success(next ? `${ext.name} yoqildi` : `${ext.name} o'chirildi`);
-      } catch {
-        toast.error('Serverga saqlashda xatolik yuz berdi');
-      }
+  const adminUpdateMutation = useMutation({
+    mutationFn: (dto: {
+      version: string;
+      download_url: string | null;
+      is_globally_enabled: boolean;
+      allowed_roles: UserRole[];
+    }) => extensionsApi.adminUpdate(AGENT_EXTENSION_CODE, dto),
+    onSuccess: async () => {
+      await invalidateAll();
+      toast.success('Agent reliz sozlamalari yangilandi');
     },
-    [updateMineAsync],
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Reliz sozlamalarini saqlashda xatolik';
+      toast.error(msg);
+    },
+  });
+
+  const myExtensions = myQuery.data ?? EMPTY_MY_EXTENSIONS;
+  const adminExtensions = adminQuery.data ?? EMPTY_ADMIN_EXTENSIONS;
+
+  const myAgent = useMemo(
+    () => myExtensions.find((e) => e.code === AGENT_EXTENSION_CODE) ?? null,
+    [myExtensions],
   );
+  const adminAgent = useMemo(
+    () => adminExtensions.find((e) => e.code === AGENT_EXTENSION_CODE) ?? null,
+    [adminExtensions],
+  );
+
+  const release = releaseQuery.data ?? null;
+  const models = release?.models ?? EMPTY_MODELS;
+
+  const voiceModels = useMemo(
+    () => models.filter((m) => (MODEL_KIND_META[m.kind]?.group ?? 'voice') === 'voice'),
+    [models],
+  );
+  const llmModels = useMemo(
+    () => models.filter((m) => MODEL_KIND_META[m.kind]?.group === 'llm'),
+    [models],
+  );
+
+  const version = release?.version ?? myAgent?.version ?? adminAgent?.version ?? '0.4.0';
+  const rawDownloadUrl =
+    release?.download_url ?? myAgent?.download_url ?? adminAgent?.download_url ?? null;
+  const safeDownloadUrl = isSafeDownloadUrl(rawDownloadUrl) ? rawDownloadUrl : null;
+  const configSummary = summarizeConfig(myAgent);
+
+  const handleToggleEnabled = useCallback(async () => {
+    if (!myAgent) return;
+    await updateMyMutation.mutateAsync({
+      code: myAgent.code,
+      dto: { is_enabled: !myAgent.is_enabled },
+    });
+  }, [myAgent, updateMyMutation]);
 
   const handleSaveConfig = useCallback(
     async (code: string, patch: Record<string, unknown>) => {
-      try {
-        await updateMineAsync({
-          code,
-          payload: { user_config: patch },
-        });
-        toast.success('Sozlama saqlandi');
-      } catch {
-        toast.error('Sozlamani saqlab bo‘lmadi');
-      }
+      await updateMyMutation.mutateAsync({ code, dto: { user_config: patch } });
     },
-    [updateMineAsync],
+    [updateMyMutation],
   );
 
-  const handleToggleGlobalEnabled = useCallback(
-    (ext: AdminExtensionItem) => {
-      adminUpdateMutate({
-        code: ext.code,
-        dto: { is_globally_enabled: !ext.is_globally_enabled },
-      });
-    },
-    [adminUpdateMutate],
-  );
+  const isLoading = myQuery.isLoading && releaseQuery.isLoading;
 
-  const handleToggleRoleAccess = useCallback(
-    (ext: AdminExtensionItem, role: UserRole) => {
-      const exists = ext.allowed_roles.includes(role);
-      const nextRoles = exists
-        ? ext.allowed_roles.filter((r) => r !== role)
-        : [...ext.allowed_roles, role];
-      adminUpdateMutate({
-        code: ext.code,
-        dto: { allowed_roles: nextRoles },
-      });
-    },
-    [adminUpdateMutate],
-  );
-
-  const handleSelectAllRoles = useCallback(
-    (ext: AdminExtensionItem) => {
-      adminUpdateMutate({
-        code: ext.code,
-        dto: { allowed_roles: ROLE_OPTIONS.map((r) => r.value) },
-      });
-    },
-    [adminUpdateMutate],
-  );
-
-  const handleCreateExtension = (e: FormEvent) => {
-    e.preventDefault();
-    const cleanCode = newCode.trim().toLowerCase();
-    if (!/^[a-z0-9_]{2,80}$/.test(cleanCode)) {
-      toast.error('Kod faqat kichik lotin harfi, raqam va _ dan iborat bo‘lishi kerak');
-      return;
-    }
-    if (!newName.trim()) {
-      toast.error('Nom kiritilishi shart');
-      return;
-    }
-    adminCreateMutation.mutate({
-      code: cleanCode,
-      name: newName.trim(),
-      description: newDesc.trim() || null,
-      kind: newKind,
-      download_url: newDownloadUrl.trim() || null,
-      allowed_roles: ['SUPER_ADMIN', 'STAFF', 'DISTRICT_OFFICER'],
-    });
-  };
-
-  const EditingExtraWidget = editingItem ? EXTENSION_EXTRA_WIDGETS[editingItem.code] : undefined;
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="p-6 flex items-center gap-2 text-xs text-muted-foreground">
+          <RefreshCw className="h-4 w-4 animate-spin" />
+          <span>Desktop Agent ma&apos;lumotlari yuklanmoqda...</span>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/90 px-4 py-3 shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Puzzle className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">Qo&apos;shimcha imkoniyatlar</h2>
-            <p className="text-xs text-muted-foreground">
-              {isSuperAdmin
-                ? 'Modullarni yoqing, sozlash yoki qo‘llanma uchun tugmalardan foydalaning'
-                : 'Sizning rolingiz uchun ruxsat etilgan qo‘shimcha vositalar'}
-            </p>
-          </div>
-        </div>
-
-        {isSuperAdmin && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setShowCreateDialog(true)}
-            className="gap-1.5 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Yangi qo&apos;shimcha
-          </Button>
-        )}
-      </div>
-
-      {isLoadingMine ? (
-        <div className="p-8 text-center text-xs text-muted-foreground">
-          Qo&apos;shimcha imkoniyatlar yuklanmoqda...
-        </div>
-      ) : isMineError && unifiedExtensions.length === 0 ? (
-        <Card className="border-destructive/40 bg-card/90 shadow-sm">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs">
-            <span className="text-muted-foreground">
-              Qo&apos;shimcha imkoniyatlar ro&apos;yxatini serverdan yuklab bo&apos;lmadi.
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void refetchMine()}
-              className="gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Qayta urinish
-            </Button>
-          </CardContent>
-        </Card>
-      ) : unifiedExtensions.length === 0 ? (
-        <Card className="border-border/70 bg-card/90 shadow-sm">
-          <CardContent className="flex items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
-            <Puzzle className="h-4 w-4 text-muted-foreground/70" />
-            <span>
-              Sizning rolingiz ({userRole || '—'}) uchun hozircha faol qo&apos;shimcha imkoniyatlar
-              mavjud emas.
-            </span>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-2.5">
-          {unifiedExtensions.map((item) => (
-            <CompactExtensionCard
-              key={item.code}
-              item={item}
-              isSuperAdmin={isSuperAdmin}
-              isSavingMine={updateMyMutation.isPending}
-              onToggleEnabled={handleToggleEnabled}
-              onOpenEdit={setEditingCode}
-              onOpenInfo={setInfoCode}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Edit Settings Dialog */}
-      <Dialog
-        open={Boolean(editingItem)}
-        onOpenChange={(open) => {
-          if (!open) setEditingCode(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-2xl">
-          {editingItem && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="text-base">{editingItem.name} — Sozlamalar</DialogTitle>
-                <DialogDescription className="text-xs">
-                  <code>{editingItem.code}</code> • v{editingItem.version}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4">
-                {editingItem.myExtension ? (
-                  <>
-                    <ExtensionDynamicConfigFields
-                      key={editingItem.code}
-                      extension={editingItem.myExtension}
-                      disabled={updateMyMutation.isPending}
-                      onSaveConfig={handleSaveConfig}
-                    />
-                    {EditingExtraWidget && (
-                      <EditingExtraWidget extension={editingItem.myExtension} />
-                    )}
-                  </>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-border/70 bg-muted/15 px-3.5 py-3 text-xs text-muted-foreground">
-                    Sizning joriy rolingiz uchun bu imkoniyat faol emas yoki tizim bo&apos;yicha
-                    o&apos;chirilgan. Quyida rollar ruxsatini boshqarishingiz mumkin.
-                  </div>
-                )}
-
-                {isSuperAdmin && editingItem.adminExtension && (
-                  <AdminRolesMatrix
-                    adminExt={editingItem.adminExtension}
-                    isSavingAdmin={adminUpdateMutation.isPending}
-                    onToggleGlobalEnabled={handleToggleGlobalEnabled}
-                    onToggleRoleAccess={handleToggleRoleAccess}
-                    onSelectAllRoles={handleSelectAllRoles}
-                  />
-                )}
+    <div className="space-y-4">
+      {/* 1. Primary Desktop Agent Download & Status Card */}
+      <Card className="border-primary/20 overflow-hidden">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="h-12 w-12 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+                <Bot className="h-6 w-6" />
               </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm sm:text-base font-bold text-foreground">
+                    E-Cyber Desktop Agent
+                  </h2>
+                  <Badge variant="outline" className="text-[11px]">
+                    Windows .exe · v{version}
+                  </Badge>
+                  {myAgent && (
+                    <Badge
+                      variant={myAgent.is_enabled ? 'default' : 'secondary'}
+                      className="text-[11px]"
+                    >
+                      {myAgent.is_enabled ? 'Yoqilgan' : "O'chirilgan"}
+                    </Badge>
+                  )}
+                  {myAgent && <VoiceBridgeCardBadge extension={myAgent} />}
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed max-w-2xl">
+                  Ovozli diktovka, lokal AI tahlil, zanjirli qidiruv va barcha kelajakdagi
+                  qo&apos;shimcha imkoniyatlar yagona kompyuter dasturi ichida ishlaydi va avtomatik
+                  yangilanadi.
+                </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground pt-0.5">
+                  {configSummary && <span>{configSummary}</span>}
+                  {release?.sha256 && (
+                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                      <ShieldCheck className="h-3 w-3" />
+                      SHA-256 tekshirilgan
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
 
-      {/* Info / How-to Dialog */}
-      <Dialog
-        open={Boolean(infoItem)}
-        onOpenChange={(open) => {
-          if (!open) setInfoCode(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-lg">
-          {infoItem && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-base">
-                  <AlertCircle className="h-4 w-4 text-primary" />
-                  <span>{infoItem.name}</span>
-                </DialogTitle>
-                <DialogDescription className="text-xs">
-                  {(KIND_META[infoItem.kind] ?? KIND_META.local_bridge).label} • v{infoItem.version}{' '}
-                  • <code>{infoItem.code}</code>
-                </DialogDescription>
-              </DialogHeader>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {safeDownloadUrl && (
+                <Button type="button" size="sm" asChild className="h-9 gap-1.5 text-xs">
+                  <a href={safeDownloadUrl} download>
+                    <Download className="h-3.5 w-3.5" />
+                    Agentni yuklab olish (.exe)
+                  </a>
+                </Button>
+              )}
 
-              <div className="space-y-4 text-xs text-muted-foreground">
-                {infoItem.description && (
-                  <p className="text-foreground/90 leading-relaxed">{infoItem.description}</p>
-                )}
-
-                {infoItem.code === 'local_voice_bridge' ? (
-                  <div className="space-y-3 rounded-xl border border-border/60 bg-muted/25 p-4">
-                    <div className="flex items-center gap-2 font-semibold text-foreground">
-                      <Keyboard className="h-4 w-4 text-primary" />
-                      <span>Qanday ishlatiladi?</span>
-                    </div>
-                    <ol className="list-decimal pl-4 space-y-1.5">
-                      <li>
-                        <strong>Yuklab olish</strong> tugmasi orqali{' '}
-                        <code>applications-agent.exe</code> ni kompyuteringizga yuklab, ishga
-                        tushiring (soat yonida ko&apos;k mikrofon belgisi paydo bo&apos;ladi).
-                      </li>
-                      <li>
-                        Birinchi marta <strong>Sozlash</strong> oynasidan{' '}
-                        <strong>O&apos;zbek tili modelini</strong> bir bosishda lokal papkaga yuklab
-                        oling (~35 MB, faqat bir marta bajariladi).
-                      </li>
-                      <li>
-                        Kartadagi <strong>Yoqish</strong> tugmasini bosing.
-                      </li>
-                      <li>
-                        Istalgan sahifadagi <strong>Fabula</strong>, izoh yoki matn maydoniga kursor
-                        qo&apos;yib,{' '}
-                        <kbd className="rounded border px-1 py-0.5 font-mono text-[11px]">Alt</kbd>{' '}
-                        + <kbd className="rounded border px-1 py-0.5 font-mono text-[11px]">V</kbd>{' '}
-                        ni bosing va gapiring — matn jonli ravishda maydon ichiga yoziladi.
-                      </li>
-                    </ol>
-                    <div className="border-t border-border/50 pt-2.5 space-y-1 text-[11px]">
-                      <div>
-                        <strong>• Mikrofonni to&apos;xtatish:</strong> faqat hozirgi ovoz yozishni
-                        to&apos;xtatadi, dastur fonda kutishda qoladi.
-                      </div>
-                      <div>
-                        <strong>• Dasturdan chiqish:</strong> Tray ikonkasi va lokal servisni
-                        kompyuterdan to&apos;liq yopadi.
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-border/60 bg-muted/25 p-3.5">
-                    Ushbu modulni <strong>Yoqish</strong> tugmasi bilan faollashtiring va kerakli
-                    parametrlarni <strong>Sozlash</strong> oynasidan o&apos;zgartiring.
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Super Admin: Create Extension Dialog */}
-      {isSuperAdmin && (
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle className="text-base">
-                Yangi qo&apos;shimcha imkoniyat qo&apos;shish
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Katalogga yangi modul qo&apos;shing — yaratilgach rollar ruxsatini Sozlash oynasidan
-                boshqarishingiz mumkin.
-              </DialogDescription>
-            </DialogHeader>
-
-            <form
-              onSubmit={handleCreateExtension}
-              className="grid grid-cols-1 gap-3 md:grid-cols-2"
-            >
-              <div className="space-y-1">
-                <label htmlFor="new-ext-code" className="text-xs font-medium">
-                  Unikal kod (snake_case)
-                </label>
-                <Input
-                  id="new-ext-code"
-                  data-voice-ignore="true"
-                  value={newCode}
-                  onChange={(e) => setNewCode(e.target.value)}
-                  placeholder="masalan: pdf_transfer_parser"
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="new-ext-name" className="text-xs font-medium">
-                  Nomi
-                </label>
-                <Input
-                  id="new-ext-name"
-                  data-voice-ignore="true"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="PDF O'tkazma Analizatori"
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="new-ext-kind" className="text-xs font-medium">
-                  Turi
-                </label>
-                <select
-                  id="new-ext-kind"
-                  value={newKind}
-                  onChange={(e) => setNewKind(e.target.value as ExtensionKind)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
-                >
-                  <option value="server_tool">Server vositasi</option>
-                  <option value="local_bridge">Lokal dastur (.exe)</option>
-                  <option value="ui_helper">Interfeys yordamchisi</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="new-ext-dl" className="text-xs font-medium">
-                  Yuklab olish havolasi (ixtiyoriy)
-                </label>
-                <Input
-                  id="new-ext-dl"
-                  data-voice-ignore="true"
-                  value={newDownloadUrl}
-                  onChange={(e) => setNewDownloadUrl(e.target.value)}
-                  placeholder="/downloads/..."
-                />
-              </div>
-              <div className="space-y-1 md:col-span-2">
-                <label htmlFor="new-ext-desc" className="text-xs font-medium">
-                  Tavsif
-                </label>
-                <Input
-                  id="new-ext-desc"
-                  data-voice-ignore="true"
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Qisqacha vazifasi"
-                />
-              </div>
-              <div className="md:col-span-2 flex justify-end gap-2 pt-2">
+              {myAgent && (
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
-                  onClick={() => setShowCreateDialog(false)}
-                  className="cursor-pointer"
+                  variant={myAgent.is_enabled ? 'outline' : 'secondary'}
+                  disabled={updateMyMutation.isPending}
+                  onClick={() => void handleToggleEnabled()}
+                  className={cn(
+                    'h-9 text-xs cursor-pointer',
+                    myAgent.is_enabled &&
+                      'text-destructive border-destructive/30 hover:bg-destructive/10',
+                  )}
                 >
-                  Bekor qilish
+                  {myAgent.is_enabled ? "O'chirish" : 'Yoqish'}
                 </Button>
+              )}
+
+              {(myAgent || adminAgent) && (
                 <Button
-                  type="submit"
+                  type="button"
                   size="sm"
-                  disabled={adminCreateMutation.isPending}
-                  className="cursor-pointer"
+                  variant="outline"
+                  onClick={() => setSettingsOpen(true)}
+                  className="h-9 gap-1.5 text-xs cursor-pointer"
                 >
-                  Katalogga qo&apos;shish
+                  {isSuperAdmin ? (
+                    <Pencil className="h-3.5 w-3.5" />
+                  ) : (
+                    <Settings2 className="h-3.5 w-3.5" />
+                  )}
+                  Sozlash
                 </Button>
+              )}
+            </div>
+          </div>
+
+          {!myAgent && !isSuperAdmin && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Sizning rolingiz uchun Desktop Agent ruxsati hali yoqilmagan.</span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 2. Backend AI & Voice Models Catalog */}
+      <Card>
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <HardDrive className="h-4 w-4 text-primary" />
+                <h3 className="text-sm font-semibold text-foreground">
+                  Serverdagi AI va Ovoz Modellari
+                </h3>
+                <Badge variant="secondary" className="text-[10px]">
+                  {models.length} ta model
+                </Badge>
               </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
+              <p className="text-xs text-muted-foreground">
+                Desktop Agent ishga tushganda kerakli modellarni serverdan o&apos;zi avtomatik
+                yuklab oladi. Oflayn ko&apos;chirish uchun quyidan
+                to&apos;g&apos;ridan-to&apos;g&apos;ri yuklab olishingiz ham mumkin.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void releaseQuery.refetch()}
+              disabled={releaseQuery.isFetching}
+              className="h-8 gap-1.5 text-xs self-start sm:self-center cursor-pointer"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', releaseQuery.isFetching && 'animate-spin')} />
+              Yangilash
+            </Button>
+          </div>
+
+          {models.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
+              Server model katalogi topilmadi.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {voiceModels.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <Mic className="h-3.5 w-3.5 text-primary" />
+                    <span>Ovozdan matnga modellari (ASR / VAD)</span>
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+                    {voiceModels.map((m) => (
+                      <BackendModelRow key={m.id} model={m} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {llmModels.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    <span>Lokal AI modellari (LLM & Runtime)</span>
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+                    {llmModels.map((m) => (
+                      <BackendModelRow key={m.id} model={m} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 3. Settings & Admin Modal */}
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Cpu className="h-4 w-4 text-primary" />
+              E-Cyber Desktop Agent sozlamalari
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Lokal til, port, mikrofon qurilmalari va kompyuterdagi modellarni boshqarish.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-1">
+            {myAgent && (
+              <>
+                <AgentDynamicConfigFields
+                  extension={myAgent}
+                  disabled={updateMyMutation.isPending}
+                  onSaveConfig={handleSaveConfig}
+                />
+                <VoiceBridgeExtraWidget extension={myAgent} />
+              </>
+            )}
+
+            {isSuperAdmin && adminAgent && (
+              <AdminReleaseEditor
+                key={`${adminAgent.version}-${adminAgent.updated_at}`}
+                item={adminAgent}
+                saving={adminUpdateMutation.isPending}
+                onSave={async (dto) => {
+                  await adminUpdateMutation.mutateAsync(dto);
+                }}
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

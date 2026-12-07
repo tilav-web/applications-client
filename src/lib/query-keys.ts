@@ -63,5 +63,6 @@ export const queryKeys = {
   extensions: {
     mine: ['extensions', 'my'] as const,
     admin: ['extensions', 'admin'] as const,
+    release: (code: string) => ['extensions', 'release', code] as const,
   },
 } as const;

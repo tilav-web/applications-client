@@ -53,6 +53,29 @@ export interface AdminExtensionItem {
   updated_at: string;
 }
 
+export interface PublicExtensionModelAsset {
+  id: string;
+  name: string;
+  kind: 'asr' | 'vad' | 'punct' | 'llm' | 'llm_runtime';
+  filename: string;
+  langs: string[];
+  size_bytes: number | null;
+  download_url: string;
+  sha256: string | null;
+  required: boolean;
+}
+
+export interface PublicExtensionRelease {
+  code: string;
+  name: string;
+  version: string;
+  download_url: string | null;
+  sha256: string | null;
+  signature_ed25519?: string | null;
+  is_globally_enabled: boolean;
+  models?: PublicExtensionModelAsset[];
+}
+
 export interface UpdateMyExtensionDto {
   is_enabled?: boolean;
   user_config?: Record<string, unknown>;
@@ -86,6 +109,13 @@ export interface AdminUpdateExtensionDto {
 }
 
 export const extensionsApi = {
+  getPublicRelease: async (code: string): Promise<PublicExtensionRelease> => {
+    const { data } = await apiClient.get<PublicExtensionRelease>(
+      `/extensions/public/${encodeURIComponent(code)}/release`,
+    );
+    return data;
+  },
+
   getMine: async (): Promise<MyExtensionItem[]> => {
     const { data } = await apiClient.get<MyExtensionItem[]>('/extensions/my');
     return data;
