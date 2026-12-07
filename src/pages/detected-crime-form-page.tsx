@@ -17,7 +17,6 @@ import {
   Save,
   Scale,
   Search,
-  Shield,
   ShieldAlert,
   Trash2,
   Upload,
@@ -49,8 +48,6 @@ import {
   citizensApi,
   crimeMethodsApi,
   crimesApi,
-  decisionTypesApi,
-  departmentServicesApi,
   detectedCrimesApi,
   detectedCrimeStatusesApi,
   detectionSourcesApi,
@@ -144,7 +141,6 @@ export function DetectedCrimeFormPage() {
   const [districtId, setDistrictId] = useState('');
   const [neighborhoodId, setNeighborhoodId] = useState('');
   const [sector, setSector] = useState<string>('');
-  const [deptServiceId, setDeptServiceId] = useState('');
   const [investigatingOrganId, setInvestigatingOrganId] = useState('');
   const [investigatorId, setInvestigatorId] = useState('');
   const [cardApprovalStatus, setCardApprovalStatus] = useState('');
@@ -158,7 +154,6 @@ export function DetectedCrimeFormPage() {
   const [officerNotes, setOfficerNotes] = useState('');
   const [crimeStatusId, setCrimeStatusId] = useState('');
   const [measures, setMeasures] = useState<DetectedCrimeMeasure[]>([]);
-  const [decisionTypeId, setDecisionTypeId] = useState('');
   const [decisionNumber, setDecisionNumber] = useState('');
   const [decisionDate, setDecisionDate] = useState('');
   const [decisionNote, setDecisionNote] = useState('');
@@ -219,14 +214,6 @@ export function DetectedCrimeFormPage() {
   const { data: crimeStatuses } = useQuery({
     queryKey: ['detected-crime-statuses-active'],
     queryFn: () => detectedCrimeStatusesApi.getAll(),
-  });
-  const { data: deptServices } = useQuery({
-    queryKey: ['dept-services-for-dc-form'],
-    queryFn: () => departmentServicesApi.getAll(),
-  });
-  const { data: decisionTypes } = useQuery({
-    queryKey: ['decision-types-for-dc-form'],
-    queryFn: () => decisionTypesApi.getAll(),
   });
   const { data: investigatingOrgans } = useQuery({
     queryKey: ['investigating-organs-active'],
@@ -298,7 +285,6 @@ export function DetectedCrimeFormPage() {
     setDistrictId(existing.district_id || '');
     setNeighborhoodId(existing.neighborhood_id || '');
     setSector(existing.sector ? String(existing.sector) : '');
-    setDeptServiceId(existing.department_service_id || '');
     setInvestigatingOrganId(existing.investigating_organ_id || '');
     setInvestigatorId(existing.investigator_id || '');
     setCardApprovalStatus(existing.card_approval_status || '');
@@ -317,7 +303,6 @@ export function DetectedCrimeFormPage() {
     setOfficerNotes(existing.officer_notes || '');
     setCrimeStatusId(existing.crime_status_id || '');
     setMeasures(Array.isArray(existing.measures) ? existing.measures : []);
-    setDecisionTypeId(existing.decision_type_id || '');
     setDecisionNumber(existing.decision_number || '');
     setDecisionDate(toLocalDateInputValue(existing.decision_date));
     setDecisionNote(existing.decision_note || '');
@@ -492,7 +477,6 @@ export function DetectedCrimeFormPage() {
         district_id: districtId || null,
         neighborhood_id: neighborhoodId || null,
         sector: sector ? Number(sector) : null,
-        department_service_id: deptServiceId || null,
         investigating_organ_id: investigatingOrganId || null,
         investigator_id: investigatorId || null,
         card_approval_status: cardApprovalStatus.trim() || null,
@@ -505,7 +489,6 @@ export function DetectedCrimeFormPage() {
         officer_notes: officerNotes.trim() || null,
         crime_status_id: crimeStatusId || null,
         measures: measures.filter((m) => m.title.trim()),
-        decision_type_id: decisionTypeId || null,
         decision_number: decisionNumber.trim() || null,
         decision_date: decisionDate || null,
         decision_note: decisionNote.trim() || null,
@@ -1008,9 +991,9 @@ export function DetectedCrimeFormPage() {
               </div>
             </div>
 
-            {/* Tergov organi, Tergovchi F.I.SH., Sohaviy xizmat va 1-Shakl ko'rsatkichlari */}
+            {/* Tergov organi, Tergovchi F.I.SH. va 1-Shakl ko'rsatkichlari */}
             <div className="border-t border-amber-200/60 dark:border-amber-800/30 pt-4 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                     <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
@@ -1044,48 +1027,9 @@ export function DetectedCrimeFormPage() {
                     quickCreateLabel="yangi tergovchi sifatida qo‘shish"
                   />
                 </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                    <Shield className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Biriktirilgan Sohaviy Xizmat</span>
-                  </label>
-                  <select
-                    value={deptServiceId}
-                    onChange={(e) => setDeptServiceId(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 py-2 text-xs font-semibold uppercase shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-                  >
-                    <option value="">-- SOHAVIY XIZMATNI TANLANG --</option>
-                    {(deptServices || []).map((ds) => (
-                      <option key={ds.id} value={ds.id}>
-                        {ds.short_name ? `[${ds.short_name}] ` : ''}
-                        {ds.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
-                <div className="lg:col-span-2 space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                    <Scale className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span>Yakuniy Qaror Turi</span>
-                  </label>
-                  <select
-                    value={decisionTypeId}
-                    onChange={(e) => setDecisionTypeId(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white dark:bg-background px-3 py-2 text-xs font-semibold uppercase shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-                  >
-                    <option value="">-- QAROR TURI --</option>
-                    {(decisionTypes || []).map((dt) => (
-                      <option key={dt.id} value={dt.id}>
-                        {dt.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
                     JI / Bayonnoma raqami

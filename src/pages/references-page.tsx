@@ -46,8 +46,6 @@ import {
   banksApi,
   crimeMethodsApi,
   crimesApi,
-  decisionTypesApi,
-  departmentServicesApi,
   districtsApi,
   neighborhoodsApi,
   occupationCategoriesApi,
@@ -138,9 +136,7 @@ export function ReferencesPage() {
   const [selectedOccupCatFilter, setSelectedOccupCatFilter] = useState<string>('');
 
   const [sourceSearch, setSourceSearch] = useState('');
-  const [deptServiceSearch, setDeptServiceSearch] = useState('');
   const [rejectionSearch, setRejectionSearch] = useState('');
-  const [decisionSearch, setDecisionSearch] = useState('');
 
   // Modal dialog states
   const [modalType, setModalType] = useState<'create' | 'edit' | 'delete' | null>(null);
@@ -319,29 +315,13 @@ export function ReferencesPage() {
   });
   const allSourcesList = sourcesData || [];
 
-  // 9. Department Services Query
-  const { data: deptServicesData, isLoading: isDeptServicesLoading } = useQuery({
-    queryKey: ['department-services-all'],
-    queryFn: () => departmentServicesApi.getAll({ includeInactive: true }),
-    enabled: activeTab === 'department_services',
-  });
-  const allDeptServicesList = deptServicesData || [];
-
-  // 10. Rejection Reasons Query
+  // 9. Rejection Reasons Query
   const { data: rejectionReasonsData, isLoading: isRejectionReasonsLoading } = useQuery({
     queryKey: ['rejection-reasons-all'],
     queryFn: () => rejectionReasonsApi.getAll({ includeInactive: true }),
     enabled: activeTab === 'rejection_reasons',
   });
   const allRejectionReasonsList = rejectionReasonsData || [];
-
-  // 11. Decision Types Query
-  const { data: decisionTypesData, isLoading: isDecisionTypesLoading } = useQuery({
-    queryKey: ['decision-types-all'],
-    queryFn: () => decisionTypesApi.getAll({ includeInactive: true }),
-    enabled: activeTab === 'decision_types',
-  });
-  const allDecisionTypesList = decisionTypesData || [];
 
   // Mutations
   const createMutation = useMutation({
@@ -483,21 +463,8 @@ export function ReferencesPage() {
           is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : true,
         });
       }
-      if (activeTab === 'department_services') {
-        return departmentServicesApi.create({
-          name: formData.name || '',
-          short_name: (formData.short_name as string) || undefined,
-          is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : true,
-        });
-      }
       if (activeTab === 'rejection_reasons') {
         return rejectionReasonsApi.create({
-          name: formData.name || '',
-          is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : true,
-        });
-      }
-      if (activeTab === 'decision_types') {
-        return decisionTypesApi.create({
           name: formData.name || '',
           is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : true,
         });
@@ -664,21 +631,8 @@ export function ReferencesPage() {
           is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : undefined,
         });
       }
-      if (activeTab === 'department_services') {
-        return departmentServicesApi.update(targetItem.id, {
-          name: formData.name || undefined,
-          short_name: (formData.short_name as string) || undefined,
-          is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : undefined,
-        });
-      }
       if (activeTab === 'rejection_reasons') {
         return rejectionReasonsApi.update(targetItem.id, {
-          name: formData.name || undefined,
-          is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : undefined,
-        });
-      }
-      if (activeTab === 'decision_types') {
-        return decisionTypesApi.update(targetItem.id, {
           name: formData.name || undefined,
           is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : undefined,
         });
@@ -714,9 +668,7 @@ export function ReferencesPage() {
         return occupationsApi.delete(targetItem.id);
       }
       if (activeTab === 'sources') return applicationSourcesApi.delete(targetItem.id);
-      if (activeTab === 'department_services') return departmentServicesApi.delete(targetItem.id);
       if (activeTab === 'rejection_reasons') return rejectionReasonsApi.delete(targetItem.id);
-      if (activeTab === 'decision_types') return decisionTypesApi.delete(targetItem.id);
     },
     onSuccess: () => {
       invalidateReferenceTabCaches(queryClient, activeTab);
@@ -1801,14 +1753,6 @@ export function ReferencesPage() {
               setSourceSearch={setSourceSearch}
               allSourcesList={allSourcesList}
               isSourcesLoading={isSourcesLoading}
-              deptServiceSearch={deptServiceSearch}
-              setDeptServiceSearch={setDeptServiceSearch}
-              allDeptServicesList={allDeptServicesList}
-              isDeptServicesLoading={isDeptServicesLoading}
-              decisionSearch={decisionSearch}
-              setDecisionSearch={setDecisionSearch}
-              allDecisionTypesList={allDecisionTypesList}
-              isDecisionTypesLoading={isDecisionTypesLoading}
               rejectionSearch={rejectionSearch}
               setRejectionSearch={setRejectionSearch}
               allRejectionReasonsList={allRejectionReasonsList}

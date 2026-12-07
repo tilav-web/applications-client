@@ -81,10 +81,6 @@ export function ReferenceDialogs({
                   : 'Yangi kasb yoki mutaxassislik ma’lumotlarini kiriting')}
               {activeTab === 'sources' &&
                 'Murojaat manbasi (102, 112, Ishonch telefoni va h.k.) ma’lumotlarini kiriting'}
-              {activeTab === 'department_services' &&
-                'Sohaviy xizmat nomi va qisqartmasini kiriting'}
-              {activeTab === 'decision_types' &&
-                'Ariza yuzasidan qabul qilinadigan qaror turini kiriting'}
               {activeTab === 'rejection_reasons' && 'Arizani rad etish sababini kiriting'}
             </DialogDescription>
           </DialogHeader>
@@ -834,7 +830,7 @@ export function ReferenceDialogs({
                       }
                       className="h-4 w-4 rounded border-input accent-primary"
                     />
-                    Qaror turi majburiy
+                    Qaror majburiy
                   </label>
                   <label className="flex items-center gap-2 h-9 px-2.5 rounded-md border border-input bg-background text-xs cursor-pointer">
                     <input
@@ -1070,49 +1066,6 @@ export function ReferenceDialogs({
                     className="h-10 text-xs sm:text-sm font-mono"
                   />
                 </div>
-                <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_active !== false}
-                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                    className="h-4 w-4 rounded border-input text-primary"
-                  />
-                  <span>Faol holatda</span>
-                </label>
-              </div>
-            )}
-
-            {/* Department Services form fields */}
-            {activeTab === 'department_services' && (
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">
-                    Qisqartmasi (Abbreviatura) *
-                  </label>
-                  <Input
-                    placeholder="UYOKK, JQK, TQK, HQPX..."
-                    value={formData.short_name || ''}
-                    onChange={(e) =>
-                      setFormData({ ...formData, short_name: e.target.value.toUpperCase() })
-                    }
-                    className="h-10 text-xs sm:text-sm font-mono uppercase font-bold"
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_active !== false}
-                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                    className="h-4 w-4 rounded border-input text-primary"
-                  />
-                  <span>Faol holatda</span>
-                </label>
-              </div>
-            )}
-
-            {/* Decision Types form fields */}
-            {activeTab === 'decision_types' && (
-              <div className="space-y-2">
                 <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-1">
                   <input
                     type="checkbox"

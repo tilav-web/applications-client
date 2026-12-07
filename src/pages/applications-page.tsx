@@ -132,8 +132,7 @@ const APPLICATION_TABLE_COLUMNS: readonly TableColumnDef[] = [
   { id: 'cards', label: 'Plastik Kartalar', defaultVisible: false },
   { id: 'crime_method', label: 'Jinoyat Usuli', defaultVisible: false },
   { id: 'source', label: 'Murojaat Manbasi', defaultVisible: false },
-  { id: 'department_service', label: 'Sohaviy Xizmat', defaultVisible: false },
-  { id: 'decision', label: 'Qaror Turi', defaultVisible: false },
+  { id: 'decision', label: 'Qaror Raqami', defaultVisible: false },
   { id: 'awareness', label: 'Targ‘ibot Holati', defaultVisible: false },
   { id: 'officer_notes', label: 'Xodim Qaydi', defaultVisible: false },
   { id: 'created_by', label: 'Kiritgan Hodim', defaultVisible: false },
@@ -2142,32 +2141,12 @@ export function ApplicationsPage() {
                             </TableCell>
                           );
 
-                        case 'department_service':
-                          return (
-                            <TableCell key={col.id}>
-                              <span className="text-xs text-foreground">
-                                {app.department_service?.short_name ||
-                                  app.department_service?.name ||
-                                  '—'}
-                              </span>
-                            </TableCell>
-                          );
-
                         case 'decision':
                           return (
                             <TableCell key={col.id}>
-                              {app.decision_type?.name || app.decision_number ? (
-                                <div className="space-y-0.5 text-xs">
-                                  {app.decision_type?.name && (
-                                    <div className="font-medium text-foreground">
-                                      {app.decision_type.name}
-                                    </div>
-                                  )}
-                                  {app.decision_number && (
-                                    <div className="font-mono text-[11px] text-muted-foreground">
-                                      {app.decision_number}
-                                    </div>
-                                  )}
+                              {app.decision_number ? (
+                                <div className="font-mono text-xs text-foreground">
+                                  {app.decision_number}
                                 </div>
                               ) : (
                                 <span className="text-muted-foreground text-xs">—</span>

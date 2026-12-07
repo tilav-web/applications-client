@@ -51,8 +51,6 @@ export interface ApplicationCreateDraft {
   selectedCrimeMethodId: string | null;
   crimeForm: { article: string };
   methodFieldValues: Record<string, string>;
-  departmentServiceId: string | null;
-  decisionTypeId: string | null;
   rejectionReasonId: string | null;
   slaDays: string;
   decisionNumber: string;

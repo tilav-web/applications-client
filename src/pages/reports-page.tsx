@@ -4,7 +4,6 @@ import {
   FileSpreadsheet,
   FileText,
   Gavel,
-  Layers,
   Loader2,
   Maximize2,
   Minimize2,
@@ -13,7 +12,7 @@ import {
   Table as TableIcon,
   X,
 } from 'lucide-react';
-import React, { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -58,11 +57,10 @@ const UnifiedDistrictReportTab = lazy(() =>
 const EMPTY_DISTRICTS: District[] = [];
 const EMPTY_CRIMES: Crime[] = [];
 
-type ReportTab = 'matrix' | 'services' | 'registry' | 'applications' | 'criminal-cases' | 'unified';
+type ReportTab = 'matrix' | 'registry' | 'applications' | 'criminal-cases' | 'unified';
 
 function parseReportTab(raw: string | null): ReportTab {
   if (
-    raw === 'services' ||
     raw === 'registry' ||
     raw === 'matrix' ||
     raw === 'applications' ||
@@ -153,7 +151,7 @@ export function ReportsPage() {
     queryKey: queryKeys.references.districtsSelect,
     queryFn: () => districtsApi.getAll({ limit: 500 }),
     staleTime: 10 * 60 * 1000,
-    enabled: activeTab === 'matrix' || activeTab === 'services' || activeTab === 'registry',
+    enabled: activeTab === 'matrix' || activeTab === 'registry',
   });
   const districts = useMemo(
     () =>
@@ -167,7 +165,7 @@ export function ReportsPage() {
     queryKey: queryKeys.references.crimesSelect,
     queryFn: () => crimesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60 * 1000,
-    enabled: activeTab === 'matrix' || activeTab === 'services' || activeTab === 'registry',
+    enabled: activeTab === 'matrix' || activeTab === 'registry',
   });
   const crimes = useMemo(
     () => (crimesData?.items ?? EMPTY_CRIMES).filter((c) => !c.scope || c.scope === 'APPLICATION'),
@@ -203,29 +201,6 @@ export function ReportsPage() {
     ],
   );
 
-  const servicesFilterParams = useMemo(
-    () => ({
-      date: date || undefined,
-      startDate: startDate || undefined,
-      endDate: endDate || undefined,
-      districtId: districtFilter || undefined,
-      crimeId: crimeFilter || undefined,
-      minAmount: parsedMinAmount,
-      maxAmount: parsedMaxAmount,
-      hasCriminalCase: hasCriminalCaseFilter || undefined,
-    }),
-    [
-      date,
-      startDate,
-      endDate,
-      districtFilter,
-      crimeFilter,
-      parsedMinAmount,
-      parsedMaxAmount,
-      hasCriminalCaseFilter,
-    ],
-  );
-
   // 1. Matrix Report Query
   const matrixQuery = useQuery({
     queryKey: ['reports', 'matrix', matrixFilterParams],
@@ -234,15 +209,7 @@ export function ReportsPage() {
     staleTime: 45_000,
   });
 
-  // 2. Department Services Query
-  const servicesQuery = useQuery({
-    queryKey: ['reports', 'services', servicesFilterParams],
-    queryFn: () => reportsApi.getDepartmentServices(servicesFilterParams),
-    enabled: activeTab === 'services',
-    staleTime: 45_000,
-  });
-
-  // 3. Registry Report Query
+  // 2. Registry Report Query
   const registryQuery = useQuery({
     queryKey: [
       'reports',
@@ -443,12 +410,10 @@ export function ReportsPage() {
 
   const isLoading =
     (activeTab === 'matrix' && matrixQuery.isLoading) ||
-    (activeTab === 'services' && servicesQuery.isLoading) ||
     (activeTab === 'registry' && registryQuery.isLoading);
 
   const isFetching =
     (activeTab === 'matrix' && matrixQuery.isFetching) ||
-    (activeTab === 'services' && servicesQuery.isFetching) ||
     (activeTab === 'registry' && registryQuery.isFetching);
 
   // Refresh handler
@@ -456,11 +421,9 @@ export function ReportsPage() {
     const res =
       activeTab === 'matrix'
         ? await matrixQuery.refetch()
-        : activeTab === 'services'
-          ? await servicesQuery.refetch()
-          : activeTab === 'registry'
-            ? await registryQuery.refetch()
-            : null;
+        : activeTab === 'registry'
+          ? await registryQuery.refetch()
+          : null;
     if (res?.isError) {
       toast.error('Hisobot ma’lumotlarini yangilashda xatolik yuz berdi');
     } else if (res) {
@@ -495,9 +458,6 @@ export function ReportsPage() {
       if (activeTab === 'matrix') {
         blob = await reportsApi.exportOperationalMatrixExcel(matrixFilterParams);
         filename = `Viloyat_Tezkor_Svodkasi_${date || todayStr}.xlsx`;
-      } else if (activeTab === 'services') {
-        blob = await reportsApi.exportDepartmentServicesExcel(servicesFilterParams);
-        filename = `Sohaviy_Xizmatlar_Tahlili_${date || todayStr}.xlsx`;
       } else {
         blob = await reportsApi.exportRegistryExcel({
           applicationNumber: debouncedRegAppNum.trim() || undefined,
@@ -559,11 +519,6 @@ export function ReportsPage() {
             icon: FileText,
           },
           {
-            id: 'services' as const,
-            label: 'Sohaviy xizmatlar',
-            icon: Layers,
-          },
-          {
             id: 'registry' as const,
             label: 'Tahliliy reestr',
             icon: TableIcon,
@@ -614,8 +569,8 @@ export function ReportsPage() {
         })}
       </div>
 
-      {/* 2. 1-3 Tablar uchun Yagona Boshqaruv va Filtr Paneli */}
-      {(activeTab === 'matrix' || activeTab === 'services' || activeTab === 'registry') && (
+      {/* 2. 1-2 Tablar uchun Yagona Boshqaruv va Filtr Paneli */}
+      {(activeTab === 'matrix' || activeTab === 'registry') && (
         <Card className="p-3 gap-2.5 border-border/80 bg-card shadow-2xs">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -662,7 +617,7 @@ export function ReportsPage() {
                 </>
               ) : null}
 
-              {(activeTab === 'services' || activeTab === 'registry') && (
+              {activeTab === 'registry' && (
                 <div className="flex items-center gap-1.5">
                   <Input
                     type="date"
@@ -1502,301 +1457,7 @@ export function ReportsPage() {
         )}
 
         {/* ========================================================= */}
-        {/* TAB 2: SOHAVIY XIZMATLAR TAHLILI (Image 3 replica)        */}
-        {/* ========================================================= */}
-        {activeTab === 'services' && (
-          <Card className="overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
-              <div className="flex items-center gap-2 font-medium">
-                <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
-                <span>
-                  Sana:{' '}
-                  <strong className="text-slate-900 dark:text-slate-100">
-                    {servicesQuery.data?.date || date}
-                  </strong>
-                </span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <span>
-                  Davr:{' '}
-                  <strong className="text-slate-900 dark:text-slate-100">
-                    {servicesQuery.data?.startDate} — {servicesQuery.data?.endDate}
-                  </strong>
-                </span>
-              </div>
-              <div className="text-[11px] text-slate-500">
-                17 ta tuman va 8 ta sohaviy xizmatlar kesimidagi ko‘rsatkichlar
-              </div>
-            </div>
-
-            <div className="relative max-h-[75vh] overflow-x-auto overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full min-w-[1800px] border-collapse text-center text-xs">
-                <thead className="sticky top-0 z-30 shadow-xs">
-                  {/* Row 1 */}
-                  <tr className="border-b border-slate-300 font-bold text-slate-800 dark:border-slate-700 dark:text-slate-200">
-                    <th
-                      rowSpan={2}
-                      className="w-12 whitespace-nowrap border-r border-slate-300 bg-slate-100 px-2 py-2 text-center text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      №
-                    </th>
-                    <th
-                      rowSpan={2}
-                      className="w-44 whitespace-nowrap border-r border-slate-300 bg-slate-100 px-3 py-2 text-left font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    >
-                      Tuman (shahar)
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-sky-100 py-2 text-sky-950 dark:border-slate-700 dark:bg-sky-950 dark:text-sky-200"
-                    >
-                      Uyushgan jinoyatchilikka qarshi kurashish xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-emerald-100 py-2 text-emerald-950 dark:border-slate-700 dark:bg-emerald-950 dark:text-emerald-200"
-                    >
-                      Jinoyat qidiruv xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-purple-100 py-2 text-purple-950 dark:border-slate-700 dark:bg-purple-950 dark:text-purple-200"
-                    >
-                      Terrorizmga qarshi kurashish xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-amber-100 py-2 text-amber-950 dark:border-slate-700 dark:bg-amber-950 dark:text-amber-200"
-                    >
-                      Huquqbuzarliklar profilaktikasi xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-teal-100 py-2 text-teal-950 dark:border-slate-700 dark:bg-teal-950 dark:text-teal-200"
-                    >
-                      Yo‘l harakati xavfsizligi xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-indigo-100 py-2 text-indigo-950 dark:border-slate-700 dark:bg-indigo-950 dark:text-indigo-200"
-                    >
-                      Jamoat tartibini saqlash xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-rose-100 py-2 text-rose-950 dark:border-slate-700 dark:bg-rose-950 dark:text-rose-200"
-                    >
-                      Probatsiya xizmati
-                    </th>
-                    <th
-                      colSpan={2}
-                      className="whitespace-nowrap border-slate-300 bg-slate-200 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      Ma’naviy-ma’rifiy ishlar xizmati
-                    </th>
-                  </tr>
-
-                  {/* Row 2 */}
-                  <tr className="border-b border-slate-300 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                      <React.Fragment key={i}>
-                        <th className="w-20 whitespace-nowrap border-b border-r border-slate-200 bg-slate-50 px-2 py-1.5 text-slate-800 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">
-                          bir kunda
-                        </th>
-                        <th
-                          className={`w-24 whitespace-nowrap border-b px-2 py-1.5 text-slate-800 dark:bg-slate-800 dark:text-slate-300 ${
-                            i === 7 ? '' : 'border-r border-slate-300 dark:border-slate-700'
-                          } bg-slate-50`}
-                        >
-                          tadbir boshidan
-                        </th>
-                      </React.Fragment>
-                    ))}
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-slate-200 bg-white font-medium text-slate-700 dark:divide-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  {(servicesQuery.data?.rows ?? [])
-                    .filter(
-                      (r) =>
-                        !searchDistrictText.trim() ||
-                        r.district_name
-                          .toLowerCase()
-                          .includes(searchDistrictText.trim().toLowerCase()),
-                    )
-                    .map((r, idx) => {
-                      const isEven = idx % 2 === 0;
-                      return (
-                        <tr
-                          key={r.district_name}
-                          className={`hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
-                            isEven
-                              ? 'bg-white dark:bg-slate-900'
-                              : 'bg-slate-50/60 dark:bg-slate-800/40'
-                          }`}
-                        >
-                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-center text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                            {r.index}
-                          </td>
-                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
-                            {r.district_name}
-                          </td>
-
-                          {/* 1. UYOKK */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.organized_crime.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-sky-800 dark:border-slate-700 dark:text-sky-300">
-                            {r.organized_crime.period
-                              ? r.organized_crime.period.toLocaleString()
-                              : ''}
-                          </td>
-
-                          {/* 2. JQK */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.criminal_investigation.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-emerald-800 dark:border-slate-700 dark:text-emerald-300">
-                            {r.criminal_investigation.period
-                              ? r.criminal_investigation.period.toLocaleString()
-                              : ''}
-                          </td>
-
-                          {/* 3. TQK */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.cyber_security.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-purple-800 dark:border-slate-700 dark:text-purple-300">
-                            {r.cyber_security.period
-                              ? r.cyber_security.period.toLocaleString()
-                              : ''}
-                          </td>
-
-                          {/* 4. HQPX */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.crime_prevention.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-amber-800 dark:border-slate-700 dark:text-amber-300">
-                            {r.crime_prevention.period
-                              ? r.crime_prevention.period.toLocaleString()
-                              : ''}
-                          </td>
-
-                          {/* 5. YHX */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.traffic_safety.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-teal-800 dark:border-slate-700 dark:text-teal-300">
-                            {r.traffic_safety.period
-                              ? r.traffic_safety.period.toLocaleString()
-                              : ''}
-                          </td>
-
-                          {/* 6. JTSX */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.public_order.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-indigo-800 dark:border-slate-700 dark:text-indigo-300">
-                            {r.public_order.period ? r.public_order.period.toLocaleString() : ''}
-                          </td>
-
-                          {/* 7. Probatsiya */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.probation.daily || ''}
-                          </td>
-                          <td className="border-r border-slate-300 px-2 py-2 font-semibold text-rose-800 dark:border-slate-700 dark:text-rose-300">
-                            {r.probation.period ? r.probation.period.toLocaleString() : ''}
-                          </td>
-
-                          {/* 8. Ma’naviy */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.spiritual_educational.daily || ''}
-                          </td>
-                          <td className="px-2 py-2 font-semibold text-slate-800 dark:text-slate-200">
-                            {r.spiritual_educational.period
-                              ? r.spiritual_educational.period.toLocaleString()
-                              : ''}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-
-                {/* Footer ЖАМИ */}
-                {servicesQuery.data?.total && (
-                  <tfoot className="sticky bottom-0 z-20 border-t-2 border-slate-400 bg-amber-100 font-bold text-slate-900 shadow-sm dark:border-slate-600 dark:bg-amber-950 dark:text-amber-100">
-                    <tr>
-                      <td
-                        colSpan={2}
-                        className="whitespace-nowrap border-r border-slate-300 bg-amber-100 px-3 py-2.5 text-center text-sm font-black tracking-wider text-amber-950 dark:border-slate-700 dark:bg-amber-950 dark:text-amber-200"
-                      >
-                        ЖАМИ
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.organized_crime.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.organized_crime.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.criminal_investigation.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.criminal_investigation.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.cyber_security.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.cyber_security.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.crime_prevention.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.crime_prevention.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.traffic_safety.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.traffic_safety.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.public_order.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.public_order.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.probation.daily}
-                      </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.probation.period.toLocaleString()}
-                      </td>
-
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
-                        {servicesQuery.data.total.spiritual_educational.daily}
-                      </td>
-                      <td className="px-2 py-2.5 font-bold dark:border-slate-700">
-                        {servicesQuery.data.total.spiritual_educational.period.toLocaleString()}
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
-          </Card>
-        )}
-
-        {/* ========================================================= */}
-        {/* TAB 3: BATAFSIL ANALITIK REESTR (Image 2 replica)         */}
+        {/* TAB 2: BATAFSIL ANALITIK REESTR (Image 2 replica)         */}
         {/* ========================================================= */}
         {activeTab === 'registry' && (
           <div className="space-y-4">

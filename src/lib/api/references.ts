@@ -4,8 +4,6 @@ import type {
   Bank,
   Crime,
   CrimeMethod,
-  DecisionType,
-  DepartmentService,
   District,
   Neighborhood,
   Occupation,
@@ -488,29 +486,7 @@ export const applicationSourcesApi = {
   },
 };
 
-// 13. Department Services API (Sohaviy xizmatlar: UYOKK, JQK, TQK, etc.)
-export const departmentServicesApi = {
-  getAll: async (params?: { includeInactive?: boolean }) => {
-    const res = await apiClient.get<DepartmentService[]>('/department-services', { params });
-    return res.data;
-  },
-  create: async (data: Partial<DepartmentService>) => {
-    const res = await apiClient.post<DepartmentService>('/department-services', data);
-    return res.data;
-  },
-  update: async (id: string, data: Partial<DepartmentService>) => {
-    const res = await apiClient.put<DepartmentService>(`/department-services/${id}`, data);
-    return res.data;
-  },
-  delete: async (id: string) => {
-    const res = await apiClient.delete<{ success: boolean; message: string }>(
-      `/department-services/${id}`,
-    );
-    return res.data;
-  },
-};
-
-// 14. Rejection Reasons API (Rad etish sabablari)
+// 13. Rejection Reasons API (Rad etish sabablari)
 export const rejectionReasonsApi = {
   getAll: async (params?: { includeInactive?: boolean }) => {
     const res = await apiClient.get<RejectionReason[]>('/rejection-reasons', { params });
@@ -527,28 +503,6 @@ export const rejectionReasonsApi = {
   delete: async (id: string) => {
     const res = await apiClient.delete<{ success: boolean; message: string }>(
       `/rejection-reasons/${id}`,
-    );
-    return res.data;
-  },
-};
-
-// 15. Decision Types API (Qaror turlari)
-export const decisionTypesApi = {
-  getAll: async (params?: { includeInactive?: boolean }) => {
-    const res = await apiClient.get<DecisionType[]>('/decision-types', { params });
-    return res.data;
-  },
-  create: async (data: Partial<DecisionType>) => {
-    const res = await apiClient.post<DecisionType>('/decision-types', data);
-    return res.data;
-  },
-  update: async (id: string, data: Partial<DecisionType>) => {
-    const res = await apiClient.put<DecisionType>(`/decision-types/${id}`, data);
-    return res.data;
-  },
-  delete: async (id: string) => {
-    const res = await apiClient.delete<{ success: boolean; message: string }>(
-      `/decision-types/${id}`,
     );
     return res.data;
   },

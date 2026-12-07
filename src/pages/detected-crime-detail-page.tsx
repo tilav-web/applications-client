@@ -692,19 +692,14 @@ export function DetectedCrimeDetailPage() {
             </div>
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Aniqlagan Xodim & Xizmat:
+                Aniqlagan Xodim:
               </span>
               <p className="font-semibold text-foreground">
-                {[
-                  item.detected_by
-                    ? [item.detected_by.last_name, item.detected_by.first_name]
-                        .filter(Boolean)
-                        .join(' ')
-                    : null,
-                  item.department_service?.short_name || item.department_service?.name,
-                ]
-                  .filter(Boolean)
-                  .join(' • ') || '—'}
+                {item.detected_by
+                  ? [item.detected_by.last_name, item.detected_by.first_name]
+                      .filter(Boolean)
+                      .join(' ') || '—'
+                  : '—'}
               </p>
             </div>
           </CardContent>
@@ -766,11 +761,10 @@ export function DetectedCrimeDetailPage() {
 
             <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
               <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                Yakuniy Qaror & ЖИ Рақами:
+                ЖИ / Қарор Рақами:
               </span>
               <p className="font-semibold text-foreground">
-                {item.decision_type?.name || 'Qaror turi tanlanmagan'}
-                {item.decision_number ? ` — № ${item.decision_number}` : ''}
+                {item.decision_number ? `№ ${item.decision_number}` : '—'}
                 {item.decision_date ? ` (${formatDate(item.decision_date)})` : ''}
               </p>
               {(item.card_approval_status || item.investigation_result) && (

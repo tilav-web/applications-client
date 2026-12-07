@@ -63,34 +63,6 @@ export interface OperationalMatrixResponse {
   total: OperationalMatrixRow;
 }
 
-export interface DepartmentServiceItem {
-  daily: number;
-  period: number;
-}
-
-export interface DepartmentServicesRow {
-  index: number;
-  district_name: string;
-  district_id: string | null;
-  organized_crime: DepartmentServiceItem;
-  criminal_investigation: DepartmentServiceItem;
-  cyber_security: DepartmentServiceItem;
-  crime_prevention: DepartmentServiceItem;
-  traffic_safety: DepartmentServiceItem;
-  public_order: DepartmentServiceItem;
-  probation: DepartmentServiceItem;
-  spiritual_educational: DepartmentServiceItem;
-  total: DepartmentServiceItem;
-}
-
-export interface DepartmentServicesResponse {
-  date: string;
-  startDate: string;
-  endDate: string;
-  rows: DepartmentServicesRow[];
-  total: DepartmentServicesRow;
-}
-
 export interface RegistryReportItem {
   index: number;
   id: string;
@@ -135,17 +107,6 @@ export interface OperationalMatrixFilterParams {
   hasCriminalCase?: string;
 }
 
-export interface DepartmentServicesFilterParams {
-  date?: string;
-  startDate?: string;
-  endDate?: string;
-  districtId?: string;
-  crimeId?: string;
-  minAmount?: number;
-  maxAmount?: number;
-  hasCriminalCase?: string;
-}
-
 export interface RegistryReportFilterParams {
   search?: string;
   applicationNumber?: string;
@@ -178,22 +139,6 @@ export const reportsApi = {
   },
   exportOperationalMatrixExcel: async (params?: OperationalMatrixFilterParams) => {
     const res = await apiClient.get('/applications/reports/operational-matrix/export', {
-      params,
-      responseType: 'blob',
-    });
-    return res.data as Blob;
-  },
-  getDepartmentServices: async (params?: DepartmentServicesFilterParams) => {
-    const res = await apiClient.get<DepartmentServicesResponse>(
-      '/applications/reports/department-services',
-      {
-        params,
-      },
-    );
-    return res.data;
-  },
-  exportDepartmentServicesExcel: async (params?: DepartmentServicesFilterParams) => {
-    const res = await apiClient.get('/applications/reports/department-services/export', {
       params,
       responseType: 'blob',
     });

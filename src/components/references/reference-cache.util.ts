@@ -46,19 +46,9 @@ const REFERENCE_TAB_INVALIDATION_KEYS: Record<string, readonly (readonly string[
     queryKeys.references.occupationCategoriesSelect,
   ],
   sources: [queryKeys.references.sources, queryKeys.references.sourcesSelect],
-  department_services: [
-    queryKeys.references.departmentServices,
-    queryKeys.references.departmentServicesSelect,
-    ['dept-services-for-dc-form'],
-  ],
   rejection_reasons: [
     queryKeys.references.rejectionReasons,
     queryKeys.references.rejectionReasonsSelect,
-  ],
-  decision_types: [
-    queryKeys.references.decisionTypes,
-    queryKeys.references.decisionTypesSelect,
-    ['decision-types-for-dc-form'],
   ],
 };
 

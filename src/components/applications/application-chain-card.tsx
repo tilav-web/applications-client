@@ -201,15 +201,10 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                     </div>
                   </div>
 
-                  {(item.repeat_reason || item.source_name || item.decision_type_name) && (
+                  {(item.repeat_reason || item.source_name) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                       {item.source_name && <span>Manba: {item.source_name}</span>}
                       {item.district_name && <span>Bo‘lim: {item.district_name}</span>}
-                      {item.decision_type_name && (
-                        <span className="text-foreground/80 font-medium">
-                          Qaror: {item.decision_type_name}
-                        </span>
-                      )}
                       {item.repeat_reason && (
                         <span className="text-foreground/90 italic">«{item.repeat_reason}»</span>
                       )}

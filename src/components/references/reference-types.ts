@@ -11,7 +11,6 @@ import {
   Megaphone,
   Palette,
   Radio,
-  Scale,
   Server,
   Shield,
   ShieldAlert,
@@ -25,8 +24,6 @@ import type {
   Crime,
   CrimeGravity,
   CrimeMethod,
-  DecisionType,
-  DepartmentService,
   District,
   ExternalSystem,
   Neighborhood,
@@ -55,9 +52,7 @@ export type ReferenceItem =
   | ApplicationSource
   | AwarenessStatus
   | ExternalSystem
-  | DepartmentService
-  | RejectionReason
-  | DecisionType;
+  | RejectionReason;
 
 export interface ReferenceFormData {
   name?: string | null;
@@ -102,8 +97,6 @@ export type ReferenceTabKey =
   | 'sources'
   | 'awareness_statuses'
   | 'external_systems'
-  | 'department_services'
-  | 'decision_types'
   | 'rejection_reasons'
   | 'banks'
   | 'providers'
@@ -211,18 +204,6 @@ export const REFERENCE_NAV_GROUPS: Array<{
         label: 'Tashqi Tizimlar',
         description: 'CardBlock, E-Elektron, E-Material va boshqa tizimlar reestri',
         icon: Server,
-      },
-      {
-        key: 'department_services',
-        label: 'Sohaviy Xizmatlar',
-        description: 'Boshqarma va sohaviy xizmat yo‘nalishlari',
-        icon: Shield,
-      },
-      {
-        key: 'decision_types',
-        label: 'Qaror Turlari',
-        description: 'Murojaat bo‘yicha qabul qilinadigan qarorlar',
-        icon: Scale,
       },
       {
         key: 'rejection_reasons',

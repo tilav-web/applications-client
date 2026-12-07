@@ -13,9 +13,7 @@ import {
   Radio,
   RotateCcw,
   Save,
-  Scale,
   Server,
-  Shield,
   Sparkles,
   Trash2,
   User,
@@ -77,8 +75,6 @@ import {
   citizensApi,
   crimeMethodsApi,
   crimesApi,
-  decisionTypesApi,
-  departmentServicesApi,
   districtsApi,
   documentsApi,
   externalSystemsApi,
@@ -433,13 +429,7 @@ export function ApplicationCreatePage() {
     article: string;
   }>(() => restoredDraft?.crimeForm || { article: '' });
 
-  // Sohaviy xizmat, SLA va yakuniy qaror
-  const [departmentServiceId, setDepartmentServiceId] = useState<string | null>(
-    () => restoredDraft?.departmentServiceId ?? null,
-  );
-  const [decisionTypeId, setDecisionTypeId] = useState<string | null>(
-    () => restoredDraft?.decisionTypeId ?? null,
-  );
+  // SLA va qaror rekvizitlari
   const [rejectionReasonId, setRejectionReasonId] = useState<string | null>(
     () => restoredDraft?.rejectionReasonId ?? null,
   );
@@ -960,22 +950,6 @@ export function ApplicationCreatePage() {
   });
   const availableOccupations = occupationsData || [];
 
-  // Sohaviy xizmatlar
-  const { data: departmentServicesData } = useQuery({
-    queryKey: ['department-services-select'],
-    queryFn: () => departmentServicesApi.getAll(),
-    staleTime: 5 * 60_000,
-  });
-  const allDepartmentServices = departmentServicesData || [];
-
-  // Qaror turlari
-  const { data: decisionTypesData } = useQuery({
-    queryKey: ['decision-types-select'],
-    queryFn: () => decisionTypesApi.getAll(),
-    staleTime: 5 * 60_000,
-  });
-  const allDecisionTypes = decisionTypesData || [];
-
   // Rad etish sabablari
   const { data: rejectionReasonsData } = useQuery({
     queryKey: ['rejection-reasons-select'],
@@ -1063,10 +1037,6 @@ export function ApplicationCreatePage() {
     setAwarenessStatusId(initialApp.awareness_status_id || initialApp.awareness_status?.id || null);
     setAwarenessNote(initialApp.awareness_note || '');
     setAwarenessInformedExpanded(Boolean(initialApp.awareness_status?.is_informed));
-    setDepartmentServiceId(
-      initialApp.department_service_id || initialApp.department_service?.id || null,
-    );
-    setDecisionTypeId(initialApp.decision_type_id || initialApp.decision_type?.id || null);
     setRejectionReasonId(initialApp.rejection_reason_id || initialApp.rejection_reason?.id || null);
     setSlaDays(initialApp.sla_days ? String(initialApp.sla_days) : '');
     setDecisionNumber(initialApp.decision_number || '');
@@ -1469,8 +1439,6 @@ export function ApplicationCreatePage() {
       selectedCrimeMethodId,
       crimeForm,
       methodFieldValues,
-      departmentServiceId,
-      decisionTypeId,
       rejectionReasonId,
       slaDays,
       decisionNumber,
@@ -1525,8 +1493,6 @@ export function ApplicationCreatePage() {
     selectedCrimeMethodId,
     crimeForm,
     methodFieldValues,
-    departmentServiceId,
-    decisionTypeId,
     rejectionReasonId,
     slaDays,
     decisionNumber,
@@ -1723,8 +1689,6 @@ export function ApplicationCreatePage() {
         awareness_status_id: awarenessStatusId || null,
         awareness_note: awarenessNote.trim() || null,
         external_system_ids: externalSystemIds,
-        department_service_id: departmentServiceId || null,
-        decision_type_id: decisionTypeId || null,
         rejection_reason_id: rejectionReasonId || null,
         sla_days: slaDays ? Number(slaDays) : undefined,
         decision_number: decisionNumber.trim() || null,
@@ -3450,66 +3414,6 @@ export function ApplicationCreatePage() {
               </div>
             )}
 
-            {/* Sohaviy Xizmat & Qabul qilingan Qaror Turi */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:col-span-2 pt-1">
-              {/* Sohaviy Xizmat */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Shield className="h-3.5 w-3.5 text-primary" />
-                    Biriktirilgan Sohaviy Xizmat
-                  </label>
-                  {departmentServiceId && (
-                    <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Tanlandi
-                    </Badge>
-                  )}
-                </div>
-                <select
-                  value={departmentServiceId || ''}
-                  onChange={(e) => setDepartmentServiceId(e.target.value || null)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-                >
-                  <option value="">-- SOHAVIY XIZMATNI TANLANG --</option>
-                  {allDepartmentServices.map((ds) => (
-                    <option key={ds.id} value={ds.id}>
-                      {ds.short_name ? `[${ds.short_name}] ` : ''}
-                      {ds.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Qaror Turi */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Scale className="h-3.5 w-3.5 text-primary" />
-                    Qabul qilingan Qaror Turi
-                  </label>
-                  {decisionTypeId && (
-                    <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Tanlandi
-                    </Badge>
-                  )}
-                </div>
-                <select
-                  value={decisionTypeId || ''}
-                  onChange={(e) => setDecisionTypeId(e.target.value || null)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-                >
-                  <option value="">-- QAROR TURINI TANLANG --</option>
-                  {allDecisionTypes.map((dt) => (
-                    <option key={dt.id} value={dt.id}>
-                      {dt.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
             {/* Protsessual Muddat (SLA) va Qaror Rekvizitlari */}
             <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-4 gap-3 pt-1">
               <div className="space-y-1.5">
@@ -3561,13 +3465,8 @@ export function ApplicationCreatePage() {
               </div>
             </div>
 
-            {/* Rad Etish Sababi (Agar ariza rad etilgan bo'lsa yoki rad etish qarori tanlansa) */}
-            {(status === 'RAD_ETILDI' ||
-              allDecisionTypes
-                .find((d) => d.id === decisionTypeId)
-                ?.name.toLowerCase()
-                .includes('rad') ||
-              rejectionReasonId) && (
+            {/* Rad Etish Sababi (Agar ariza rad etilgan bo'lsa) */}
+            {(status === 'RAD_ETILDI' || rejectionReasonId) && (
               <div className="md:col-span-2 space-y-1.5 p-3.5 rounded-xl border border-rose-300 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 animate-in fade-in-50">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">

@@ -32,7 +32,6 @@ export interface ApplicationStatusHistoryItem {
   new_deadline_at?: string | null;
   prosecutor_approval_number?: string | null;
   prosecutor_approval_date?: string | null;
-  decision_type_name?: string | null;
   decision_number?: string | null;
   decision_date?: string | null;
   note?: string | null;
@@ -483,8 +482,6 @@ export interface DetectedCrime {
   sector?: number | null;
   cyber_district_id?: string | null;
   cyber_district?: District | null;
-  department_service_id?: string | null;
-  department_service?: DepartmentService | null;
   investigating_organ_id?: string | null;
   investigating_organ?: InvestigatingOrgan | null;
   investigator_id?: string | null;
@@ -503,8 +500,6 @@ export interface DetectedCrime {
   measures?: DetectedCrimeMeasure[] | null;
   status_id?: string | null;
   application_status?: ApplicationStatusItem | null;
-  decision_type_id?: string | null;
-  decision_type?: DecisionType | null;
   decision_number?: string | null;
   previous_decision_numbers?: PreviousDecisionNumberEntry[];
   decision_date?: string | null;
@@ -570,24 +565,7 @@ export interface ApplicationExternalSystem {
   updated_at?: string;
 }
 
-export interface DepartmentService {
-  id: string;
-  name: string;
-  short_name?: string | null;
-  is_active?: boolean;
-  created_at?: string;
-  updated_at?: string;
-}
-
 export interface RejectionReason {
-  id: string;
-  name: string;
-  is_active?: boolean;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface DecisionType {
   id: string;
   name: string;
   is_active?: boolean;
@@ -957,12 +935,8 @@ export interface Application {
   awareness_status_id?: string | null;
   awareness_status?: AwarenessStatus | null;
   awareness_note?: string | null;
-  department_service_id?: string | null;
-  department_service?: DepartmentService | null;
   rejection_reason_id?: string | null;
   rejection_reason?: RejectionReason | null;
-  decision_type_id?: string | null;
-  decision_type?: DecisionType | null;
   criminal_case_id?: string | null;
   criminal_case?: Pick<
     CriminalCase,
@@ -1035,7 +1009,6 @@ export interface ApplicationChainItem {
   status_color: string;
   district_name: string | null;
   source_name: string | null;
-  decision_type_name: string | null;
   decision_date: string | null;
   citizen_name: string | null;
   transfer_amount: number;
