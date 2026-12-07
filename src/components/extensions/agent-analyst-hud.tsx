@@ -25,10 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { executeAgentAction } from '@/lib/agent/action-executor';
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
-import {
-  type OfflineBrowserIntent,
-  resolveOfflineBrowserIntent,
-} from '@/lib/agent/offline-fallback';
+import { resolveOfflineBrowserIntent } from '@/lib/agent/offline-fallback';
 import { sendAgentCommand } from '@/lib/agent/site-manifest';
 import { cn } from '@/lib/utils';
 import {
@@ -334,13 +331,6 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [panelOpen, expanded, setExpanded, setPanelOpen]);
 
-  const isOnDetailPage =
-    (/^\/applications\/[^/]+/.test(location.pathname) &&
-      !location.pathname.startsWith('/applications/create') &&
-      !location.pathname.startsWith('/applications/edit')) ||
-    /^\/cards\/[^/]+/.test(location.pathname) ||
-    /^\/citizens\/[^/]+/.test(location.pathname);
-
   const handleNavigate = (route: string) => {
     if (expanded) {
       setExpanded(false);
@@ -348,7 +338,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     void navigate(route);
   };
 
-  const askQuestion = (rawText: string, explicitOffline?: OfflineBrowserIntent | null) => {
+  const askQuestion = (rawText: string) => {
     const q = rawText.trim();
     if (!q) return;
     setHeardText(q);
@@ -418,7 +408,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
         }
       })
       .catch(() => {
-        const offlineIntent = resolveOfflineBrowserIntent(q, location.pathname, explicitOffline);
+        const offlineIntent = resolveOfflineBrowserIntent(q, location.pathname);
         if (!offlineIntent) {
           addEntry({
             id: `off_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -429,7 +419,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             mode: 'facts',
             kpis: [],
             summary:
-              'Erkin yoki ko‘p filtrli so‘rovlarni aniq bajarish uchun kompyuteringizda E-Cyber Desktop Agent ishga tushgan bo‘lishi kerak. Hozir brauzer rejimida yuqoridagi tezkor tugmalar, karta/telefon 360° tekshiruvi va joriy sahifa tahlili ishlaydi.',
+              'Erkin yoki ko‘p filtrli so‘rovlarni aniq bajarish uchun kompyuteringizda E-Cyber Desktop Agent ishga tushgan bo‘lishi kerak. Hozir brauzer rejimida bugungi holat, APK arizalari, karta/telefon 360° tekshiruvi va joriy sahifa tahlili ishlaydi.',
             highlights: [],
             links: [
               { label: 'Desktop Agentni sozlash / yuklash', route: '/profile?tab=extensions' },
@@ -495,57 +485,6 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
       { port, token, userRole, isRoot, currentRoute: location.pathname },
     );
   };
-
-  const quickPrompts: Array<{
-    label: string;
-    query: string;
-    offlineIntent: OfflineBrowserIntent | null;
-  }> = [
-    {
-      label: 'Bugungi to‘liq holat',
-      query: 'Bugungi holat qanday?',
-      offlineIntent: { toolId: 'analytics.daily_brief', params: {} },
-    },
-    {
-      label: 'APK arizalari',
-      query: "APK bo'yicha arizalar bormi?",
-      offlineIntent: { toolId: 'analytics.topic_brief', params: { topic: 'APK', period: 'all' } },
-    },
-    {
-      label: 'Muddati o‘tganlar',
-      query: 'Muddati o‘tgan arizalar nechta?',
-      offlineIntent: { toolId: 'analytics.sla_urgent', params: {} },
-    },
-    {
-      label: 'Top tumanlar',
-      query: 'Bu oy qaysi tumanda eng ko‘p ariza tushdi?',
-      offlineIntent: { toolId: 'analytics.overview', params: { period: 'month' } },
-    },
-  ];
-  if (connected) {
-    quickPrompts.push({
-      label: 'Qarshi · 168 · 50 mln+',
-      query: "Qarshi shahrida 168-modda bo'yicha 50 mln dan ko'p hal qilinmagan arizalarni top",
-      offlineIntent: null,
-    });
-  }
-  if (isOnDetailPage) {
-    quickPrompts.unshift({
-      label: 'Bu sahifani tahlil qil',
-      query: 'Bu sahifadagi ma‘lumotlarni tahlil qilib ber',
-      offlineIntent: {
-        toolId: 'intel.analyze_current_page',
-        params: { route: location.pathname },
-      },
-    });
-  }
-  if (userRole === 'SUPER_ADMIN') {
-    quickPrompts.push({
-      label: 'Audit xavfsizlik',
-      query: 'Bugungi audit holati qanday?',
-      offlineIntent: { toolId: 'audit.security_summary', params: {} },
-    });
-  }
 
   return (
     <>
@@ -684,20 +623,6 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                 <X className="h-4 w-4" />
               </Button>
             </div>
-          </div>
-
-          {/* Quick 1-click analytical prompts */}
-          <div className="px-4 py-2 border-b border-border/60 flex flex-wrap gap-1.5 shrink-0 bg-muted/10">
-            {quickPrompts.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => askQuestion(p.query, p.offlineIntent)}
-                className="rounded-full border border-border bg-background hover:border-primary/50 hover:text-primary px-2.5 py-1 text-[11px] font-medium text-foreground/85 transition-colors cursor-pointer"
-              >
-                {p.label}
-              </button>
-            ))}
           </div>
 
           {/* Chat Message Stream */}
