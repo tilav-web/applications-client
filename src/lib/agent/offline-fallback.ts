@@ -83,6 +83,30 @@ export function resolveOfflineBrowserIntent(
     }
   }
 
+  // 2.5 Explicit Daily Executive Brief ("Bugungi holat qanday?")
+  if (
+    lower.includes('bugungi holat') ||
+    lower.includes('kunlik holat') ||
+    lower.includes('kunlik hisobot')
+  ) {
+    return {
+      toolId: 'analytics.daily_brief',
+      params: { question: q },
+    };
+  }
+
+  // 2.6 Explicit APK topic brief ("APK bo'yicha arizalar bormi?")
+  if (/\bapk\b/i.test(lower) && !hasMultiFilter) {
+    return {
+      toolId: 'analytics.topic_brief',
+      params: {
+        question: q,
+        topic: 'APK',
+        period: lower.includes('bugun') ? 'today' : 'all',
+      },
+    };
+  }
+
   // Multi-filter / chained queries MUST use the desktop agent — never guess overview stats
   if (hasMultiFilter) {
     return null;

@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { GraphCanvas } from '@/components/graph/graph-canvas';
 import { GraphFilterBar } from '@/components/graph/graph-filter-bar';
@@ -28,8 +29,18 @@ interface FinancialFlowPageProps {
 
 export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPageProps) {
   const { canWrite } = usePermissions();
+  const [searchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [searchCard, setSearchCard] = useState('');
+  const urlCardParam = (searchParams.get('card') ?? searchParams.get('search') ?? '').trim();
+  const [prevUrlCardParam, setPrevUrlCardParam] = useState(urlCardParam);
+  const [searchCard, setSearchCard] = useState(urlCardParam);
+
+  if (urlCardParam !== prevUrlCardParam) {
+    setPrevUrlCardParam(urlCardParam);
+    if (urlCardParam) {
+      setSearchCard(urlCardParam);
+    }
+  }
   const debouncedSearchCard = useDebounce(searchCard, 350);
   const [riskLevel, setRiskLevel] = useState('ALL');
   const [minAmount, setMinAmount] = useState(0);

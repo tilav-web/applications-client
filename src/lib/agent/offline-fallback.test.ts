@@ -72,5 +72,22 @@ describe('resolveOfflineBrowserIntent (strict non-guessing offline mode)', () =>
       toolId: 'analytics.overview',
       params: { question: 'Umumiy statistika qanday?', period: 'month' },
     });
+    expect(resolveOfflineBrowserIntent('Bugungi holat qanday?', '/')?.toolId).toBe(
+      'analytics.daily_brief',
+    );
+    expect(resolveOfflineBrowserIntent("APK bo'yicha arizalar bormi?", '/')).toEqual({
+      toolId: 'analytics.topic_brief',
+      params: { question: "APK bo'yicha arizalar bormi?", topic: 'APK', period: 'all' },
+    });
+    expect(resolveOfflineBrowserIntent('APK bilan jabrlangan fuqarolar bormi bugun?', '/')).toEqual(
+      {
+        toolId: 'analytics.topic_brief',
+        params: {
+          question: 'APK bilan jabrlangan fuqarolar bormi bugun?',
+          topic: 'APK',
+          period: 'today',
+        },
+      },
+    );
   });
 });

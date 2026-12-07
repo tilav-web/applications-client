@@ -2,6 +2,8 @@ import {
   ArrowUpRight,
   Bot,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Loader2,
   Maximize2,
@@ -72,10 +74,12 @@ const ChatTurn = memo(function ChatTurn({
   entry,
   expanded,
   onNavigate,
+  onPaginate,
 }: {
   entry: AnalystCardEntry;
   expanded: boolean;
   onNavigate: (route: string) => void;
+  onPaginate?: (page: number, limit: number) => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -206,6 +210,37 @@ const ChatTurn = memo(function ChatTurn({
                       <ArrowUpRight className="h-3 w-3" />
                     </button>
                   ))}
+                </div>
+              )}
+
+              {entry.pagination && entry.pagination.total_pages > 1 && onPaginate && (
+                <div className="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-border/50 text-[11px]">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={entry.pagination.page <= 1}
+                    onClick={() => onPaginate(entry.pagination!.page - 1, entry.pagination!.limit)}
+                    className="h-7 px-2 text-[11px] gap-1 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3 w-3" />
+                    Oldingi
+                  </Button>
+                  <span className="text-muted-foreground font-medium">
+                    Sahifa {entry.pagination.page} / {entry.pagination.total_pages} (
+                    {entry.pagination.total} ta)
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={entry.pagination.page >= entry.pagination.total_pages}
+                    onClick={() => onPaginate(entry.pagination!.page + 1, entry.pagination!.limit)}
+                    className="h-7 px-2 text-[11px] gap-1 cursor-pointer"
+                  >
+                    Keyingi
+                    <ChevronRight className="h-3 w-3" />
+                  </Button>
                 </div>
               )}
             </>
@@ -431,15 +466,45 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     setStatus(connected ? 'ready' : 'offline');
   };
 
+  const handlePaginate = (page: number, limit: number) => {
+    void runAnalystQuery(
+      {
+        ok: true,
+        domain_id: 'analyst',
+        tool_id: 'agent.paginate',
+        action: 'analyze',
+        route: null,
+        query: {},
+        params: {
+          page: String(page),
+          limit: String(limit),
+          question: `${page}-sahifani ko‘rsat`,
+        },
+        search_text: null,
+        prefill: {},
+        confidence: 0.96,
+        mode: 'rules',
+        reply: `${page}-sahifa yuklanmoqda...`,
+        candidates: [],
+      },
+      { port, token, userRole, isRoot, currentRoute: location.pathname },
+    );
+  };
+
   const quickPrompts: Array<{
     label: string;
     query: string;
     offlineIntent: OfflineBrowserIntent | null;
   }> = [
     {
-      label: 'Bugungi statistika',
-      query: 'Bugun nechta ariza tushdi?',
-      offlineIntent: { toolId: 'analytics.overview', params: { period: 'today' } },
+      label: 'Bugungi to‘liq holat',
+      query: 'Bugungi holat qanday?',
+      offlineIntent: { toolId: 'analytics.daily_brief', params: {} },
+    },
+    {
+      label: 'APK arizalari',
+      query: "APK bo'yicha arizalar bormi?",
+      offlineIntent: { toolId: 'analytics.topic_brief', params: { topic: 'APK', period: 'all' } },
     },
     {
       label: 'Muddati o‘tganlar',
@@ -654,6 +719,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                     entry={entry}
                     expanded={expanded}
                     onNavigate={handleNavigate}
+                    onPaginate={handlePaginate}
                   />
                 ))
               )}

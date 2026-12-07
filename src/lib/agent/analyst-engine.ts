@@ -24,6 +24,15 @@ async function fetchViaBrowserFallback(
   params: Record<string, string>,
   currentRoute: string,
 ): Promise<AgentFactsApiResponse> {
+  if (toolId === 'analytics.daily_brief') {
+    return agentApi.getDailyBrief();
+  }
+  if (toolId === 'analytics.topic_brief') {
+    return agentApi.getTopicBrief(
+      (params.topic || params.question || '').trim(),
+      params.period || 'all',
+    );
+  }
   if (toolId === 'analytics.district_detail') {
     return agentApi.getDistrict({
       district_id: params.district_id,
@@ -153,6 +162,7 @@ export async function runAnalystQuery(
         summary: directRes.summary,
         highlights: directRes.highlights,
         links: directRes.links,
+        pagination: directRes.pagination ?? null,
       });
       return;
     } catch (directErr) {

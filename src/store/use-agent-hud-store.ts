@@ -13,6 +13,14 @@ export interface AnalystActionLink {
   route: string;
 }
 
+export interface AnalystPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+  resource: string;
+}
+
 export interface AnalystCardEntry {
   id: string;
   question: string;
@@ -25,6 +33,7 @@ export interface AnalystCardEntry {
   summary: string;
   highlights: string[];
   links: AnalystActionLink[];
+  pagination?: AnalystPaginationMeta | null;
   error?: string;
 }
 

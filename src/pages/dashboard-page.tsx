@@ -18,8 +18,8 @@ import {
   Table as TableIcon,
   TrendingUp,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -98,6 +98,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: 
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const nowRef = useMemo(() => new Date(), []);
   const currentYear = nowRef.getFullYear();
@@ -145,8 +146,11 @@ export function DashboardPage() {
 
   // Tab view states (list vs table) for breakdown cards & map layer
   const [mapTab, setMapTab] = useState<'applications' | 'detected_crimes'>('applications');
-  const [selectedDistrictName, setSelectedDistrictName] = useState<string | null>(null);
+  const urlDistrict = searchParams.get('district')?.trim() || null;
+  const [prevUrlDistrict, setPrevUrlDistrict] = useState<string | null>(urlDistrict);
+  const [selectedDistrictName, setSelectedDistrictName] = useState<string | null>(urlDistrict);
   const [isStatsPanelOpen, setIsStatsPanelOpen] = useState<boolean>(() => {
+    if (urlDistrict) return true;
     if (typeof window === 'undefined') return false;
     try {
       const raw = window.localStorage.getItem('uvd_dashboard_stats_panel_open');
@@ -155,6 +159,27 @@ export function DashboardPage() {
       return false;
     }
   });
+
+  if (urlDistrict !== prevUrlDistrict) {
+    setPrevUrlDistrict(urlDistrict);
+    if (urlDistrict) {
+      setSelectedDistrictName(urlDistrict);
+      setIsStatsPanelOpen(true);
+    }
+  }
+
+  useEffect(() => {
+    const onSelectDistrict = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ district?: string | null }>).detail;
+      const next = detail?.district?.trim() || null;
+      setSelectedDistrictName(next);
+      if (next) {
+        setIsStatsPanelOpen(true);
+      }
+    };
+    window.addEventListener('app:agent-select-map-district', onSelectDistrict);
+    return () => window.removeEventListener('app:agent-select-map-district', onSelectDistrict);
+  }, []);
   const handleToggleStatsPanel = () => {
     setIsStatsPanelOpen((prev) => {
       const next = !prev;

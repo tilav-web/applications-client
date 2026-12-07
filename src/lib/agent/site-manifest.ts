@@ -348,6 +348,7 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       title: 'Moliyaviy oqim (Graf)',
       description: "Kartalar va o'tkazmalar tarmoq grafini ochish",
       keywords: ['moliyaviy oqim', 'graf', 'tarmoq grafi'],
+      allowed_query_params: ['card', 'search'],
     },
     {
       id: 'intelligence.financial_diagram',
@@ -357,6 +358,7 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       title: 'Moliyaviy oqim (Sxema diagramma)',
       description: 'Interaktiv moliyaviy sxema diagrammasini ochish',
       keywords: ['sxema', 'diagramma', 'sxema diagramma', 'oqim sxemasi'],
+      allowed_query_params: ['card', 'search'],
     },
     {
       id: 'reports.open',
@@ -422,6 +424,39 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       keywords: ['foydalanuvchilar', 'xodimlar', 'users'],
       allowed_roles: ['SUPER_ADMIN'],
       requires_root: true,
+    },
+    {
+      id: 'applications.statistics',
+      domain_id: 'applications',
+      action_kind: 'navigate',
+      route: '/applications/statistics',
+      title: 'Arizalar statistikasi',
+      description: "Arizalar bo'yicha grafiklar, dinamika va hududiy statistika sahifasi",
+      keywords: ['arizalar statistikasi', 'ariza statistikasi', 'dinamika'],
+      allowed_query_params: [],
+      allowed_fields: [],
+    },
+    {
+      id: 'criminal_cases.statistics',
+      domain_id: 'criminal_cases',
+      action_kind: 'navigate',
+      route: '/criminal-cases/statistics',
+      title: 'Jinoyat ishlari statistikasi',
+      description: "Qo'zg'atilgan jinoyat ishlari statistikasi sahifasi",
+      keywords: ['jinoyat ishlari statistikasi', 'jinoyat ishi statistikasi'],
+      allowed_query_params: [],
+      allowed_fields: [],
+    },
+    {
+      id: 'admin.desktop_agent',
+      domain_id: 'admin_settings',
+      action_kind: 'navigate',
+      route: '/profile?tab=extensions',
+      title: 'Desktop Agent sozlamalari',
+      description: 'Desktop Agent yuklab olish va server modellari sahifasi',
+      keywords: ['desktop agent', 'agent sozlamalari', 'agent yuklab olish'],
+      allowed_query_params: [],
+      allowed_fields: [],
     },
     {
       id: 'admin.profile',
@@ -516,6 +551,13 @@ export interface AgentDirectQueryResult {
   summary: string;
   highlights: string[];
   links: Array<{ label: string; route: string }>;
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    resource: string;
+  } | null;
 }
 
 export class AgentDirectQueryError extends Error {

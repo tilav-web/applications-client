@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+
 import {
   closeActiveDialog,
   getActiveAgentPageController,
@@ -10,11 +12,25 @@ import {
   SITE_AGENT_MANIFEST,
   type SiteToolDef,
 } from '@/lib/agent/site-manifest';
+import { applicationsApi, cardsApi, citizensApi, transfersApi } from '@/lib/api';
 
 const TOOL_BY_ID = new Map<string, SiteToolDef>(SITE_AGENT_MANIFEST.tools.map((t) => [t.id, t]));
 const ALLOWED_ROUTES = new Set<string>(
   SITE_AGENT_MANIFEST.tools.map((t) => t.route).filter((r): r is string => Boolean(r)),
 );
+const SAFE_DYNAMIC_DETAIL_ROUTE =
+  /^\/(?:(?:applications|criminal-cases|detected-crimes|cards|citizens)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|dossier\/(?:phone|identifier)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 
 export interface AgentExecutorDeps {
   isAuthenticated: boolean;
@@ -40,7 +56,7 @@ export function isSafeInternalAgentRoute(route: string | null | undefined): rout
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('..')) {
     return false;
   }
-  return ALLOWED_ROUTES.has(trimmed);
+  return ALLOWED_ROUTES.has(trimmed) || SAFE_DYNAMIC_DETAIL_ROUTE.test(trimmed);
 }
 
 export function canUserAccessTool(
@@ -237,7 +253,61 @@ export function executeAgentAction(
       };
     }
 
+    if (tid === 'ui.select_map_district') {
+      const district = (params.district_name ?? '').trim();
+      const targetUrl = district ? `/?district=${encodeURIComponent(district)}` : '/';
+      deps.navigate(targetUrl);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('app:agent-select-map-district', {
+            detail: { district: district || null },
+          }),
+        );
+      }
+      return {
+        executed: true,
+        reason: 'ok',
+        message:
+          response.reply ||
+          (district ? `Xaritada ${district} tanlandi.` : 'Xaritadagi tanlov bekor qilindi.'),
+        targetUrl,
+      };
+    }
+
     if (tid === 'ui.export_excel') {
+      const resource = (params.resource ?? '').trim();
+      const apiFilterParams: Record<string, string> = {};
+      for (const key of ['crime_method_id', 'crime_id', 'district_id', 'search', 'status_id']) {
+        const val = params[key]?.trim();
+        if (val) apiFilterParams[key] = val;
+      }
+
+      if (resource || Object.keys(apiFilterParams).length > 0) {
+        const targetRes = resource || 'applications';
+        const exportPromise =
+          targetRes === 'transfers'
+            ? transfersApi.exportExcel(apiFilterParams)
+            : targetRes === 'cards'
+              ? cardsApi.exportExcel(apiFilterParams)
+              : targetRes === 'citizens'
+                ? citizensApi.exportExcel(apiFilterParams)
+                : applicationsApi.exportExcel(apiFilterParams);
+        const dateTag = new Date().toISOString().slice(0, 10);
+        void exportPromise
+          .then((blob) => {
+            triggerBlobDownload(blob, `${targetRes}_export_${dateTag}.xlsx`);
+            toast.success('Excel fayl muvaffaqiyatli yuklab olindi');
+          })
+          .catch(() => {
+            toast.error('Excel faylni yuklab olishda xatolik yuz berdi');
+          });
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Filtrlangan Excel fayl yuklab olinmoqda...',
+        };
+      }
+
       if (controller?.handlers.onExportExcel?.()) {
         return {
           executed: true,

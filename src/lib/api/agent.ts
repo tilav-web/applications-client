@@ -43,6 +43,18 @@ export const agentApi = {
     return res.data;
   },
 
+  getDailyBrief: async (): Promise<AgentFactsApiResponse> => {
+    const res = await apiClient.get<AgentFactsApiResponse>('/agent/daily-brief');
+    return res.data;
+  },
+
+  getTopicBrief: async (topic: string, period = 'all'): Promise<AgentFactsApiResponse> => {
+    const res = await apiClient.get<AgentFactsApiResponse>('/agent/topic-brief', {
+      params: { topic, period },
+    });
+    return res.data;
+  },
+
   getDistrict: async (params: {
     district_id?: string;
     name?: string;

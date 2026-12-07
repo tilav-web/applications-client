@@ -244,4 +244,53 @@ describe('client agent action-executor', () => {
     expect(res.executed).toBe(true);
     expect(onAnalyze).toHaveBeenCalledTimes(1);
   });
+
+  it('supports dynamic UUID detail routes, financial-flow ?card= filter, and map district selection', () => {
+    const uuid = '550e8400-e29b-41d4-a716-446655440001';
+    expect(isSafeInternalAgentRoute(`/applications/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/criminal-cases/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/cards/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute('/applications/statistics')).toBe(true);
+    expect(isSafeInternalAgentRoute('/criminal-cases/statistics')).toBe(true);
+    expect(isSafeInternalAgentRoute('/profile?tab=extensions')).toBe(true);
+
+    const navigate = vi.fn();
+    const flowRes = executeAgentAction(
+      makeResponse({
+        domain_id: 'intelligence',
+        tool_id: 'intelligence.financial_flow',
+        action: 'navigate',
+        route: '/financial-flow',
+        query: { card: '9860080314509367' },
+      }),
+      {
+        isAuthenticated: true,
+        userRole: 'BOSS',
+        navigate,
+        openGlobalSearch: vi.fn(),
+      },
+    );
+    expect(flowRes.executed).toBe(true);
+    expect(flowRes.targetUrl).toBe('/financial-flow?card=9860080314509367');
+    expect(navigate).toHaveBeenCalledWith('/financial-flow?card=9860080314509367');
+
+    const mapNavigate = vi.fn();
+    const mapRes = executeAgentAction(
+      makeResponse({
+        domain_id: 'dashboard',
+        tool_id: 'ui.select_map_district',
+        action: 'ui_action',
+        route: '/',
+        params: { district_name: 'Qarshi sh.' },
+      }),
+      {
+        isAuthenticated: true,
+        userRole: 'STAFF',
+        navigate: mapNavigate,
+        openGlobalSearch: vi.fn(),
+      },
+    );
+    expect(mapRes.executed).toBe(true);
+    expect(mapNavigate).toHaveBeenCalledWith('/?district=Qarshi%20sh.');
+  });
 });
