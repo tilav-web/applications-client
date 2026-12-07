@@ -11,12 +11,24 @@ import {
   Clock,
   CreditCard,
   Hash,
+  Phone,
   Settings2,
+  User,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import {
+  getOwnerSummaryLabel,
+  isOwnerValueFilled,
+  TransferPartyOwnerDialog,
+} from '@/components/applications/transfer-party-owner-dialog';
+import {
+  type CitizenEditorValue,
+  citizenToEditorValue,
+  hasAnyCitizenField,
+} from '@/components/cards/citizen-inline-editor';
 import { LiveRadarBadge } from '@/components/intelligence/live-radar-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +40,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -41,7 +54,13 @@ import {
 import { formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { cleanCardNumber, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
-import type { Bank, Card, PaymentProvider, TransferChannel } from '@/types/models';
+import type {
+  Bank,
+  Card,
+  CardPhoneLinkType,
+  PaymentProvider,
+  TransferChannel,
+} from '@/types/models';
 
 function formatFlexibleAmountInput(raw: string): string {
   const cleaned = raw.replace(/\s+/g, '').replace(',', '.');
@@ -83,6 +102,10 @@ interface EndpointPartyState {
   cardNumber: string;
   ownerName: string;
   bankName: string;
+  cardOwner: CitizenEditorValue | null;
+  cardPhone: string;
+  cardPhoneLinkType: CardPhoneLinkType;
+  cardPhoneOwner: CitizenEditorValue | null;
   platform: string;
   network: string;
   value: string;
@@ -181,14 +204,27 @@ const FALLBACK_CHANNELS: TransferChannel[] = [
   },
 ];
 
+function getPrimaryPhoneLink(card?: Card | null) {
+  const phones = card?.card_phones;
+  if (!phones || phones.length === 0) return null;
+  return phones.find((cp) => cp.is_active) || phones[0] || null;
+}
+
 function createEmptyParty(card?: Card | null, defaultCardNum = ''): EndpointPartyState {
   if (card) {
+    const primaryPhone = getPrimaryPhoneLink(card);
     return {
       channelCode: 'CARD',
       cardId: card.id,
       cardNumber: formatCardNumberDisplay(card.card_number || card.masked_number || ''),
-      ownerName: (card.full_name || '').toUpperCase(),
+      ownerName: (card.full_name || card.citizen?.full_name || '').toUpperCase(),
       bankName: card.bank?.name || '',
+      cardOwner: card.citizen ? citizenToEditorValue(card.citizen) : null,
+      cardPhone: primaryPhone?.phone?.phone_number || '',
+      cardPhoneLinkType: primaryPhone?.link_type || 'SMS_INFORMING',
+      cardPhoneOwner: primaryPhone?.phone?.citizen
+        ? citizenToEditorValue(primaryPhone.phone.citizen)
+        : null,
       platform: '',
       network: '',
       value: '',
@@ -200,6 +236,10 @@ function createEmptyParty(card?: Card | null, defaultCardNum = ''): EndpointPart
     cardNumber: defaultCardNum ? formatCardNumberDisplay(defaultCardNum) : '',
     ownerName: '',
     bankName: '',
+    cardOwner: null,
+    cardPhone: '',
+    cardPhoneLinkType: 'SMS_INFORMING',
+    cardPhoneOwner: null,
     platform: '',
     network: '',
     value: '',
@@ -256,6 +296,7 @@ interface EndpointPartyCardProps {
   role: 'source' | 'destination';
   party: EndpointPartyState;
   onChange: (patch: Partial<EndpointPartyState>) => void;
+  onOpenOwnerDialog: (mode: 'card-owner' | 'phone-owner') => void;
   channels: TransferChannel[];
   allBanks: Bank[];
   availableCards: Card[];
@@ -265,6 +306,7 @@ function EndpointPartyCard({
   role,
   party,
   onChange,
+  onOpenOwnerDialog,
   channels,
   allBanks,
   availableCards,
@@ -395,7 +437,14 @@ function EndpointPartyCard({
                 onChange({
                   channelCode: ch.code,
                   ...(ch.category !== 'CARD'
-                    ? { cardId: null, cardNumber: '', bankName: '' }
+                    ? {
+                        cardId: null,
+                        cardNumber: '',
+                        bankName: '',
+                        cardOwner: null,
+                        cardPhone: '',
+                        cardPhoneOwner: null,
+                      }
                     : { platform: '', network: '', value: '' }),
                 });
               }}
@@ -425,14 +474,21 @@ function EndpointPartyCard({
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const primaryPhone = getPrimaryPhoneLink(c);
                     onChange({
                       cardId: c.id,
                       cardNumber: formatCardNumberDisplay(c.card_number || c.masked_number || ''),
-                      ownerName: (c.full_name || '').toUpperCase(),
+                      ownerName: (c.full_name || c.citizen?.full_name || '').toUpperCase(),
                       bankName: c.bank?.name || '',
-                    })
-                  }
+                      cardOwner: c.citizen ? citizenToEditorValue(c.citizen) : null,
+                      cardPhone: primaryPhone?.phone?.phone_number || '',
+                      cardPhoneLinkType: primaryPhone?.link_type || 'SMS_INFORMING',
+                      cardPhoneOwner: primaryPhone?.phone?.citizen
+                        ? citizenToEditorValue(primaryPhone.phone.citizen)
+                        : null,
+                    });
+                  }}
                   className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-emerald-600 text-white border-emerald-600'
@@ -458,54 +514,97 @@ function EndpointPartyCard({
               </label>
               {cardDigits.length >= 8 && <LiveRadarBadge type="card_number" value={cardDigits} />}
             </div>
-            <Input
-              placeholder={isSource ? '8600 0000 0000 0000' : '9860 0000 0000 0000'}
-              value={formatCardNumberDisplay(party.cardNumber)}
-              onFocus={() => setPopoverOpen(true)}
-              onChange={(e) => {
-                const formatted = formatCardNumberDisplay(e.target.value);
-                onChange({ cardNumber: formatted, cardId: null });
-                setPopoverOpen(true);
-              }}
-              className="h-10 text-xs sm:text-sm font-mono font-bold tracking-wider bg-background"
-              maxLength={19}
-            />
+            <div className="flex items-center gap-1.5">
+              <Input
+                placeholder={isSource ? '8600 0000 0000 0000' : '9860 0000 0000 0000'}
+                value={formatCardNumberDisplay(party.cardNumber)}
+                onFocus={() => setPopoverOpen(true)}
+                onChange={(e) => {
+                  const formatted = formatCardNumberDisplay(e.target.value);
+                  onChange({ cardNumber: formatted, cardId: null });
+                  setPopoverOpen(true);
+                }}
+                className="h-10 text-xs sm:text-sm font-mono font-bold tracking-wider bg-background flex-1"
+                maxLength={19}
+              />
+              <button
+                type="button"
+                onClick={() => onOpenOwnerDialog('card-owner')}
+                title={
+                  isOwnerValueFilled(party.cardOwner)
+                    ? `Karta egasi: ${getOwnerSummaryLabel(party.cardOwner)} (tahrirlash)`
+                    : 'Karta raqami egasining ma‘lumotlarini kiritish'
+                }
+                aria-label="Karta raqami egasining ma‘lumotlarini kiritish"
+                className={`relative h-10 w-10 shrink-0 rounded-md border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
+                  isOwnerValueFilled(party.cardOwner)
+                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                    : 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500'
+                }`}
+              >
+                <span className="leading-none font-mono font-black text-base">!</span>
+                {isOwnerValueFilled(party.cardOwner) && (
+                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+                )}
+              </button>
+            </div>
+            {isOwnerValueFilled(party.cardOwner) && (
+              <button
+                type="button"
+                onClick={() => onOpenOwnerDialog('card-owner')}
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+              >
+                <User className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  Karta egasi: {getOwnerSummaryLabel(party.cardOwner)}
+                </span>
+              </button>
+            )}
 
             {popoverOpen && !party.cardId && matchedCards.length > 0 && (
               <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border shadow-xl rounded-xl p-1.5 max-h-44 overflow-y-auto">
                 <div className="text-[10px] font-semibold text-muted-foreground px-2 py-1 border-b border-border/50 mb-1">
                   Bazada mavjud kartalar:
                 </div>
-                {matchedCards.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      onChange({
-                        cardId: c.id,
-                        cardNumber: formatCardNumberDisplay(c.card_number || ''),
-                        ownerName: (c.full_name || '').toUpperCase(),
-                        bankName: c.bank?.name || '',
-                      });
-                      setPopoverOpen(false);
-                    }}
-                    className="w-full p-2 rounded-lg hover:bg-muted cursor-pointer flex items-center justify-between gap-2 text-left"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-mono text-xs font-bold text-foreground">
-                        {formatCardNumberDisplay(c.card_number)}
-                      </div>
-                      {c.full_name && (
-                        <div className="text-[10px] text-muted-foreground truncate">
-                          {c.full_name}
+                {matchedCards.map((c) => {
+                  const primaryPhone = getPrimaryPhoneLink(c);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        onChange({
+                          cardId: c.id,
+                          cardNumber: formatCardNumberDisplay(c.card_number || ''),
+                          ownerName: (c.full_name || c.citizen?.full_name || '').toUpperCase(),
+                          bankName: c.bank?.name || '',
+                          cardOwner: c.citizen ? citizenToEditorValue(c.citizen) : null,
+                          cardPhone: primaryPhone?.phone?.phone_number || '',
+                          cardPhoneLinkType: primaryPhone?.link_type || 'SMS_INFORMING',
+                          cardPhoneOwner: primaryPhone?.phone?.citizen
+                            ? citizenToEditorValue(primaryPhone.phone.citizen)
+                            : null,
+                        });
+                        setPopoverOpen(false);
+                      }}
+                      className="w-full p-2 rounded-lg hover:bg-muted cursor-pointer flex items-center justify-between gap-2 text-left"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono text-xs font-bold text-foreground">
+                          {formatCardNumberDisplay(c.card_number)}
                         </div>
-                      )}
-                    </div>
-                    <span className="text-[10px] font-semibold text-muted-foreground shrink-0">
-                      {c.bank?.name || 'Bank'}
-                    </span>
-                  </button>
-                ))}
+                        {c.full_name && (
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {c.full_name}
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-semibold text-muted-foreground shrink-0">
+                        {c.bank?.name || 'Bank'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -542,6 +641,57 @@ function EndpointPartyCard({
                   (b) => b.name?.trim().toUpperCase() === party.bankName.trim().toUpperCase(),
                 ) && <option value={party.bankName}>{party.bankName.toUpperCase()}</option>}
             </select>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                <Phone className="h-3 w-3 text-muted-foreground" />
+                Kartaga bog‘langan telefon raqam
+              </label>
+              {party.cardPhone.replace(/\D/g, '').length >= 9 && (
+                <LiveRadarBadge type="phone_number" value={party.cardPhone} />
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <PhoneInput
+                value={party.cardPhone}
+                onChange={(val) => onChange({ cardPhone: val })}
+                className="h-10 flex-1"
+              />
+              <button
+                type="button"
+                onClick={() => onOpenOwnerDialog('phone-owner')}
+                title={
+                  isOwnerValueFilled(party.cardPhoneOwner)
+                    ? `Telefon egasi: ${getOwnerSummaryLabel(party.cardPhoneOwner)} (tahrirlash)`
+                    : 'Telefon raqamga tegishli fuqaro ma‘lumotlarini kiritish'
+                }
+                aria-label="Telefon raqamga tegishli fuqaro ma‘lumotlarini kiritish"
+                className={`relative h-10 w-10 shrink-0 rounded-md border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
+                  isOwnerValueFilled(party.cardPhoneOwner)
+                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+                    : 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500'
+                }`}
+              >
+                <span className="leading-none font-mono font-black text-base">!</span>
+                {isOwnerValueFilled(party.cardPhoneOwner) && (
+                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+                )}
+              </button>
+            </div>
+            {isOwnerValueFilled(party.cardPhoneOwner) && (
+              <button
+                type="button"
+                onClick={() => onOpenOwnerDialog('phone-owner')}
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+              >
+                <User className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  Telefon egasi: {getOwnerSummaryLabel(party.cardPhoneOwner)}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -695,6 +845,10 @@ function TransitTransferDialogBody({
     createEmptyParty(availableCards?.[0] || null, defaultSenderCardNumber || ''),
   );
   const [destination, setDestination] = useState<EndpointPartyState>(() => createEmptyParty());
+  const [ownerDialog, setOwnerDialog] = useState<{
+    role: 'source' | 'destination';
+    mode: 'card-owner' | 'phone-owner';
+  } | null>(null);
 
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<string>('UZS');
@@ -756,12 +910,56 @@ function TransitTransferDialogBody({
       const effectiveProviderName =
         providerName.trim() || (!dstIsCard ? dstPlatform : !srcIsCard ? srcPlatform : '');
 
+      const buildPartyMeta = (p: EndpointPartyState) => {
+        const cleanPhone = p.cardPhone.replace(/\D/g, '');
+        const hasOwnerFields = Boolean(
+          p.cardOwner && !p.cardOwner.detach && hasAnyCitizenField(p.cardOwner.fields),
+        );
+        const hasPhoneOwnerFields = Boolean(
+          p.cardPhoneOwner &&
+          !p.cardPhoneOwner.detach &&
+          hasAnyCitizenField(p.cardPhoneOwner.fields),
+        );
+        return {
+          ownerCitizenId: p.cardOwner?.detach ? null : p.cardOwner?.citizenId || undefined,
+          owner: hasOwnerFields ? p.cardOwner!.fields : undefined,
+          detachOwner: p.cardOwner?.detach ? true : undefined,
+          phoneNumber: cleanPhone.length >= 7 ? cleanPhone : undefined,
+          phoneLinkType:
+            cleanPhone.length >= 7 ? p.cardPhoneLinkType || 'SMS_INFORMING' : undefined,
+          phoneOwnerCitizenId:
+            cleanPhone.length >= 7
+              ? p.cardPhoneOwner?.detach
+                ? null
+                : p.cardPhoneOwner?.citizenId || undefined
+              : undefined,
+          phoneOwner:
+            cleanPhone.length >= 7 && hasPhoneOwnerFields ? p.cardPhoneOwner!.fields : undefined,
+          phoneDetachOwner: cleanPhone.length >= 7 && p.cardPhoneOwner?.detach ? true : undefined,
+        };
+      };
+
+      const srcMeta = srcIsCard ? buildPartyMeta(source) : null;
+      const dstMeta = dstIsCard ? buildPartyMeta(destination) : null;
+
       return intelligenceApi.createTransitTransfer({
         source_type: sourceChannel.category,
         sender_card_id: srcIsCard ? source.cardId || undefined : undefined,
         sender_card_number: srcIsCard ? cleanCardNumber(source.cardNumber) || undefined : undefined,
         sender_owner_name: source.ownerName.trim() || undefined,
         sender_bank_name: srcIsCard ? source.bankName.trim() || undefined : undefined,
+        ...(srcMeta
+          ? {
+              sender_owner_citizen_id: srcMeta.ownerCitizenId,
+              sender_owner: srcMeta.owner,
+              sender_detach_owner: srcMeta.detachOwner,
+              sender_phone_number: srcMeta.phoneNumber,
+              sender_phone_link_type: srcMeta.phoneLinkType,
+              sender_phone_owner_citizen_id: srcMeta.phoneOwnerCitizenId,
+              sender_phone_owner: srcMeta.phoneOwner,
+              sender_phone_detach_owner: srcMeta.phoneDetachOwner,
+            }
+          : {}),
         source_platform: !srcIsCard ? srcPlatform || undefined : undefined,
         source_network: !srcIsCard ? srcNet || undefined : undefined,
         source_value: !srcIsCard ? srcVal || undefined : undefined,
@@ -774,6 +972,18 @@ function TransitTransferDialogBody({
           : undefined,
         receiver_owner_name: destination.ownerName.trim() || undefined,
         receiver_bank_name: dstIsCard ? destination.bankName.trim() || undefined : undefined,
+        ...(dstMeta
+          ? {
+              receiver_owner_citizen_id: dstMeta.ownerCitizenId,
+              receiver_owner: dstMeta.owner,
+              receiver_detach_owner: dstMeta.detachOwner,
+              receiver_phone_number: dstMeta.phoneNumber,
+              receiver_phone_link_type: dstMeta.phoneLinkType,
+              receiver_phone_owner_citizen_id: dstMeta.phoneOwnerCitizenId,
+              receiver_phone_owner: dstMeta.phoneOwner,
+              receiver_phone_detach_owner: dstMeta.phoneDetachOwner,
+            }
+          : {}),
         destination_platform: !dstIsCard ? dstPlatform || undefined : undefined,
         destination_network: !dstIsCard ? dstNet || undefined : undefined,
         destination_value: !dstIsCard ? dstVal || undefined : undefined,
@@ -950,6 +1160,7 @@ function TransitTransferDialogBody({
             role="source"
             party={source}
             onChange={(patch) => setSource((prev) => ({ ...prev, ...patch }))}
+            onOpenOwnerDialog={(mode) => setOwnerDialog({ role: 'source', mode })}
             channels={channels}
             allBanks={allBanks}
             availableCards={availableCards || []}
@@ -1138,6 +1349,7 @@ function TransitTransferDialogBody({
             role="destination"
             party={destination}
             onChange={(patch) => setDestination((prev) => ({ ...prev, ...patch }))}
+            onOpenOwnerDialog={(mode) => setOwnerDialog({ role: 'destination', mode })}
             channels={channels}
             allBanks={allBanks}
             availableCards={availableCards || []}
@@ -1208,6 +1420,63 @@ function TransitTransferDialogBody({
           </Button>
         </div>
       </DialogFooter>
+
+      <TransferPartyOwnerDialog
+        open={Boolean(ownerDialog)}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setOwnerDialog(null);
+        }}
+        mode={ownerDialog?.mode || 'card-owner'}
+        roleLabel={
+          ownerDialog?.role === 'destination' ? 'Qayerga tushdi (Karta)' : 'Qayerdan chiqdi (Karta)'
+        }
+        cardNumber={
+          ownerDialog?.role === 'destination' ? destination.cardNumber : source.cardNumber
+        }
+        cardFullNameHint={
+          ownerDialog?.role === 'destination' ? destination.ownerName : source.ownerName
+        }
+        phoneNumber={ownerDialog?.role === 'destination' ? destination.cardPhone : source.cardPhone}
+        phoneLinkType={
+          ownerDialog?.role === 'destination'
+            ? destination.cardPhoneLinkType
+            : source.cardPhoneLinkType
+        }
+        initialOwner={
+          ownerDialog?.role === 'destination'
+            ? ownerDialog.mode === 'phone-owner'
+              ? destination.cardPhoneOwner
+              : destination.cardOwner
+            : ownerDialog?.mode === 'phone-owner'
+              ? source.cardPhoneOwner
+              : source.cardOwner
+        }
+        cardOwnerPreset={
+          ownerDialog?.role === 'destination' ? destination.cardOwner : source.cardOwner
+        }
+        onSave={({ owner, phoneNumber, phoneLinkType }) => {
+          if (!ownerDialog) return;
+          const setter = ownerDialog.role === 'destination' ? setDestination : setSource;
+          const ownerFullName = owner.fields.full_name?.trim() || '';
+          setter((prev) => {
+            if (ownerDialog.mode === 'card-owner') {
+              return {
+                ...prev,
+                cardOwner: owner,
+                ...(!prev.ownerName.trim() && ownerFullName
+                  ? { ownerName: ownerFullName.toUpperCase() }
+                  : {}),
+              };
+            }
+            return {
+              ...prev,
+              cardPhoneOwner: owner,
+              ...(phoneNumber !== undefined ? { cardPhone: phoneNumber } : {}),
+              ...(phoneLinkType !== undefined ? { cardPhoneLinkType: phoneLinkType } : {}),
+            };
+          });
+        }}
+      />
     </>
   );
 }

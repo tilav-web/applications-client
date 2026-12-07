@@ -1,8 +1,11 @@
+import type { CitizenEditorValue } from '@/components/cards/citizen-inline-editor';
 import type {
   ApplicationDamageType,
+  CardPhoneLinkType,
   CrimeGravity,
   CustomFieldType,
   EntityLinkRole,
+  InlineCitizenPayload,
   TransferCustomField,
   TransferDestinationType,
 } from '@/types/models';
@@ -39,6 +42,14 @@ export interface AppCustomFieldState {
     full_name?: string;
     bank_name?: string;
     bank_mfo?: string;
+    owner_citizen_id?: string | null;
+    owner?: InlineCitizenPayload;
+    detach_owner?: boolean;
+    phone_number?: string;
+    phone_link_type?: CardPhoneLinkType;
+    phone_owner_citizen_id?: string | null;
+    phone_owner?: InlineCitizenPayload;
+    phone_detach_owner?: boolean;
   };
   inline_crime?: {
     article: string;
@@ -60,10 +71,26 @@ export interface AppCustomFieldState {
     sender_card_number?: string;
     sender_card_full_name?: string;
     sender_bank_name?: string;
+    sender_owner_citizen_id?: string | null;
+    sender_owner?: InlineCitizenPayload;
+    sender_detach_owner?: boolean;
+    sender_phone_number?: string;
+    sender_phone_link_type?: CardPhoneLinkType;
+    sender_phone_owner_citizen_id?: string | null;
+    sender_phone_owner?: InlineCitizenPayload;
+    sender_phone_detach_owner?: boolean;
     receiver_card_id?: string;
     receiver_card_number?: string;
     receiver_card_full_name?: string;
     receiver_bank_name?: string;
+    receiver_owner_citizen_id?: string | null;
+    receiver_owner?: InlineCitizenPayload;
+    receiver_detach_owner?: boolean;
+    receiver_phone_number?: string;
+    receiver_phone_link_type?: CardPhoneLinkType;
+    receiver_phone_owner_citizen_id?: string | null;
+    receiver_phone_owner?: InlineCitizenPayload;
+    receiver_phone_detach_owner?: boolean;
     destination_type?: TransferDestinationType;
     destination_platform?: string;
     destination_value?: string;
@@ -85,6 +112,10 @@ export interface FinancialTransferEntry {
   victimCardNumber: string;
   victimCardFullName: string;
   victimBankName: string;
+  victimCardOwner?: CitizenEditorValue | null;
+  victimCardPhone?: string;
+  victimCardPhoneLinkType?: CardPhoneLinkType;
+  victimCardPhoneOwner?: CitizenEditorValue | null;
   transferId: string | null;
   transactionId?: string;
   amount: string;
@@ -101,6 +132,10 @@ export interface FinancialTransferEntry {
   receiverCardNumber: string;
   receiverCardFullName: string;
   receiverBankName: string;
+  receiverCardOwner?: CitizenEditorValue | null;
+  receiverCardPhone?: string;
+  receiverCardPhoneLinkType?: CardPhoneLinkType;
+  receiverCardPhoneOwner?: CitizenEditorValue | null;
   isTransit?: boolean;
   parentClientId?: string | null;
   parentTransferId?: string | null;

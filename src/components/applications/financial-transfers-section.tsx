@@ -8,26 +8,79 @@ import {
   CreditCard,
   GitBranch,
   Hash,
+  Phone,
   Plus,
   RefreshCw,
   ShieldAlert,
   Trash2,
+  User,
   UserCheck,
   X,
 } from 'lucide-react';
-import { type RefObject, useMemo } from 'react';
+import { type RefObject, useMemo, useState } from 'react';
 
+import {
+  type CitizenEditorValue,
+  citizenToEditorValue,
+} from '@/components/cards/citizen-inline-editor';
 import { LiveRadarBadge } from '@/components/intelligence/live-radar-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { formatAmountInput, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
-import type { Bank, Card, PaymentProvider, TransferDestinationType } from '@/types/models';
+import type {
+  Bank,
+  Card,
+  District,
+  PaymentProvider,
+  TransferDestinationType,
+} from '@/types/models';
 
 import type { FinancialTransferEntry } from './application-form.types';
+import {
+  getOwnerSummaryLabel,
+  isOwnerValueFilled,
+  TransferPartyOwnerDialog,
+} from './transfer-party-owner-dialog';
 
 function cleanDigits(val?: string | null): string {
   return (val || '').replace(/\D/g, '');
+}
+
+function getPrimaryCardPhoneLink(card?: Card | null) {
+  const phones = card?.card_phones;
+  if (!phones || phones.length === 0) return null;
+  return phones.find((cp) => cp.is_active) || phones[0] || null;
+}
+
+function OwnerTriggerButton({
+  filled,
+  title,
+  onClick,
+}: {
+  filled: boolean;
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className={`relative h-9 w-9 shrink-0 rounded-md border flex items-center justify-center font-extrabold text-sm transition-all cursor-pointer shadow-2xs ${
+        filled
+          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
+          : 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500'
+      }`}
+    >
+      <span className="leading-none font-mono font-black text-base">!</span>
+      {filled && (
+        <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+      )}
+    </button>
+  );
 }
 
 const DESTINATION_CHANNEL_OPTIONS: Array<{
@@ -109,6 +162,8 @@ interface FinancialTransfersSectionProps {
   filteredReceiverCards: Card[];
   allBanks: Bank[];
   allProviders: PaymentProvider[];
+  allDistricts?: District[];
+  applicantOwnerPreset?: CitizenEditorValue | null;
   onUpdateTransferEntry: (index: number, patch: Partial<FinancialTransferEntry>) => void;
   onAddTransferEntry: () => void;
   onAddTransitStep: (parentClientId: string) => void;
@@ -129,6 +184,8 @@ export function FinancialTransfersSection({
   filteredReceiverCards,
   allBanks,
   allProviders,
+  allDistricts,
+  applicantOwnerPreset,
   onUpdateTransferEntry,
   onAddTransferEntry,
   onAddTransitStep,
@@ -136,6 +193,14 @@ export function FinancialTransfersSection({
   onRemoveTransferEntry,
   onFillApplicantName,
 }: FinancialTransfersSectionProps) {
+  const [ownerDialogState, setOwnerDialogState] = useState<{
+    index: number;
+    side: 'victim' | 'receiver';
+    mode: 'card-owner' | 'phone-owner';
+  } | null>(null);
+
+  const activeDialogEntry =
+    ownerDialogState !== null ? financialTransfers[ownerDialogState.index] || null : null;
   const hierarchyMeta = useMemo(() => {
     const byId = new Map(financialTransfers.map((item) => [item.clientId, item]));
     const childCounters = new Map<string, number>();
@@ -396,22 +461,49 @@ export function FinancialTransfersSection({
                         <label className="text-[11px] font-semibold text-muted-foreground">
                           Karta raqami (16 talik) *
                         </label>
-                        <Input
-                          placeholder={isTransit ? '9860 0000 0000 0000' : '8600 0000 0000 0000'}
-                          value={formatCardNumberDisplay(entry.victimCardNumber)}
-                          onFocus={() => setActiveTransferPopover({ index, type: 'victimCard' })}
-                          onChange={(e) => {
-                            const val = formatCardNumberDisplay(e.target.value);
-                            onUpdateTransferEntry(index, {
-                              victimCardNumber: val,
-                              victimCardId: null,
-                              ...(isTransit ? { senderManuallyEdited: true } : {}),
-                            });
-                            setActiveTransferPopover({ index, type: 'victimCard' });
-                          }}
-                          className="h-9 text-xs font-mono font-bold tracking-wider"
-                          maxLength={19}
-                        />
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            placeholder={isTransit ? '9860 0000 0000 0000' : '8600 0000 0000 0000'}
+                            value={formatCardNumberDisplay(entry.victimCardNumber)}
+                            onFocus={() => setActiveTransferPopover({ index, type: 'victimCard' })}
+                            onChange={(e) => {
+                              const val = formatCardNumberDisplay(e.target.value);
+                              onUpdateTransferEntry(index, {
+                                victimCardNumber: val,
+                                victimCardId: null,
+                                ...(isTransit ? { senderManuallyEdited: true } : {}),
+                              });
+                              setActiveTransferPopover({ index, type: 'victimCard' });
+                            }}
+                            className="h-9 text-xs font-mono font-bold tracking-wider flex-1"
+                            maxLength={19}
+                          />
+                          <OwnerTriggerButton
+                            filled={isOwnerValueFilled(entry.victimCardOwner)}
+                            title={
+                              isOwnerValueFilled(entry.victimCardOwner)
+                                ? `Karta egasi: ${getOwnerSummaryLabel(entry.victimCardOwner)} (tahrirlash)`
+                                : 'Karta raqami egasining ma‘lumotlarini kiritish'
+                            }
+                            onClick={() =>
+                              setOwnerDialogState({ index, side: 'victim', mode: 'card-owner' })
+                            }
+                          />
+                        </div>
+                        {isOwnerValueFilled(entry.victimCardOwner) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOwnerDialogState({ index, side: 'victim', mode: 'card-owner' })
+                            }
+                            className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                          >
+                            <User className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              Karta egasi: {getOwnerSummaryLabel(entry.victimCardOwner)}
+                            </span>
+                          </button>
+                        )}
                         {activeTransferPopover?.index === index &&
                           activeTransferPopover.type === 'victimCard' &&
                           filteredVictimCards.length > 0 && (
@@ -419,31 +511,44 @@ export function FinancialTransfersSection({
                               <div className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 border-b border-border/50 mb-1">
                                 Bazada mavjud kartalar:
                               </div>
-                              {filteredVictimCards.map((c) => (
-                                <div
-                                  key={c.id}
-                                  onClick={() => {
-                                    onUpdateTransferEntry(index, {
-                                      victimCardId: c.id,
-                                      victimCardNumber: formatCardNumberDisplay(
-                                        c.card_number || '',
-                                      ),
-                                      victimCardFullName: c.full_name || '',
-                                      victimBankName: c.bank?.name || '',
-                                      ...(isTransit ? { senderManuallyEdited: true } : {}),
-                                    });
-                                    setActiveTransferPopover(null);
-                                  }}
-                                  className="p-1.5 rounded hover:bg-muted cursor-pointer flex justify-between font-mono text-xs"
-                                >
-                                  <span className="font-bold text-foreground">
-                                    {formatCardNumberDisplay(c.card_number)}
-                                  </span>
-                                  <span className="text-muted-foreground">
-                                    {c.bank?.name || 'Bank'}
-                                  </span>
-                                </div>
-                              ))}
+                              {filteredVictimCards.map((c) => {
+                                const primaryPhone = getPrimaryCardPhoneLink(c);
+                                return (
+                                  <div
+                                    key={c.id}
+                                    onClick={() => {
+                                      onUpdateTransferEntry(index, {
+                                        victimCardId: c.id,
+                                        victimCardNumber: formatCardNumberDisplay(
+                                          c.card_number || '',
+                                        ),
+                                        victimCardFullName:
+                                          c.full_name || c.citizen?.full_name || '',
+                                        victimBankName: c.bank?.name || '',
+                                        victimCardOwner: c.citizen
+                                          ? citizenToEditorValue(c.citizen)
+                                          : null,
+                                        victimCardPhone: primaryPhone?.phone?.phone_number || '',
+                                        victimCardPhoneLinkType:
+                                          primaryPhone?.link_type || 'SMS_INFORMING',
+                                        victimCardPhoneOwner: primaryPhone?.phone?.citizen
+                                          ? citizenToEditorValue(primaryPhone.phone.citizen)
+                                          : null,
+                                        ...(isTransit ? { senderManuallyEdited: true } : {}),
+                                      });
+                                      setActiveTransferPopover(null);
+                                    }}
+                                    className="p-1.5 rounded hover:bg-muted cursor-pointer flex justify-between font-mono text-xs"
+                                  >
+                                    <span className="font-bold text-foreground">
+                                      {formatCardNumberDisplay(c.card_number)}
+                                    </span>
+                                    <span className="text-muted-foreground">
+                                      {c.bank?.name || 'Bank'}
+                                    </span>
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                       </div>
@@ -510,6 +615,59 @@ export function FinancialTransfersSection({
                               </option>
                             )}
                         </select>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-muted-foreground" />
+                            Kartaga bog‘langan telefon raqam
+                          </label>
+                          {isTransit && cleanDigits(entry.victimCardPhone).length >= 9 && (
+                            <LiveRadarBadge
+                              type="phone_number"
+                              value={entry.victimCardPhone || ''}
+                              excludeAppId={excludeAppId}
+                            />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <PhoneInput
+                            value={entry.victimCardPhone || ''}
+                            onChange={(val) =>
+                              onUpdateTransferEntry(index, {
+                                victimCardPhone: val,
+                                ...(isTransit ? { senderManuallyEdited: true } : {}),
+                              })
+                            }
+                            className="h-9 flex-1"
+                          />
+                          <OwnerTriggerButton
+                            filled={isOwnerValueFilled(entry.victimCardPhoneOwner)}
+                            title={
+                              isOwnerValueFilled(entry.victimCardPhoneOwner)
+                                ? `Telefon egasi: ${getOwnerSummaryLabel(entry.victimCardPhoneOwner)} (tahrirlash)`
+                                : 'Telefon raqamga tegishli fuqaro ma‘lumotlarini kiritish'
+                            }
+                            onClick={() =>
+                              setOwnerDialogState({ index, side: 'victim', mode: 'phone-owner' })
+                            }
+                          />
+                        </div>
+                        {isOwnerValueFilled(entry.victimCardPhoneOwner) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOwnerDialogState({ index, side: 'victim', mode: 'phone-owner' })
+                            }
+                            className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                          >
+                            <User className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              Telefon egasi: {getOwnerSummaryLabel(entry.victimCardPhoneOwner)}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -723,6 +881,9 @@ export function FinancialTransfersSection({
                                           receiverCardNumber: '',
                                           receiverCardFullName: '',
                                           receiverBankName: '',
+                                          receiverCardOwner: null,
+                                          receiverCardPhone: '',
+                                          receiverCardPhoneOwner: null,
                                         }
                                       : {
                                           destinationPlatform: '',
@@ -757,23 +918,58 @@ export function FinancialTransfersSection({
                                     />
                                   )}
                                 </div>
-                                <Input
-                                  placeholder="9860 0000 0000 0000"
-                                  value={formatCardNumberDisplay(entry.receiverCardNumber)}
-                                  onFocus={() =>
-                                    setActiveTransferPopover({ index, type: 'receiverCard' })
-                                  }
-                                  onChange={(e) => {
-                                    const val = formatCardNumberDisplay(e.target.value);
-                                    onUpdateTransferEntry(index, {
-                                      receiverCardNumber: val,
-                                      receiverCardId: null,
-                                    });
-                                    setActiveTransferPopover({ index, type: 'receiverCard' });
-                                  }}
-                                  className="h-9 text-xs font-mono font-bold tracking-wider"
-                                  maxLength={19}
-                                />
+                                <div className="flex items-center gap-1.5">
+                                  <Input
+                                    placeholder="9860 0000 0000 0000"
+                                    value={formatCardNumberDisplay(entry.receiverCardNumber)}
+                                    onFocus={() =>
+                                      setActiveTransferPopover({ index, type: 'receiverCard' })
+                                    }
+                                    onChange={(e) => {
+                                      const val = formatCardNumberDisplay(e.target.value);
+                                      onUpdateTransferEntry(index, {
+                                        receiverCardNumber: val,
+                                        receiverCardId: null,
+                                      });
+                                      setActiveTransferPopover({ index, type: 'receiverCard' });
+                                    }}
+                                    className="h-9 text-xs font-mono font-bold tracking-wider flex-1"
+                                    maxLength={19}
+                                  />
+                                  <OwnerTriggerButton
+                                    filled={isOwnerValueFilled(entry.receiverCardOwner)}
+                                    title={
+                                      isOwnerValueFilled(entry.receiverCardOwner)
+                                        ? `Karta egasi: ${getOwnerSummaryLabel(entry.receiverCardOwner)} (tahrirlash)`
+                                        : 'Karta raqami egasining ma‘lumotlarini kiritish'
+                                    }
+                                    onClick={() =>
+                                      setOwnerDialogState({
+                                        index,
+                                        side: 'receiver',
+                                        mode: 'card-owner',
+                                      })
+                                    }
+                                  />
+                                </div>
+                                {isOwnerValueFilled(entry.receiverCardOwner) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOwnerDialogState({
+                                        index,
+                                        side: 'receiver',
+                                        mode: 'card-owner',
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                                  >
+                                    <User className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">
+                                      Karta egasi: {getOwnerSummaryLabel(entry.receiverCardOwner)}
+                                    </span>
+                                  </button>
+                                )}
                                 {activeTransferPopover?.index === index &&
                                   activeTransferPopover.type === 'receiverCard' &&
                                   filteredReceiverCards.length > 0 && (
@@ -781,30 +977,44 @@ export function FinancialTransfersSection({
                                       <div className="text-[10px] font-semibold text-muted-foreground px-2 py-0.5 border-b border-border/50 mb-1">
                                         Bazada mavjud kartalar:
                                       </div>
-                                      {filteredReceiverCards.map((c) => (
-                                        <div
-                                          key={c.id}
-                                          onClick={() => {
-                                            onUpdateTransferEntry(index, {
-                                              receiverCardId: c.id,
-                                              receiverCardNumber: formatCardNumberDisplay(
-                                                c.card_number || '',
-                                              ),
-                                              receiverCardFullName: c.full_name || '',
-                                              receiverBankName: c.bank?.name || '',
-                                            });
-                                            setActiveTransferPopover(null);
-                                          }}
-                                          className="p-1.5 rounded hover:bg-muted cursor-pointer flex justify-between font-mono text-xs"
-                                        >
-                                          <span className="font-bold text-foreground">
-                                            {formatCardNumberDisplay(c.card_number)}
-                                          </span>
-                                          <span className="text-muted-foreground">
-                                            {c.bank?.name || 'Bank'}
-                                          </span>
-                                        </div>
-                                      ))}
+                                      {filteredReceiverCards.map((c) => {
+                                        const primaryPhone = getPrimaryCardPhoneLink(c);
+                                        return (
+                                          <div
+                                            key={c.id}
+                                            onClick={() => {
+                                              onUpdateTransferEntry(index, {
+                                                receiverCardId: c.id,
+                                                receiverCardNumber: formatCardNumberDisplay(
+                                                  c.card_number || '',
+                                                ),
+                                                receiverCardFullName:
+                                                  c.full_name || c.citizen?.full_name || '',
+                                                receiverBankName: c.bank?.name || '',
+                                                receiverCardOwner: c.citizen
+                                                  ? citizenToEditorValue(c.citizen)
+                                                  : null,
+                                                receiverCardPhone:
+                                                  primaryPhone?.phone?.phone_number || '',
+                                                receiverCardPhoneLinkType:
+                                                  primaryPhone?.link_type || 'SMS_INFORMING',
+                                                receiverCardPhoneOwner: primaryPhone?.phone?.citizen
+                                                  ? citizenToEditorValue(primaryPhone.phone.citizen)
+                                                  : null,
+                                              });
+                                              setActiveTransferPopover(null);
+                                            }}
+                                            className="p-1.5 rounded hover:bg-muted cursor-pointer flex justify-between font-mono text-xs"
+                                          >
+                                            <span className="font-bold text-foreground">
+                                              {formatCardNumberDisplay(c.card_number)}
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                              {c.bank?.name || 'Bank'}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
                                     </div>
                                   )}
                               </div>
@@ -855,6 +1065,65 @@ export function FinancialTransfersSection({
                                       </option>
                                     )}
                                 </select>
+                              </div>
+
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                                    <Phone className="h-3 w-3 text-muted-foreground" />
+                                    Kartaga bog‘langan telefon raqam
+                                  </label>
+                                  {cleanDigits(entry.receiverCardPhone).length >= 9 && (
+                                    <LiveRadarBadge
+                                      type="phone_number"
+                                      value={entry.receiverCardPhone || ''}
+                                      excludeAppId={excludeAppId}
+                                    />
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <PhoneInput
+                                    value={entry.receiverCardPhone || ''}
+                                    onChange={(val) =>
+                                      onUpdateTransferEntry(index, { receiverCardPhone: val })
+                                    }
+                                    className="h-9 flex-1"
+                                  />
+                                  <OwnerTriggerButton
+                                    filled={isOwnerValueFilled(entry.receiverCardPhoneOwner)}
+                                    title={
+                                      isOwnerValueFilled(entry.receiverCardPhoneOwner)
+                                        ? `Telefon egasi: ${getOwnerSummaryLabel(entry.receiverCardPhoneOwner)} (tahrirlash)`
+                                        : 'Telefon raqamga tegishli fuqaro ma‘lumotlarini kiritish'
+                                    }
+                                    onClick={() =>
+                                      setOwnerDialogState({
+                                        index,
+                                        side: 'receiver',
+                                        mode: 'phone-owner',
+                                      })
+                                    }
+                                  />
+                                </div>
+                                {isOwnerValueFilled(entry.receiverCardPhoneOwner) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOwnerDialogState({
+                                        index,
+                                        side: 'receiver',
+                                        mode: 'phone-owner',
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                                  >
+                                    <User className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">
+                                      Telefon egasi:{' '}
+                                      {getOwnerSummaryLabel(entry.receiverCardPhoneOwner)}
+                                    </span>
+                                  </button>
+                                )}
                               </div>
                             </>
                           ) : (
@@ -961,6 +1230,106 @@ export function FinancialTransfersSection({
           </Button>
         </div>
       )}
+
+      {/* Karta egasi va Kartaga bog'langan telefon egasi dialogi */}
+      <TransferPartyOwnerDialog
+        open={Boolean(ownerDialogState && activeDialogEntry)}
+        onOpenChange={(open) => {
+          if (!open) setOwnerDialogState(null);
+        }}
+        mode={ownerDialogState?.mode || 'card-owner'}
+        roleLabel={
+          ownerDialogState?.side === 'receiver'
+            ? activeDialogEntry?.isTransit
+              ? 'Keyingi qabul qiluvchi (Tranzit)'
+              : 'Qabul qiluvchi (Firibgar)'
+            : activeDialogEntry?.isTransit
+              ? 'Jo‘natuvchi (Tranzit)'
+              : 'Jabrlanuvchi kartasi'
+        }
+        cardNumber={
+          ownerDialogState?.side === 'receiver'
+            ? activeDialogEntry?.receiverCardNumber
+            : activeDialogEntry?.victimCardNumber
+        }
+        cardFullNameHint={
+          ownerDialogState?.side === 'receiver'
+            ? activeDialogEntry?.receiverCardFullName
+            : activeDialogEntry?.victimCardFullName
+        }
+        phoneNumber={
+          ownerDialogState?.side === 'receiver'
+            ? activeDialogEntry?.receiverCardPhone
+            : activeDialogEntry?.victimCardPhone
+        }
+        phoneLinkType={
+          ownerDialogState?.side === 'receiver'
+            ? activeDialogEntry?.receiverCardPhoneLinkType
+            : activeDialogEntry?.victimCardPhoneLinkType
+        }
+        initialOwner={
+          ownerDialogState?.side === 'receiver'
+            ? ownerDialogState.mode === 'phone-owner'
+              ? activeDialogEntry?.receiverCardPhoneOwner
+              : activeDialogEntry?.receiverCardOwner
+            : ownerDialogState?.mode === 'phone-owner'
+              ? activeDialogEntry?.victimCardPhoneOwner
+              : activeDialogEntry?.victimCardOwner
+        }
+        cardOwnerPreset={
+          ownerDialogState?.side === 'receiver'
+            ? activeDialogEntry?.receiverCardOwner
+            : activeDialogEntry?.victimCardOwner
+        }
+        applicantPreset={
+          ownerDialogState?.side === 'victim' && !activeDialogEntry?.isTransit
+            ? applicantOwnerPreset
+            : null
+        }
+        districts={allDistricts}
+        onSave={({ owner, phoneNumber, phoneLinkType }) => {
+          if (!ownerDialogState || !activeDialogEntry) return;
+          const { index, side, mode } = ownerDialogState;
+          const isTransitEntry = Boolean(activeDialogEntry.isTransit);
+          const ownerFullName = owner.fields.full_name?.trim() || '';
+
+          if (side === 'victim') {
+            if (mode === 'card-owner') {
+              onUpdateTransferEntry(index, {
+                victimCardOwner: owner,
+                ...(!activeDialogEntry.victimCardFullName.trim() && ownerFullName
+                  ? { victimCardFullName: ownerFullName.toUpperCase() }
+                  : {}),
+                ...(isTransitEntry ? { senderManuallyEdited: true } : {}),
+              });
+            } else {
+              onUpdateTransferEntry(index, {
+                victimCardPhoneOwner: owner,
+                ...(phoneNumber !== undefined ? { victimCardPhone: phoneNumber } : {}),
+                ...(phoneLinkType !== undefined ? { victimCardPhoneLinkType: phoneLinkType } : {}),
+                ...(isTransitEntry ? { senderManuallyEdited: true } : {}),
+              });
+            }
+          } else {
+            if (mode === 'card-owner') {
+              onUpdateTransferEntry(index, {
+                receiverCardOwner: owner,
+                ...(!activeDialogEntry.receiverCardFullName.trim() && ownerFullName
+                  ? { receiverCardFullName: ownerFullName.toUpperCase() }
+                  : {}),
+              });
+            } else {
+              onUpdateTransferEntry(index, {
+                receiverCardPhoneOwner: owner,
+                ...(phoneNumber !== undefined ? { receiverCardPhone: phoneNumber } : {}),
+                ...(phoneLinkType !== undefined
+                  ? { receiverCardPhoneLinkType: phoneLinkType }
+                  : {}),
+              });
+            }
+          }
+        }}
+      />
     </div>
   );
 }

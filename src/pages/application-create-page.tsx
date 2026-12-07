@@ -44,6 +44,11 @@ import {
 } from '@/components/applications/missing-fields-warning-dialog';
 import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import {
+  type CitizenEditorValue,
+  citizenToEditorValue,
+  hasAnyCitizenField,
+} from '@/components/cards/citizen-inline-editor';
 import { Badge } from '@/components/ui/badge';
 import { BufferedTextarea } from '@/components/ui/buffered-textarea';
 import { Button } from '@/components/ui/button';
@@ -128,6 +133,10 @@ const createDefaultTransferEntry = (
   victimCardNumber: '',
   victimCardFullName: '',
   victimBankName: '',
+  victimCardOwner: null,
+  victimCardPhone: '',
+  victimCardPhoneLinkType: 'SMS_INFORMING',
+  victimCardPhoneOwner: null,
   transferId: null,
   transactionId: '',
   amount: '',
@@ -144,12 +153,58 @@ const createDefaultTransferEntry = (
   receiverCardNumber: '',
   receiverCardFullName: '',
   receiverBankName: '',
+  receiverCardOwner: null,
+  receiverCardPhone: '',
+  receiverCardPhoneLinkType: 'SMS_INFORMING',
+  receiverCardPhoneOwner: null,
   isTransit: false,
   parentClientId: null,
   parentTransferId: null,
   senderManuallyEdited: false,
   ...overrides,
 });
+
+function buildCardOwnerAndPhonePayload(
+  owner?: CitizenEditorValue | null,
+  phoneNumber?: string,
+  phoneLinkType?: import('@/types/models').CardPhoneLinkType,
+  phoneOwner?: CitizenEditorValue | null,
+) {
+  const cleanPhone = (phoneNumber || '').replace(/\D/g, '');
+  const hasOwnerFields = Boolean(owner && !owner.detach && hasAnyCitizenField(owner.fields));
+  const hasPhoneOwnerFields = Boolean(
+    phoneOwner && !phoneOwner.detach && hasAnyCitizenField(phoneOwner.fields),
+  );
+  return {
+    owner_citizen_id: owner?.detach ? null : owner?.citizenId || undefined,
+    owner: hasOwnerFields ? owner!.fields : undefined,
+    detach_owner: owner?.detach ? true : undefined,
+    phone_number: cleanPhone.length >= 7 ? cleanPhone : undefined,
+    phone_link_type: cleanPhone.length >= 7 ? phoneLinkType || 'SMS_INFORMING' : undefined,
+    phone_owner_citizen_id:
+      cleanPhone.length >= 7
+        ? phoneOwner?.detach
+          ? null
+          : phoneOwner?.citizenId || undefined
+        : undefined,
+    phone_owner: cleanPhone.length >= 7 && hasPhoneOwnerFields ? phoneOwner!.fields : undefined,
+    phone_detach_owner: cleanPhone.length >= 7 && phoneOwner?.detach ? true : undefined,
+  };
+}
+
+function extractCardHydrationMeta(card?: import('@/types/models').Card | null) {
+  const primaryPhone =
+    card?.card_phones?.find((cp) => cp.is_active) || card?.card_phones?.[0] || null;
+  return {
+    owner: card?.citizen ? citizenToEditorValue(card.citizen) : null,
+    phone: primaryPhone?.phone?.phone_number || '',
+    phoneLinkType: (primaryPhone?.link_type ||
+      'SMS_INFORMING') as import('@/types/models').CardPhoneLinkType,
+    phoneOwner: primaryPhone?.phone?.citizen
+      ? citizenToEditorValue(primaryPhone.phone.citizen)
+      : null,
+  };
+}
 
 function sanitizeRestoredTransfers(rawList: FinancialTransferEntry[]): FinancialTransferEntry[] {
   const seenIds = new Set<string>();
@@ -479,7 +534,11 @@ export function ApplicationCreatePage() {
         'receiverCardId' in patch ||
         'receiverCardNumber' in patch ||
         'receiverCardFullName' in patch ||
-        'receiverBankName' in patch;
+        'receiverBankName' in patch ||
+        'receiverCardOwner' in patch ||
+        'receiverCardPhone' in patch ||
+        'receiverCardPhoneLinkType' in patch ||
+        'receiverCardPhoneOwner' in patch;
 
       return prev.map((item, idx) => {
         if (idx === index) return updatedTarget;
@@ -495,6 +554,10 @@ export function ApplicationCreatePage() {
             victimCardNumber: updatedTarget.receiverCardNumber,
             victimCardFullName: updatedTarget.receiverCardFullName,
             victimBankName: updatedTarget.receiverBankName,
+            victimCardOwner: updatedTarget.receiverCardOwner ?? null,
+            victimCardPhone: updatedTarget.receiverCardPhone || '',
+            victimCardPhoneLinkType: updatedTarget.receiverCardPhoneLinkType || 'SMS_INFORMING',
+            victimCardPhoneOwner: updatedTarget.receiverCardPhoneOwner ?? null,
           };
         }
         return item;
@@ -520,6 +583,10 @@ export function ApplicationCreatePage() {
         victimCardNumber: parent.receiverCardNumber || '',
         victimCardFullName: parent.receiverCardFullName || '',
         victimBankName: parent.receiverBankName || '',
+        victimCardOwner: parent.receiverCardOwner ?? null,
+        victimCardPhone: parent.receiverCardPhone || '',
+        victimCardPhoneLinkType: parent.receiverCardPhoneLinkType || 'SMS_INFORMING',
+        victimCardPhoneOwner: parent.receiverCardPhoneOwner ?? null,
         currency: parent.currency || 'UZS',
       });
       const insertAt = findSubtreeEndIndex(prev, parentIdx) + 1;
@@ -543,6 +610,10 @@ export function ApplicationCreatePage() {
               victimCardNumber: parent.receiverCardNumber || '',
               victimCardFullName: parent.receiverCardFullName || '',
               victimBankName: parent.receiverBankName || '',
+              victimCardOwner: parent.receiverCardOwner ?? null,
+              victimCardPhone: parent.receiverCardPhone || '',
+              victimCardPhoneLinkType: parent.receiverCardPhoneLinkType || 'SMS_INFORMING',
+              victimCardPhoneOwner: parent.receiverCardPhoneOwner ?? null,
               senderManuallyEdited: false,
             }
           : item,
@@ -560,14 +631,64 @@ export function ApplicationCreatePage() {
     });
   };
 
+  const applicantOwnerPreset = useMemo<CitizenEditorValue | null>(() => {
+    const hasFields = Boolean(
+      selectedCitizenId ||
+      citizenForm.full_name.trim() ||
+      citizenForm.passport.trim() ||
+      citizenForm.pinfl.trim() ||
+      citizenForm.phone_number.trim() ||
+      citizenForm.address.trim() ||
+      citizenForm.birth_date ||
+      citizenForm.gender ||
+      citizenDistrictId ||
+      citizenMahallaId ||
+      workPosition.trim(),
+    );
+    if (!hasFields) return null;
+    const birthYear = citizenForm.birth_date ? Number(citizenForm.birth_date.slice(0, 4)) : null;
+    return {
+      citizenId: selectedCitizenId,
+      detach: false,
+      fields: {
+        full_name: citizenForm.full_name.trim() || undefined,
+        passport: citizenForm.passport.trim() || undefined,
+        pinfl: citizenForm.pinfl.trim() || undefined,
+        phone_number: citizenForm.phone_number.trim() || undefined,
+        birth_date: citizenForm.birth_date || undefined,
+        birth_year: birthYear && Number.isFinite(birthYear) ? birthYear : undefined,
+        gender: citizenForm.gender || undefined,
+        address: citizenForm.address.trim() || undefined,
+        district_id: citizenDistrictId || undefined,
+        neighborhood_id: citizenMahallaId || undefined,
+        work_position: workPosition.trim() || undefined,
+      },
+    };
+  }, [
+    selectedCitizenId,
+    citizenForm.full_name,
+    citizenForm.passport,
+    citizenForm.pinfl,
+    citizenForm.phone_number,
+    citizenForm.address,
+    citizenForm.birth_date,
+    citizenForm.gender,
+    citizenDistrictId,
+    citizenMahallaId,
+    workPosition,
+  ]);
+
   const handleFillApplicantName = (index: number) => {
     const fullName = citizenForm.full_name.trim();
     if (!fullName) {
       toast.info('Avval 1-bo‘limda arizachining F.I.SH. ma‘lumotlarini kiriting');
       return;
     }
-    handleUpdateTransferEntry(index, { victimCardFullName: fullName.toUpperCase() });
-    toast.success('Arizachining F.I.SH. ma‘lumoti kartaga nusxalandi');
+    handleUpdateTransferEntry(index, {
+      victimCardFullName: fullName.toUpperCase(),
+      ...(applicantOwnerPreset ? { victimCardOwner: applicantOwnerPreset } : {}),
+    });
+    toast.success('Arizachining ma‘lumotlari kartaga nusxalandi');
   };
 
   // ==========================================================================
@@ -1159,12 +1280,19 @@ export function ApplicationCreatePage() {
 
     if (hasPrimaryFinancial) {
       const primaryDest = readDestDetails(initialApp.transfer);
+      const primarySenderCard = initialApp.card || initialApp.transfer?.sender_card || null;
+      const primarySenderMeta = extractCardHydrationMeta(primarySenderCard);
+      const primaryReceiverMeta = extractCardHydrationMeta(initialApp.transfer?.receiver_card);
       loadedTransfers.push({
         clientId: 'primary_ft',
-        victimCardId: initialApp.card?.id || initialApp.card_id || null,
-        victimCardNumber: initialApp.card?.card_number || '',
-        victimCardFullName: initialApp.card?.full_name || '',
-        victimBankName: initialApp.card?.bank?.name || '',
+        victimCardId: primarySenderCard?.id || initialApp.card_id || null,
+        victimCardNumber: primarySenderCard?.card_number || '',
+        victimCardFullName: primarySenderCard?.full_name || '',
+        victimBankName: primarySenderCard?.bank?.name || '',
+        victimCardOwner: primarySenderMeta.owner,
+        victimCardPhone: primarySenderMeta.phone,
+        victimCardPhoneLinkType: primarySenderMeta.phoneLinkType,
+        victimCardPhoneOwner: primarySenderMeta.phoneOwner,
         transferId: initialApp.transfer?.id || initialApp.transfer_id || null,
         transactionId: initialApp.transfer?.transaction_id || '',
         amount: formatLoadedAmount(initialApp.transfer?.amount),
@@ -1181,6 +1309,10 @@ export function ApplicationCreatePage() {
         receiverCardNumber: initialApp.transfer?.receiver_card?.card_number || '',
         receiverCardFullName: initialApp.transfer?.receiver_card?.full_name || '',
         receiverBankName: initialApp.transfer?.receiver_card?.bank?.name || '',
+        receiverCardOwner: primaryReceiverMeta.owner,
+        receiverCardPhone: primaryReceiverMeta.phone,
+        receiverCardPhoneLinkType: primaryReceiverMeta.phoneLinkType,
+        receiverCardPhoneOwner: primaryReceiverMeta.phoneOwner,
         isTransit: false,
         parentClientId: null,
         parentTransferId: null,
@@ -1228,12 +1360,18 @@ export function ApplicationCreatePage() {
           const sc = isTr ? t?.sender_card || cf.card : cf.card || t?.sender_card;
           const rc = t?.receiver_card;
           const extraDest = readDestDetails(t);
+          const scMeta = extractCardHydrationMeta(sc);
+          const rcMeta = extractCardHydrationMeta(rc);
           loadedTransfers.push({
             clientId: cf.id || `custom_ft_${idx}`,
             victimCardId: sc?.id || (!isTr ? cf.card_id : null) || null,
             victimCardNumber: sc?.card_number || '',
             victimCardFullName: sc?.full_name || '',
             victimBankName: sc?.bank?.name || '',
+            victimCardOwner: scMeta.owner,
+            victimCardPhone: scMeta.phone,
+            victimCardPhoneLinkType: scMeta.phoneLinkType,
+            victimCardPhoneOwner: scMeta.phoneOwner,
             transferId: t?.id || cf.transfer_id || null,
             transactionId: t?.transaction_id || '',
             amount: formatLoadedAmount(t?.amount),
@@ -1250,6 +1388,10 @@ export function ApplicationCreatePage() {
             receiverCardNumber: rc?.card_number || '',
             receiverCardFullName: rc?.full_name || '',
             receiverBankName: rc?.bank?.name || '',
+            receiverCardOwner: rcMeta.owner,
+            receiverCardPhone: rcMeta.phone,
+            receiverCardPhoneLinkType: rcMeta.phoneLinkType,
+            receiverCardPhoneOwner: rcMeta.phoneOwner,
             isTransit: isTr,
             parentTransferId: t?.parent_transfer_id || null,
             parentClientId: null,
@@ -1858,18 +2000,39 @@ export function ApplicationCreatePage() {
         const primaryAmount = parseTransferNumericAmount(primary.amount);
 
         // Primary Karta
+        const primarySenderMeta = buildCardOwnerAndPhonePayload(
+          primary.victimCardOwner,
+          primary.victimCardPhone,
+          primary.victimCardPhoneLinkType,
+          primary.victimCardPhoneOwner,
+        );
+        const primaryReceiverMeta = buildCardOwnerAndPhonePayload(
+          primary.receiverCardOwner,
+          primary.receiverCardPhone,
+          primary.receiverCardPhoneLinkType,
+          primary.receiverCardPhoneOwner,
+        );
         if (primary.victimCardId) {
           payload.card_id = primary.victimCardId;
         } else if (id && !primary.victimCardNumber.replace(/\D/g, '')) {
           payload.card_id = null;
         }
-        if (primary.victimCardNumber || primary.victimCardFullName || primary.victimBankName) {
+        if (
+          primary.victimCardNumber ||
+          primary.victimCardFullName ||
+          primary.victimBankName ||
+          primarySenderMeta.owner_citizen_id ||
+          primarySenderMeta.owner ||
+          primarySenderMeta.detach_owner ||
+          primarySenderMeta.phone_number
+        ) {
           payload.card_data = {
             card_number: primary.victimCardNumber.replace(/\D/g, ''),
             full_name: primary.victimCardFullName
               ? formatUzbekName(primary.victimCardFullName)
               : undefined,
             bank_name: primary.victimBankName ? formatTitleCase(primary.victimBankName) : undefined,
+            ...primarySenderMeta,
           };
         }
 
@@ -1933,6 +2096,18 @@ export function ApplicationCreatePage() {
               : primary.receiverBankName
                 ? formatTitleCase(primary.receiverBankName)
                 : undefined,
+            ...(isPrimaryNonCardDest
+              ? {}
+              : {
+                  receiver_owner_citizen_id: primaryReceiverMeta.owner_citizen_id,
+                  receiver_owner: primaryReceiverMeta.owner,
+                  receiver_detach_owner: primaryReceiverMeta.detach_owner,
+                  receiver_phone_number: primaryReceiverMeta.phone_number,
+                  receiver_phone_link_type: primaryReceiverMeta.phone_link_type,
+                  receiver_phone_owner_citizen_id: primaryReceiverMeta.phone_owner_citizen_id,
+                  receiver_phone_owner: primaryReceiverMeta.phone_owner,
+                  receiver_phone_detach_owner: primaryReceiverMeta.phone_detach_owner,
+                }),
             transfer_date: primary.transferDate || null,
             transfer_time: primary.transferTime || null,
           };
@@ -1985,6 +2160,19 @@ export function ApplicationCreatePage() {
               : entry.parentClientId || null
             : null;
 
+          const entrySenderMeta = buildCardOwnerAndPhonePayload(
+            entry.victimCardOwner,
+            entry.victimCardPhone,
+            entry.victimCardPhoneLinkType,
+            entry.victimCardPhoneOwner,
+          );
+          const entryReceiverMeta = buildCardOwnerAndPhonePayload(
+            entry.receiverCardOwner,
+            entry.receiverCardPhone,
+            entry.receiverCardPhoneLinkType,
+            entry.receiverCardPhoneOwner,
+          );
+
           allCustomFields.push({
             clientId: entry.clientId,
             client_key: entry.clientId,
@@ -2015,6 +2203,7 @@ export function ApplicationCreatePage() {
                   bank_name: entry.victimBankName
                     ? formatTitleCase(entry.victimBankName)
                     : undefined,
+                  ...entrySenderMeta,
                 },
             inline_transfer: {
               is_transit: isEntryTransit,
@@ -2032,6 +2221,14 @@ export function ApplicationCreatePage() {
                     sender_bank_name: entry.victimBankName
                       ? formatTitleCase(entry.victimBankName)
                       : undefined,
+                    sender_owner_citizen_id: entrySenderMeta.owner_citizen_id,
+                    sender_owner: entrySenderMeta.owner,
+                    sender_detach_owner: entrySenderMeta.detach_owner,
+                    sender_phone_number: entrySenderMeta.phone_number,
+                    sender_phone_link_type: entrySenderMeta.phone_link_type,
+                    sender_phone_owner_citizen_id: entrySenderMeta.phone_owner_citizen_id,
+                    sender_phone_owner: entrySenderMeta.phone_owner,
+                    sender_phone_detach_owner: entrySenderMeta.phone_detach_owner,
                   }
                 : {}),
               transaction_id: entry.transactionId?.trim() || undefined,
@@ -2073,6 +2270,18 @@ export function ApplicationCreatePage() {
                 : entry.receiverBankName
                   ? formatTitleCase(entry.receiverBankName)
                   : undefined,
+              ...(isEntryNonCardDest
+                ? {}
+                : {
+                    receiver_owner_citizen_id: entryReceiverMeta.owner_citizen_id,
+                    receiver_owner: entryReceiverMeta.owner,
+                    receiver_detach_owner: entryReceiverMeta.detach_owner,
+                    receiver_phone_number: entryReceiverMeta.phone_number,
+                    receiver_phone_link_type: entryReceiverMeta.phone_link_type,
+                    receiver_phone_owner_citizen_id: entryReceiverMeta.phone_owner_citizen_id,
+                    receiver_phone_owner: entryReceiverMeta.phone_owner,
+                    receiver_phone_detach_owner: entryReceiverMeta.phone_detach_owner,
+                  }),
               transfer_date: entry.transferDate || undefined,
               transfer_time: entry.transferTime || undefined,
             },
@@ -3954,6 +4163,8 @@ export function ApplicationCreatePage() {
             filteredReceiverCards={filteredReceiverCards}
             allBanks={allBanks}
             allProviders={allProviders}
+            allDistricts={allDistricts}
+            applicantOwnerPreset={applicantOwnerPreset}
             excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
             onUpdateTransferEntry={handleUpdateTransferEntry}
             onAddTransferEntry={handleAddTransferEntry}

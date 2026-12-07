@@ -1,5 +1,6 @@
 import type {
   Card,
+  CardPhoneLinkType,
   DigitalIdentifierRecord,
   EntityLinkRole,
   FullDossierResponse,
@@ -7,6 +8,7 @@ import type {
   IGraphData,
   IGraphNode,
   INetworkGraph,
+  InlineCitizenPayload,
   LinkedApplicationInfo,
   LiveRadarResponse,
   PhoneRecord,
@@ -145,10 +147,26 @@ export const intelligenceApi = {
     sender_card_number?: string;
     sender_owner_name?: string;
     sender_bank_name?: string;
+    sender_owner_citizen_id?: string | null;
+    sender_owner?: InlineCitizenPayload;
+    sender_detach_owner?: boolean;
+    sender_phone_number?: string;
+    sender_phone_link_type?: CardPhoneLinkType;
+    sender_phone_owner_citizen_id?: string | null;
+    sender_phone_owner?: InlineCitizenPayload;
+    sender_phone_detach_owner?: boolean;
     receiver_card_id?: string;
     receiver_card_number?: string;
     receiver_owner_name?: string;
     receiver_bank_name?: string;
+    receiver_owner_citizen_id?: string | null;
+    receiver_owner?: InlineCitizenPayload;
+    receiver_detach_owner?: boolean;
+    receiver_phone_number?: string;
+    receiver_phone_link_type?: CardPhoneLinkType;
+    receiver_phone_owner_citizen_id?: string | null;
+    receiver_phone_owner?: InlineCitizenPayload;
+    receiver_phone_detach_owner?: boolean;
     source_type?: string;
     source_platform?: string;
     source_network?: string;
