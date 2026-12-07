@@ -40,9 +40,10 @@ describe('map-risk-scale', () => {
     expect(qarshi.level).toBe('HIGH');
     expect(qarshi.colors.badgeBg).toBe('#dc2626');
 
-    // Ko'kdala t.: 0.500 / 0.5761 = 0.868x (0.75x - 1.25x) -> MEDIUM (Blue)
+    // Ko'kdala t.: 0.500 / 0.5761 = 0.868x (0.75x - 1.25x) -> MEDIUM (Yellow)
     expect(kokdala.level).toBe('MEDIUM');
-    expect(kokdala.colors.badgeBg).toBe('#2563eb');
+    expect(kokdala.colors.badgeBg).toBe('#eab308');
+    expect(kokdala.colors.badgeText).toBe('#1e293b');
 
     // Koson t.: 0.281 / 0.5761 = 0.488x (< 0.75x) -> LOW (Green)
     expect(koson.level).toBe('LOW');

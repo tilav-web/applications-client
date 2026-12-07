@@ -21,6 +21,7 @@ export interface MapRiskSummary {
 
 export interface DistrictRiskColors {
   badgeBg: string;
+  badgeText: string;
   fillColor: string;
   strokeLight: string;
   strokeDark: string;
@@ -40,6 +41,7 @@ export interface DistrictRiskAssessment {
 const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskColors> = {
   HIGH: {
     badgeBg: '#dc2626',
+    badgeText: '#ffffff',
     fillColor: '#dc2626',
     strokeLight: '#991b1b',
     strokeDark: '#f87171',
@@ -47,15 +49,17 @@ const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskCol
     label: 'Ko‘p',
   },
   MEDIUM: {
-    badgeBg: '#2563eb',
-    fillColor: '#2563eb',
-    strokeLight: '#1d4ed8',
-    strokeDark: '#60a5fa',
+    badgeBg: '#eab308',
+    badgeText: '#1e293b',
+    fillColor: '#eab308',
+    strokeLight: '#a16207',
+    strokeDark: '#facc15',
     isNeutral: false,
     label: 'O‘rtacha',
   },
   LOW: {
     badgeBg: '#059669',
+    badgeText: '#ffffff',
     fillColor: '#10b981',
     strokeLight: '#047857',
     strokeDark: '#34d399',
@@ -64,6 +68,7 @@ const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskCol
   },
   NEUTRAL: {
     badgeBg: '#64748b',
+    badgeText: '#ffffff',
     fillColor: '#64748b',
     strokeLight: '#475569',
     strokeDark: '#94a3b8',

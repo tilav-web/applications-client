@@ -1067,7 +1067,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                 x="18"
                 y="22.5"
                 text-anchor="middle"
-                fill="#ffffff"
+                fill="${colors.badgeText}"
                 font-size="13"
                 font-weight="900"
                 font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -1647,7 +1647,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                 : '25% – 59%'
             }
           >
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow"></span>
+            <span className="h-3 w-3 rounded-full border-2 border-white bg-yellow-500 shadow"></span>
             <span>O‘rtacha</span>
             <span className="text-[9px] text-muted-foreground font-mono">
               {effectiveColorMode === 'per_capita' ? '(0.75–1.25×)' : '(25–59%)'}
