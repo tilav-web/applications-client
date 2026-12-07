@@ -292,5 +292,24 @@ describe('client agent action-executor', () => {
     );
     expect(mapRes.executed).toBe(true);
     expect(mapNavigate).toHaveBeenCalledWith('/?district=Qarshi%20sh.');
+
+    const chatNavigate = vi.fn();
+    const chatRes = executeAgentAction(
+      makeResponse({
+        domain_id: 'assistant',
+        tool_id: 'agent.chat',
+        action: 'chat',
+        route: null,
+        reply: 'Men E-Cyber AI Agentman.',
+      }),
+      {
+        isAuthenticated: true,
+        userRole: 'STAFF',
+        navigate: chatNavigate,
+        openGlobalSearch: vi.fn(),
+      },
+    );
+    expect(chatRes.executed).toBe(true);
+    expect(chatNavigate).not.toHaveBeenCalled();
   });
 });

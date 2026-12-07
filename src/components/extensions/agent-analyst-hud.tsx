@@ -397,13 +397,18 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           });
         }
         if (res.reply) {
+          const isChat = res.action === 'chat';
           addEntry({
             id: `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
             question: q,
-            topic: res.ok ? 'Topshiriq bajarildi' : 'Buyruq aniqlanmadi',
+            topic: isChat
+              ? 'E-Cyber AI Agent'
+              : res.ok
+                ? 'Topshiriq bajarildi'
+                : 'Buyruq aniqlanmadi',
             createdAt: Date.now(),
             loading: false,
-            mode: res.ok ? 'facts' : 'error',
+            mode: res.ok ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
             kpis: [],
             summary: res.ok ? res.reply : '',
             highlights: [],

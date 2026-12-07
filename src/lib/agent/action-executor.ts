@@ -108,6 +108,14 @@ export function executeAgentAction(
     };
   }
 
+  if (response.action === 'chat') {
+    return {
+      executed: true,
+      reason: 'ok',
+      message: response.reply || 'E-Cyber AI Agent tayyor.',
+    };
+  }
+
   if (response.action === 'disambiguate') {
     return {
       executed: false,
