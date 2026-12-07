@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, Loader2, Search, Unlink, User, X } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +35,6 @@ export function citizenToEditorValue(citizen?: Citizen | null): CitizenEditorVal
     fields: {
       full_name: citizen.full_name || '',
       birth_date: citizen.birth_date || '',
-      birth_year: citizen.birth_year ?? null,
       gender: citizen.gender ?? null,
       passport: citizen.passport || '',
       pinfl: citizen.pinfl || '',
@@ -56,7 +55,6 @@ export function hasAnyCitizenField(fields?: InlineCitizenPayload | null): boolea
     fields.pinfl?.trim() ||
     fields.phone_number?.trim() ||
     fields.birth_date?.trim() ||
-    (fields.birth_year !== undefined && fields.birth_year !== null) ||
     fields.gender ||
     fields.address?.trim() ||
     fields.district_id ||
@@ -74,8 +72,6 @@ interface CitizenInlineEditorProps {
   compact?: boolean;
   disabled?: boolean;
 }
-
-const CURRENT_YEAR = new Date().getFullYear();
 
 export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
   value,
@@ -109,14 +105,6 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
 
   const searchMatches = searchRes?.items || [];
 
-  const computedAge = useMemo(() => {
-    const yr =
-      value.fields.birth_year ??
-      (value.fields.birth_date ? Number(String(value.fields.birth_date).slice(0, 4)) : null);
-    if (!yr || !Number.isFinite(yr) || yr < 1900 || yr > CURRENT_YEAR) return '';
-    return String(CURRENT_YEAR - yr);
-  }, [value.fields.birth_year, value.fields.birth_date]);
-
   const patchFields = (patch: Partial<InlineCitizenPayload>) => {
     onChange({
       ...value,
@@ -140,32 +128,6 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
       detach: true,
       fields: {},
     });
-  };
-
-  const handleAgeChange = (rawAge: string) => {
-    const digits = rawAge.replace(/\D/g, '');
-    if (!digits) {
-      patchFields({ birth_year: null });
-      return;
-    }
-    const age = Number(digits);
-    if (age >= 1 && age <= 120) {
-      patchFields({ birth_year: CURRENT_YEAR - age });
-    }
-  };
-
-  const handleBirthYearChange = (rawYear: string) => {
-    const digits = rawYear.replace(/\D/g, '').slice(0, 4);
-    if (!digits) {
-      patchFields({ birth_year: null });
-      return;
-    }
-    const yr = Number(digits);
-    if (digits.length === 4 && yr >= 1900 && yr <= CURRENT_YEAR) {
-      patchFields({ birth_year: yr });
-    } else if (digits.length < 4) {
-      patchFields({ birth_year: yr });
-    }
   };
 
   return (
@@ -329,39 +291,7 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
 
         <div>
           <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-            Yoshi (taxminiy)
-          </label>
-          <Input
-            disabled={disabled}
-            type="number"
-            min={1}
-            max={120}
-            value={computedAge}
-            onChange={(e) => handleAgeChange(e.target.value)}
-            placeholder="Masalan: 28"
-            className="h-9 text-xs font-mono"
-          />
-        </div>
-
-        <div>
-          <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-            Tug‘ilgan yili
-          </label>
-          <Input
-            disabled={disabled}
-            type="number"
-            min={1900}
-            max={CURRENT_YEAR}
-            value={value.fields.birth_year ?? ''}
-            onChange={(e) => handleBirthYearChange(e.target.value)}
-            placeholder="Masalan: 1998"
-            className="h-9 text-xs font-mono"
-          />
-        </div>
-
-        <div>
-          <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-            Aniq tug‘ilgan sana
+            Tug‘ilgan sanasi
           </label>
           <Input
             disabled={disabled}
@@ -369,10 +299,8 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
             value={value.fields.birth_date || ''}
             onChange={(e) => {
               const dt = e.target.value;
-              const yr = dt ? Number(dt.slice(0, 4)) : (value.fields.birth_year ?? null);
               patchFields({
                 birth_date: dt || null,
-                birth_year: yr && yr >= 1900 && yr <= 2100 ? yr : null,
               });
             }}
             className="h-9 text-xs font-mono"

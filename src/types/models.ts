@@ -592,7 +592,6 @@ export interface Citizen {
   pinfl: string | null;
   phone_number: string | null;
   birth_date?: string | null;
-  birth_year?: number | null;
   gender?: 'male' | 'female' | null;
   address: string | null;
   district_id?: string | null;
@@ -661,7 +660,6 @@ export interface InlineCitizenPayload {
   pinfl?: string | null;
   phone_number?: string | null;
   birth_date?: string | null;
-  birth_year?: number | null;
   gender?: 'male' | 'female' | null;
   address?: string | null;
   district_id?: string | null;

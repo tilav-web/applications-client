@@ -646,7 +646,6 @@ export function ApplicationCreatePage() {
       workPosition.trim(),
     );
     if (!hasFields) return null;
-    const birthYear = citizenForm.birth_date ? Number(citizenForm.birth_date.slice(0, 4)) : null;
     return {
       citizenId: selectedCitizenId,
       detach: false,
@@ -656,7 +655,6 @@ export function ApplicationCreatePage() {
         pinfl: citizenForm.pinfl.trim() || undefined,
         phone_number: citizenForm.phone_number.trim() || undefined,
         birth_date: citizenForm.birth_date || undefined,
-        birth_year: birthYear && Number.isFinite(birthYear) ? birthYear : undefined,
         gender: citizenForm.gender || undefined,
         address: citizenForm.address.trim() || undefined,
         district_id: citizenDistrictId || undefined,

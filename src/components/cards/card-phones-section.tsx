@@ -56,8 +56,6 @@ interface CardPhonesSectionProps {
   onCardUpdated: (updated: Card) => void;
 }
 
-const CURRENT_YEAR = new Date().getFullYear();
-
 export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
   card,
   districts,
@@ -245,8 +243,8 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                 const isDifferentFromCardOwner = Boolean(
                   phoneOwner?.id && card.citizen_id && phoneOwner.id !== card.citizen_id,
                 );
-                const ownerAge = phoneOwner?.birth_year
-                  ? `${CURRENT_YEAR - phoneOwner.birth_year} yosh (${phoneOwner.birth_year})`
+                const ownerBirthDate = phoneOwner?.birth_date
+                  ? String(phoneOwner.birth_date).slice(0, 10)
                   : null;
                 const ownerLocation = [
                   phoneOwner?.district?.name,
@@ -324,9 +322,9 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                               </Badge>
                             )}
 
-                            {ownerAge && (
+                            {ownerBirthDate && (
                               <span className="text-[11px] text-muted-foreground font-mono">
-                                {ownerAge}
+                                {ownerBirthDate}
                               </span>
                             )}
 
