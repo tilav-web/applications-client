@@ -23,6 +23,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { executeAgentAction } from '@/lib/agent/action-executor';
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
+import {
+  type OfflineBrowserIntent,
+  resolveOfflineBrowserIntent,
+} from '@/lib/agent/offline-fallback';
 import { sendAgentCommand } from '@/lib/agent/site-manifest';
 import { cn } from '@/lib/utils';
 import {
@@ -309,7 +313,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     void navigate(route);
   };
 
-  const askQuestion = (rawText: string) => {
+  const askQuestion = (rawText: string, explicitOffline?: OfflineBrowserIntent | null) => {
     const q = rawText.trim();
     if (!q) return;
     setHeardText(q);
@@ -335,68 +339,73 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           });
           return;
         }
-        executeAgentAction(res, {
-          isAuthenticated,
-          userRole,
-          isRoot,
-          navigate: (to) => handleNavigate(to),
-          navigateBack: () => {
-            if (expanded) setExpanded(false);
-            void navigate(-1);
-          },
-          openGlobalSearch: (sq) => openGlobalSearchModal(sq),
-          onAnalyze: (ar) => {
-            void runAnalystQuery(ar, {
-              port,
-              token,
-              userRole,
-              isRoot,
-              currentRoute: location.pathname,
-            });
-          },
-        });
-        if (res.ok && res.reply) {
+        if (res.ok) {
+          executeAgentAction(res, {
+            isAuthenticated,
+            userRole,
+            isRoot,
+            navigate: (to) => handleNavigate(to),
+            navigateBack: () => {
+              if (expanded) setExpanded(false);
+              void navigate(-1);
+            },
+            openGlobalSearch: (sq) => openGlobalSearchModal(sq),
+            onAnalyze: (ar) => {
+              void runAnalystQuery(ar, {
+                port,
+                token,
+                userRole,
+                isRoot,
+                currentRoute: location.pathname,
+              });
+            },
+          });
+        }
+        if (res.reply) {
           addEntry({
             id: `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
             question: q,
-            topic: 'Topshiriq bajarildi',
+            topic: res.ok ? 'Topshiriq bajarildi' : 'Buyruq aniqlanmadi',
             createdAt: Date.now(),
             loading: false,
-            mode: 'facts',
+            mode: res.ok ? 'facts' : 'error',
             kpis: [],
-            summary: res.reply,
+            summary: res.ok ? res.reply : '',
             highlights: [],
             links: res.route ? [{ label: 'Sahifaga o‘tish', route: res.route }] : [],
+            error: res.ok ? undefined : res.reply,
           });
         }
       })
       .catch(() => {
-        const lower = q.toLowerCase();
-        let toolId = 'analytics.overview';
-        const params: Record<string, string> = { question: q };
-        if (lower.includes('muddat') || lower.includes('sla')) {
-          toolId = 'analytics.sla_urgent';
-        } else if (lower.includes('audit')) {
-          toolId = 'audit.security_summary';
-        } else if (lower.includes('bu sahifa') || lower.includes('bu ariza')) {
-          toolId = 'intel.analyze_current_page';
-          params.route = location.pathname;
-        } else if (lower.includes('jinoyat ish')) {
-          toolId = 'analytics.criminal_cases';
-        } else if (lower.includes('bugun')) {
-          params.period = 'today';
-        } else {
-          params.period = 'month';
+        const offlineIntent = resolveOfflineBrowserIntent(q, location.pathname, explicitOffline);
+        if (!offlineIntent) {
+          addEntry({
+            id: `off_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+            question: q,
+            topic: 'Desktop Agent talab qilinadi',
+            createdAt: Date.now(),
+            loading: false,
+            mode: 'facts',
+            kpis: [],
+            summary:
+              'Erkin yoki ko‘p filtrli so‘rovlarni aniq bajarish uchun kompyuteringizda E-Cyber Desktop Agent ishga tushgan bo‘lishi kerak. Hozir brauzer rejimida yuqoridagi tezkor tugmalar, karta/telefon 360° tekshiruvi va joriy sahifa tahlili ishlaydi.',
+            highlights: [],
+            links: [
+              { label: 'Desktop Agentni sozlash / yuklash', route: '/profile?tab=extensions' },
+            ],
+          });
+          return;
         }
         void runAnalystQuery(
           {
             ok: true,
             domain_id: 'analyst',
-            tool_id: toolId,
+            tool_id: offlineIntent.toolId,
             action: 'analyze',
             route: null,
             query: {},
-            params,
+            params: offlineIntent.params,
             search_text: null,
             prefill: {},
             confidence: 0.9,
@@ -422,23 +431,50 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     setStatus(connected ? 'ready' : 'offline');
   };
 
-  const quickPrompts: Array<{ label: string; query: string }> = [
-    { label: 'Bugungi statistika', query: 'Bugun nechta ariza tushdi?' },
-    { label: 'Muddati o‘tganlar', query: 'Muddati o‘tgan arizalar nechta?' },
-    { label: 'Top tumanlar', query: 'Bu oy qaysi tumanda eng ko‘p ariza tushdi?' },
+  const quickPrompts: Array<{
+    label: string;
+    query: string;
+    offlineIntent: OfflineBrowserIntent | null;
+  }> = [
     {
-      label: 'Qarshi · 168 · 50 mln+',
-      query: "Qarshi shahrida 168-modda bo'yicha 50 mln dan ko'p hal qilinmagan arizalarni top",
+      label: 'Bugungi statistika',
+      query: 'Bugun nechta ariza tushdi?',
+      offlineIntent: { toolId: 'analytics.overview', params: { period: 'today' } },
+    },
+    {
+      label: 'Muddati o‘tganlar',
+      query: 'Muddati o‘tgan arizalar nechta?',
+      offlineIntent: { toolId: 'analytics.sla_urgent', params: {} },
+    },
+    {
+      label: 'Top tumanlar',
+      query: 'Bu oy qaysi tumanda eng ko‘p ariza tushdi?',
+      offlineIntent: { toolId: 'analytics.overview', params: { period: 'month' } },
     },
   ];
+  if (connected) {
+    quickPrompts.push({
+      label: 'Qarshi · 168 · 50 mln+',
+      query: "Qarshi shahrida 168-modda bo'yicha 50 mln dan ko'p hal qilinmagan arizalarni top",
+      offlineIntent: null,
+    });
+  }
   if (isOnDetailPage) {
     quickPrompts.unshift({
       label: 'Bu sahifani tahlil qil',
       query: 'Bu sahifadagi ma‘lumotlarni tahlil qilib ber',
+      offlineIntent: {
+        toolId: 'intel.analyze_current_page',
+        params: { route: location.pathname },
+      },
     });
   }
   if (userRole === 'SUPER_ADMIN') {
-    quickPrompts.push({ label: 'Audit xavfsizlik', query: 'Bugungi audit holati qanday?' });
+    quickPrompts.push({
+      label: 'Audit xavfsizlik',
+      query: 'Bugungi audit holati qanday?',
+      offlineIntent: { toolId: 'audit.security_summary', params: {} },
+    });
   }
 
   return (
@@ -586,7 +622,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
               <button
                 key={p.label}
                 type="button"
-                onClick={() => askQuestion(p.query)}
+                onClick={() => askQuestion(p.query, p.offlineIntent)}
                 className="rounded-full border border-border bg-background hover:border-primary/50 hover:text-primary px-2.5 py-1 text-[11px] font-medium text-foreground/85 transition-colors cursor-pointer"
               >
                 {p.label}
