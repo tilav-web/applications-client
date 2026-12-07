@@ -15,6 +15,7 @@ export interface RunAnalystDeps {
   userRole: string | null | undefined;
   isRoot?: boolean;
   currentRoute: string;
+  existingEntryId?: string;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -110,23 +111,36 @@ export async function runAnalystQuery(
   const params = response.params ?? {};
   const question = params.question || response.reply || 'Tahlil so‘rovi';
   const toolId = response.tool_id || 'analytics.overview';
-  const entryId = `an_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const entryId =
+    deps.existingEntryId ||
+    `an_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
   store.setStatus('analyzing');
-  const initialEntry: AnalystCardEntry = {
-    id: entryId,
-    question,
-    topic: response.reply || 'Tahlil qilinmoqda...',
-    createdAt: Date.now(),
-    loading: true,
-    aiLoading: false,
-    mode: 'facts',
-    kpis: [],
-    summary: '',
-    highlights: [],
-    links: [],
-  };
-  store.addEntry(initialEntry);
+  if (deps.existingEntryId) {
+    store.updateEntry(entryId, {
+      topic: response.reply || 'Tahlil qilinmoqda...',
+      loading: true,
+      loadingText: 'Tizim ma‘lumotlari yig‘ilmoqda...',
+      aiLoading: false,
+      error: undefined,
+    });
+  } else {
+    const initialEntry: AnalystCardEntry = {
+      id: entryId,
+      question,
+      topic: response.reply || 'Tahlil qilinmoqda...',
+      createdAt: Date.now(),
+      loading: true,
+      loadingText: 'Tizim ma‘lumotlari yig‘ilmoqda...',
+      aiLoading: false,
+      mode: 'facts',
+      kpis: [],
+      summary: '',
+      highlights: [],
+      links: [],
+    };
+    store.addEntry(initialEntry);
+  }
 
   try {
     if (toolId === 'audit.security_summary' && deps.userRole !== 'SUPER_ADMIN') {

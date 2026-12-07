@@ -27,6 +27,7 @@ export interface AnalystCardEntry {
   topic: string;
   createdAt: number;
   loading: boolean;
+  loadingText?: string;
   aiLoading?: boolean;
   mode: 'facts' | 'llm' | 'error';
   kpis: AnalystKpiItem[];

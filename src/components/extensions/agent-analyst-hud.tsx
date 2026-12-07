@@ -143,7 +143,7 @@ const ChatTurn = memo(function ChatTurn({
           {entry.loading ? (
             <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              <span>Tizim ma‘lumotlari yig‘ilmoqda...</span>
+              <span>{entry.loadingText || 'Tizim ma‘lumotlari yig‘ilmoqda...'}</span>
             </div>
           ) : entry.error ? (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
@@ -279,6 +279,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     setHeardText,
     setStatus,
     addEntry,
+    updateEntry,
     clearEntries,
   } = useAgentHudStore(
     useShallow((s) => ({
@@ -295,6 +296,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
       setHeardText: s.setHeardText,
       setStatus: s.setStatus,
       addEntry: s.addEntry,
+      updateEntry: s.updateEntry,
       clearEntries: s.clearEntries,
     })),
   );
@@ -338,10 +340,31 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     void navigate(route);
   };
 
+  const resetIdleStatus = () => {
+    const cur = useAgentHudStore.getState();
+    cur.setStatus(cur.connected ? 'ready' : 'offline');
+  };
+
   const askQuestion = (rawText: string) => {
     const q = rawText.trim();
     if (!q) return;
+    const entryId = `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     setHeardText(q);
+    setStatus('analyzing');
+    addEntry({
+      id: entryId,
+      question: q,
+      topic: 'E-Cyber AI Agent',
+      createdAt: Date.now(),
+      loading: true,
+      loadingText: 'AI buyruqni tahlil qilmoqda...',
+      mode: 'llm',
+      kpis: [],
+      summary: '',
+      highlights: [],
+      links: [],
+    });
+
     void sendAgentCommand(
       port,
       q,
@@ -361,9 +384,11 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             userRole,
             isRoot,
             currentRoute: location.pathname,
+            existingEntryId: entryId,
           });
           return;
         }
+        let delegatedToAnalyst = false;
         if (res.ok) {
           executeAgentAction(res, {
             isAuthenticated,
@@ -376,46 +401,46 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             },
             openGlobalSearch: (sq) => openGlobalSearchModal(sq),
             onAnalyze: (ar) => {
+              delegatedToAnalyst = true;
               void runAnalystQuery(ar, {
                 port,
                 token,
                 userRole,
                 isRoot,
                 currentRoute: location.pathname,
+                existingEntryId: entryId,
               });
             },
           });
         }
-        if (res.reply) {
-          const isChat = res.action === 'chat';
-          addEntry({
-            id: `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-            question: q,
-            topic: isChat
-              ? 'E-Cyber AI Agent'
-              : res.ok
-                ? 'Topshiriq bajarildi'
-                : 'Buyruq aniqlanmadi',
-            createdAt: Date.now(),
-            loading: false,
-            mode: res.ok ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
-            kpis: [],
-            summary: res.ok ? res.reply : '',
-            highlights: [],
-            links: res.route ? [{ label: 'Sahifaga o‘tish', route: res.route }] : [],
-            error: res.ok ? undefined : res.reply,
-          });
-        }
+        if (delegatedToAnalyst) return;
+        const isChat = res.action === 'chat';
+        const replyText =
+          res.reply?.trim() || (res.ok ? 'Topshiriq bajarildi.' : 'Buyruqqa mos bo‘lim topilmadi.');
+        updateEntry(entryId, {
+          topic: isChat
+            ? 'E-Cyber AI Agent'
+            : res.ok
+              ? 'Topshiriq bajarildi'
+              : 'Buyruq aniqlanmadi',
+          loading: false,
+          loadingText: undefined,
+          mode: res.ok ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
+          kpis: [],
+          summary: res.ok ? replyText : '',
+          highlights: [],
+          links: res.route ? [{ label: 'Sahifaga o‘tish', route: res.route }] : [],
+          error: res.ok ? undefined : replyText,
+        });
+        resetIdleStatus();
       })
       .catch(() => {
         const offlineIntent = resolveOfflineBrowserIntent(q, location.pathname);
         if (!offlineIntent) {
-          addEntry({
-            id: `off_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-            question: q,
+          updateEntry(entryId, {
             topic: 'Desktop Agent talab qilinadi',
-            createdAt: Date.now(),
             loading: false,
+            loadingText: undefined,
             mode: 'facts',
             kpis: [],
             summary:
@@ -425,6 +450,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
               { label: 'Desktop Agentni sozlash / yuklash', route: '/profile?tab=extensions' },
             ],
           });
+          resetIdleStatus();
           return;
         }
         void runAnalystQuery(
@@ -443,7 +469,14 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             reply: 'Tahlil qilinmoqda...',
             candidates: [],
           },
-          { port, token, userRole, isRoot, currentRoute: location.pathname },
+          {
+            port,
+            token,
+            userRole,
+            isRoot,
+            currentRoute: location.pathname,
+            existingEntryId: entryId,
+          },
         );
       });
   };
