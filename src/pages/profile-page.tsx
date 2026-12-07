@@ -39,10 +39,12 @@ const ExtensionsSettingsPanel = lazy(() =>
 
 interface ProfileEditProps {
   user: AuthUser;
+  isSyncing: boolean;
+  onSync: () => void;
   onSuccess: (updated: AuthUser) => void;
 }
 
-function PersonalInfoForm({ user, onSuccess }: ProfileEditProps) {
+function PersonalInfoForm({ user, isSyncing, onSync, onSuccess }: ProfileEditProps) {
   const [username, setUsername] = useState(user.username || '');
   const [firstName, setFirstName] = useState(user.profile?.first_name || '');
   const [lastName, setLastName] = useState(user.profile?.last_name || '');
@@ -51,6 +53,15 @@ function PersonalInfoForm({ user, onSuccess }: ProfileEditProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const fullName =
+    user.profile?.first_name || user.profile?.last_name
+      ? `${user.profile.first_name || ''} ${user.profile.last_name || ''}`.trim()
+      : user.username || 'Admin';
+  const userInitial = fullName.charAt(0).toUpperCase();
+  const createdDateLabel = user.created_at
+    ? new Date(user.created_at).toLocaleDateString('uz-UZ')
+    : null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -99,20 +110,47 @@ function PersonalInfoForm({ user, onSuccess }: ProfileEditProps) {
   };
 
   return (
-    <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-md">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-bold flex items-center gap-2">
-            <User className="h-4 w-4 text-primary" />
-            Asosiy Ma&apos;lumotlarni Tahrirlash
-          </CardTitle>
-          <Badge className="bg-primary text-primary-foreground font-mono text-xs">
-            {user.role || '—'}
-          </Badge>
+    <Card className="border-border/80 bg-card/60 shadow-sm">
+      <CardHeader className="border-b border-border/50 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold text-lg shadow-xs">
+              {userInitial}
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base font-bold truncate">{fullName}</CardTitle>
+                <Badge className="bg-primary text-primary-foreground font-mono text-[10.5px]">
+                  {user.role || '—'}
+                </Badge>
+              </div>
+              <CardDescription className="text-xs flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                <span className="font-mono">@{user.username}</span>
+                {createdDateLabel && (
+                  <>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                      <Calendar className="h-3 w-3 text-primary" />
+                      Ro‘yxatdan o‘tgan: {createdDateLabel}
+                    </span>
+                  </>
+                )}
+              </CardDescription>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onSync}
+            disabled={isSyncing}
+            className="h-8 gap-1.5 text-xs shrink-0 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>{isSyncing ? 'Yangilanmoqda...' : 'Sinxronlash'}</span>
+          </Button>
         </div>
-        <CardDescription className="text-xs">
-          Username, ism, familiya va telefon raqamingizni o&apos;zgartirishingiz mumkin
-        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
@@ -449,66 +487,8 @@ export function ProfilePage() {
     await fetchProfile();
   };
 
-  const fullName =
-    user?.profile?.first_name || user?.profile?.last_name
-      ? `${user.profile.first_name || ''} ${user.profile.last_name || ''}`.trim()
-      : user?.username || 'Admin';
-
-  const userInitial = fullName.charAt(0).toUpperCase();
-
   return (
-    <div className="w-full space-y-6">
-      {/* Top Banner & Overview Card */}
-      <div className="p-6 rounded-2xl border border-primary/30 bg-gradient-to-r from-card/90 via-primary/10 to-card/90 backdrop-blur-md shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-5">
-          {/* Avatar with blue glow */}
-          <div className="relative group">
-            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-primary to-blue-400 opacity-40 blur group-hover:opacity-75 transition duration-500" />
-            <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-extrabold text-2xl sm:text-3xl shadow-xl">
-              {userInitial}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
-                {fullName}
-              </h1>
-              <Badge className="bg-primary text-primary-foreground text-xs font-mono">
-                {user?.role || '—'}
-              </Badge>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground font-mono">
-              username: @{user?.username}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-1">
-              <span className="flex items-center gap-1">
-                <Phone className="h-3.5 w-3.5 text-primary" />
-                {user?.profile?.phone_number || 'Telefon belgilanmagan'}
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1 font-mono text-[11px]">
-                <Calendar className="h-3.5 w-3.5 text-primary" />
-                {user?.created_at ? new Date(user.created_at).toLocaleDateString() : '2026-11-03'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchProfile()}
-            disabled={isLoading}
-            className="gap-2 border-primary/30 text-primary hover:bg-primary/10 text-xs"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            {isLoading ? 'Yangilanmoqda...' : 'Sinxronlash'}
-          </Button>
-        </div>
-      </div>
-
+    <div className="w-full space-y-4">
       {/* Tabs for Settings */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="inline-flex flex-wrap h-auto w-auto max-w-full items-center gap-1 p-1 mb-4 rounded-xl bg-muted/60 border border-border/60">
@@ -557,6 +537,8 @@ export function ProfilePage() {
             <PersonalInfoForm
               key={`personal-${user.id}-${user.username}`}
               user={user}
+              isSyncing={isLoading}
+              onSync={() => void fetchProfile()}
               onSuccess={handleSuccess}
             />
           ) : (
