@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, Loader2, Search, Unlink, User, X } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
@@ -85,7 +85,19 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
   const debouncedSearch = useDebounce(searchQuery, 280);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [searchOpen]);
 
   const { data: searchRes, isFetching: isSearching } = useQuery({
     queryKey: ['citizens-inline-search', debouncedSearch],
@@ -186,7 +198,7 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
 
       {/* Bazadan qidiruv satri */}
       {!disabled && (
-        <div className="relative">
+        <div ref={searchContainerRef} className="relative">
           <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
             value={searchQuery}

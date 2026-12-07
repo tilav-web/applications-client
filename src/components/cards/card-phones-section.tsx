@@ -494,7 +494,6 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                 onChange={setOwnerState}
                 districts={districts}
                 title="Telefon raqamining egasi (Fuqaro)"
-                inlineDropdown
                 compact
               />
             </div>

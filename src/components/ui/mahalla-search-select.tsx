@@ -236,7 +236,7 @@ export function MahallaSearchSelect({
           </div>
 
           {/* MAHALLALAR RO'YXATI */}
-          <div className="max-h-64 overflow-y-auto p-1">
+          <div className={`${size === 'sm' ? 'max-h-48' : 'max-h-64'} overflow-y-auto p-1`}>
             {isLoading ? (
               <div className="py-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />

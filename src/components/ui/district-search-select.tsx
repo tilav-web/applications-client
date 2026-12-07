@@ -264,7 +264,7 @@ export function DistrictSearchSelect({
           </div>
 
           {/* GURUHLANGAN YOKI ODDIY RO'YXAT */}
-          <div className="max-h-64 overflow-y-auto p-1">
+          <div className={`${size === 'sm' ? 'max-h-48' : 'max-h-64'} overflow-y-auto p-1`}>
             {filteredDistricts.length === 0 ? (
               <div className="py-5 px-3 text-center space-y-2.5">
                 <p className="text-xs text-muted-foreground">«{search}» bo‘yicha tuman topilmadi</p>

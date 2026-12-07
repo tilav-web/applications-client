@@ -268,7 +268,6 @@ function TransferPartyOwnerDialogBody({
           onChange={setOwnerState}
           districts={districts}
           title={isPhoneMode ? 'Telefon egasi (Fuqaro)' : 'Karta egasi (Fuqaro)'}
-          inlineDropdown
           compact
         />
       </div>
