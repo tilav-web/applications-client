@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 import type { MyExtensionItem } from '@/lib/api/extensions';
 
-export type VoiceBridgeLang = 'uz-Latn' | 'uz-Latin-Russian' | 'uz-Cyrl' | 'en';
+export type VoiceBridgeLang = 'uz-Latn' | 'uz-Latin-Russian' | 'uz-Cyrl' | 'ru' | 'en';
 
 export const DEFAULT_VOICE_BRIDGE_PORT = 18490;
 

@@ -248,8 +248,17 @@ describe('client agent action-executor', () => {
   it('supports dynamic UUID detail routes, financial-flow ?card= filter, and map district selection', () => {
     const uuid = '550e8400-e29b-41d4-a716-446655440001';
     expect(isSafeInternalAgentRoute(`/applications/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/applications/edit/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/applications/create/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/applications/${uuid}/relations`)).toBe(true);
     expect(isSafeInternalAgentRoute(`/criminal-cases/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/criminal-cases/${uuid}/edit`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/detected-crimes/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/detected-crimes/${uuid}/edit`)).toBe(true);
     expect(isSafeInternalAgentRoute(`/cards/${uuid}`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/cards/${uuid}/edit`)).toBe(true);
+    expect(isSafeInternalAgentRoute(`/applications/edit/not-a-uuid`)).toBe(false);
+    expect(isSafeInternalAgentRoute(`/cards/${uuid}/delete`)).toBe(false);
     expect(isSafeInternalAgentRoute('/applications/statistics')).toBe(true);
     expect(isSafeInternalAgentRoute('/criminal-cases/statistics')).toBe(true);
     expect(isSafeInternalAgentRoute('/profile?tab=extensions')).toBe(true);

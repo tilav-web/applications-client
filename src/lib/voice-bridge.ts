@@ -143,6 +143,7 @@ export const VOICE_BRIDGE_LANG_OPTIONS: ReadonlyArray<{
   { value: 'uz-Latn', label: "O'zbekcha (Lotin)" },
   { value: 'uz-Latin-Russian', label: "O'zbekcha + Ruscha (Aralash)" },
   { value: 'uz-Cyrl', label: "O'zbekcha (Kirill)" },
+  { value: 'ru', label: 'Ruscha (Русский)' },
   { value: 'en', label: 'Inglizcha' },
 ];
 

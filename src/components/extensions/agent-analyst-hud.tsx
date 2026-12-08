@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRight,
   Bot,
@@ -25,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { executeAgentAction, isSafeInternalAgentRoute } from '@/lib/agent/action-executor';
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
+import { buildAgentClientContext, refreshActiveAgentQueries } from '@/lib/agent/context-builder';
 import { resolveOfflineBrowserIntent } from '@/lib/agent/offline-fallback';
 import { sendAgentCommand } from '@/lib/agent/site-manifest';
 import { cn } from '@/lib/utils';
@@ -259,6 +261,7 @@ const ChatTurn = memo(function ChatTurn({
 export const AgentAnalystHud = memo(function AgentAnalystHud() {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const userRole = useAuthStore((s) => s.user?.role ?? null);
   const isRoot = useAuthStore((s) => s.user?.is_root === true);
@@ -373,12 +376,13 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     void sendAgentCommand(
       port,
       q,
-      {
-        current_route: location.pathname,
-        user_role: userRole,
-        is_root: isRoot,
-        is_authenticated: isAuthenticated,
-      },
+      buildAgentClientContext({
+        pathname: location.pathname,
+        userRole,
+        isRoot,
+        isAuthenticated,
+        queryClient,
+      }),
       token,
     )
       .then((res) => {
@@ -405,6 +409,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
               if (expanded) setExpanded(false);
               void navigate(-1);
             },
+            refreshActiveData: () => refreshActiveAgentQueries(queryClient),
             openGlobalSearch: (sq) => openGlobalSearchModal(sq),
             onAnalyze: (ar) => {
               delegatedToAnalyst = true;

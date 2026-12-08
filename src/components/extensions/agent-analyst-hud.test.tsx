@@ -1,8 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { registerAgentPageController } from '@/lib/agent/page-registry';
+import * as siteManifest from '@/lib/agent/site-manifest';
+import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
@@ -73,23 +77,31 @@ describe('AgentAnalystHud', () => {
     vi.restoreAllMocks();
   });
 
-  const renderHud = () =>
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/" element={<AgentAnalystHud />} />
-          <Route
-            path="/applications/11111111-1111-4111-8111-111111111111"
-            element={
-              <>
-                <div>APPLICATION 123 DETAIL</div>
-                <AgentAnalystHud />
-              </>
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
+  const renderHud = (qc?: QueryClient) => {
+    const queryClient =
+      qc ??
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/']}>
+          <Routes>
+            <Route path="/" element={<AgentAnalystHud />} />
+            <Route
+              path="/applications/11111111-1111-4111-8111-111111111111"
+              element={
+                <>
+                  <div>APPLICATION 123 DETAIL</div>
+                  <AgentAnalystHud />
+                </>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
+  };
 
   it('renders only safe internal routes, navigates on click, and closes HUD panel cleanly', async () => {
     const user = userEvent.setup();
@@ -129,5 +141,52 @@ describe('AgentAnalystHud', () => {
     const clearBtn = screen.getByTitle('Chat tarixini tozalash');
     await user.click(clearBtn);
     expect(useAgentHudStore.getState().entries).toHaveLength(0);
+  });
+
+  it('sends full active_page, reference_hints, and tab_id context to sendAgentCommand', async () => {
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(queryKeys.references.districts, [{ id: 'd-1', name: 'Qarshi sh.' }]);
+    const unregister = registerAgentPageController({
+      context: {
+        page_id: 'applications',
+        title: 'Arizalar',
+        available_tabs: [],
+        available_sections: ['list'],
+        available_actions: ['refresh'],
+      },
+      handlers: { onRefresh: vi.fn() },
+    });
+    const sendSpy = vi.spyOn(siteManifest, 'sendAgentCommand').mockResolvedValue({
+      ok: true,
+      domain_id: 'assistant',
+      tool_id: 'agent.chat',
+      action: 'chat',
+      route: null,
+      query: {},
+      search_text: null,
+      prefill: {},
+      confidence: 1,
+      mode: 'llm',
+      reply: 'Tayyor.',
+      candidates: [],
+    });
+
+    try {
+      renderHud(qc);
+      const input = screen.getByPlaceholderText(/Savol|buyruq|yozing/i);
+      await user.type(input, 'Sahifani yangila{Enter}');
+
+      await waitFor(() => {
+        expect(sendSpy).toHaveBeenCalledTimes(1);
+      });
+      const sentCtx = sendSpy.mock.calls[0]?.[2];
+      expect(sentCtx?.active_page?.page_id).toBe('applications');
+      expect(sentCtx?.reference_hints?.districts).toEqual([{ id: 'd-1', name: 'Qarshi sh.' }]);
+      expect(typeof sentCtx?.tab_id).toBe('string');
+      expect(sentCtx?.tab_id?.length).toBeGreaterThan(0);
+    } finally {
+      unregister();
+    }
   });
 });

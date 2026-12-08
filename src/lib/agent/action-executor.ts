@@ -23,8 +23,11 @@ const TOOL_BY_ROUTE = new Map<string, SiteToolDef>(
 const ALLOWED_ROUTES = new Set<string>(
   SITE_AGENT_MANIFEST.tools.map((t) => t.route).filter((r): r is string => Boolean(r)),
 );
-const SAFE_DYNAMIC_DETAIL_ROUTE =
-  /^\/(?:(?:applications|criminal-cases|detected-crimes|cards|citizens)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|dossier\/(?:phone|identifier)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const UUID_SEGMENT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const SAFE_DYNAMIC_DETAIL_ROUTE = new RegExp(
+  `^/(?:(?:applications|criminal-cases|detected-crimes|cards|citizens)/${UUID_SEGMENT}|applications/(?:edit|create)/${UUID_SEGMENT}|(?:criminal-cases|detected-crimes|cards)/${UUID_SEGMENT}/edit|applications/${UUID_SEGMENT}/relations|dossier/(?:phone|identifier)/${UUID_SEGMENT})$`,
+  'i',
+);
 
 function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

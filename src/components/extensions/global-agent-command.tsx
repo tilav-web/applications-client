@@ -11,20 +11,23 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { executeAgentAction } from '@/lib/agent/action-executor';
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
-import { getActivePageContextSnapshot, subscribeAgentPageChange } from '@/lib/agent/page-registry';
+import {
+  buildAgentClientContext,
+  CLIENT_TAB_ID,
+  refreshActiveAgentQueries,
+} from '@/lib/agent/context-builder';
+import { subscribeAgentPageChange } from '@/lib/agent/page-registry';
 import {
   type AgentCommandResponse,
   clearAgentBackendSession,
   type ClientContextSnapshot,
   type CommandCandidate,
-  type ReferenceHintItem,
   resolveAbsoluteApiBaseUrl,
   sendAgentCommand,
   syncAgentBackendSession,
   syncAgentManifest,
 } from '@/lib/agent/site-manifest';
 import { agentApi } from '@/lib/api';
-import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import {
   checkVoiceBridgeHealth,
@@ -41,41 +44,6 @@ import {
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const EMPTY_CANDIDATES: CommandCandidate[] = [];
-const CLIENT_TAB_ID =
-  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-
-function extractReferenceHints(raw: unknown): ReferenceHintItem[] {
-  if (!raw) return [];
-  const arr = Array.isArray(raw)
-    ? raw
-    : typeof raw === 'object' &&
-        raw !== null &&
-        'items' in raw &&
-        Array.isArray((raw as { items?: unknown }).items)
-      ? (raw as { items: unknown[] }).items
-      : [];
-  const out: ReferenceHintItem[] = [];
-  for (const item of arr) {
-    if (typeof item !== 'object' || item === null) continue;
-    const rec = item as Record<string, unknown>;
-    const id = typeof rec.id === 'string' ? rec.id : null;
-    const name =
-      typeof rec.name === 'string'
-        ? rec.name
-        : typeof rec.article === 'string'
-          ? rec.article
-          : typeof rec.label === 'string'
-            ? rec.label
-            : null;
-    if (id && name) {
-      out.push({ id, name });
-    }
-    if (out.length >= 80) break;
-  }
-  return out;
-}
 
 /**
  * Lazy-mounted Client-side Local UI Agent Command Bar (Alt + K).
@@ -146,30 +114,13 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   }, [clearAutoRunTimer]);
 
   const buildContextSnapshot = useCallback((): ClientContextSnapshot => {
-    const districts = extractReferenceHints(
-      queryClient.getQueryData(queryKeys.references.districts) ??
-        queryClient.getQueryData(queryKeys.references.districtsSelect),
-    );
-    const crimes = extractReferenceHints(
-      queryClient.getQueryData(queryKeys.references.crimes) ??
-        queryClient.getQueryData(queryKeys.references.crimesSelect),
-    );
-    const statuses = extractReferenceHints(
-      queryClient.getQueryData(queryKeys.references.statuses) ??
-        queryClient.getQueryData(queryKeys.references.statusesSelect),
-    );
-
-    return {
-      current_route: location.pathname,
-      user_role: userRole,
-      is_root: isRoot,
-      is_authenticated: isAuthenticated,
-      active_page: getActivePageContextSnapshot(),
-      reference_hints: { districts, crimes, statuses },
-      tab_id: CLIENT_TAB_ID,
-      is_focused:
-        !document.hidden && (typeof document.hasFocus === 'function' ? document.hasFocus() : true),
-    };
+    return buildAgentClientContext({
+      pathname: location.pathname,
+      userRole,
+      isRoot,
+      isAuthenticated,
+      queryClient,
+    });
   }, [isAuthenticated, isRoot, location.pathname, queryClient, userRole]);
 
   useEffect(() => {
@@ -199,15 +150,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         navigateBack: () => {
           void navigate(-1);
         },
-        refreshActiveData: () => {
-          void queryClient.invalidateQueries({
-            refetchType: 'active',
-            predicate: (q) => {
-              const head = q.queryKey[0];
-              return head !== 'geo' && head !== 'regions' && head !== 'districts-autocomplete';
-            },
-          });
-        },
+        refreshActiveData: () => refreshActiveAgentQueries(queryClient),
         openGlobalSearch: (q) => openGlobalSearchModal(q),
         onAnalyze: (analyzeRes) => {
           void runAnalystQuery(analyzeRes, {
