@@ -68,6 +68,8 @@ export interface CriminalCaseMapStatsResponse {
     count: number;
     totalLoss: number;
     percent: number;
+    crimeBreakdown?: { fraud: number; theft: number; other: number };
+    crimeLoss?: { fraud: number; theft: number; other: number };
   }>;
   byNeighborhood: Array<{
     id: string;
@@ -80,6 +82,8 @@ export interface CriminalCaseMapStatsResponse {
     count: number;
     totalLoss: number;
     percent: number;
+    crimeBreakdown?: { fraud: number; theft: number; other: number };
+    crimeLoss?: { fraud: number; theft: number; other: number };
   }>;
 }
 

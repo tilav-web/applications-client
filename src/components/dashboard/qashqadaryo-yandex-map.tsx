@@ -167,6 +167,14 @@ function toYmapsPolygonCoords(
   return result;
 }
 
+export interface CrimeCategoryBreakdown {
+  fraud: number;
+  theft: number;
+  other: number;
+}
+
+export type MapCrimeFilter = 'all' | 'fraud' | 'theft' | 'other';
+
 export interface DistrictStat {
   id: string;
   name: string;
@@ -177,6 +185,8 @@ export interface DistrictStat {
   count: number;
   totalLoss: number;
   percent?: number;
+  crimeBreakdown?: CrimeCategoryBreakdown;
+  crimeLoss?: CrimeCategoryBreakdown;
 }
 
 export interface NeighborhoodStat {
@@ -190,6 +200,8 @@ export interface NeighborhoodStat {
   count: number;
   totalLoss: number;
   percent?: number;
+  crimeBreakdown?: CrimeCategoryBreakdown;
+  crimeLoss?: CrimeCategoryBreakdown;
 }
 
 interface Props {
@@ -324,6 +336,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   }, [selectedDistrictName]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
+  const [crimeFilter, setCrimeFilter] = useState<MapCrimeFilter>('all');
   const [isDistrictPanelOpen, setIsDistrictPanelOpen] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('uvd_dashboard_map_districts_open');
@@ -530,8 +543,32 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     setIsMoveMode(false);
   };
 
+  // Jinoyat turi (Firibgarlik / O'g'rilik / Boshqa) kesimidagi tezkor proyeksiya
+  const effectiveDistrictsData = useMemo(() => {
+    if (crimeFilter === 'all') return districtsData;
+    return districtsData.map((d) => ({
+      ...d,
+      count: d.crimeBreakdown ? Number(d.crimeBreakdown[crimeFilter]) || 0 : 0,
+      totalLoss: d.crimeLoss ? Number(d.crimeLoss[crimeFilter]) || 0 : 0,
+    }));
+  }, [districtsData, crimeFilter]);
+
+  const effectiveNeighborhoodsData = useMemo(() => {
+    if (crimeFilter === 'all') return neighborhoodsData;
+    return neighborhoodsData
+      .map((n) => ({
+        ...n,
+        count: n.crimeBreakdown ? Number(n.crimeBreakdown[crimeFilter]) || 0 : 0,
+        totalLoss: n.crimeLoss ? Number(n.crimeLoss[crimeFilter]) || 0 : 0,
+      }))
+      .filter((n) => n.count > 0);
+  }, [neighborhoodsData, crimeFilter]);
+
   // Viloyat o'rtachasi (10 ming aholiga) va eng yuqori son xulosasi
-  const riskSummary = useMemo(() => computeMapRiskSummary(districtsData || []), [districtsData]);
+  const riskSummary = useMemo(
+    () => computeMapRiskSummary(effectiveDistrictsData || []),
+    [effectiveDistrictsData],
+  );
 
   const effectiveColorMode: MapColorMode = useMemo(() => {
     if (!riskSummary.canUsePerCapita) return 'absolute';
@@ -617,8 +654,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     ];
   }, [allowedDistrictNames, visibleDistrictFeatures]);
 
-  // Tuman nomlari xaritasi
-  const districtStatsMap = useMemo(() => {
+  // Filtrlanmagan tuman xaritasi (pastki jinoyat turlari hisoblagichi doim to'liq sonlarni ko'rsatishi uchun)
+  const rawDistrictStatsMap = useMemo(() => {
     const map = new Map<string, DistrictStat>();
     districtsData.forEach((d) => {
       map.set(d.name, d);
@@ -627,6 +664,78 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     });
     return map;
   }, [districtsData]);
+
+  // Tuman nomlari xaritasi (faol jinoyat turi filtri bo'yicha)
+  const districtStatsMap = useMemo(() => {
+    const map = new Map<string, DistrictStat>();
+    effectiveDistrictsData.forEach((d) => {
+      map.set(d.name, d);
+      const clean = d.name.toLowerCase().replace(/['`‘’ʻʼ]/g, '');
+      map.set(clean, d);
+    });
+    return map;
+  }, [effectiveDistrictsData]);
+
+  // Faol tuman (hover/tanlangan) yoki viloyat bo'yicha Firibgarlik / O'g'rilik / Boshqa kesimi
+  const activeCrimeBreakdown = useMemo(() => {
+    const targetName = hoveredDistrict || selectedDistrictName;
+    if (targetName) {
+      const targetStat =
+        rawDistrictStatsMap.get(targetName) ||
+        rawDistrictStatsMap.get(targetName.toLowerCase().replace(/['`‘’ʻʼ]/g, ''));
+      const fraud = Number(targetStat?.crimeBreakdown?.fraud) || 0;
+      const theft = Number(targetStat?.crimeBreakdown?.theft) || 0;
+      const other = Number(targetStat?.crimeBreakdown?.other) || 0;
+      return {
+        total: Number(targetStat?.count) || fraud + theft + other,
+        fraud,
+        theft,
+        other,
+      };
+    }
+
+    let total = 0;
+    let fraud = 0;
+    let theft = 0;
+    let other = 0;
+    const seen = new Set<string>();
+    const normalizeKey = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/['`‘’ʻʼ]/g, '')
+        .trim();
+
+    const addStat = (stat?: DistrictStat) => {
+      if (!stat) return;
+      total += Number(stat.count) || 0;
+      fraud += Number(stat.crimeBreakdown?.fraud) || 0;
+      theft += Number(stat.crimeBreakdown?.theft) || 0;
+      other += Number(stat.crimeBreakdown?.other) || 0;
+    };
+
+    if (visibleDistrictFeatures.length > 0) {
+      for (const feat of visibleDistrictFeatures) {
+        const name = feat.properties.name;
+        if (!name) continue;
+        const clean = normalizeKey(name);
+        if (seen.has(clean)) continue;
+        seen.add(clean);
+        addStat(rawDistrictStatsMap.get(name) || rawDistrictStatsMap.get(clean));
+      }
+    } else {
+      for (const d of districtsData) {
+        addStat(d);
+      }
+    }
+
+    return { total, fraud, theft, other };
+  }, [
+    hoveredDistrict,
+    selectedDistrictName,
+    rawDistrictStatsMap,
+    visibleDistrictFeatures,
+    districtsData,
+  ]);
 
   // Chap paneldagi to'liq tumanlar ro'yxati (xarita bilan bir xil rang va tartibda)
   const districtListItems = useMemo(() => {
@@ -669,7 +778,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const allowedSet = allowedDistrictNames
         ? new Set(allowedDistrictNames.map(normalizeKey))
         : null;
-      for (const d of districtsData) {
+      for (const d of effectiveDistrictsData) {
         if (!allowedSet || allowedSet.has(normalizeKey(d.name))) {
           pushDistrict(d.name);
         }
@@ -687,7 +796,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     return rows;
   }, [
     visibleDistrictFeatures,
-    districtsData,
+    effectiveDistrictsData,
     allowedDistrictNames,
     districtStatsMap,
     riskSummary,
@@ -745,7 +854,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const districtNeighborhoods = useMemo(() => {
     if (!selectedDistrictName) return [];
     const targetClean = selectedDistrictName.replace(/['`‘’ʻʼ]/g, '').toLowerCase();
-    return neighborhoodsData
+    return effectiveNeighborhoodsData
       .filter((m) => {
         if (!m.district_name) return false;
         return (
@@ -754,7 +863,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         );
       })
       .sort((a, b) => b.count - a.count);
-  }, [selectedDistrictName, neighborhoodsData]);
+  }, [selectedDistrictName, effectiveNeighborhoodsData]);
 
   // 1. Fullscreen hodisasini kuzatish
   useEffect(() => {
@@ -1301,7 +1410,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     };
   }, [
     isYmapsReady,
-    districtsData,
+    effectiveDistrictsData,
     districtStatsMap,
     riskSummary,
     effectiveColorMode,
@@ -2031,6 +2140,84 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             <MapCanvasSkeleton showControls={false} statusText="Xarita yuklanmoqda..." />
           </div>
         )
+      )}
+
+      {/* 5. PASTKI JINOYAT TURLARI PANELI (Firibgarlik, O'g'rilik, Boshqa) */}
+      {!isMoveMode && (
+        <div
+          className={`absolute bottom-3 z-30 flex flex-wrap items-center gap-1 bg-card/95 border border-border p-1 rounded-xl shadow-xl pointer-events-auto transition-all ${
+            isDistrictPanelOpen
+              ? 'left-[288px] sm:left-[300px] max-w-[calc(100%-460px)]'
+              : 'left-3 max-w-[calc(100%-180px)]'
+          }`}
+        >
+          {(
+            [
+              {
+                key: 'all',
+                label: 'Barchasi',
+                count: activeCrimeBreakdown.total,
+                dotCls: 'bg-primary',
+                activeCls: 'bg-primary text-primary-foreground shadow-xs',
+                badgeActiveCls: 'bg-primary-foreground/20 text-primary-foreground',
+              },
+              {
+                key: 'fraud',
+                label: 'Firibgarlik',
+                count: activeCrimeBreakdown.fraud,
+                dotCls: 'bg-blue-500',
+                activeCls: 'bg-blue-600 text-white shadow-xs',
+                badgeActiveCls: 'bg-white/20 text-white',
+              },
+              {
+                key: 'theft',
+                label: 'O‘g‘rilik',
+                count: activeCrimeBreakdown.theft,
+                dotCls: 'bg-rose-500',
+                activeCls: 'bg-rose-600 text-white shadow-xs',
+                badgeActiveCls: 'bg-white/20 text-white',
+              },
+              {
+                key: 'other',
+                label: 'Boshqa',
+                count: activeCrimeBreakdown.other,
+                dotCls: 'bg-emerald-500',
+                activeCls: 'bg-emerald-600 text-white shadow-xs',
+                badgeActiveCls: 'bg-white/20 text-white',
+              },
+            ] as const
+          ).map((item) => {
+            const isActive = crimeFilter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() =>
+                  setCrimeFilter((prev) =>
+                    prev === item.key && item.key !== 'all' ? 'all' : item.key,
+                  )
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                  isActive
+                    ? item.activeCls
+                    : 'text-foreground/90 hover:bg-muted/80 hover:text-foreground'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full shrink-0 ${isActive ? 'bg-current opacity-85' : item.dotCls}`}
+                />
+                <span>{item.label}</span>
+                <span
+                  className={`px-1.5 py-0 rounded-full text-[10px] font-bold font-mono ${
+                    isActive ? item.badgeActiveCls : 'bg-muted text-foreground'
+                  }`}
+                >
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       )}
     </div>
   );
