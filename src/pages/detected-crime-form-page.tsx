@@ -27,6 +27,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { sanitizeSuspectTree } from '@/components/applications/suspect-tree.utils';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -492,7 +493,7 @@ export function DetectedCrimeFormPage() {
         decision_number: decisionNumber.trim() || null,
         decision_date: decisionDate || null,
         decision_note: decisionNote.trim() || null,
-        suspect_tree: suspectTree,
+        suspect_tree: sanitizeSuspectTree(suspectTree),
         suspects: suspects.map((s) => ({
           citizen_id: s.citizen_id,
           role_in_crime: s.role_in_crime,

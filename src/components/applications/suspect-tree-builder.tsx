@@ -328,7 +328,7 @@ export function SuspectTreeBuilder({
   const { data: activeConfigsData } = useQuery({
     queryKey: ['suspect-field-configs-active'],
     queryFn: () => suspectFieldConfigsApi.getAllActive(),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
 
   const availableConfigs: SuspectFieldConfig[] = useMemo(() => {
@@ -338,16 +338,41 @@ export function SuspectTreeBuilder({
     return FALLBACK_CONFIGS;
   }, [activeConfigsData]);
 
-  // 2. Mahalliy elementlar holati
+  const defaultConfig = availableConfigs[0] || FALLBACK_CONFIGS[0];
+
+  // 2. Mahalliy elementlar holati (bo'sh paytda ham 1 ta ochiq qator ko'rinib turadi)
   const items = useMemo(() => normalizeSuspectData(value), [value]);
 
+  const [draftRowId] = useState(() => generateRowId());
+  const [draftFieldKey, setDraftFieldKey] = useState<string | null>(null);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+
+  const resolvedDraftRow: SuspectFieldItem = useMemo(() => {
+    const cfg =
+      (draftFieldKey && availableConfigs.find((c) => c.key === draftFieldKey)) || defaultConfig;
+    return {
+      id: draftRowId,
+      field_key: cfg.key,
+      field_label: cfg.label,
+      value: '',
+      note: '',
+    };
+  }, [draftFieldKey, availableConfigs, defaultConfig, draftRowId]);
+
+  const displayItems = useMemo(
+    () => (items.length > 0 ? items : [resolvedDraftRow]),
+    [items, resolvedDraftRow],
+  );
+
+  const filledCount = useMemo(
+    () => items.filter((it) => Boolean(it.value.trim() || (it.note || '').trim())).length,
+    [items],
+  );
 
   // 3. Yangi qator qo'shish
   const handleAddRow = (indexToInsertAfter?: number) => {
     if (readOnly) return;
 
-    const defaultConfig = availableConfigs[0] || FALLBACK_CONFIGS[0];
     const newItem: SuspectFieldItem = {
       id: generateRowId(),
       field_key: defaultConfig.key,
@@ -356,27 +381,39 @@ export function SuspectTreeBuilder({
       note: '',
     };
 
-    let nextItems: SuspectFieldItem[];
+    const baseItems = items.length > 0 ? items : [resolvedDraftRow];
+    const nextItems = [...baseItems];
     if (indexToInsertAfter !== undefined && indexToInsertAfter >= 0) {
-      nextItems = [...items];
       nextItems.splice(indexToInsertAfter + 1, 0, newItem);
     } else {
-      nextItems = [...items, newItem];
+      nextItems.push(newItem);
     }
 
+    setDraftFieldKey(null);
     onChange?.(nextItems);
   };
 
-  // 4. Elementni o'chirish
+  // 4. Elementni o'chirish (yagona qator bo'lsa tozalab ochiq qoldirish)
   const handleRemoveRow = (id: string) => {
     if (readOnly) return;
+    if (items.length === 0) {
+      setDraftFieldKey(null);
+      return;
+    }
     const nextItems = items.filter((it) => it.id !== id);
+    if (nextItems.length === 0) {
+      setDraftFieldKey(null);
+    }
     onChange?.(nextItems);
   };
 
   // 5. Select o'zgarganda
   const handleSelectField = (id: string, newKey: string) => {
     if (readOnly) return;
+    if (items.length === 0) {
+      setDraftFieldKey(newKey);
+      return;
+    }
     const cfg = availableConfigs.find((c) => c.key === newKey);
     const nextItems = items.map((it) => {
       if (it.id === id) {
@@ -394,6 +431,10 @@ export function SuspectTreeBuilder({
   // 6. Qiymat o'zgarganda
   const handleValueChange = (id: string, newValue: string) => {
     if (readOnly) return;
+    if (items.length === 0) {
+      onChange?.([{ ...resolvedDraftRow, value: newValue }]);
+      return;
+    }
     const nextItems = items.map((it) => {
       if (it.id === id) {
         return { ...it, value: newValue };
@@ -406,6 +447,10 @@ export function SuspectTreeBuilder({
   // 7. Izoh o'zgarganda
   const handleNoteChange = (id: string, newNote: string) => {
     if (readOnly) return;
+    if (items.length === 0) {
+      onChange?.([{ ...resolvedDraftRow, note: newNote }]);
+      return;
+    }
     const nextItems = items.map((it) => {
       if (it.id === id) {
         return { ...it, note: newNote };
@@ -417,6 +462,7 @@ export function SuspectTreeBuilder({
 
   // 8. Tozalash
   const handleClearAll = () => {
+    setDraftFieldKey(null);
     onChange?.([]);
     setIsClearConfirmOpen(false);
   };
@@ -510,14 +556,14 @@ export function SuspectTreeBuilder({
           <span className="text-xs font-bold tracking-wider uppercase text-foreground">
             2.1. FIRIBGAR / GUMONLANUVCHI BELGILARI VA MAʼLUMOTLARI
           </span>
-          {items.length > 0 && (
+          {filledCount > 0 && (
             <Badge variant="secondary" className="text-[10px] h-4 px-1.5 font-mono">
-              {items.length} TA BELGI
+              {filledCount} TA BELGI
             </Badge>
           )}
         </div>
 
-        {items.length > 0 && (
+        {(filledCount > 0 || items.length > 1) && (
           <Button
             type="button"
             variant="ghost"
@@ -542,160 +588,141 @@ export function SuspectTreeBuilder({
           }}
         />
 
-        {items.length === 0 ? (
-          /* Bo'sh holat */
-          <div className="relative py-8 flex flex-col items-center justify-center text-center">
-            <div className="p-3 rounded-full bg-primary/10 text-primary mb-2.5">
-              <ShieldAlert className="w-5 h-5" />
-            </div>
-            <p className="text-xs font-medium text-foreground mb-1">
-              Hozircha hech qanday gumonlanuvchi belgisi kiritilmagan
-            </p>
-            <p className="text-[11px] text-muted-foreground mb-3 max-w-sm">
-              Telegram ID, nik, telefon, karta raqami yoki boshqa maʼlumotlarni 3 ta ustunli
-              zanjirda kiriting
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => handleAddRow()}
-              className="h-8 px-4 text-xs gap-1.5 shadow-sm font-medium cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Gumonlanuvchi maʼlumotini qo‘shish
-            </Button>
-          </div>
-        ) : (
-          /* Qatorlar ro'yxati (Responsive: kichik ekranda ustma-ust, katta ekranda 1 qatorda) */
-          <div className="relative space-y-3 w-full min-w-0">
-            {items.map((row, index) => {
-              const currentCfg = availableConfigs.find((c) => c.key === row.field_key);
+        {/* Qatorlar ro'yxati (Doim ochiq: kamida 1 ta tayyor qator ko'rinib turadi) */}
+        <div className="relative space-y-3 w-full min-w-0">
+          {displayItems.map((row, index) => {
+            const currentCfg = availableConfigs.find((c) => c.key === row.field_key);
+            const isSinglePristineRow =
+              displayItems.length === 1 &&
+              !row.value.trim() &&
+              !(row.note || '').trim() &&
+              row.field_key === defaultConfig.key;
 
-              return (
-                <div
-                  key={row.id}
-                  className="group relative flex flex-col xl:flex-row xl:items-center gap-2 xl:gap-0 p-2.5 xl:p-0 rounded-xl xl:rounded-none border xl:border-0 border-border/60 bg-background/50 xl:bg-transparent transition-all duration-150 w-full min-w-0"
-                >
-                  <div className="flex items-center gap-2 w-full xl:w-auto shrink-0">
-                    {/* Tartib raqami */}
-                    <span className="w-5 text-[11px] font-mono text-muted-foreground/70 shrink-0 text-right pr-1 select-none">
-                      {index + 1}.
-                    </span>
+            return (
+              <div
+                key={row.id}
+                className="group relative flex flex-col xl:flex-row xl:items-center gap-2 xl:gap-0 p-2.5 xl:p-0 rounded-xl xl:rounded-none border xl:border-0 border-border/60 bg-background/50 xl:bg-transparent transition-all duration-150 w-full min-w-0"
+              >
+                <div className="flex items-center gap-2 w-full xl:w-auto shrink-0">
+                  {/* Tartib raqami */}
+                  <span className="w-5 text-[11px] font-mono text-muted-foreground/70 shrink-0 text-right pr-1 select-none">
+                    {index + 1}.
+                  </span>
 
-                    {/* 1-USTUN: SELECT (Admin qo'shgan parametrlar turi) */}
-                    <div className="relative flex items-center h-9 px-2.5 rounded-lg border border-border/80 bg-card/90 shadow-2xs hover:border-primary/50 transition-colors flex-1 xl:flex-initial xl:w-[205px] min-w-0">
-                      <div className="mr-2 shrink-0">
-                        {getCategoryIcon(row.field_key, currentCfg?.category)}
-                      </div>
-                      <select
-                        value={row.field_key}
-                        onChange={(e) => handleSelectField(row.id, e.target.value)}
-                        className="w-full bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer truncate min-w-0"
-                      >
-                        {availableConfigs.map((cfg) => (
-                          <option
-                            key={cfg.id}
-                            value={cfg.key}
-                            className="bg-popover text-popover-foreground py-1"
-                          >
-                            {cfg.label}
-                          </option>
-                        ))}
-                      </select>
+                  {/* 1-USTUN: SELECT (Admin qo'shgan parametrlar turi) */}
+                  <div className="relative flex items-center h-9 px-2.5 rounded-lg border border-border/80 bg-card/90 shadow-2xs hover:border-primary/50 transition-colors flex-1 xl:flex-initial xl:w-[205px] min-w-0">
+                    <div className="mr-2 shrink-0">
+                      {getCategoryIcon(row.field_key, currentCfg?.category)}
                     </div>
+                    <select
+                      value={row.field_key}
+                      onChange={(e) => handleSelectField(row.id, e.target.value)}
+                      className="w-full bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer truncate min-w-0"
+                    >
+                      {availableConfigs.map((cfg) => (
+                        <option
+                          key={cfg.id}
+                          value={cfg.key}
+                          className="bg-popover text-popover-foreground py-1"
+                        >
+                          {cfg.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
+                </div>
 
-                  {/* CHIZIQLI BOG'LANMA: 1-ustundan 2-ustunga (faqat katta ekranda) */}
-                  <div className="hidden xl:block w-4 h-[1.5px] bg-border shrink-0 transition-colors group-hover:bg-primary/40" />
+                {/* CHIZIQLI BOG'LANMA: 1-ustundan 2-ustunga (faqat katta ekranda) */}
+                <div className="hidden xl:block w-4 h-[1.5px] bg-border shrink-0 transition-colors group-hover:bg-primary/40" />
 
-                  {/* 2-USTUN: VALUE (Xodim kiritadigan qiymat + Live Radar) */}
-                  <div className="relative flex items-center h-9 px-2.5 rounded-lg border border-border/80 bg-card shadow-2xs hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all flex-1 min-w-0 gap-1.5 w-full">
-                    <span className="text-[11px] font-mono text-muted-foreground/60 shrink-0 select-none">
-                      #
+                {/* 2-USTUN: VALUE (Xodim kiritadigan qiymat + Live Radar) */}
+                <div className="relative flex items-center h-9 px-2.5 rounded-lg border border-border/80 bg-card shadow-2xs hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all flex-1 min-w-0 gap-1.5 w-full">
+                  <span className="text-[11px] font-mono text-muted-foreground/60 shrink-0 select-none">
+                    #
+                  </span>
+                  <input
+                    type="text"
+                    value={row.value}
+                    onChange={(e) => handleValueChange(row.id, e.target.value)}
+                    placeholder={currentCfg?.sample_value || 'Qiymat (@nik, +998..., havola)'}
+                    className="w-full bg-transparent text-xs font-medium text-foreground placeholder:text-muted-foreground/45 focus:outline-none min-w-0"
+                  />
+                  {row.value && isFieldLinkable(row.field_key, currentCfg) ? (
+                    <LiveRadarBadge
+                      type={row.field_key}
+                      value={row.value}
+                      excludeAppId={excludeAppId}
+                    />
+                  ) : !isFieldLinkable(row.field_key, currentCfg) ? (
+                    <span
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0"
+                      title="Erkin matn: bog'liqlik sifatida avtomatik solishtirilmaydi"
+                    >
+                      Izoh
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* CHIZIQLI BOG'LANMA: 2-ustundan 3-ustunga */}
+                <div className="hidden xl:block w-4 h-[1.5px] bg-border shrink-0 transition-colors group-hover:bg-primary/40" />
+
+                {/* 3-USTUN: NOTE / IZOH + TUGMALAR */}
+                <div className="flex items-center gap-2 xl:gap-0 flex-1 min-w-0 w-full">
+                  <div className="relative flex items-center h-9 px-2.5 rounded-lg border border-border/80 bg-card shadow-2xs hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all flex-1 min-w-0">
+                    <span className="text-[11px] font-mono text-muted-foreground/60 mr-2 shrink-0 select-none">
+                      ✎
                     </span>
                     <input
                       type="text"
-                      value={row.value}
-                      onChange={(e) => handleValueChange(row.id, e.target.value)}
-                      placeholder={currentCfg?.sample_value || 'Qiymat (@nik, +998..., havola)'}
-                      className="w-full bg-transparent text-xs font-medium text-foreground placeholder:text-muted-foreground/45 focus:outline-none min-w-0"
+                      value={row.note || ''}
+                      onChange={(e) => handleNoteChange(row.id, e.target.value)}
+                      placeholder="Izoh (ixtiyoriy)"
+                      className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/45 focus:outline-none min-w-0"
                     />
-                    {row.value && isFieldLinkable(row.field_key, currentCfg) ? (
-                      <LiveRadarBadge
-                        type={row.field_key}
-                        value={row.value}
-                        excludeAppId={excludeAppId}
-                      />
-                    ) : !isFieldLinkable(row.field_key, currentCfg) ? (
-                      <span
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground shrink-0"
-                        title="Erkin matn: bog'liqlik sifatida avtomatik solishtirilmaydi"
-                      >
-                        Izoh
-                      </span>
-                    ) : null}
                   </div>
 
-                  {/* CHIZIQLI BOG'LANMA: 2-ustundan 3-ustunga */}
-                  <div className="hidden xl:block w-4 h-[1.5px] bg-border shrink-0 transition-colors group-hover:bg-primary/40" />
+                  <div className="hidden xl:block w-3 h-[1.5px] bg-border shrink-0 transition-colors group-hover:bg-primary/40" />
 
-                  {/* 3-USTUN: NOTE / IZOH + TUGMALAR */}
-                  <div className="flex items-center gap-2 xl:gap-0 flex-1 min-w-0 w-full">
-                    <div className="relative flex items-center h-9 px-2.5 rounded-lg border border-border/80 bg-card shadow-2xs hover:border-primary/50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20 transition-all flex-1 min-w-0">
-                      <span className="text-[11px] font-mono text-muted-foreground/60 mr-2 shrink-0 select-none">
-                        ✎
-                      </span>
-                      <input
-                        type="text"
-                        value={row.note || ''}
-                        onChange={(e) => handleNoteChange(row.id, e.target.value)}
-                        placeholder="Izoh (ixtiyoriy)"
-                        className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground/45 focus:outline-none min-w-0"
-                      />
-                    </div>
+                  {/* HARAKATLAR: Yonidagi [+] va [Trash] */}
+                  <div className="flex items-center gap-1 shrink-0 xl:pl-1">
+                    <button
+                      type="button"
+                      onClick={() => handleAddRow(index)}
+                      className="h-8 w-8 xl:h-7 xl:w-7 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary/10 text-muted-foreground hover:text-primary flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                      title="Shu qatordan so‘ng yangi parametr qo‘shish"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
 
-                    <div className="hidden xl:block w-3 h-[1.5px] bg-border shrink-0 transition-colors group-hover:bg-primary/40" />
-
-                    {/* HARAKATLAR: Yonidagi [+] va [Trash] */}
-                    <div className="flex items-center gap-1 shrink-0 xl:pl-1">
-                      <button
-                        type="button"
-                        onClick={() => handleAddRow(index)}
-                        className="h-8 w-8 xl:h-7 xl:w-7 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary/10 text-muted-foreground hover:text-primary flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                        title="Shu qatordan so‘ng yangi parametr qo‘shish"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveRow(row.id)}
-                        className="h-8 w-8 xl:h-7 xl:w-7 rounded-md border border-transparent hover:border-rose-500/30 hover:bg-rose-500/10 text-muted-foreground/60 hover:text-rose-500 flex items-center justify-center transition-all cursor-pointer"
-                        title="Qatorni o‘chirish"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={isSinglePristineRow}
+                      onClick={() => handleRemoveRow(row.id)}
+                      className="h-8 w-8 xl:h-7 xl:w-7 rounded-md border border-transparent hover:border-rose-500/30 hover:bg-rose-500/10 text-muted-foreground/60 hover:text-rose-500 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:border-transparent disabled:hover:bg-transparent disabled:hover:text-muted-foreground/60 flex items-center justify-center transition-all cursor-pointer"
+                      title={displayItems.length === 1 ? 'Qatorni tozalash' : 'Qatorni o‘chirish'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-              );
-            })}
+              </div>
+            );
+          })}
 
-            {/* Pastki qatorda qo'shimcha tezkor qo'shish */}
-            <div className="pt-1 xl:pl-6 flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleAddRow()}
-                className="h-7 px-3 text-[11px] border-dashed border-border hover:border-primary text-muted-foreground hover:text-primary gap-1 font-normal cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                Yangi qator qo‘shish
-              </Button>
-            </div>
+          {/* Pastki qatorda qo'shimcha tezkor qo'shish */}
+          <div className="pt-1 xl:pl-6 flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleAddRow()}
+              className="h-7 px-3 text-[11px] border-dashed border-border hover:border-primary text-muted-foreground hover:text-primary gap-1 font-normal cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              Yangi qator qo‘shish
+            </Button>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Tozalashni tasdiqlash modali */}

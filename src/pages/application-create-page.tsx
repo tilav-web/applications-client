@@ -43,6 +43,10 @@ import {
   type MissingRecommendedFieldKey,
 } from '@/components/applications/missing-fields-warning-dialog';
 import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
+import {
+  hasSuspectItemContent,
+  sanitizeSuspectTree,
+} from '@/components/applications/suspect-tree.utils';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import {
   type CitizenEditorValue,
@@ -1515,7 +1519,7 @@ export function ApplicationCreatePage() {
     applicationNumber.trim() ||
     description.trim() ||
     officerNotes.trim() ||
-    suspectTree.length > 0 ||
+    suspectTree.some(hasSuspectItemContent) ||
     selectedCitizenId ||
     citizenForm.full_name.trim() ||
     citizenForm.phone_number.trim() ||
@@ -1832,7 +1836,7 @@ export function ApplicationCreatePage() {
         application_number: applicationNumber.trim() ? applicationNumber.trim() : null,
         description: latestDescription.trim() ? latestDescription : null,
         officer_notes: latestOfficerNotes.trim() ? latestOfficerNotes : null,
-        suspect_tree: suspectTree,
+        suspect_tree: sanitizeSuspectTree(suspectTree),
         status,
         status_id: statusId || undefined,
         date: date ? new Date(date).toISOString() : undefined,
