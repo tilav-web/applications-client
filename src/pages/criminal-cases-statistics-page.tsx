@@ -40,8 +40,6 @@ import { Input } from '@/components/ui/input';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
 import {
-  crimeMethodsApi,
-  crimesApi,
   type CriminalCaseDistrictReportCrimeMeta,
   type CriminalCaseDistrictReportRow,
   criminalCasesApi,
@@ -53,6 +51,10 @@ import {
 } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  crimeMethodsActiveQueryOptions,
+  criminalCodeCrimesSelectQueryOptions,
+} from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 
 type SortField =
@@ -121,18 +123,10 @@ export function CriminalCasesStatisticsPage() {
   const [isSolved, setIsSolved] = useState('');
   const [linkState, setLinkState] = useState<'' | 'linked' | 'unlinked'>('');
 
-  const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-filter-all', 'CRIMINAL_CODE'],
-    queryFn: () => crimesApi.getAll({ limit: 500, scope: 'CRIMINAL_CODE' }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: crimesRes } = useQuery(criminalCodeCrimesSelectQueryOptions());
   const criminalCrimes = crimesRes?.items ?? EMPTY_CRIMES_LIST;
 
-  const { data: crimeMethodsRes } = useQuery({
-    queryKey: ['crime-methods-active', crimeId || null],
-    queryFn: () => crimeMethodsApi.getAllActive(crimeId || undefined),
-    staleTime: 5 * 60_000,
-  });
+  const { data: crimeMethodsRes } = useQuery(crimeMethodsActiveQueryOptions(crimeId || null));
   const crimeMethods = crimeMethodsRes ?? EMPTY_METHODS_LIST;
 
   const queryParams = useMemo(() => {

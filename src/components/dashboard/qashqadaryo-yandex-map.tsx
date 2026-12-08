@@ -298,6 +298,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const mahallaPlacemarksRef = useRef<YMapsGeoObject[]>([]);
 
   const [isYmapsReady, setIsYmapsReady] = useState(false);
+  const [mapLoadError, setMapLoadError] = useState<string | null>(null);
+  const [mapRetryAttempt, setMapRetryAttempt] = useState(0);
   const [internalSelectedDistrict, setInternalSelectedDistrict] = useState<string | null>(null);
   const isControlledSelection = selectedDistrict !== undefined;
   const selectedDistrictName = isControlledSelection ? selectedDistrict : internalSelectedDistrict;
@@ -712,13 +714,25 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     }
 
     const handleLoad = () => {
+      if (isMounted) setMapLoadError(null);
       markReady();
     };
     const handleError = () => {
       if (script) {
         script.dataset.failed = 'true';
       }
+      if (isMounted) {
+        setMapLoadError(
+          'Yandex Maps xaritasi yuklanmadi (tarmoq aloqasi yoki API cheklovi). Qayta urinib ko‘ring.',
+        );
+      }
     };
+
+    const loadTimeout = window.setTimeout(() => {
+      if (isMounted && !window.ymaps) {
+        setMapLoadError('Xarita yuklanishi juda uzoq davom etdi. Internet aloqasini tekshiring.');
+      }
+    }, 15_000);
 
     if (!script) {
       script = document.createElement('script');
@@ -736,10 +750,11 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
     return () => {
       isMounted = false;
+      window.clearTimeout(loadTimeout);
       script?.removeEventListener('load', handleLoad);
       script?.removeEventListener('error', handleError);
     };
-  }, []);
+  }, [mapRetryAttempt]);
 
   // 3. Tuman tanlash va yaqinlashish (Zoom in)
   const zoomToDistrict = useCallback(
@@ -1573,11 +1588,31 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         }`}
       />
 
-      {/* 4. YUKLANISH HOLATI SKELETONI */}
-      {(!isYmapsReady || isLoading) && (
-        <div className="absolute inset-0 z-20">
-          <MapCanvasSkeleton showControls={false} statusText="Xarita yuklanmoqda..." />
+      {/* 4. YUKLANISH HOLATI SKELETONI YOKI XATO FALLBACK */}
+      {mapLoadError && !isYmapsReady ? (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-card/95 p-6 text-center space-y-3">
+          <p className="text-sm font-semibold text-foreground">Xarita yuklanmadi</p>
+          <p className="text-xs text-muted-foreground max-w-sm">{mapLoadError}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const oldScript = document.getElementById('yandex-maps-script-tag');
+              oldScript?.remove();
+              setMapLoadError(null);
+              setMapRetryAttempt((n) => n + 1);
+            }}
+          >
+            Qayta yuklash
+          </Button>
         </div>
+      ) : (
+        (!isYmapsReady || isLoading) && (
+          <div className="absolute inset-0 z-20">
+            <MapCanvasSkeleton showControls={false} statusText="Xarita yuklanmoqda..." />
+          </div>
+        )
       )}
 
       {/* 5. CHEGARA RANGLARI TAVSIFI (LEGEND) VA REJIM ALMASHTIRGICH */}

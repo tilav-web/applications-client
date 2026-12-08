@@ -172,7 +172,9 @@ export function AuditPage() {
     queryKey: ['audit-stats'],
     queryFn: () => auditApi.getStats(),
     enabled: isSuperAdmin && statsSheet.isOpen,
-    refetchInterval: statsSheet.isOpen ? 30_000 : false,
+    staleTime: 45_000,
+    refetchInterval: statsSheet.isOpen ? 45_000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const { data: logsData, isLoading: logsLoading } = useQuery({
@@ -208,7 +210,9 @@ export function AuditPage() {
     queryKey: ['audit-traffic'],
     queryFn: () => auditApi.getTraffic(),
     enabled: isSuperAdmin && activeTab === 'traffic',
-    refetchInterval: 15_000,
+    staleTime: 45_000,
+    refetchInterval: 45_000,
+    refetchIntervalInBackground: false,
   });
 
   const updateSettingsMutation = useMutation({

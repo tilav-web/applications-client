@@ -609,6 +609,9 @@ export interface Citizen {
   phones?: PhoneRecord[];
   digital_identifiers?: DigitalIdentifierRecord[];
   applications?: Application[];
+  cards_count?: number;
+  phones_count?: number;
+  applications_count?: number;
   created_at?: string;
   updated_at?: string;
 }

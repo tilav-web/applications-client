@@ -44,16 +44,14 @@ import { PhoneInput } from '@/components/ui/phone-input';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
-import {
-  banksApi,
-  cardsApi,
-  intelligenceApi,
-  paymentProvidersApi,
-  transferChannelsApi,
-} from '@/lib/api';
+import { cardsApi, intelligenceApi, transferChannelsApi } from '@/lib/api';
 import { formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { cleanCardNumber, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
+import {
+  banksSelectQueryOptions,
+  paymentProvidersSelectQueryOptions,
+} from '@/lib/reference-queries';
 import type {
   Bank,
   Card,
@@ -818,20 +816,12 @@ function TransitTransferDialogBody({
   const { data: channelsRes } = useQuery({
     queryKey: ['transfer-channels'],
     queryFn: () => transferChannelsApi.getAll({ limit: 100 }),
-    staleTime: 60_000,
+    staleTime: 10 * 60_000,
   });
 
-  const { data: banksRes } = useQuery({
-    queryKey: ['banks-transit-select'],
-    queryFn: () => banksApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: banksRes } = useQuery(banksSelectQueryOptions());
 
-  const { data: providersRes } = useQuery({
-    queryKey: ['providers-transit-select'],
-    queryFn: () => paymentProvidersApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: providersRes } = useQuery(paymentProvidersSelectQueryOptions());
 
   const channels = useMemo(() => {
     const active = (channelsRes?.items || []).filter((c) => c.is_active !== false);

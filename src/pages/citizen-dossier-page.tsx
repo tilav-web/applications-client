@@ -63,7 +63,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { applicationsApi, banksApi, intelligenceApi, suspectFieldConfigsApi } from '@/lib/api';
+import { applicationsApi, intelligenceApi, suspectFieldConfigsApi } from '@/lib/api';
 import {
   buildCitizenVerdict,
   formatDossierDate,
@@ -74,6 +74,7 @@ import {
   useDossierTrail,
 } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
+import { banksSelectQueryOptions } from '@/lib/reference-queries';
 import type { EntityLinkRole } from '@/types/models';
 
 type AppRoleFilter = 'ALL' | 'VICTIM' | 'DANGER' | 'OTHER';
@@ -129,8 +130,7 @@ export function CitizenDossierPage() {
   });
 
   const { data: banksData } = useQuery({
-    queryKey: ['banks-all-for-dossier'],
-    queryFn: () => banksApi.getAll({ limit: 100 }),
+    ...banksSelectQueryOptions(),
     enabled: addCardOpen,
   });
 

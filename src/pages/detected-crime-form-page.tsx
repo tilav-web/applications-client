@@ -48,11 +48,8 @@ import { useDebounce } from '@/hooks/use-debounce';
 import {
   citizensApi,
   crimeMethodsApi,
-  crimesApi,
   detectedCrimesApi,
-  detectedCrimeStatusesApi,
   detectionSourcesApi,
-  districtsApi,
   filesApi,
   investigatingOrgansApi,
   investigatorsApi,
@@ -60,6 +57,11 @@ import {
 } from '@/lib/api';
 import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
+import {
+  criminalCodeCrimesSelectQueryOptions,
+  detectedCrimeStatusesActiveQueryOptions,
+  districtsSelectQueryOptions,
+} from '@/lib/reference-queries';
 import { isCrossScriptMatch } from '@/lib/transliterate';
 import type {
   Citizen,
@@ -187,35 +189,29 @@ export function DetectedCrimeFormPage() {
     refetchOnReconnect: false,
   });
 
-  const { data: districtsRes } = useQuery({
-    queryKey: ['districts-for-dc-form'],
-    queryFn: () => districtsApi.getAll({ page: 1, limit: 500 }),
-  });
+  const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
 
   const { data: neighborhoodsRes, isLoading: isLoadingNeighborhoods } = useQuery({
     queryKey: ['neighborhoods', { district_id: districtId, limit: 500 }],
     queryFn: () => neighborhoodsApi.getAll({ page: 1, limit: 500, district_id: districtId }),
     enabled: Boolean(districtId),
+    staleTime: 5 * 60_000,
   });
 
-  const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-for-dc-form', 'CRIMINAL_CODE'],
-    queryFn: () => crimesApi.getAll({ page: 1, limit: 200, scope: 'CRIMINAL_CODE' }),
-  });
+  const { data: crimesRes } = useQuery(criminalCodeCrimesSelectQueryOptions());
 
   const { data: crimeMethodsRes } = useQuery({
     queryKey: ['crime-methods-for-dc-form'],
     queryFn: () => crimeMethodsApi.getAll({ page: 1, limit: 200 }),
+    staleTime: 10 * 60_000,
   });
 
   const { data: sources } = useQuery({
     queryKey: ['detection-sources-active'],
     queryFn: () => detectionSourcesApi.getAll(),
+    staleTime: 10 * 60_000,
   });
-  const { data: crimeStatuses } = useQuery({
-    queryKey: ['detected-crime-statuses-active'],
-    queryFn: () => detectedCrimeStatusesApi.getAll(),
-  });
+  const { data: crimeStatuses } = useQuery(detectedCrimeStatusesActiveQueryOptions());
   const { data: investigatingOrgans } = useQuery({
     queryKey: ['investigating-organs-active'],
     queryFn: () => investigatingOrgansApi.getAll(),

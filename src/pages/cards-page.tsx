@@ -64,9 +64,10 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
-import { banksApi, cardsApi, citizensApi } from '@/lib/api';
+import { cardsApi, citizensApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { getErrorMessage } from '@/lib/error';
+import { banksSelectQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import type { Card } from '@/types/models';
 
@@ -215,11 +216,7 @@ export function CardsPage() {
   };
 
   // Fetch Banks and Citizens for select dropdowns
-  const { data: banksData } = useQuery({
-    queryKey: ['banks', { limit: 100 }],
-    queryFn: () => banksApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: banksData } = useQuery(banksSelectQueryOptions());
 
   const { data: citizensData } = useQuery({
     queryKey: ['citizens', { limit: 100 }],

@@ -26,13 +26,22 @@ import {
   UploadCloud,
   Users,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
-import { DocumentEditorModal } from '@/components/documents/document-editor-modal';
-import { TemplateGeneratorModal } from '@/components/documents/template-generator-modal';
+
+const LazyDocumentEditorModal = lazy(() =>
+  import('@/components/documents/document-editor-modal').then((m) => ({
+    default: m.DocumentEditorModal,
+  })),
+);
+const LazyTemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/template-generator-modal').then((m) => ({
+    default: m.TemplateGeneratorModal,
+  })),
+);
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -48,8 +57,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
-import { detectedCrimesApi, detectedCrimeStatusesApi, documentsApi, filesApi } from '@/lib/api';
+import { detectedCrimesApi, documentsApi, filesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { detectedCrimeStatusesActiveQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import type { CrimeGravity, DetectedCrimeStatusItem } from '@/types/models';
 
@@ -154,10 +164,7 @@ export function DetectedCrimeDetailPage() {
     onError: (err) => toast.error(`Hujjatni o‘chirishda xatolik: ${getErrorMessage(err)}`),
   });
 
-  const { data: allStatuses = [] } = useQuery({
-    queryKey: ['detected-crime-statuses-active'],
-    queryFn: () => detectedCrimeStatusesApi.getAll(),
-  });
+  const { data: allStatuses = [] } = useQuery(detectedCrimeStatusesActiveQueryOptions());
 
   const updateStatusMut = useMutation({
     mutationFn: (crime_status_id: string) =>
@@ -1211,24 +1218,32 @@ export function DetectedCrimeDetailPage() {
         }}
       />
 
-      <TemplateGeneratorModal
-        isOpen={isTemplateModalOpen}
-        onClose={() => setIsTemplateModalOpen(false)}
-        detectedCrimeId={item.id}
-        caseNumber={item.decision_number || item.case_number}
-        onSuccess={(newDocId) => {
-          void refetchDocuments();
-          setActiveEditingDocId(newDocId);
-        }}
-      />
+      {isTemplateModalOpen && (
+        <Suspense fallback={null}>
+          <LazyTemplateGeneratorModal
+            isOpen={isTemplateModalOpen}
+            onClose={() => setIsTemplateModalOpen(false)}
+            detectedCrimeId={item.id}
+            caseNumber={item.decision_number || item.case_number}
+            onSuccess={(newDocId) => {
+              void refetchDocuments();
+              setActiveEditingDocId(newDocId);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <DocumentEditorModal
-        documentId={activeEditingDocId}
-        detectedCrime={item}
-        isOpen={!!activeEditingDocId}
-        onClose={() => setActiveEditingDocId(null)}
-        onSaved={() => void refetchDocuments()}
-      />
+      {Boolean(activeEditingDocId) && (
+        <Suspense fallback={null}>
+          <LazyDocumentEditorModal
+            documentId={activeEditingDocId}
+            detectedCrime={item}
+            isOpen={!!activeEditingDocId}
+            onClose={() => setActiveEditingDocId(null)}
+            onSaved={() => void refetchDocuments()}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -8,14 +8,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
-  crimesApi,
   criminalCasesApi,
-  districtsApi,
   investigatingOrgansApi,
   investigatorsApi,
   neighborhoodsApi,
   type SaveCriminalCasePayload,
 } from '@/lib/api';
+import {
+  criminalCodeCrimesSelectQueryOptions,
+  districtsSelectQueryOptions,
+} from '@/lib/reference-queries';
 import type { CriminalCase } from '@/types/models';
 
 function toDateInput(iso?: string | null): string {
@@ -86,25 +88,18 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
 
   const [form, setForm] = useState<FormState>(() => buildInitialState(initialData));
 
-  const { data: districtsRes } = useQuery({
-    queryKey: ['districts-form-all'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
   const districts = districtsRes?.items || [];
 
   const { data: neighborhoodsRes } = useQuery({
     queryKey: ['neighborhoods-by-district', form.district_id],
     queryFn: () => neighborhoodsApi.getAll({ district_id: form.district_id, limit: 500 }),
     enabled: Boolean(form.district_id),
+    staleTime: 5 * 60_000,
   });
   const neighborhoods = neighborhoodsRes?.items || [];
 
-  const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-form-all', 'CRIMINAL_CODE'],
-    queryFn: () => crimesApi.getAll({ limit: 500, scope: 'CRIMINAL_CODE' }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: crimesRes } = useQuery(criminalCodeCrimesSelectQueryOptions());
   const crimes = crimesRes?.items || [];
 
   const { data: organs = [] } = useQuery({

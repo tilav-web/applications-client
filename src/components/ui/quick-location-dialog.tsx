@@ -17,6 +17,7 @@ import { toast } from '@/components/ui/sonner';
 import { districtsApi, neighborhoodsApi, regionsApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
+import { districtsSelectQueryOptions, regionsSelectQueryOptions } from '@/lib/reference-queries';
 import type { District, Neighborhood, Region } from '@/types/models';
 
 export interface QuickLocationCreatedPayload {
@@ -54,17 +55,9 @@ function QuickLocationBody({
 }: QuickLocationBodyProps) {
   const queryClient = useQueryClient();
 
-  const { data: regionsData } = useQuery({
-    queryKey: ['regions-quick-location'],
-    queryFn: () => regionsApi.getAll({ limit: 100 }),
-    staleTime: 60 * 1000,
-  });
+  const { data: regionsData } = useQuery(regionsSelectQueryOptions());
 
-  const { data: districtsData } = useQuery({
-    queryKey: ['districts-autocomplete'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 60 * 1000,
-  });
+  const { data: districtsData } = useQuery(districtsSelectQueryOptions());
 
   const regions = useMemo(() => {
     const items = regionsData?.items || [];

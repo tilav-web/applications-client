@@ -26,10 +26,12 @@ import { Card as UICard, CardContent, CardHeader, CardTitle } from '@/components
 import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
-import { banksApi, cardsApi, districtsApi } from '@/lib/api';
+import { banksApi, cardsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { formatDossierCard } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
+import { queryKeys } from '@/lib/query-keys';
+import { banksSelectQueryOptions, districtsSelectQueryOptions } from '@/lib/reference-queries';
 import type { Card, CardStatus, CardType } from '@/types/models';
 
 export function CardEditPage() {
@@ -103,18 +105,10 @@ function CardEditForm({ card }: { card: Card }) {
     citizenToEditorValue(card.citizen || null),
   );
 
-  const { data: banksRes, isFetching: banksLoading } = useQuery({
-    queryKey: ['banks-all'],
-    queryFn: () => banksApi.getAll({ limit: 500 }),
-    staleTime: 60_000,
-  });
+  const { data: banksRes, isFetching: banksLoading } = useQuery(banksSelectQueryOptions());
   const banks = useMemo(() => banksRes?.items || [], [banksRes]);
 
-  const { data: districtsRes } = useQuery({
-    queryKey: ['districts-all'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 60_000,
-  });
+  const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
   const districts = useMemo(() => districtsRes?.items || [], [districtsRes]);
 
   const hydrateFromCard = (c: Card) => {
@@ -144,7 +138,7 @@ function CardEditForm({ card }: { card: Card }) {
   const createBankMutation = useMutation({
     mutationFn: (name: string) => banksApi.create({ name }),
     onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: ['banks-all'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.references.banksSelect });
       setBankId(created.id);
       toast.success(`"${created.name}" banki qo‘shildi va tanlandi`);
     },

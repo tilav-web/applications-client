@@ -16,6 +16,7 @@ import { GlobalSearchModal } from '@/components/intelligence/global-search-modal
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { DashboardSkeleton, PageSkeleton } from '@/components/ui/page-skeletons';
+import { SectionErrorBoundary } from '@/components/ui/section-error-boundary';
 import { extensionsApi, type MyExtensionItem } from '@/lib/api/extensions';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -201,18 +202,20 @@ export function AppLayout() {
               isSplitViewport ? 'h-full flex-1 flex flex-col min-h-0' : '',
             )}
           >
-            <Suspense
-              key={location.pathname}
-              fallback={
-                isDashboard ? (
-                  <DashboardSkeleton includeToolbar showStatsPanel={dashboardStatsPanelPref} />
-                ) : (
-                  <PageSkeleton />
-                )
-              }
-            >
-              <Outlet />
-            </Suspense>
+            <SectionErrorBoundary resetKey={location.pathname}>
+              <Suspense
+                key={location.pathname}
+                fallback={
+                  isDashboard ? (
+                    <DashboardSkeleton includeToolbar showStatsPanel={dashboardStatsPanelPref} />
+                  ) : (
+                    <PageSkeleton />
+                  )
+                }
+              >
+                <Outlet />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         </main>
       </div>

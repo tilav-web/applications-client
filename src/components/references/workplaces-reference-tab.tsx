@@ -28,8 +28,9 @@ import {
 } from '@/components/ui/table';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
-import { districtsApi, neighborhoodsApi, occupationCategoriesApi, workplacesApi } from '@/lib/api';
+import { neighborhoodsApi, occupationCategoriesApi, workplacesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { districtsSelectQueryOptions } from '@/lib/reference-queries';
 import type { Workplace } from '@/types/models';
 
 export function WorkplacesReferenceTab() {
@@ -65,10 +66,7 @@ export function WorkplacesReferenceTab() {
       }),
   });
 
-  const { data: districtsData } = useQuery({
-    queryKey: ['districts-all-for-workplaces'],
-    queryFn: () => districtsApi.getAll({ page: 1, limit: 500 }),
-  });
+  const { data: districtsData } = useQuery(districtsSelectQueryOptions());
 
   const { data: mahallasData } = useQuery({
     queryKey: ['mahallas-for-workplace', districtId],

@@ -64,14 +64,22 @@ export interface ApplicationCreateDraft {
   customFields: AppCustomFieldState[];
 }
 
+const DRAFT_KEY_PREFIX = 'uvd_application_create_draft_v1_';
+
 function getDraftKey(userId?: string | null): string {
-  return `uvd_application_create_draft_v1_${userId || 'default'}`;
+  return `${DRAFT_KEY_PREFIX}${userId || 'default'}`;
 }
 
 export function loadApplicationDraft(userId?: string | null): ApplicationCreateDraft | null {
   try {
-    const raw = window.localStorage.getItem(getDraftKey(userId));
-    if (!raw) return null;
+    const key = getDraftKey(userId);
+    // Xavfsizlik: qoralama PII ma'lumotlari faqat sessionStorage da saqlanadi
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) {
+      // Eski versiyadan qolgan localStorage qoralamasini tozalab tashlaymiz
+      window.localStorage.removeItem(key);
+      return null;
+    }
     const parsed = JSON.parse(raw) as Partial<ApplicationCreateDraft>;
     if (!parsed || parsed.v !== 1) return null;
     return parsed as ApplicationCreateDraft;
@@ -85,16 +93,39 @@ export function saveApplicationDraft(
   draft: ApplicationCreateDraft,
 ): void {
   try {
-    window.localStorage.setItem(getDraftKey(userId), JSON.stringify(draft));
+    const key = getDraftKey(userId);
+    window.sessionStorage.setItem(key, JSON.stringify(draft));
+    window.localStorage.removeItem(key);
   } catch {
-    // localStorage cheklangan yoki to'lgan bo'lsa xatolik chiqarmaymiz
+    // sessionStorage cheklangan yoki to'lgan bo'lsa xatolik chiqarmaymiz
   }
 }
 
 export function clearApplicationDraft(userId?: string | null): void {
   try {
-    window.localStorage.removeItem(getDraftKey(userId));
+    const key = getDraftKey(userId);
+    window.sessionStorage.removeItem(key);
+    window.localStorage.removeItem(key);
   } catch {
     // ignore
+  }
+}
+
+export function clearAllApplicationDrafts(): void {
+  for (const storage of [window.sessionStorage, window.localStorage]) {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k && k.startsWith(DRAFT_KEY_PREFIX)) {
+          keysToRemove.push(k);
+        }
+      }
+      for (const k of keysToRemove) {
+        storage.removeItem(k);
+      }
+    } catch {
+      // ignore storage errors
+    }
   }
 }

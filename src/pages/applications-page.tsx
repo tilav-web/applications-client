@@ -85,11 +85,8 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationsApi,
-  applicationStatusesApi,
   awarenessStatusesApi,
-  crimeMethodsApi,
   crimesApi,
-  districtsApi,
   documentsApi,
   externalSystemsApi,
   rowColorsApi,
@@ -97,6 +94,11 @@ import {
 import { getErrorMessage } from '@/lib/error';
 import { formatCardNumberDisplay, formatPhoneDisplay } from '@/lib/formatters';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  applicationStatusesSelectQueryOptions,
+  crimeMethodsActiveQueryOptions,
+  districtsSelectQueryOptions,
+} from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
@@ -485,27 +487,17 @@ export function ApplicationsPage() {
   };
 
   // Statuses Query
-  const { data: statusesData } = useQuery({
-    queryKey: ['application-statuses-all'],
-    queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: statusesData } = useQuery(applicationStatusesSelectQueryOptions());
   const allApplicationStatuses = statusesData?.items || [];
 
   // Districts Query (Tumanlar filtri uchun)
-  const { data: districtsData } = useQuery({
-    queryKey: ['districts-autocomplete'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 10 * 60_000,
-  });
+  const { data: districtsData } = useQuery(districtsSelectQueryOptions());
   const allDistricts = districtsData?.items || [];
 
   // Crime Methods Query (Jinoyat usullari filtri uchun)
   const { data: crimeMethodsData } = useQuery({
-    queryKey: ['crime-methods-active', crimeFilter || null],
-    queryFn: () => crimeMethodsApi.getAllActive(crimeFilter || undefined),
+    ...crimeMethodsActiveQueryOptions(crimeFilter || null),
     enabled: !isWaitingDefaultCrime,
-    staleTime: 5 * 60_000,
   });
   const allCrimeMethods = crimeMethodsData || [];
 

@@ -43,6 +43,15 @@ export const BufferedTextarea = memo(function BufferedTextarea({
   }, [onCommit]);
 
   useEffect(() => {
+    // Tashqi qiymat (masalan, ovozli diktovka yoki ota-ariza nusxasi) yangilanganda
+    // kutilayotgan eski debounce taymer uni ustidan yozib yubormasligi uchun bekor qilamiz
+    if (pendingValueRef.current !== null && pendingValueRef.current !== value) {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      pendingValueRef.current = null;
+    }
     if (valueRef) {
       valueRef.current = value;
     }

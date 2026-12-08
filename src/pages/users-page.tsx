@@ -59,8 +59,12 @@ import {
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
-import { crimeMethodsApi, districtsApi, type UserItem, usersApi } from '@/lib/api';
+import { type UserItem, usersApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import {
+  crimeMethodsActiveQueryOptions,
+  districtsSelectQueryOptions,
+} from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 
@@ -144,10 +148,7 @@ export function UsersPage() {
   });
 
   // Query: All Districts for District Officer assignment (faqat Qashqadaryo bo'limlari)
-  const { data: districtsData } = useQuery({
-    queryKey: ['districts-for-users'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-  });
+  const { data: districtsData } = useQuery(districtsSelectQueryOptions());
   const rawDistricts = districtsData?.items || [];
   const qashqadaryoDistricts = rawDistricts.filter(
     (d) => !d.region || d.region.code === 'QASHQADARYO',
@@ -155,10 +156,7 @@ export function UsersPage() {
   const allDistricts = qashqadaryoDistricts.length > 0 ? qashqadaryoDistricts : rawDistricts;
 
   // Query: All active crime methods for notification assignment
-  const { data: allCrimeMethods = [] } = useQuery({
-    queryKey: ['crime-methods-for-users'],
-    queryFn: () => crimeMethodsApi.getAllActive(),
-  });
+  const { data: allCrimeMethods = [] } = useQuery(crimeMethodsActiveQueryOptions(null));
 
   const groupedCrimeMethodsForUser = useMemo(() => {
     const primary: Array<{

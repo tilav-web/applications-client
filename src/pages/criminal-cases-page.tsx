@@ -69,7 +69,12 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
-import { crimeMethodsApi, crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
+import { criminalCasesApi } from '@/lib/api';
+import {
+  crimeMethodsActiveQueryOptions,
+  criminalCodeCrimesSelectQueryOptions,
+  districtsSelectQueryOptions,
+} from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
@@ -162,25 +167,13 @@ export function CriminalCasesPage() {
   const tableColumns = useTableColumns('criminal_cases_v2', CRIMINAL_CASE_COLUMNS);
   const tableFilters = useTableFilters('criminal_cases_filters_v2', CRIMINAL_CASE_FILTERS);
 
-  const { data: districtsRes } = useQuery({
-    queryKey: ['districts-autocomplete'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 10 * 60 * 1000,
-  });
+  const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
   const districts = districtsRes?.items || [];
 
-  const { data: crimesRes } = useQuery({
-    queryKey: ['crimes-filter-all', 'CRIMINAL_CODE'],
-    queryFn: () => crimesApi.getAll({ limit: 500, scope: 'CRIMINAL_CODE' }),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: crimesRes } = useQuery(criminalCodeCrimesSelectQueryOptions());
   const crimes = crimesRes?.items || [];
 
-  const { data: crimeMethodsRes } = useQuery({
-    queryKey: ['crime-methods-active', null],
-    queryFn: () => crimeMethodsApi.getAllActive(),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: crimeMethodsRes } = useQuery(crimeMethodsActiveQueryOptions(null));
   const crimeMethods = crimeMethodsRes || [];
 
   const currentFilters = {

@@ -25,8 +25,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { usePermissions } from '@/hooks/use-permissions';
-import { districtsApi, investigatingOrgansApi } from '@/lib/api';
+import { investigatingOrgansApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { districtsSelectQueryOptions } from '@/lib/reference-queries';
 import { matchesLatinSearch } from '@/lib/transliterate';
 import type { InvestigatingOrgan } from '@/types/models';
 
@@ -49,10 +50,7 @@ export function InvestigatingOrgansReferenceTab() {
     queryFn: () => investigatingOrgansApi.getAll({ include_inactive: true }),
   });
 
-  const { data: districtsRes } = useQuery({
-    queryKey: ['districts-for-organs'],
-    queryFn: () => districtsApi.getAll({ page: 1, limit: 500 }),
-  });
+  const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
 
   const filtered = (items || []).filter(
     (item) =>

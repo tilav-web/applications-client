@@ -11,16 +11,16 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 
 import { CreateTemplateDialog } from '@/components/templates/create-template-dialog';
-import { TemplateEditorModal } from '@/components/templates/template-editor-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
+import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
   type DocumentTemplateRecord,
@@ -30,12 +30,21 @@ import {
   type TemplateScope,
 } from '@/lib/api';
 
+const LazyTemplateEditorModal = lazy(() =>
+  import('@/components/templates/template-editor-modal').then((m) => ({
+    default: m.TemplateEditorModal,
+  })),
+);
+
+const EMPTY_TEMPLATES: DocumentTemplateRecord[] = [];
+
 export function TemplatesPage() {
   const queryClient = useQueryClient();
   const { isAdmin, canWrite } = usePermissions();
   const [script, setScript] = useState<'lotin' | 'krill'>('lotin');
   const [activeScope, setActiveScope] = useState<TemplateScope | 'all'>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
@@ -44,13 +53,14 @@ export function TemplatesPage() {
     null,
   );
 
-  const { data: allTemplates = [], isLoading } = useQuery({
-    queryKey: ['templates', script, search],
+  const { data: allTemplates = EMPTY_TEMPLATES, isLoading } = useQuery({
+    queryKey: ['templates', script, debouncedSearch],
     queryFn: () =>
       templatesApi.getAll({
         script,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       }),
+    staleTime: 60_000,
   });
 
   const scopeCounts = useMemo(() => {
@@ -350,15 +360,19 @@ export function TemplatesPage() {
       />
 
       {/* Template Editor Modal */}
-      <TemplateEditorModal
-        templateId={editingTemplateId}
-        initialVariant={script}
-        isOpen={!!editingTemplateId}
-        onClose={() => setEditingTemplateId(null)}
-        onSaved={() => {
-          void queryClient.invalidateQueries({ queryKey: ['templates'] });
-        }}
-      />
+      {Boolean(editingTemplateId) && (
+        <Suspense fallback={null}>
+          <LazyTemplateEditorModal
+            templateId={editingTemplateId}
+            initialVariant={script}
+            isOpen={!!editingTemplateId}
+            onClose={() => setEditingTemplateId(null)}
+            onSaved={() => {
+              void queryClient.invalidateQueries({ queryKey: ['templates'] });
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Confirm Delete */}
       <ConfirmDialog

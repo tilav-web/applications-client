@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FileSpreadsheet, Loader2, Maximize2, X, XCircle } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +12,11 @@ import {
 import { useAuthStore } from '@/store';
 import { isJobActive, useImportJobsStore } from '@/store/use-import-jobs-store';
 
-import { UnifiedExcelImportDialog } from './unified-excel-import-dialog';
+const LazyUnifiedExcelImportDialog = lazy(() =>
+  import('./unified-excel-import-dialog').then((m) => ({
+    default: m.UnifiedExcelImportDialog,
+  })),
+);
 
 const ENTITY_SHORT_LABEL: Record<ImportJobEntityType, string> = {
   CRIMINAL_CASES: 'Qo‘zg‘atilgan Jinoyatlar',
@@ -191,7 +195,11 @@ export function GlobalImportTracker() {
 
   return (
     <>
-      <UnifiedExcelImportDialog />
+      {dialogOpen && (
+        <Suspense fallback={null}>
+          <LazyUnifiedExcelImportDialog />
+        </Suspense>
+      )}
 
       {floatingJobs.length > 0 && (
         <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-[340px] max-w-[92vw]">
@@ -200,8 +208,16 @@ export function GlobalImportTracker() {
             return (
               <div
                 key={job.jobId}
+                role="button"
+                tabIndex={0}
                 onClick={() => openJobDialog(job.jobId)}
-                className="cursor-pointer rounded-xl border border-border/90 bg-card/95 backdrop-blur-md shadow-xl p-3.5 space-y-2 hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-3"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openJobDialog(job.jobId);
+                  }
+                }}
+                className="cursor-pointer rounded-xl border border-border/90 bg-card/95 backdrop-blur-md shadow-xl p-3.5 space-y-2 hover:border-primary/50 transition-all animate-in fade-in slide-in-from-bottom-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">

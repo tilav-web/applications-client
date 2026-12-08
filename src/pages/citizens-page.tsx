@@ -700,9 +700,9 @@ export function CitizensPage() {
                             <Phone className="h-3 w-3 text-muted-foreground" />
                             {citizen.phone_number}
                           </span>
-                          {(citizen.phones?.length || 0) > 1 && (
+                          {(citizen.phones_count ?? citizen.phones?.length ?? 0) > 1 && (
                             <Badge variant="secondary" className="text-[9px] px-1 py-0">
-                              +{(citizen.phones?.length || 1) - 1}
+                              +{(citizen.phones_count ?? citizen.phones?.length ?? 1) - 1}
                             </Badge>
                           )}
                         </div>
@@ -716,29 +716,36 @@ export function CitizensPage() {
                       {citizen.address || '—'}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {citizen.cards?.length ? (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-primary/30 text-primary text-[11px]"
-                          >
-                            <CreditCard className="h-3 w-3" />
-                            {citizen.cards.length} karta
-                          </Badge>
-                        ) : null}
-                        {citizen.applications?.length ? (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px]"
-                          >
-                            <FileText className="h-3 w-3" />
-                            {citizen.applications.length} ariza
-                          </Badge>
-                        ) : null}
-                        {!citizen.cards?.length && !citizen.applications?.length && (
-                          <span className="text-muted-foreground text-xs">—</span>
-                        )}
-                      </div>
+                      {(() => {
+                        const cardsCount = citizen.cards_count ?? citizen.cards?.length ?? 0;
+                        const appsCount =
+                          citizen.applications_count ?? citizen.applications?.length ?? 0;
+                        return (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {cardsCount > 0 ? (
+                              <Badge
+                                variant="outline"
+                                className="gap-1 border-primary/30 text-primary text-[11px]"
+                              >
+                                <CreditCard className="h-3 w-3" />
+                                {cardsCount} karta
+                              </Badge>
+                            ) : null}
+                            {appsCount > 0 ? (
+                              <Badge
+                                variant="outline"
+                                className="gap-1 border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px]"
+                              >
+                                <FileText className="h-3 w-3" />
+                                {appsCount} ariza
+                              </Badge>
+                            ) : null}
+                            {cardsCount === 0 && appsCount === 0 && (
+                              <span className="text-muted-foreground text-xs">—</span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </TableCell>
                   </TableRow>
                 );

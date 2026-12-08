@@ -110,8 +110,8 @@ export function ApplicationsStatsPanel({
         endDate: hasCustomDates ? dateToFilter || undefined : undefined,
       }),
     enabled: isOpen,
+    staleTime: 45_000,
     placeholderData: keepPreviousData,
-    staleTime: 30_000,
   });
 
   const summary = data?.summary || {

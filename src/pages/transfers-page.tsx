@@ -64,8 +64,9 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
-import { cardsApi, paymentProvidersApi, transfersApi } from '@/lib/api';
+import { cardsApi, transfersApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { paymentProvidersSelectQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import type { Transfer, TransferDestinationType, TransferStatus } from '@/types/models';
 
@@ -219,10 +220,7 @@ export function TransfersPage() {
     queryFn: () => cardsApi.getAll({ limit: 100 }),
   });
 
-  const { data: providersData } = useQuery({
-    queryKey: ['payment-providers', { limit: 100 }],
-    queryFn: () => paymentProvidersApi.getAll({ limit: 100 }),
-  });
+  const { data: providersData } = useQuery(paymentProvidersSelectQueryOptions());
 
   // 2. Prefetch Next Page
   useEffect(() => {
