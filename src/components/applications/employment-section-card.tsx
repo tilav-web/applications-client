@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Briefcase, Building2, CheckCircle2, MapPin, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,7 +22,7 @@ interface EmploymentSectionCardProps {
   onWorkPositionChange: (val: string) => void;
 }
 
-export function EmploymentSectionCard({
+export const EmploymentSectionCard = memo(function EmploymentSectionCard({
   occupationCategoryId,
   onOccupationCategoryChange,
   occupationId,
@@ -254,4 +254,4 @@ export function EmploymentSectionCard({
       </CardContent>
     </Card>
   );
-}
+});

@@ -17,7 +17,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { type RefObject, useState } from 'react';
+import { memo, type RefObject, useState } from 'react';
 
 import { LiveRadarBadge } from '@/components/intelligence/live-radar-badge';
 import { Badge } from '@/components/ui/badge';
@@ -249,7 +249,7 @@ interface EvidenceAndCitizensSectionProps {
   ) => void;
 }
 
-export function EvidenceAndCitizensSection({
+export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSection({
   applicationId,
   excludeAppId,
   evidenceFiles,
@@ -1124,4 +1124,4 @@ export function EvidenceAndCitizensSection({
       />
     </div>
   );
-}
+});

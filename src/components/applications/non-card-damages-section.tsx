@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -54,7 +54,7 @@ interface NonCardDamagesSectionProps {
   onAddSuspectClue?: (value: string, note: string) => void;
 }
 
-export function NonCardDamagesSection({
+export const NonCardDamagesSection = memo(function NonCardDamagesSection({
   hasNonCardDamage,
   setHasNonCardDamage,
   nonCardDamages,
@@ -485,4 +485,4 @@ export function NonCardDamagesSection({
       )}
     </div>
   );
-}
+});

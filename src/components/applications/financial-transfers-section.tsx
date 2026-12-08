@@ -17,7 +17,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { type RefObject, useMemo, useState } from 'react';
+import { memo, type RefObject, useMemo, useState } from 'react';
 
 import {
   type CitizenEditorValue,
@@ -172,7 +172,7 @@ interface FinancialTransfersSectionProps {
   onFillApplicantName: (index: number) => void;
 }
 
-export function FinancialTransfersSection({
+export const FinancialTransfersSection = memo(function FinancialTransfersSection({
   excludeAppId,
   hasFinancialLoss,
   setHasFinancialLoss,
@@ -1332,4 +1332,4 @@ export function FinancialTransfersSection({
       />
     </div>
   );
-}
+});

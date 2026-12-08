@@ -2,24 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertOctagon,
   BookmarkCheck,
-  Building2,
   CheckCircle2,
   FileText,
   Layers,
   Loader2,
   MapPin,
   Megaphone,
-  Plus,
   Radio,
   RotateCcw,
   Save,
   Server,
-  Sparkles,
   Trash2,
-  User,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { AppealClassificationCard } from '@/components/applications/appeal-classification-card';
@@ -29,11 +25,26 @@ import {
   loadApplicationDraft,
   saveApplicationDraft,
 } from '@/components/applications/application-draft.storage';
+import {
+  buildCardOwnerAndPhonePayload,
+  collectDescendantClientIds,
+  createDefaultNonCardDamageEntry,
+  createDefaultTransferEntry,
+  extractCardHydrationMeta,
+  findSubtreeEndIndex,
+  nextDamageClientId,
+  orderTransfersInTreeOrder,
+  sanitizeRestoredTransfers,
+} from '@/components/applications/application-form.helpers';
 import type {
   AppCustomFieldState,
   FinancialTransferEntry,
   NonCardDamageEntry,
 } from '@/components/applications/application-form.types';
+import {
+  CitizenProfileSection,
+  type QuickLocationOpenPayload,
+} from '@/components/applications/citizen-profile-section';
 import { EmploymentSectionCard } from '@/components/applications/employment-section-card';
 import { EvidenceAndCitizensSection } from '@/components/applications/evidence-and-citizens-section';
 import { FinancialTransfersSection } from '@/components/applications/financial-transfers-section';
@@ -48,11 +59,7 @@ import {
   sanitizeSuspectTree,
 } from '@/components/applications/suspect-tree.utils';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
-import {
-  type CitizenEditorValue,
-  citizenToEditorValue,
-  hasAnyCitizenField,
-} from '@/components/cards/citizen-inline-editor';
+import type { CitizenEditorValue } from '@/components/cards/citizen-inline-editor';
 import { Badge } from '@/components/ui/badge';
 import { BufferedTextarea } from '@/components/ui/buffered-textarea';
 import { Button } from '@/components/ui/button';
@@ -66,11 +73,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
-import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
-import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
-import { PhoneInput } from '@/components/ui/phone-input';
 import { QuickLocationDialog } from '@/components/ui/quick-location-dialog';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -89,28 +93,29 @@ import {
 import {
   applicationsApi,
   applicationSourcesApi,
-  applicationStatusesApi,
   awarenessStatusesApi,
-  banksApi,
   cardsApi,
   citizensApi,
-  crimeMethodsApi,
-  crimesApi,
-  districtsApi,
   documentsApi,
   externalSystemsApi,
   filesApi,
   neighborhoodsApi,
   occupationCategoriesApi,
   occupationsApi,
-  paymentProvidersApi,
   rejectionReasonsApi,
   type UploadedFile,
 } from '@/lib/api';
 import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/formatters';
-import { isCrossScriptMatch } from '@/lib/transliterate';
+import {
+  applicationStatusesSelectQueryOptions,
+  banksSelectQueryOptions,
+  crimeMethodsActiveQueryOptions,
+  crimesSelectQueryOptions,
+  districtsSelectQueryOptions,
+  paymentProvidersSelectQueryOptions,
+} from '@/lib/reference-queries';
 import { useAuthStore } from '@/store';
 import type {
   ApplicationRepeatType,
@@ -125,203 +130,6 @@ export type {
   FinancialTransferEntry,
   NonCardDamageEntry,
 } from '@/components/applications/application-form.types';
-
-let transferClientIdCounter = 0;
-const nextTransferClientId = (): string =>
-  `ft_${Date.now().toString(36)}_${(++transferClientIdCounter).toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-
-const createDefaultTransferEntry = (
-  overrides?: Partial<FinancialTransferEntry>,
-): FinancialTransferEntry => ({
-  clientId: nextTransferClientId(),
-  victimCardId: null,
-  victimCardNumber: '',
-  victimCardFullName: '',
-  victimBankName: '',
-  victimCardOwner: null,
-  victimCardPhone: '',
-  victimCardPhoneLinkType: 'SMS_INFORMING',
-  victimCardPhoneOwner: null,
-  transferId: null,
-  transactionId: '',
-  amount: '',
-  currency: 'UZS',
-  providerId: null,
-  providerName: '',
-  transferDate: '',
-  transferTime: '',
-  destinationType: 'CARD',
-  destinationPlatform: '',
-  destinationValue: '',
-  destinationLabel: '',
-  receiverCardId: null,
-  receiverCardNumber: '',
-  receiverCardFullName: '',
-  receiverBankName: '',
-  receiverCardOwner: null,
-  receiverCardPhone: '',
-  receiverCardPhoneLinkType: 'SMS_INFORMING',
-  receiverCardPhoneOwner: null,
-  isTransit: false,
-  parentClientId: null,
-  parentTransferId: null,
-  senderManuallyEdited: false,
-  ...overrides,
-});
-
-function buildCardOwnerAndPhonePayload(
-  owner?: CitizenEditorValue | null,
-  phoneNumber?: string,
-  phoneLinkType?: import('@/types/models').CardPhoneLinkType,
-  phoneOwner?: CitizenEditorValue | null,
-) {
-  const cleanPhone = (phoneNumber || '').replace(/\D/g, '');
-  const hasOwnerFields = Boolean(owner && !owner.detach && hasAnyCitizenField(owner.fields));
-  const hasPhoneOwnerFields = Boolean(
-    phoneOwner && !phoneOwner.detach && hasAnyCitizenField(phoneOwner.fields),
-  );
-  return {
-    owner_citizen_id: owner?.detach ? null : owner?.citizenId || undefined,
-    owner: hasOwnerFields ? owner!.fields : undefined,
-    detach_owner: owner?.detach ? true : undefined,
-    phone_number: cleanPhone.length >= 7 ? cleanPhone : undefined,
-    phone_link_type: cleanPhone.length >= 7 ? phoneLinkType || 'SMS_INFORMING' : undefined,
-    phone_owner_citizen_id:
-      cleanPhone.length >= 7
-        ? phoneOwner?.detach
-          ? null
-          : phoneOwner?.citizenId || undefined
-        : undefined,
-    phone_owner: cleanPhone.length >= 7 && hasPhoneOwnerFields ? phoneOwner!.fields : undefined,
-    phone_detach_owner: cleanPhone.length >= 7 && phoneOwner?.detach ? true : undefined,
-  };
-}
-
-function extractCardHydrationMeta(card?: import('@/types/models').Card | null) {
-  const primaryPhone =
-    card?.card_phones?.find((cp) => cp.is_active) || card?.card_phones?.[0] || null;
-  return {
-    owner: card?.citizen ? citizenToEditorValue(card.citizen) : null,
-    phone: primaryPhone?.phone?.phone_number || '',
-    phoneLinkType: (primaryPhone?.link_type ||
-      'SMS_INFORMING') as import('@/types/models').CardPhoneLinkType,
-    phoneOwner: primaryPhone?.phone?.citizen
-      ? citizenToEditorValue(primaryPhone.phone.citizen)
-      : null,
-  };
-}
-
-function sanitizeRestoredTransfers(rawList: FinancialTransferEntry[]): FinancialTransferEntry[] {
-  const seenIds = new Set<string>();
-  let firstSanitizedId: string | null = null;
-  return rawList.map((item, idx) => {
-    let cid = item.clientId;
-    if (!cid || seenIds.has(cid)) {
-      cid = nextTransferClientId();
-    }
-    seenIds.add(cid);
-    if (idx === 0) {
-      firstSanitizedId = cid;
-    }
-    const parentCid =
-      item.isTransit && item.parentClientId && item.parentClientId !== cid
-        ? item.parentClientId
-        : item.isTransit && idx > 0
-          ? firstSanitizedId && firstSanitizedId !== cid
-            ? firstSanitizedId
-            : null
-          : null;
-    return {
-      ...item,
-      clientId: cid,
-      parentClientId: parentCid,
-    };
-  });
-}
-
-function collectDescendantClientIds(
-  list: FinancialTransferEntry[],
-  rootClientId: string,
-): Set<string> {
-  const toRemove = new Set<string>([rootClientId]);
-  let added = true;
-  while (added) {
-    added = false;
-    for (const item of list) {
-      if (
-        item.parentClientId &&
-        toRemove.has(item.parentClientId) &&
-        !toRemove.has(item.clientId)
-      ) {
-        toRemove.add(item.clientId);
-        added = true;
-      }
-    }
-  }
-  return toRemove;
-}
-
-function findSubtreeEndIndex(list: FinancialTransferEntry[], parentIdx: number): number {
-  const parent = list[parentIdx];
-  if (!parent) return parentIdx;
-  const subtreeIds = new Set<string>([parent.clientId]);
-  let endIdx = parentIdx;
-  for (let i = parentIdx + 1; i < list.length; i++) {
-    const item = list[i];
-    if (item.parentClientId && subtreeIds.has(item.parentClientId)) {
-      subtreeIds.add(item.clientId);
-      endIdx = i;
-    } else {
-      break;
-    }
-  }
-  return endIdx;
-}
-
-function orderTransfersInTreeOrder(list: FinancialTransferEntry[]): FinancialTransferEntry[] {
-  if (list.length <= 1) return list;
-  const byId = new Map(list.map((item) => [item.clientId, item]));
-  const childrenMap = new Map<string, FinancialTransferEntry[]>();
-  const roots: FinancialTransferEntry[] = [];
-
-  for (const item of list) {
-    const parentId = item.isTransit ? item.parentClientId : null;
-    if (parentId && byId.has(parentId) && parentId !== item.clientId) {
-      const arr = childrenMap.get(parentId) || [];
-      arr.push(item);
-      childrenMap.set(parentId, arr);
-    } else {
-      roots.push(item);
-    }
-  }
-
-  const ordered: FinancialTransferEntry[] = [];
-  const visited = new Set<string>();
-  const visit = (node: FinancialTransferEntry) => {
-    if (visited.has(node.clientId)) return;
-    visited.add(node.clientId);
-    ordered.push(node);
-    for (const child of childrenMap.get(node.clientId) || []) {
-      visit(child);
-    }
-  };
-  for (const r of roots) visit(r);
-  for (const item of list) visit(item);
-  return ordered;
-}
-
-let damageClientIdCounter = 0;
-const createDefaultNonCardDamageEntry = (): NonCardDamageEntry => ({
-  clientId: `ncd_${Date.now().toString(36)}_${(++damageClientIdCounter).toString(36)}`,
-  damageType: 'ONLINE_CREDIT',
-  organizationName: '',
-  amount: '',
-  currency: 'UZS',
-  contractNumber: '',
-  damageDate: '',
-  description: '',
-  recipientInfo: '',
-});
 
 const CreateWordDialog = lazy(() =>
   import('@/components/documents/create-word-dialog').then((m) => ({
@@ -530,51 +338,54 @@ export function ApplicationCreatePage() {
   } | null>(null);
   const transferContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleUpdateTransferEntry = (index: number, patch: Partial<FinancialTransferEntry>) => {
-    setFinancialTransfers((prev) => {
-      const target = prev[index];
-      if (!target) return prev;
-      const updatedTarget: FinancialTransferEntry = { ...target, ...patch };
-      const receiverChanged =
-        'receiverCardId' in patch ||
-        'receiverCardNumber' in patch ||
-        'receiverCardFullName' in patch ||
-        'receiverBankName' in patch ||
-        'receiverCardOwner' in patch ||
-        'receiverCardPhone' in patch ||
-        'receiverCardPhoneLinkType' in patch ||
-        'receiverCardPhoneOwner' in patch;
+  const handleUpdateTransferEntry = useCallback(
+    (index: number, patch: Partial<FinancialTransferEntry>) => {
+      setFinancialTransfers((prev) => {
+        const target = prev[index];
+        if (!target) return prev;
+        const updatedTarget: FinancialTransferEntry = { ...target, ...patch };
+        const receiverChanged =
+          'receiverCardId' in patch ||
+          'receiverCardNumber' in patch ||
+          'receiverCardFullName' in patch ||
+          'receiverBankName' in patch ||
+          'receiverCardOwner' in patch ||
+          'receiverCardPhone' in patch ||
+          'receiverCardPhoneLinkType' in patch ||
+          'receiverCardPhoneOwner' in patch;
 
-      return prev.map((item, idx) => {
-        if (idx === index) return updatedTarget;
-        if (
-          receiverChanged &&
-          item.isTransit &&
-          item.parentClientId === updatedTarget.clientId &&
-          !item.senderManuallyEdited
-        ) {
-          return {
-            ...item,
-            victimCardId: updatedTarget.receiverCardId,
-            victimCardNumber: updatedTarget.receiverCardNumber,
-            victimCardFullName: updatedTarget.receiverCardFullName,
-            victimBankName: updatedTarget.receiverBankName,
-            victimCardOwner: updatedTarget.receiverCardOwner ?? null,
-            victimCardPhone: updatedTarget.receiverCardPhone || '',
-            victimCardPhoneLinkType: updatedTarget.receiverCardPhoneLinkType || 'SMS_INFORMING',
-            victimCardPhoneOwner: updatedTarget.receiverCardPhoneOwner ?? null,
-          };
-        }
-        return item;
+        return prev.map((item, idx) => {
+          if (idx === index) return updatedTarget;
+          if (
+            receiverChanged &&
+            item.isTransit &&
+            item.parentClientId === updatedTarget.clientId &&
+            !item.senderManuallyEdited
+          ) {
+            return {
+              ...item,
+              victimCardId: updatedTarget.receiverCardId,
+              victimCardNumber: updatedTarget.receiverCardNumber,
+              victimCardFullName: updatedTarget.receiverCardFullName,
+              victimBankName: updatedTarget.receiverBankName,
+              victimCardOwner: updatedTarget.receiverCardOwner ?? null,
+              victimCardPhone: updatedTarget.receiverCardPhone || '',
+              victimCardPhoneLinkType: updatedTarget.receiverCardPhoneLinkType || 'SMS_INFORMING',
+              victimCardPhoneOwner: updatedTarget.receiverCardPhoneOwner ?? null,
+            };
+          }
+          return item;
+        });
       });
-    });
-  };
+    },
+    [],
+  );
 
-  const handleAddTransferEntry = () => {
+  const handleAddTransferEntry = useCallback(() => {
     setFinancialTransfers((prev) => [...prev, createDefaultTransferEntry()]);
-  };
+  }, []);
 
-  const handleAddTransitStep = (parentClientId: string) => {
+  const handleAddTransitStep = useCallback((parentClientId: string) => {
     setFinancialTransfers((prev) => {
       const parentIdx = prev.findIndex((item) => item.clientId === parentClientId);
       if (parentIdx === -1) return prev;
@@ -599,9 +410,9 @@ export function ApplicationCreatePage() {
       next.splice(insertAt, 0, newTransit);
       return next;
     });
-  };
+  }, []);
 
-  const handleSyncTransitSenderFromParent = (index: number) => {
+  const handleSyncTransitSenderFromParent = useCallback((index: number) => {
     setFinancialTransfers((prev) => {
       const target = prev[index];
       if (!target?.parentClientId) return prev;
@@ -624,9 +435,9 @@ export function ApplicationCreatePage() {
           : item,
       );
     });
-  };
+  }, []);
 
-  const handleRemoveTransferEntry = (index: number) => {
+  const handleRemoveTransferEntry = useCallback((index: number) => {
     setFinancialTransfers((prev) => {
       const target = prev[index];
       if (!target) return prev;
@@ -634,7 +445,7 @@ export function ApplicationCreatePage() {
       const next = prev.filter((item) => !removeIds.has(item.clientId));
       return next.length > 0 ? next : [createDefaultTransferEntry()];
     });
-  };
+  }, []);
 
   const applicantOwnerPreset = useMemo<CitizenEditorValue | null>(() => {
     const hasFields = Boolean(
@@ -681,18 +492,21 @@ export function ApplicationCreatePage() {
     workPosition,
   ]);
 
-  const handleFillApplicantName = (index: number) => {
-    const fullName = citizenForm.full_name.trim();
-    if (!fullName) {
-      toast.info('Avval 1-bo‘limda arizachining F.I.SH. ma‘lumotlarini kiriting');
-      return;
-    }
-    handleUpdateTransferEntry(index, {
-      victimCardFullName: fullName.toUpperCase(),
-      ...(applicantOwnerPreset ? { victimCardOwner: applicantOwnerPreset } : {}),
-    });
-    toast.success('Arizachining ma‘lumotlari kartaga nusxalandi');
-  };
+  const handleFillApplicantName = useCallback(
+    (index: number) => {
+      const fullName = citizenForm.full_name.trim();
+      if (!fullName) {
+        toast.info('Avval 1-bo‘limda arizachining F.I.SH. ma‘lumotlarini kiriting');
+        return;
+      }
+      handleUpdateTransferEntry(index, {
+        victimCardFullName: fullName.toUpperCase(),
+        ...(applicantOwnerPreset ? { victimCardOwner: applicantOwnerPreset } : {}),
+      });
+      toast.success('Arizachining ma‘lumotlari kartaga nusxalandi');
+    },
+    [applicantOwnerPreset, citizenForm.full_name, handleUpdateTransferEntry],
+  );
 
   // ==========================================================================
   // 4.5. KARTASIZ MODDIY ZARARLAR (ONLAYN KREDIT, NASIYA, MULK / XIZMAT)
@@ -707,21 +521,24 @@ export function ApplicationCreatePage() {
       : [createDefaultNonCardDamageEntry()],
   );
 
-  const handleUpdateDamageEntry = (index: number, patch: Partial<NonCardDamageEntry>) => {
-    setNonCardDamages((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
-    );
-  };
+  const handleUpdateDamageEntry = useCallback(
+    (index: number, patch: Partial<NonCardDamageEntry>) => {
+      setNonCardDamages((prev) =>
+        prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
 
-  const handleAddDamageEntry = () => {
+  const handleAddDamageEntry = useCallback(() => {
     setNonCardDamages((prev) => [...prev, createDefaultNonCardDamageEntry()]);
-  };
+  }, []);
 
-  const handleRemoveDamageEntry = (index: number) => {
+  const handleRemoveDamageEntry = useCallback((index: number) => {
     setNonCardDamages((prev) => prev.filter((_, idx) => idx !== index));
-  };
+  }, []);
 
-  const handleAddSuspectClueFromDamage = (rawValue: string, note: string) => {
+  const handleAddSuspectClueFromDamage = useCallback((rawValue: string, note: string) => {
     const trimmed = rawValue.trim();
     if (!trimmed) return;
     const digits = trimmed.replace(/\D/g, '');
@@ -760,7 +577,7 @@ export function ApplicationCreatePage() {
     toast.success('Gumonlanuvchi belgilariga (2.1-bo‘lim) qo‘shildi', {
       description: `${fieldLabel}: ${trimmed}`,
     });
-  };
+  }, []);
 
   // ==========================================================================
   // 5. YAGONA ISBOTLAR VA DALILLAR (MinIO)
@@ -906,11 +723,7 @@ export function ApplicationCreatePage() {
   const matchedCitizens =
     isCitizenSearchActive && !selectedCitizenId ? searchedCitizensData?.items || [] : [];
 
-  const { data: districtsData } = useQuery({
-    queryKey: ['districts-autocomplete'],
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 10 * 60_000,
-  });
+  const { data: districtsData } = useQuery(districtsSelectQueryOptions());
   const allDistricts = districtsData?.items || [];
 
   const { data: citizenMahallasData, isLoading: isLoadingCitizenMahallas } = useQuery({
@@ -921,11 +734,7 @@ export function ApplicationCreatePage() {
   });
   const allCitizenMahallas = citizenMahallasData?.items || [];
 
-  const { data: crimesData } = useQuery({
-    queryKey: ['crimes-autocomplete'],
-    queryFn: () => crimesApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: crimesData } = useQuery(crimesSelectQueryOptions());
   const allCrimes = useMemo(() => crimesData?.items ?? [], [crimesData?.items]);
 
   const sortedCrimes = useMemo(() => {
@@ -939,11 +748,7 @@ export function ApplicationCreatePage() {
     });
   }, [allCrimes]);
 
-  const { data: crimeMethodsData } = useQuery({
-    queryKey: ['crime-methods-active', selectedCrimeId],
-    queryFn: () => crimeMethodsApi.getAllActive(selectedCrimeId || undefined),
-    staleTime: 5 * 60_000,
-  });
+  const { data: crimeMethodsData } = useQuery(crimeMethodsActiveQueryOptions(selectedCrimeId));
   const allCrimeMethods = useMemo(() => crimeMethodsData ?? [], [crimeMethodsData]);
 
   const [methodFieldValues, setMethodFieldValues] = useState<Record<string, string>>(
@@ -996,25 +801,13 @@ export function ApplicationCreatePage() {
     placeholderData: (prev) => prev,
   });
 
-  const { data: banksData } = useQuery({
-    queryKey: ['banks-autocomplete'],
-    queryFn: () => banksApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: banksData } = useQuery(banksSelectQueryOptions());
   const allBanks = banksData?.items || [];
 
-  const { data: providersData } = useQuery({
-    queryKey: ['providers-autocomplete'],
-    queryFn: () => paymentProvidersApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: providersData } = useQuery(paymentProvidersSelectQueryOptions());
   const allProviders = providersData?.items || [];
 
-  const { data: statusesData } = useQuery({
-    queryKey: ['application-statuses-autocomplete'],
-    queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: statusesData } = useQuery(applicationStatusesSelectQueryOptions());
   const allApplicationStatuses = statusesData?.items || [];
 
   // Murojaat manbalari
@@ -1497,7 +1290,7 @@ export function ApplicationCreatePage() {
       setHasNonCardDamage(true);
       setNonCardDamages(
         initialApp.damages.map((d, idx) => ({
-          clientId: `ncd_${++damageClientIdCounter}_${idx}`,
+          clientId: nextDamageClientId(idx),
           damageType: d.damage_type || 'ONLINE_CREDIT',
           organizationName: d.organization_name || d.bank?.name || d.payment_provider?.name || '',
           amount:
@@ -1704,7 +1497,7 @@ export function ApplicationCreatePage() {
   // ==========================================================================
   // SELECTION HANDLERS
   // ==========================================================================
-  const handleSelectCitizen = (c: Citizen) => {
+  const handleSelectCitizen = useCallback((c: Citizen) => {
     setSelectedCitizenId(c.id);
     setCitizenDistrictId(c.district_id || c.district?.id || null);
     setCitizenMahallaId(c.neighborhood_id || c.neighborhood?.id || null);
@@ -1722,11 +1515,36 @@ export function ApplicationCreatePage() {
       gender: (c.gender as 'male' | 'female') || '',
     });
     setShowCitizenPopover(false);
-  };
+  }, []);
 
-  const handleUnlinkCitizen = () => {
+  const handleUnlinkCitizen = useCallback(() => {
     setShowUnlinkCitizenConfirm(true);
-  };
+  }, []);
+
+  const handleCitizenDistrictChange = useCallback((dId: string | null) => {
+    setCitizenDistrictId(dId);
+    setCitizenMahallaId(null);
+  }, []);
+
+  const handleOpenQuickLocation = useCallback((payload: QuickLocationOpenPayload) => {
+    setQuickLocationState(payload);
+  }, []);
+
+  const handleOpenWordUploadDialog = useCallback((file: File) => {
+    setWordDialogState({ isOpen: true, mode: 'upload', file });
+  }, []);
+
+  const handleOpenTemplateModal = useCallback((initialTemplateId?: string) => {
+    setTemplateModalState({ isOpen: true, initialTemplateId });
+  }, []);
+
+  const handleEditDocument = useCallback((docId: string) => {
+    setActiveEditingDocId(docId);
+  }, []);
+
+  const handleRequestDeleteDocument = useCallback((doc: { id: string; title: string }) => {
+    setDocToDelete(doc);
+  }, []);
 
   const confirmUnlinkCitizen = () => {
     setSelectedCitizenId(null);
@@ -1751,7 +1569,7 @@ export function ApplicationCreatePage() {
   // ==========================================================================
   // DALILLAR / ISBOTLAR YUKLASH (MinIO)
   // ==========================================================================
-  const handleUploadEvidenceFiles = async (files: FileList | null) => {
+  const handleUploadEvidenceFiles = useCallback(async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     try {
       setIsUploadingEvidence(true);
@@ -1769,61 +1587,62 @@ export function ApplicationCreatePage() {
         evidenceInputRef.current.value = '';
       }
     }
-  };
+  }, []);
 
-  const handleRemoveEvidenceFile = (index: number) => {
+  const handleRemoveEvidenceFile = useCallback((index: number) => {
     setEvidenceFiles((prev) => prev.filter((_, i) => i !== index));
-  };
+  }, []);
 
   // ==========================================================================
   // ARIZA QO'SHIMCHA SUBYEKTLARI
   // ==========================================================================
-  const handleAddCustomFieldItem = (type: CustomFieldType, defaultLabel = '') => {
+  const handleAddCustomFieldItem = useCallback((type: CustomFieldType, defaultLabel = '') => {
     const clientId = `cf_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const resolvedLabel = type === 'CITIZEN' && !defaultLabel ? 'Gumonlanuvchi' : defaultLabel;
-    const newItem: AppCustomFieldState = {
-      clientId,
-      type,
-      label: resolvedLabel,
-      key: `${type.toLowerCase()}_${Date.now()}`,
-      entity_role: type === 'CITIZEN' ? 'SUSPECT' : null,
-      value: type === 'TEXT' ? '' : null,
-      order: customFields.length,
-      inline_citizen:
-        type === 'CITIZEN'
-          ? {
-              full_name: '',
-              passport: '',
-              phone_number: '',
-              pinfl: '',
-              address: '',
-              district_id: null,
-              district_name: '',
-              neighborhood_id: null,
-              neighborhood_name: '',
-            }
-          : undefined,
-      inline_card:
-        type === 'CARD'
-          ? { card_number: '', expire_date: '', bank_name: '', bank_mfo: '' }
-          : undefined,
-    };
+    setCustomFields((prev) => {
+      const newItem: AppCustomFieldState = {
+        clientId,
+        type,
+        label: resolvedLabel,
+        key: `${type.toLowerCase()}_${Date.now()}`,
+        entity_role: type === 'CITIZEN' ? 'SUSPECT' : null,
+        value: type === 'TEXT' ? '' : null,
+        order: prev.length,
+        inline_citizen:
+          type === 'CITIZEN'
+            ? {
+                full_name: '',
+                passport: '',
+                phone_number: '',
+                pinfl: '',
+                address: '',
+                district_id: null,
+                district_name: '',
+                neighborhood_id: null,
+                neighborhood_name: '',
+              }
+            : undefined,
+        inline_card:
+          type === 'CARD'
+            ? { card_number: '', expire_date: '', bank_name: '', bank_mfo: '' }
+            : undefined,
+      };
+      return [...prev, newItem];
+    });
+  }, []);
 
-    setCustomFields((prev) => [...prev, newItem]);
-  };
+  const handleUpdateCustomFieldItem = useCallback(
+    (clientId: string, updater: (prev: AppCustomFieldState) => AppCustomFieldState) => {
+      setCustomFields((prev) =>
+        prev.map((item) => (item.clientId === clientId ? updater(item) : item)),
+      );
+    },
+    [],
+  );
 
-  const handleUpdateCustomFieldItem = (
-    clientId: string,
-    updater: (prev: AppCustomFieldState) => AppCustomFieldState,
-  ) => {
-    setCustomFields((prev) =>
-      prev.map((item) => (item.clientId === clientId ? updater(item) : item)),
-    );
-  };
-
-  const handleRemoveCustomFieldItem = (clientId: string) => {
+  const handleRemoveCustomFieldItem = useCallback((clientId: string) => {
     setCustomFields((prev) => prev.filter((item) => item.clientId !== clientId));
-  };
+  }, []);
 
   // ==========================================================================
   // SAQLASH VA RO'YXATGA OLISH (MUTATION)
@@ -3152,431 +2971,34 @@ export function ApplicationCreatePage() {
         </div>
 
         {/* ================================================================= */}
-        {/* 1-QISM: ARIZACHI (JABRLANUVCHI FUQARO) SHAXSIY ANKETASI */}
+        {/* 1-QISM: ARIZACHI (JABRLANUVCHI FUQARO) SHAXSIY ANKETASI (MEMOIZED) */}
         {/* ================================================================= */}
-        <div
-          data-agent-section="citizen"
-          className="p-5 sm:p-6 space-y-4 bg-red-50 dark:bg-red-950/20 transition-colors"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-red-200/70 dark:border-red-800/40 pb-3">
-            <div className="flex flex-wrap items-center gap-3 flex-1">
-              <div className="flex items-center gap-2.5">
-                <div className="p-1.5 rounded-lg bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                  <User className="h-4 w-4" />
-                </div>
-                <h2 className="text-sm font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
-                  1. Arizachi Shaxsiy Ma‘lumotlar
-                </h2>
-              </div>
-
-              {/* Ariza / Murojaat Raqami (kengaytirilgan va qulay, ixtiyoriy) */}
-              <div className="flex flex-col gap-1 min-w-[260px] sm:w-80">
-                <div className="flex items-center gap-2 bg-background border border-input rounded-lg px-3 py-1.5 shadow-sm transition-colors">
-                  <span className="text-xs font-bold font-mono text-primary">№</span>
-                  <Input
-                    id="application-number-input"
-                    value={applicationNumber}
-                    onChange={(e) => setApplicationNumber(e.target.value.toUpperCase())}
-                    placeholder="ARIZA RAQAMI (IXTIYORIY)"
-                    className="h-7 w-full border-0 p-0 text-xs font-mono font-bold focus-visible:ring-0 bg-transparent uppercase text-foreground placeholder:text-muted-foreground/60"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {selectedCitizenId ? (
-              <Badge
-                className={`${
-                  isEditMode
-                    ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
-                    : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                } gap-1.5 text-xs py-1 px-2.5 shrink-0`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {isEditMode
-                  ? 'Biriktirilgan fuqaro (tahrirlanmoqda)'
-                  : 'Bazadagi fuqaro biriktirildi'}
-                <button
-                  type="button"
-                  onClick={handleUnlinkCitizen}
-                  className="ml-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                  title="Bog‘lanishni bekor qilish / Boshqa fuqaro tanlash"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="text-[11px] text-muted-foreground shrink-0 border-dashed"
-              >
-                Yangi fuqaro sifatida qayd etiladi
-              </Badge>
-            )}
-          </div>
-
-          <div ref={citizenPopoverRef} className="relative space-y-4 pt-1">
-            {/* 1-Qator: To'liq F.I.SH. */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
-                To‘liq F.I.SH. (Familiya Ism Otasining ismi) *
-              </label>
-              <Input
-                placeholder="FAMILIYA ISM OTASINING ISMI (Masalan: ALIYEV VALIJON KARIMOVICH)"
-                value={citizenForm.full_name}
-                onFocus={() => {
-                  if (!selectedCitizenId) setShowCitizenPopover(true);
-                }}
-                onChange={(e) => {
-                  setCitizenForm({ ...citizenForm, full_name: e.target.value });
-                  if (!selectedCitizenId) setShowCitizenPopover(true);
-                }}
-                className="h-10 text-xs uppercase font-medium"
-              />
-            </div>
-
-            {/* 2-Qator: Tug‘ilgan sana, Jinsi, Telefon raqami */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>Tug‘ilgan Sana</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
-                </label>
-                <Input
-                  type="date"
-                  value={citizenForm.birth_date}
-                  onChange={(e) => {
-                    setCitizenForm({ ...citizenForm, birth_date: e.target.value });
-                  }}
-                  className="h-10 text-xs font-medium cursor-pointer"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  className={`text-xs font-semibold flex items-center justify-between ${
-                    showRequiredRed && !citizenForm.gender
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-foreground'
-                  }`}
-                >
-                  <span>
-                    Jinsi <span className="text-red-500">*</span>
-                  </span>
-                </label>
-                <div className="grid grid-cols-2 gap-2 h-10">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCitizenForm({
-                        ...citizenForm,
-                        gender: citizenForm.gender === 'male' ? '' : 'male',
-                      });
-                    }}
-                    className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
-                      citizenForm.gender === 'male'
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                        : showRequiredRed && !citizenForm.gender
-                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-1 ring-red-500/25 hover:bg-red-100/60'
-                          : 'bg-background hover:bg-muted text-foreground border-input'
-                    }`}
-                  >
-                    <MaleIcon className="h-3.5 w-3.5" /> Erkak
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCitizenForm({
-                        ...citizenForm,
-                        gender: citizenForm.gender === 'female' ? '' : 'female',
-                      });
-                    }}
-                    className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
-                      citizenForm.gender === 'female'
-                        ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
-                        : showRequiredRed && !citizenForm.gender
-                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-1 ring-red-500/25 hover:bg-red-100/60'
-                          : 'bg-background hover:bg-muted text-foreground border-input'
-                    }`}
-                  >
-                    <FemaleIcon className="h-3.5 w-3.5" /> Ayol
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">Telefon Raqami</label>
-                <PhoneInput
-                  value={citizenForm.phone_number}
-                  onFocus={() => {
-                    if (!selectedCitizenId) setShowCitizenPopover(true);
-                  }}
-                  onChange={(val) => {
-                    setCitizenForm({ ...citizenForm, phone_number: val });
-                    if (!selectedCitizenId) setShowCitizenPopover(true);
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* 3-Qator: Pasport ma'lumotlari, JSHSHIR (PINFL) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>Pasport Seriya & Raqam (Qidiruv)</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
-                </label>
-                <Input
-                  placeholder="AA1234567"
-                  value={citizenForm.passport}
-                  onFocus={() => {
-                    if (!selectedCitizenId) setShowCitizenPopover(true);
-                  }}
-                  onChange={(e) => {
-                    setCitizenForm({
-                      ...citizenForm,
-                      passport: e.target.value.toUpperCase(),
-                    });
-                    if (!selectedCitizenId) setShowCitizenPopover(true);
-                  }}
-                  className="h-10 text-xs font-mono uppercase font-bold"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-                  <span>JSHSHIR (PINFL - 14 ta raqam)</span>
-                  <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
-                </label>
-                <Input
-                  placeholder="30101901234567"
-                  value={citizenForm.pinfl}
-                  onFocus={() => {
-                    if (!selectedCitizenId) setShowCitizenPopover(true);
-                  }}
-                  onChange={(e) => {
-                    setCitizenForm({ ...citizenForm, pinfl: e.target.value.toUpperCase() });
-                    if (!selectedCitizenId) setShowCitizenPopover(true);
-                  }}
-                  className="h-10 text-xs font-mono uppercase"
-                />
-              </div>
-            </div>
-
-            {/* 3-Qator: Tuman va Neighborhood (Fuqaro yashaydigan hududi) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Yashash Tumani */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label
-                    className={`text-xs font-semibold flex items-center gap-1.5 ${
-                      showRequiredRed && !citizenDistrictId
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-foreground'
-                    }`}
-                  >
-                    <MapPin
-                      className={`h-3.5 w-3.5 ${
-                        showRequiredRed && !citizenDistrictId ? 'text-red-500' : 'text-primary'
-                      }`}
-                    />
-                    <span>
-                      Yashash Tumani <span className="text-red-500">*</span>
-                    </span>
-                  </label>
-                  {citizenDistrictId && (
-                    <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Tanlandi
-                    </Badge>
-                  )}
-                </div>
-                <DistrictSearchSelect
-                  districts={allDistricts}
-                  value={citizenDistrictId}
-                  onChange={(dId) => {
-                    setCitizenDistrictId(dId);
-                    setCitizenMahallaId(null);
-                  }}
-                  groupedByRegion
-                  invalid={showRequiredRed && !citizenDistrictId}
-                  onQuickAdd={
-                    canWrite
-                      ? (q) =>
-                          setQuickLocationState({
-                            open: true,
-                            initialDistrictQuery: q,
-                          })
-                      : undefined
-                  }
-                  placeholder="-- TUMANNI TANLANG --"
-                  searchPlaceholder="Tuman yoki viloyat nomini qidiring..."
-                />
-              </div>
-
-              {/* Yashash Mahallasi */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    className={`text-xs font-semibold flex items-center gap-1.5 ${
-                      showRequiredRed && !citizenMahallaId
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-foreground'
-                    }`}
-                  >
-                    <Building2
-                      className={`h-3.5 w-3.5 ${
-                        showRequiredRed && !citizenMahallaId ? 'text-red-500' : 'text-primary'
-                      }`}
-                    />
-                    <span>
-                      Yashash Mahallasi <span className="text-red-500">*</span>
-                    </span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    {citizenMahallaId && (
-                      <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Tanlandi
-                      </Badge>
-                    )}
-                    {canWrite && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const currentDist = allDistricts.find((d) => d.id === citizenDistrictId);
-                          setQuickLocationState({
-                            open: true,
-                            initialRegionId: currentDist?.region_id || null,
-                            initialDistrictId: citizenDistrictId || null,
-                          });
-                        }}
-                        className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <Plus className="h-3 w-3" />
-                        Qo‘shish
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <MahallaSearchSelect
-                  mahallas={allCitizenMahallas}
-                  value={citizenMahallaId}
-                  disabled={!citizenDistrictId}
-                  isLoading={isLoadingCitizenMahallas}
-                  invalid={showRequiredRed && !citizenMahallaId}
-                  onChange={(mId) => {
-                    setCitizenMahallaId(mId);
-                  }}
-                  onQuickAdd={
-                    canWrite
-                      ? (q) => {
-                          const currentDist = allDistricts.find((d) => d.id === citizenDistrictId);
-                          setQuickLocationState({
-                            open: true,
-                            initialRegionId: currentDist?.region_id || null,
-                            initialDistrictId: citizenDistrictId || null,
-                            initialNeighborhoodQuery: q,
-                          });
-                        }
-                      : undefined
-                  }
-                  placeholder="-- MAHALLANI TANLANG --"
-                  disabledPlaceholder="AVVAL TUMANNI TANLANG..."
-                  searchPlaceholder="Mahalla nomini qidiring..."
-                />
-              </div>
-            </div>
-
-            {/* 4-Qator: Doimiy yashash manzili */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">
-                Aniq Yashash Manzili (Ko‘cha, uy, xonadon)
-              </label>
-              <Input
-                placeholder="A. Temur ko'chasi, 9-MAVZE, 12-UY, 45-XONADON..."
-                value={citizenForm.address}
-                onChange={(e) =>
-                  setCitizenForm({ ...citizenForm, address: e.target.value.toUpperCase() })
-                }
-                className="h-10 text-xs uppercase"
-              />
-            </div>
-
-            {/* Kasb maydonlari alohida "Kasb va Ish Joyi Ma'lumotlari" bo'limiga ko'chirildi */}
-
-            {/* Fuqaro Jonli Avtokomplit Popoveri */}
-            {showCitizenPopover && !selectedCitizenId && matchedCitizens.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover text-popover-foreground border border-border shadow-2xl rounded-xl p-2 max-h-60 overflow-y-auto animate-in fade-in-50">
-                <div className="text-[11px] font-semibold text-muted-foreground px-2 py-1.5 flex items-center justify-between border-b border-border/50 mb-1">
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-primary" />
-                    Bazada mos kelgan fuqarolar ({matchedCitizens.length} ta topildi):
-                  </span>
-                  {isSearchingCitizens && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                  )}
-                </div>
-                {matchedCitizens.map((c) => (
-                  <div
-                    key={c.id}
-                    onClick={() => handleSelectCitizen(c)}
-                    className="p-2.5 rounded-lg hover:bg-muted/80 cursor-pointer transition flex items-center justify-between gap-3 text-xs border border-transparent hover:border-primary/20 mb-1"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-foreground">
-                          {c.full_name?.trim() || 'Ismsiz fuqaro'}
-                        </span>
-                        {isCrossScriptMatch(debouncedCitizenForm.full_name, c.full_name) ? (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
-                            Bazada mavjud (boshqa alifboda)
-                          </span>
-                        ) : null}
-                        {c.gender ? (
-                          <span
-                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                              c.gender === 'male'
-                                ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
-                                : 'bg-pink-500/10 text-pink-500 border-pink-500/20'
-                            }`}
-                          >
-                            {c.gender === 'male' ? 'Erkak' : 'Ayol'}
-                          </span>
-                        ) : null}
-                        {c.birth_date ? (
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            {new Date(c.birth_date).toLocaleDateString('uz-UZ')}
-                          </span>
-                        ) : null}
-                        {c.passport ? (
-                          <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 bg-primary/10 text-primary rounded">
-                            {c.passport}
-                          </span>
-                        ) : null}
-                      </div>
-                      {c.address ? (
-                        <p className="text-[11px] text-muted-foreground truncate max-w-md">
-                          {c.address}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="font-mono text-muted-foreground text-[11px] block">
-                        {c.phone_number || 'Tel yo‘q'}
-                      </span>
-                      {c.pinfl ? (
-                        <span className="font-mono text-[10px] text-muted-foreground/70 block">
-                          JSHSHIR: {c.pinfl}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <CitizenProfileSection
+          applicationNumber={applicationNumber}
+          onApplicationNumberChange={setApplicationNumber}
+          selectedCitizenId={selectedCitizenId}
+          isEditMode={isEditMode}
+          onUnlinkCitizen={handleUnlinkCitizen}
+          citizenPopoverRef={citizenPopoverRef}
+          citizenForm={citizenForm}
+          onCitizenFormChange={setCitizenForm}
+          showRequiredRed={showRequiredRed}
+          showCitizenPopover={showCitizenPopover}
+          onShowCitizenPopoverChange={setShowCitizenPopover}
+          allDistricts={allDistricts}
+          citizenDistrictId={citizenDistrictId}
+          onCitizenDistrictChange={handleCitizenDistrictChange}
+          allCitizenMahallas={allCitizenMahallas}
+          citizenMahallaId={citizenMahallaId}
+          onCitizenMahallaChange={setCitizenMahallaId}
+          isLoadingCitizenMahallas={isLoadingCitizenMahallas}
+          canWrite={canWrite}
+          onOpenQuickLocation={handleOpenQuickLocation}
+          matchedCitizens={matchedCitizens}
+          isSearchingCitizens={isSearchingCitizens}
+          debouncedCitizenFullName={debouncedCitizenForm.full_name}
+          onSelectCitizen={handleSelectCitizen}
+        />
 
         {/* ================================================================= */}
         {/* 1.5-QISM: KASB VA ISH JOYI MA'LUMOTLARI (ALOHIDA BO'LIM) */}
@@ -4251,14 +3673,10 @@ export function ApplicationCreatePage() {
             appDocuments={appDocuments}
             wordFileInputRef={wordFileInputRef}
             isUploadingWord={uploadWordMutation.isPending}
-            onOpenWordUploadDialog={(file) =>
-              setWordDialogState({ isOpen: true, mode: 'upload', file })
-            }
-            onOpenTemplateModal={(initialTemplateId) =>
-              setTemplateModalState({ isOpen: true, initialTemplateId })
-            }
-            onEditDocument={(docId) => setActiveEditingDocId(docId)}
-            onRequestDeleteDocument={(doc) => setDocToDelete(doc)}
+            onOpenWordUploadDialog={handleOpenWordUploadDialog}
+            onOpenTemplateModal={handleOpenTemplateModal}
+            onEditDocument={handleEditDocument}
+            onRequestDeleteDocument={handleRequestDeleteDocument}
             customFields={customFields}
             allDistricts={allDistricts}
             onAddCustomFieldItem={handleAddCustomFieldItem}
