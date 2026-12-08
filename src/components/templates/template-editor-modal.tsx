@@ -180,7 +180,9 @@ export function TemplateEditorModal({
 
   const documentServerUrl =
     import.meta.env.VITE_ONLYOFFICE_URL ||
-    `${window.location.protocol}//${window.location.hostname}:8084`;
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      ? `${window.location.protocol}//${window.location.hostname}:8084`
+      : `${window.location.origin}/onlyoffice`);
 
   const handleDocumentReady = () => {
     setIsEditorReady(true);
