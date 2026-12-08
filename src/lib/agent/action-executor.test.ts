@@ -321,4 +321,130 @@ describe('client agent action-executor', () => {
     expect(chatRes.executed).toBe(true);
     expect(chatNavigate).not.toHaveBeenCalled();
   });
+
+  it('routes confirm_action proposals to onProposeAction and blocks read-only BOSS', () => {
+    const onProposeAction = vi.fn();
+    const proposal = {
+      proposal_id: 'prop-exec-1',
+      mutation_kind: 'update',
+      risk_level: 'medium',
+      entity_type: 'application',
+      entity_id: '550e8400-e29b-41d4-a716-446655440001',
+      title: 'Ariza statusini yangilash',
+      summary: 'Holatni o‘zgartirish',
+      target_route: null,
+      api_action: {
+        method: 'PATCH',
+        endpoint: '/applications/550e8400-e29b-41d4-a716-446655440001',
+        payload: { status_id: '550e8400-e29b-41d4-a716-446655440099' },
+      },
+      diff: [{ field: 'status_id', label: 'Holat', before: 'Yangi', after: 'Jarayonda' }],
+    };
+
+    const bossRes = executeAgentAction(
+      makeResponse({
+        tool_id: 'mutation.propose_update',
+        action: 'confirm_action',
+        route: null,
+        proposal,
+      }),
+      {
+        isAuthenticated: true,
+        userRole: 'BOSS',
+        navigate: vi.fn(),
+        openGlobalSearch: vi.fn(),
+        onProposeAction,
+      },
+    );
+    expect(bossRes.executed).toBe(false);
+    expect(bossRes.reason).toBe('forbidden');
+    expect(onProposeAction).not.toHaveBeenCalled();
+
+    const staffRes = executeAgentAction(
+      makeResponse({
+        tool_id: 'mutation.propose_update',
+        action: 'confirm_action',
+        route: null,
+        proposal,
+      }),
+      {
+        isAuthenticated: true,
+        userRole: 'STAFF',
+        navigate: vi.fn(),
+        openGlobalSearch: vi.fn(),
+        onProposeAction,
+      },
+    );
+    expect(staffRes.executed).toBe(true);
+    expect(onProposeAction).toHaveBeenCalledWith(proposal);
+  });
+
+  it('executes ui.filter_table, ui.open_create, and routes form_action save through confirmation', () => {
+    const onApplyFilters = vi.fn(() => true);
+    const onOpenCreate = vi.fn(() => true);
+    const onSave = vi.fn(() => true);
+    const onProposeAction = vi.fn();
+
+    const unregister = registerAgentPageController({
+      context: { page_id: 'cards', title: 'Plastik kartalar' },
+      handlers: { onApplyFilters, onOpenCreate, onSave },
+    });
+
+    try {
+      const filterRes = executeAgentAction(
+        makeResponse({
+          tool_id: 'ui.filter_table',
+          action: 'ui_action',
+          route: null,
+          params: { search: '8600' },
+        }),
+        {
+          isAuthenticated: true,
+          userRole: 'STAFF',
+          navigate: vi.fn(),
+          openGlobalSearch: vi.fn(),
+        },
+      );
+      expect(filterRes.executed).toBe(true);
+      expect(onApplyFilters).toHaveBeenCalledWith({ search: '8600' });
+
+      const createRes = executeAgentAction(
+        makeResponse({
+          tool_id: 'ui.open_create',
+          action: 'ui_action',
+          route: null,
+        }),
+        {
+          isAuthenticated: true,
+          userRole: 'STAFF',
+          navigate: vi.fn(),
+          openGlobalSearch: vi.fn(),
+        },
+      );
+      expect(createRes.executed).toBe(true);
+      expect(onOpenCreate).toHaveBeenCalledTimes(1);
+
+      const saveRes = executeAgentAction(
+        makeResponse({
+          tool_id: 'form.save',
+          action: 'form_action',
+          route: null,
+          params: { op: 'save' },
+        }),
+        {
+          isAuthenticated: true,
+          userRole: 'STAFF',
+          navigate: vi.fn(),
+          openGlobalSearch: vi.fn(),
+          onProposeAction,
+        },
+      );
+      expect(saveRes.executed).toBe(true);
+      // Must NOT silently save — must emit confirmation proposal!
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onProposeAction).toHaveBeenCalledTimes(1);
+    } finally {
+      unregister();
+    }
+  });
 });

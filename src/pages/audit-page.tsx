@@ -48,6 +48,7 @@ import {
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { auditApi, type AuditLogItem } from '@/lib/api';
 import { useAuthStore } from '@/store/use-auth-store';
 
@@ -162,6 +163,61 @@ export function AuditPage() {
   const debouncedSearch = useDebounce(search, 250);
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+
+  useAgentPageController(
+    {
+      page_id: 'audit',
+      title: 'Audit loglar va xavfsizlik',
+      available_tabs: ['logs', 'traffic'],
+      available_actions: ['refresh', 'switch_tab', 'clear_filters', 'filter_table', 'toggle_stats'],
+    },
+    {
+      onRefresh: () => {
+        void queryClient.invalidateQueries({ queryKey: ['audit-logs'] });
+        void queryClient.invalidateQueries({ queryKey: ['audit-traffic'] });
+        void refetchStats();
+        return true;
+      },
+      onSwitchTab: (tabId) => {
+        if (tabId === 'logs' || tabId === 'traffic') {
+          setActiveTab(tabId);
+          return true;
+        }
+        return false;
+      },
+      onClearFilters: () => {
+        setSearch('');
+        setAction('');
+        setEntityType('');
+        setSeverity('');
+        setDateFrom('');
+        setDateTo('');
+        setPage(1);
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.search === 'string') {
+          setSearch(filters.search);
+          applied = true;
+        }
+        if (typeof filters.severity === 'string') {
+          setSeverity(filters.severity);
+          applied = true;
+        }
+        if (typeof filters.action === 'string') {
+          setAction(filters.action);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+    },
+  );
 
   const {
     data: stats,

@@ -47,6 +47,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { DashboardAnalyticsSkeleton } from '@/components/ui/page-skeletons';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
 import {
   type CalendarPeriodKey,
@@ -280,6 +281,36 @@ export function DashboardPage() {
       refetchCcReport(),
     ]);
   };
+
+  useAgentPageController(
+    {
+      page_id: 'dashboard',
+      title: 'Bosh sahifa (Dashboard)',
+      available_tabs: ['applications', 'criminal_cases', 'detected_crimes'],
+      available_actions: ['refresh', 'switch_tab', 'toggle_stats', 'clear_filters'],
+    },
+    {
+      onRefresh: () => {
+        handleRefreshAll();
+        return true;
+      },
+      onSwitchTab: (tabId) => {
+        if (tabId === 'applications' || tabId === 'criminal_cases' || tabId === 'detected_crimes') {
+          setMapTab(tabId);
+          return true;
+        }
+        return false;
+      },
+      onToggleStats: () => {
+        setIsStatsPanelOpen((prev) => !prev);
+        return true;
+      },
+      onClearFilters: () => {
+        setSelectedDistrictName(null);
+        return true;
+      },
+    },
+  );
 
   const handlePeriodChange = (newPeriod: CalendarPeriodKey) => {
     setPeriod(newPeriod);

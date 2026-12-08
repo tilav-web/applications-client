@@ -54,6 +54,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, intelligenceApi } from '@/lib/api';
 import {
   buildCitizenVerdict,
@@ -181,6 +182,25 @@ export function ApplicationRelationsPage() {
     queryFn: () => intelligenceApi.getCitizenDossier(primaryCitizenId!),
     enabled: Boolean(primaryCitizenId),
   });
+
+  useAgentPageController(
+    {
+      page_id: 'application_relations',
+      title: "Ariza bog'liqliklari",
+      available_tabs: ['applications', 'detected_crimes', 'cards', 'citizens', 'probable_matches'],
+      available_actions: ['refresh', 'switch_tab', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        return true;
+      },
+      onSwitchTab: (tabId) => {
+        setActiveTab(tabId);
+        return true;
+      },
+    },
+  );
 
   const currentTrailItem = useMemo(
     () => ({

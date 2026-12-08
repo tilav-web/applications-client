@@ -59,6 +59,7 @@ import {
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { type UserItem, usersApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import {
@@ -222,6 +223,56 @@ export function UsersPage() {
       }),
     placeholderData: (prev) => prev,
   });
+
+  useAgentPageController(
+    {
+      page_id: 'users',
+      title: 'Foydalanuvchilar (Xodimlar)',
+      available_actions: [
+        'refresh',
+        'clear_filters',
+        'filter_table',
+        'toggle_stats',
+        'open_create',
+      ],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        void refetchStats();
+        return true;
+      },
+      onClearFilters: () => {
+        handleClearFilters();
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.search === 'string') {
+          setFullNameFilter(filters.search);
+          applied = true;
+        }
+        if (typeof filters.username === 'string') {
+          setUsernameFilter(filters.username);
+          applied = true;
+        }
+        if (typeof filters.role === 'string') {
+          setRoleFilter(filters.role);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        setIsCreateOpen(true);
+        return true;
+      },
+    },
+  );
 
   const selection = useTableSelection(data?.items || []);
 

@@ -37,6 +37,7 @@ import { ApplicationChainCard } from '@/components/applications/application-chai
 import { SlaProgressCard, StatusTimelineCard } from '@/components/applications/sla-components';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { Badge } from '@/components/ui/badge';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 
 const CreateWordDialog = lazy(() =>
   import('@/components/documents/create-word-dialog').then((m) => ({
@@ -219,6 +220,30 @@ export function ApplicationDetailPage() {
     queryFn: () => (id ? documentsApi.getByApplication(id) : []),
     enabled: !!id,
   });
+
+  useAgentPageController(
+    {
+      page_id: 'application_detail',
+      title: 'Ariza tafsilotlari',
+      available_actions: ['refresh', 'open_edit', 'request_delete', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        void refetchDocuments();
+        return true;
+      },
+      onOpenEdit: () => {
+        if (!id) return false;
+        navigate(`/applications/edit/${id}`);
+        return true;
+      },
+      onRequestDelete: () => {
+        setIsDeleteModalOpen(true);
+        return true;
+      },
+    },
+  );
 
   // 4.5. Tashqi tizimlar (CardBlock, E-Elektron, ...) ro'yxati va tezkor belgilash
   const { data: activeExternalSystems = [] } = useQuery({

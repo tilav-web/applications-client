@@ -19,6 +19,7 @@ import { TransitTransferDialog } from '@/components/intelligence/transit-transfe
 import { Button } from '@/components/ui/button';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { financialFlowApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import type { IGraphNode } from '@/types/models';
@@ -182,6 +183,37 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
     void refetchBase();
     if (shouldFallbackSearch) void refetchFallback();
   }, [refetchBase, refetchFallback, shouldFallbackSearch]);
+
+  useAgentPageController(
+    {
+      page_id: viewMode === 'diagram' ? 'financial_diagram' : 'financial_flow',
+      title: viewMode === 'diagram' ? 'Moliyaviy oqim (Sxema)' : 'Moliyaviy oqim (Graf)',
+      available_actions: ['refresh', 'clear_filters', 'filter_table', 'focus_entity'],
+    },
+    {
+      onRefresh: () => {
+        refetch();
+        return true;
+      },
+      onClearFilters: () => {
+        setSearchCard('');
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        const q = filters.card || filters.search || filters.query;
+        if (typeof q === 'string' && q.trim()) {
+          setSearchCard(q.trim());
+          return true;
+        }
+        return false;
+      },
+      onFocusEntity: (query) => {
+        if (!query.trim()) return false;
+        setSearchCard(query.trim());
+        return true;
+      },
+    },
+  );
 
   const activeSearchResult = useMemo(
     () => matchNodesByQuery(graphData?.nodes ?? [], normalizedSearch),

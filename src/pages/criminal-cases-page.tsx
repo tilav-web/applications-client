@@ -69,6 +69,7 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import {
   crimeMethodsActiveQueryOptions,
@@ -334,6 +335,65 @@ export function CriminalCasesPage() {
       navigate('/criminal-cases', { replace: true });
     }
   };
+
+  useAgentPageController(
+    {
+      page_id: 'criminal_cases',
+      title: 'Jinoyat ishlari',
+      available_actions: [
+        'refresh',
+        'clear_filters',
+        'filter_table',
+        'toggle_stats',
+        'open_create',
+        'open_edit',
+        'select_row',
+      ],
+    },
+    {
+      onRefresh: () => {
+        handleRefresh();
+        return true;
+      },
+      onClearFilters: () => {
+        handleClearAllFilters();
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.search === 'string') {
+          setSearch(filters.search);
+          applied = true;
+        }
+        if (typeof filters.district_id === 'string') {
+          setDistrictId(filters.district_id);
+          applied = true;
+        }
+        if (typeof filters.crime_id === 'string') {
+          setCrimeId(filters.crime_id);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        navigate('/criminal-cases/create');
+        return true;
+      },
+      onOpenEdit: (id) => {
+        navigate(`/criminal-cases/${id}/edit`);
+        return true;
+      },
+      onSelectRow: (id) => {
+        navigate(`/criminal-cases/${id}`);
+        return true;
+      },
+    },
+  );
 
   const handleToggleFilterField = (id: string) => {
     if (tableFilters.visibleSet.has(id)) {

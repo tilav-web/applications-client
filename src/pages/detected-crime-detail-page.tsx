@@ -31,6 +31,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 
 const LazyDocumentEditorModal = lazy(() =>
   import('@/components/documents/document-editor-modal').then((m) => ({
@@ -212,6 +213,30 @@ export function DetectedCrimeDetailPage() {
     },
     onError: (err) => toast.error('Xatolik', { description: getErrorMessage(err) }),
   });
+
+  useAgentPageController(
+    {
+      page_id: 'detected_crime_detail',
+      title: 'Aniqlangan jinoyat tafsilotlari',
+      available_actions: ['refresh', 'open_edit', 'request_delete', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        void refetchDocuments();
+        return true;
+      },
+      onOpenEdit: () => {
+        if (!id) return false;
+        navigate(`/detected-crimes/${id}/edit`);
+        return true;
+      },
+      onRequestDelete: () => {
+        setDeleteOpen(true);
+        return true;
+      },
+    },
+  );
 
   const getStatusBadge = (statusItem?: DetectedCrimeStatusItem | null) => {
     const label = statusItem?.name || 'Fosh etildi';

@@ -26,6 +26,7 @@ import { Card as UICard, CardContent, CardHeader, CardTitle } from '@/components
 import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { banksApi, cardsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { formatDossierCard } from '@/lib/dossier-navigation';
@@ -182,6 +183,43 @@ function CardEditForm({ card }: { card: Card }) {
   });
 
   const displayCard = formatDossierCard(card.card_number, card.masked_number);
+
+  useAgentPageController(
+    {
+      page_id: 'card_edit',
+      title: `Karta ${displayCard} tahrirlash`,
+      available_actions: ['fill_form', 'save', 'cancel'],
+    },
+    {
+      onSave: () => {
+        saveCardMutation.mutate();
+        return true;
+      },
+      onCancel: () => {
+        navigate('/cards');
+        return true;
+      },
+      onFillFields: (prefill) => {
+        const applied: string[] = [];
+        if (prefill.full_name) {
+          setFullNameOnCard(prefill.full_name);
+          applied.push('Karta egasi');
+        }
+        if (prefill.expire_date) {
+          setExpireDate(prefill.expire_date);
+          applied.push('Amal qilish muddati');
+        }
+        if (prefill.notes) {
+          setNotes(prefill.notes);
+          applied.push('Izoh');
+        }
+        return {
+          appliedCount: applied.length,
+          summary: applied.length > 0 ? `To‘ldirildi: ${applied.join(', ')}` : '',
+        };
+      },
+    },
+  );
 
   return (
     <div className="w-full max-w-6xl mx-auto space-y-5 pb-10">

@@ -116,6 +116,7 @@ export async function runAnalystQuery(
     `an_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
   store.setStatus('analyzing');
+  store.setActiveStep(null);
   if (deps.existingEntryId) {
     store.updateEntry(entryId, {
       topic: response.reply || 'Tahlil qilinmoqda...',
@@ -210,6 +211,7 @@ export async function runAnalystQuery(
     });
   } finally {
     const cur = useAgentHudStore.getState();
+    cur.setActiveStep(null);
     cur.setStatus(cur.connected ? 'ready' : 'offline');
   }
 }

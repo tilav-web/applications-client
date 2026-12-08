@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   criminalCasesApi,
   investigatingOrgansApi,
@@ -142,11 +143,10 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCriminalCase = (): boolean => {
     if (!form.case_number.trim() && !form.external_stat_id.trim()) {
       toast.error('Kamida ЖИ рақами yoki Hisob ID kiritilishi shart');
-      return;
+      return false;
     }
 
     const payload: SaveCriminalCasePayload = {
@@ -176,7 +176,47 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
     };
 
     saveMutation.mutate(payload);
+    return true;
   };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitCriminalCase();
+  };
+
+  useAgentPageController(
+    {
+      page_id: isEdit ? 'criminal_case_edit' : 'criminal_case_create',
+      title: isEdit ? 'Jinoyat ishini tahrirlash' : 'Yangi jinoyat ishi',
+      available_actions: ['fill_form', 'save', 'cancel'],
+    },
+    {
+      onSave: () => submitCriminalCase(),
+      onCancel: () => {
+        navigate(isEdit ? `/criminal-cases/${initialData!.id}` : '/criminal-cases');
+        return true;
+      },
+      onFillFields: (prefill) => {
+        const applied: string[] = [];
+        if (prefill.case_number) {
+          setField('case_number', prefill.case_number);
+          applied.push('ЖИ raqami');
+        }
+        if (prefill.fabula) {
+          setField('fabula', prefill.fabula);
+          applied.push('Fabula');
+        }
+        if (prefill.officer_notes) {
+          setField('officer_notes', prefill.officer_notes);
+          applied.push('Izoh');
+        }
+        return {
+          appliedCount: applied.length,
+          summary: applied.length > 0 ? `To‘ldirildi: ${applied.join(', ')}` : '',
+        };
+      },
+    },
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 max-w-5xl mx-auto">

@@ -63,6 +63,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, intelligenceApi, suspectFieldConfigsApi } from '@/lib/api';
 import {
   buildCitizenVerdict,
@@ -133,6 +134,24 @@ export function CitizenDossierPage() {
     ...banksSelectQueryOptions(),
     enabled: addCardOpen,
   });
+
+  useAgentPageController(
+    {
+      page_id: 'citizen_dossier',
+      title: 'Fuqaro 360° dosyesi',
+      available_actions: ['refresh', 'export_excel', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        return true;
+      },
+      onExportExcel: () => {
+        void handleExport('excel');
+        return true;
+      },
+    },
+  );
 
   const { data: suspectConfigs } = useQuery({
     queryKey: ['suspect-field-configs-active'],

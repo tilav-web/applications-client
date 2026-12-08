@@ -37,6 +37,7 @@ import {
   useExtensionsStore,
 } from '@/store';
 import {
+  type AgentActiveStep,
   type AnalystCardEntry,
   type AnalystKpiItem,
   useAgentHudStore,
@@ -72,11 +73,13 @@ function kpiToneClass(tone: AnalystKpiItem['tone']): string {
 const ChatTurn = memo(function ChatTurn({
   entry,
   expanded,
+  activeStep,
   onNavigate,
   onPaginate,
 }: {
   entry: AnalystCardEntry;
   expanded: boolean;
+  activeStep?: AgentActiveStep | null;
   onNavigate: (route: string) => void;
   onPaginate?: (page: number, limit: number) => void;
 }) {
@@ -143,9 +146,25 @@ const ChatTurn = memo(function ChatTurn({
           </div>
 
           {entry.loading ? (
-            <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-              <span>{entry.loadingText || 'Tizim ma‘lumotlari yig‘ilmoqda...'}</span>
+            <div className="space-y-1.5 py-2">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
+                <span>
+                  {activeStep
+                    ? `Qadam ${activeStep.step}/${activeStep.maxSteps}: ${activeStep.label}`
+                    : entry.loadingText || 'Tizim ma‘lumotlari yig‘ilmoqda...'}
+                </span>
+              </div>
+              {activeStep && (
+                <div className="h-1 w-full rounded-full bg-primary/15 overflow-hidden">
+                  <div
+                    className="h-full bg-primary transition-[width] duration-300"
+                    style={{
+                      width: `${Math.min(100, Math.max(12, Math.round((activeStep.step / Math.max(1, activeStep.maxSteps)) * 100)))}%`,
+                    }}
+                  />
+                </div>
+              )}
             </div>
           ) : entry.error ? (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-xs text-destructive">
@@ -278,11 +297,13 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     panelOpen,
     expanded,
     entries,
+    activeStep,
     setPanelOpen,
     setExpanded,
     toggleExpanded,
     setHeardText,
     setStatus,
+    setPendingProposal,
     addEntry,
     updateEntry,
     clearEntries,
@@ -295,11 +316,13 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
       panelOpen: s.panelOpen,
       expanded: s.expanded,
       entries: s.entries,
+      activeStep: s.activeStep,
       setPanelOpen: s.setPanelOpen,
       setExpanded: s.setExpanded,
       toggleExpanded: s.toggleExpanded,
       setHeardText: s.setHeardText,
       setStatus: s.setStatus,
+      setPendingProposal: s.setPendingProposal,
       addEntry: s.addEntry,
       updateEntry: s.updateEntry,
       clearEntries: s.clearEntries,
@@ -421,6 +444,9 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                 currentRoute: location.pathname,
                 existingEntryId: entryId,
               });
+            },
+            onProposeAction: (proposal) => {
+              setPendingProposal(proposal);
             },
           });
         }
@@ -559,11 +585,17 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
               {status === 'armed'
                 ? `"${wakeWord}" eshitmoqda...`
                 : status === 'analyzing'
-                  ? 'Tahlil qilinmoqda...'
+                  ? activeStep
+                    ? `Qadam ${activeStep.step}/${activeStep.maxSteps}`
+                    : 'Tahlil qilinmoqda...'
                   : 'Agent eshitdi'}
             </div>
-            {lastHeardText && (
-              <div className="text-xs text-foreground truncate">“{lastHeardText}”</div>
+            {status === 'analyzing' && activeStep ? (
+              <div className="text-xs text-foreground truncate">{activeStep.label}</div>
+            ) : (
+              lastHeardText && (
+                <div className="text-xs text-foreground truncate">“{lastHeardText}”</div>
+              )
             )}
           </div>
           <button
@@ -629,7 +661,9 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                     {status === 'armed'
                       ? `"${wakeWord}" eshitmoqda...`
                       : status === 'analyzing'
-                        ? 'Ma‘lumotlar tahlil qilinmoqda...'
+                        ? activeStep
+                          ? `Qadam ${activeStep.step}/${activeStep.maxSteps}: ${activeStep.label}`
+                          : 'Ma‘lumotlar tahlil qilinmoqda...'
                         : connected
                           ? `Desktop agent faol · "${wakeWord}"`
                           : 'Brauzer rejimi (matnli so‘rov faol)'}
@@ -696,11 +730,12 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                   </p>
                 </div>
               ) : (
-                entries.map((entry) => (
+                entries.map((entry, idx) => (
                   <ChatTurn
                     key={entry.id}
                     entry={entry}
                     expanded={expanded}
+                    activeStep={entry.loading && idx === entries.length - 1 ? activeStep : null}
                     onNavigate={handleNavigate}
                     onPaginate={handlePaginate}
                   />

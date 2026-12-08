@@ -161,6 +161,9 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             currentRoute: location.pathname,
           });
         },
+        onProposeAction: (proposal) => {
+          useAgentHudStore.getState().setPendingProposal(proposal);
+        },
       });
 
       if (exec.executed) {
@@ -326,6 +329,20 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
               if (hud.status === 'armed') {
                 hud.setStatus('ready');
               }
+            } else if (msg.type === 'agent_step') {
+              if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
+                return;
+              }
+              if (!msg.target_tab_id && document.hidden) {
+                return;
+              }
+              const hud = useAgentHudStore.getState();
+              hud.setStatus('analyzing');
+              hud.setActiveStep({
+                step: msg.step,
+                maxSteps: msg.max_steps,
+                label: msg.label,
+              });
             } else if (msg.type === 'agent_command') {
               // Single-tab guard: ignore commands addressed to another tab (or received while hidden)
               if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {

@@ -37,6 +37,7 @@ import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applica
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { useAuthStore } from '@/store';
@@ -109,6 +110,25 @@ export function CriminalCaseDetailPage() {
       toast.error(msg);
     },
   });
+
+  useAgentPageController(
+    {
+      page_id: 'criminal_case_detail',
+      title: 'Jinoyat ishi tafsilotlari',
+      available_actions: ['refresh', 'open_edit', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        return true;
+      },
+      onOpenEdit: () => {
+        if (!id || !canWrite) return false;
+        navigate(`/criminal-cases/${id}/edit`);
+        return true;
+      },
+    },
+  );
 
   if (isLoading) {
     return (

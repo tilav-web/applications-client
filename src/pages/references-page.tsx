@@ -41,6 +41,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationSourcesApi,
   applicationStatusesApi,
@@ -99,6 +100,32 @@ export function ReferencesPage() {
 
   const activeTabMeta =
     ALL_REFERENCE_TABS.find((t) => t.key === activeTab) || ALL_REFERENCE_TABS[0];
+
+  useAgentPageController(
+    {
+      page_id: 'references',
+      title: "Ma'lumotnomalar",
+      available_tabs: ALL_REFERENCE_TABS.map((t) => t.key),
+      available_actions: ['refresh', 'switch_tab', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void queryClient.invalidateQueries({ queryKey: [activeTab] });
+        return true;
+      },
+      onSwitchTab: (tabId) => {
+        if (VALID_TAB_KEYS.has(tabId)) {
+          setActiveTab(tabId as ReferenceTabKey);
+          return true;
+        }
+        if (tabId === 'mahallas') {
+          setActiveTab('neighborhoods');
+          return true;
+        }
+        return false;
+      },
+    },
+  );
 
   // Search and page state for each tab
   const [regionSearch, setRegionSearch] = useState('');

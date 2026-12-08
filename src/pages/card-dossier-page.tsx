@@ -55,6 +55,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { intelligenceApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import {
@@ -117,6 +118,24 @@ export function CardDossierPage() {
   const { breadcrumbs, previousItem, navigateWithTrail, goBack, goToBreadcrumb } = useDossierTrail(
     fallbackRoot,
     currentTrailItem,
+  );
+
+  useAgentPageController(
+    {
+      page_id: 'card_dossier',
+      title: 'Karta 360° dosyesi',
+      available_actions: ['refresh', 'export_excel', 'scroll'],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        return true;
+      },
+      onExportExcel: () => {
+        void handleExport('excel');
+        return true;
+      },
+    },
   );
 
   const confirmMatchMut = useMutation({

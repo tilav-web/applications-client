@@ -64,6 +64,7 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { citizensApi, districtsApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { formatUzbekName } from '@/lib/formatters';
@@ -206,6 +207,66 @@ export function CitizensPage() {
       }),
     placeholderData: (prev) => prev,
   });
+
+  useAgentPageController(
+    {
+      page_id: 'citizens',
+      title: 'Fuqarolar',
+      available_actions: [
+        'refresh',
+        'clear_filters',
+        'filter_table',
+        'export_excel',
+        'toggle_stats',
+        'open_create',
+      ],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        void refetchStats();
+        return true;
+      },
+      onClearFilters: () => {
+        handleClearFilters();
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.full_name === 'string') {
+          setFullNameFilter(filters.full_name);
+          applied = true;
+        } else if (typeof filters.search === 'string') {
+          setFullNameFilter(filters.search);
+          applied = true;
+        }
+        if (typeof filters.phone_number === 'string') {
+          setPhoneFilter(filters.phone_number);
+          applied = true;
+        }
+        if (typeof filters.passport === 'string') {
+          setPassportFilter(filters.passport);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onExportExcel: () => {
+        void handleExportExcel();
+        return true;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        setTargetCitizen(null);
+        setFormData({});
+        setModalType('create');
+        return true;
+      },
+    },
+  );
 
   const selection = useTableSelection(data?.items || []);
 

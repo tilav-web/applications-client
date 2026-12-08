@@ -22,6 +22,12 @@ export interface AgentPageHandlers {
   onFillFields?: (prefill: Record<string, string>) => AgentFormFillOutcome;
   onAddRow?: (rowKind: string) => boolean;
   onDictateField?: (fieldId: string) => boolean;
+  onApplyFilters?: (filters: Record<string, string>) => boolean;
+  onOpenCreate?: () => boolean;
+  onOpenEdit?: (id: string) => boolean;
+  onRequestDelete?: (id: string) => boolean;
+  onSelectRow?: (id: string) => boolean;
+  onFocusEntity?: (query: string) => boolean;
 }
 
 export interface AgentPageController {
@@ -205,6 +211,12 @@ export function useAgentPageController(
         handlersRef.current.onFillFields?.(prefill) ?? { appliedCount: 0, summary: '' },
       onAddRow: (kind) => handlersRef.current.onAddRow?.(kind) ?? false,
       onDictateField: (field) => handlersRef.current.onDictateField?.(field) ?? false,
+      onApplyFilters: (filters) => handlersRef.current.onApplyFilters?.(filters) ?? false,
+      onOpenCreate: () => handlersRef.current.onOpenCreate?.() ?? false,
+      onOpenEdit: (id) => handlersRef.current.onOpenEdit?.(id) ?? false,
+      onRequestDelete: (id) => handlersRef.current.onRequestDelete?.(id) ?? false,
+      onSelectRow: (id) => handlersRef.current.onSelectRow?.(id) ?? false,
+      onFocusEntity: (query) => handlersRef.current.onFocusEntity?.(query) ?? false,
     };
 
     return registerAgentPageController({

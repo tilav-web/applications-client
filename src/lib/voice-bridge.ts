@@ -133,6 +133,13 @@ export type VoiceBridgeWsEvent =
       target_tab_id?: string;
     }
   | {
+      type: 'agent_step';
+      step: number;
+      max_steps: number;
+      label: string;
+      target_tab_id?: string;
+    }
+  | {
       type: 'pong';
     };
 

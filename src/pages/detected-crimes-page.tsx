@@ -60,6 +60,7 @@ import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   detectedCrimesApi,
   detectedCrimeStatusesApi,
@@ -301,6 +302,74 @@ export function DetectedCrimesPage() {
       setDownloadingTemplate(false);
     }
   };
+
+  useAgentPageController(
+    {
+      page_id: 'detected_crimes',
+      title: 'Aniqlangan jinoyatlar',
+      available_actions: [
+        'refresh',
+        'clear_filters',
+        'filter_table',
+        'export_excel',
+        'toggle_stats',
+        'open_create',
+        'open_edit',
+        'select_row',
+      ],
+    },
+    {
+      onRefresh: () => {
+        void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
+        void refetchStats();
+        return true;
+      },
+      onClearFilters: () => {
+        setSearch('');
+        setDistrictId('');
+        setSourceId('');
+        setCrimeStatusId('');
+        setQualType('');
+        setIsSolvedFilter('');
+        setInvestigatorId('');
+        setPage(1);
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.search === 'string') {
+          setSearch(filters.search);
+          applied = true;
+        }
+        if (typeof filters.district_id === 'string') {
+          setDistrictId(filters.district_id);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onExportExcel: () => {
+        void handleExport();
+        return true;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        navigate('/detected-crimes/create');
+        return true;
+      },
+      onOpenEdit: (id) => {
+        navigate(`/detected-crimes/${id}/edit`);
+        return true;
+      },
+      onSelectRow: (id) => {
+        navigate(`/detected-crimes/${id}`);
+        return true;
+      },
+    },
+  );
 
   return (
     <div className="space-y-5">

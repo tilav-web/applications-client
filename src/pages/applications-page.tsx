@@ -1463,7 +1463,16 @@ export function ApplicationsPage() {
     {
       page_id: 'applications',
       title: 'Arizalar va Murojaatlar',
-      available_actions: ['scroll', 'refresh', 'clear_filters', 'export_excel', 'toggle_stats'],
+      available_actions: [
+        'scroll',
+        'refresh',
+        'clear_filters',
+        'export_excel',
+        'toggle_stats',
+        'open_create',
+        'open_edit',
+        'select_row',
+      ],
     },
     {
       onRefresh: () => {
@@ -1480,6 +1489,18 @@ export function ApplicationsPage() {
       },
       onToggleStats: () => {
         statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        navigate('/applications/create');
+        return true;
+      },
+      onOpenEdit: (id) => {
+        navigate(`/applications/edit/${id}`);
+        return true;
+      },
+      onSelectRow: (id) => {
+        navigate(`/applications/${id}`);
         return true;
       },
     },

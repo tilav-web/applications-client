@@ -64,6 +64,7 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { cardsApi, transfersApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { paymentProvidersSelectQueryOptions } from '@/lib/reference-queries';
@@ -192,6 +193,63 @@ export function TransfersPage() {
       }),
     placeholderData: (prev) => prev,
   });
+
+  useAgentPageController(
+    {
+      page_id: 'transfers',
+      title: "Pul o'tkazmalari",
+      available_actions: [
+        'refresh',
+        'clear_filters',
+        'filter_table',
+        'export_excel',
+        'toggle_stats',
+        'open_create',
+      ],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        void refetchStats();
+        return true;
+      },
+      onClearFilters: () => {
+        handleClearFilters();
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.sender_card_number === 'string') {
+          setSenderCardFilter(filters.sender_card_number);
+          applied = true;
+        }
+        if (typeof filters.receiver_card_number === 'string') {
+          setReceiverCardFilter(filters.receiver_card_number);
+          applied = true;
+        }
+        if (typeof filters.search === 'string') {
+          setSenderCardFilter(filters.search);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onExportExcel: () => {
+        void handleExportExcel();
+        return true;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        setTargetTransfer(null);
+        setFormData({});
+        setModalType('create');
+        return true;
+      },
+    },
+  );
 
   const selection = useTableSelection(data?.items || []);
 

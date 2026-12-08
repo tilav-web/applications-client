@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 
+import { canUserExecuteProposal } from '@/lib/agent/mutation-executor';
 import {
   closeActiveDialog,
   getActiveAgentPageController,
@@ -8,11 +9,13 @@ import {
   startDictationOnElement,
 } from '@/lib/agent/page-registry';
 import {
+  type ActionProposal,
   type AgentCommandResponse,
   SITE_AGENT_MANIFEST,
   type SiteToolDef,
 } from '@/lib/agent/site-manifest';
 import { applicationsApi, cardsApi, citizensApi, transfersApi } from '@/lib/api';
+import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const TOOL_BY_ID = new Map<string, SiteToolDef>(SITE_AGENT_MANIFEST.tools.map((t) => [t.id, t]));
 const TOOL_BY_ROUTE = new Map<string, SiteToolDef>(
@@ -49,6 +52,7 @@ export interface AgentExecutorDeps {
   refreshActiveData?: () => void;
   openGlobalSearch: (initialQuery?: string) => void;
   onAnalyze?: (response: AgentCommandResponse) => void;
+  onProposeAction?: (proposal: ActionProposal) => void;
 }
 
 export interface AgentExecutionResult {
@@ -151,6 +155,42 @@ export function executeAgentAction(
       executed: false,
       reason: 'forbidden',
       message: perm.message || "Ushbu bo'limga ruxsat yo'q.",
+    };
+  }
+
+  if (response.action === 'confirm_action') {
+    const proposal = response.proposal;
+    if (!proposal) {
+      return {
+        executed: false,
+        reason: 'none',
+        message: "Tasdiqlash taklifi ma'lumotlari to'liq emas.",
+      };
+    }
+    const proposalPerm = canUserExecuteProposal(
+      proposal,
+      deps.isAuthenticated,
+      deps.userRole,
+      deps.isRoot,
+    );
+    if (!proposalPerm.allowed) {
+      return {
+        executed: false,
+        reason: 'forbidden',
+        message: proposalPerm.reason || "Ushbu amalni bajarishga ruxsat yo'q.",
+      };
+    }
+    if (deps.onProposeAction) {
+      deps.onProposeAction(proposal);
+    } else {
+      useAgentHudStore.getState().setPendingProposal(proposal);
+    }
+    return {
+      executed: true,
+      reason: 'ok',
+      message:
+        response.reply ||
+        `"${proposal.title}" uchun tasdiqlash oynasi ochildi — davom etish uchun o'zingiz tasdiqlang.`,
     };
   }
 
@@ -381,6 +421,109 @@ export function executeAgentAction(
       }
       return { executed: false, reason: 'none', message: 'Ushbu sahifada bunday tab topilmadi.' };
     }
+
+    if (tid === 'ui.filter_table') {
+      if (controller?.handlers.onApplyFilters?.(params)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || "Jadval filtrlari qo'llandi.",
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada filtrlanadigan jadval topilmadi.',
+      };
+    }
+
+    if (tid === 'ui.open_create') {
+      const canWrite =
+        Boolean(deps.userRole) && deps.userRole !== 'BOSS' && deps.userRole !== 'USER';
+      if (!canWrite) {
+        return {
+          executed: false,
+          reason: 'forbidden',
+          message: 'Sizning rolingizda yangi yozuv yaratish ruxsat etilmagan.',
+        };
+      }
+      if (controller?.handlers.onOpenCreate?.()) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Yangi yozuv yaratish oynasi ochildi.',
+        };
+      }
+      if (response.route && isSafeInternalAgentRoute(response.route)) {
+        deps.navigate(response.route);
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Yaratish sahifasi ochildi.',
+          targetUrl: response.route,
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada yaratish oynasi topilmadi.',
+      };
+    }
+
+    if (tid === 'ui.open_edit' && params.id) {
+      const canWrite =
+        Boolean(deps.userRole) && deps.userRole !== 'BOSS' && deps.userRole !== 'USER';
+      if (!canWrite) {
+        return {
+          executed: false,
+          reason: 'forbidden',
+          message: 'Sizning rolingizda tahrirlash ruxsat etilmagan.',
+        };
+      }
+      if (controller?.handlers.onOpenEdit?.(params.id)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Tahrirlash oynasi ochildi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Tahrirlash uchun mos yozuv topilmadi.',
+      };
+    }
+
+    if (tid === 'ui.select_row' && params.id) {
+      if (controller?.handlers.onSelectRow?.(params.id)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Yozuv ochildi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: "Ushbu sahifada ko'rsatilgan yozuv topilmadi.",
+      };
+    }
+
+    if (tid === 'ui.focus_entity') {
+      const query = (params.query || params.id || '').trim();
+      if (query && controller?.handlers.onFocusEntity?.(query)) {
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Obyekt fokuslandi.',
+        };
+      }
+      return {
+        executed: false,
+        reason: 'none',
+        message: 'Ushbu sahifada fokuslanadigan obyekt topilmadi.',
+      };
+    }
   }
 
   if (response.action === 'fill_form') {
@@ -469,11 +612,29 @@ export function executeAgentAction(
     }
 
     if (op === 'save') {
-      if (controller?.handlers.onSave?.()) {
+      if (controller?.handlers.onSave) {
+        const saveProposal: ActionProposal = {
+          proposal_id: `form_save_${Date.now().toString(36)}`,
+          mutation_kind: 'create',
+          risk_level: 'medium',
+          entity_type: controller.context.page_id || 'application',
+          entity_id: null,
+          title: `${controller.context.title || 'Forma'} — saqlashni tasdiqlash`,
+          summary:
+            response.reply || "Joriy formadagi ma'lumotlarni bazaga saqlash uchun tugmani bosing.",
+          target_route: null,
+          api_action: null,
+          diff: [],
+        };
+        if (deps.onProposeAction) {
+          deps.onProposeAction(saveProposal);
+        } else {
+          useAgentHudStore.getState().setPendingProposal(saveProposal);
+        }
         return {
           executed: true,
           reason: 'ok',
-          message: response.reply || 'Saqlash oynasi ochildi.',
+          message: response.reply || 'Saqlash uchun tasdiqlash oynasi ochildi.',
         };
       }
       return {

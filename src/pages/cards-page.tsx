@@ -64,6 +64,7 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { cardsApi, citizensApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { getErrorMessage } from '@/lib/error';
@@ -193,6 +194,71 @@ export function CardsPage() {
       }),
     placeholderData: (prev) => prev,
   });
+
+  useAgentPageController(
+    {
+      page_id: 'cards',
+      title: 'Plastik kartalar',
+      available_actions: [
+        'refresh',
+        'clear_filters',
+        'filter_table',
+        'export_excel',
+        'toggle_stats',
+        'open_create',
+      ],
+    },
+    {
+      onRefresh: () => {
+        void refetch();
+        void refetchStats();
+        return true;
+      },
+      onClearFilters: () => {
+        handleClearFilters();
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        let applied = false;
+        if (typeof filters.card_number === 'string') {
+          setCardNumberFilter(filters.card_number);
+          applied = true;
+        } else if (typeof filters.search === 'string') {
+          const digits = filters.search.replace(/\D/g, '');
+          if (digits.length >= 4) {
+            setCardNumberFilter(filters.search);
+          } else {
+            setOwnerNameFilter(filters.search);
+          }
+          applied = true;
+        }
+        if (typeof filters.owner_name === 'string') {
+          setOwnerNameFilter(filters.owner_name);
+          applied = true;
+        }
+        if (typeof filters.phone_number === 'string') {
+          setPhoneFilter(filters.phone_number);
+          applied = true;
+        }
+        if (applied) setPage(1);
+        return applied;
+      },
+      onExportExcel: () => {
+        void handleExportExcel();
+        return true;
+      },
+      onToggleStats: () => {
+        statsSheet.toggle();
+        return true;
+      },
+      onOpenCreate: () => {
+        setTargetCard(null);
+        setFormData({});
+        setModalType('create');
+        return true;
+      },
+    },
+  );
 
   const selection = useTableSelection(data?.items || []);
 

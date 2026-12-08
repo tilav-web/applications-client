@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   type DocumentTemplateRecord,
   getTemplateScopeMeta,
@@ -79,6 +80,45 @@ export function TemplatesPage() {
     if (activeScope === 'all') return allTemplates;
     return allTemplates.filter((t) => (t.template_scope || 'APPLICATION_SINGLE') === activeScope);
   }, [allTemplates, activeScope]);
+
+  useAgentPageController(
+    {
+      page_id: 'templates',
+      title: 'Hujjat shablonlari',
+      available_tabs: ['lotin', 'krill'],
+      available_actions: ['refresh', 'clear_filters', 'filter_table', 'switch_tab', 'open_create'],
+    },
+    {
+      onRefresh: () => {
+        void queryClient.invalidateQueries({ queryKey: ['templates'] });
+        return true;
+      },
+      onClearFilters: () => {
+        setSearch('');
+        setActiveScope('all');
+        return true;
+      },
+      onApplyFilters: (filters) => {
+        if (typeof filters.search === 'string') {
+          setSearch(filters.search);
+          return true;
+        }
+        return false;
+      },
+      onSwitchTab: (tabId) => {
+        if (tabId === 'lotin' || tabId === 'krill') {
+          setScript(tabId);
+          return true;
+        }
+        return false;
+      },
+      onOpenCreate: () => {
+        if (!canWrite) return false;
+        setIsCreateOpen(true);
+        return true;
+      },
+    },
+  );
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => templatesApi.delete(id),

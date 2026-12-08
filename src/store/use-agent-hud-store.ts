@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 
+import type { ActionProposal } from '@/lib/agent/site-manifest';
+
 export type AgentHudStatus = 'offline' | 'ready' | 'armed' | 'analyzing';
+
+export interface AgentActiveStep {
+  step: number;
+  maxSteps: number;
+  label: string;
+}
 
 export interface AnalystKpiItem {
   label: string;
@@ -47,6 +55,8 @@ interface AgentHudState {
   panelOpen: boolean;
   expanded: boolean;
   entries: AnalystCardEntry[];
+  activeStep: AgentActiveStep | null;
+  pendingProposal: ActionProposal | null;
 
   setConnected: (connected: boolean, wakeWord?: string) => void;
   setStatus: (status: AgentHudStatus) => void;
@@ -55,6 +65,8 @@ interface AgentHudState {
   togglePanel: () => void;
   setExpanded: (expanded: boolean) => void;
   toggleExpanded: () => void;
+  setActiveStep: (step: AgentActiveStep | null) => void;
+  setPendingProposal: (proposal: ActionProposal | null) => void;
   addEntry: (entry: AnalystCardEntry) => void;
   updateEntry: (id: string, patch: Partial<AnalystCardEntry>) => void;
   clearEntries: () => void;
@@ -69,6 +81,8 @@ export const useAgentHudStore = create<AgentHudState>((set) => ({
   panelOpen: false,
   expanded: false,
   entries: [],
+  activeStep: null,
+  pendingProposal: null,
 
   setConnected: (connected, wakeWord) =>
     set((s) => ({
@@ -98,6 +112,10 @@ export const useAgentHudStore = create<AgentHudState>((set) => ({
 
   toggleExpanded: () => set((s) => ({ expanded: !s.expanded })),
 
+  setActiveStep: (activeStep) => set({ activeStep }),
+
+  setPendingProposal: (pendingProposal) => set({ pendingProposal }),
+
   addEntry: (entry) =>
     set((s) => ({
       entries: [...s.entries, entry].slice(-25),
@@ -109,5 +127,5 @@ export const useAgentHudStore = create<AgentHudState>((set) => ({
       entries: s.entries.map((item) => (item.id === id ? { ...item, ...patch } : item)),
     })),
 
-  clearEntries: () => set({ entries: [] }),
+  clearEntries: () => set({ entries: [], activeStep: null, pendingProposal: null }),
 }));

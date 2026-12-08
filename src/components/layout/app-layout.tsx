@@ -41,6 +41,12 @@ const LazyAgentAnalystHud = lazy(() =>
   })),
 );
 
+const LazyConfirmAgentActionDialog = lazy(() =>
+  import('@/components/extensions/confirm-agent-action-dialog').then((m) => ({
+    default: m.ConfirmAgentActionDialog,
+  })),
+);
+
 function VoiceAndCommandAdapters() {
   return (
     <>
@@ -135,6 +141,16 @@ function AgentAnalystHudGate() {
   );
 }
 
+function AgentConfirmDialogGate() {
+  const hasPendingProposal = useAgentHudStore((s) => s.pendingProposal !== null);
+  if (!hasPendingProposal) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyConfirmAgentActionDialog />
+    </Suspense>
+  );
+}
+
 export function AppLayout() {
   const theme = useAppStore((state) => state.theme);
   const location = useLocation();
@@ -174,6 +190,7 @@ export function AppLayout() {
       <GlobalImportTracker />
       <AgentFloatingButton />
       <AgentAnalystHudGate />
+      <AgentConfirmDialogGate />
       <ExtensionsBootstrap />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}

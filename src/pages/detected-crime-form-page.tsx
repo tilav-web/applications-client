@@ -45,6 +45,7 @@ import { Input } from '@/components/ui/input';
 import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   citizensApi,
   crimeMethodsApi,
@@ -525,6 +526,51 @@ export function DetectedCrimeFormPage() {
       toast.error('Saqlashda xatolik', { description: getErrorMessage(err) });
     },
   });
+
+  useAgentPageController(
+    {
+      page_id: isEdit ? 'detected_crime_edit' : 'detected_crime_create',
+      title: isEdit ? 'Aniqlangan jinoyatni tahrirlash' : 'Yangi aniqlangan jinoyat',
+      available_actions: ['fill_form', 'save', 'cancel'],
+    },
+    {
+      onSave: () => {
+        if (!title.trim()) {
+          toast.error('Sarlavha kiritilishi shart');
+          return false;
+        }
+        saveMut.mutate();
+        return true;
+      },
+      onCancel: () => {
+        navigate(isEdit && id ? `/detected-crimes/${id}` : '/detected-crimes');
+        return true;
+      },
+      onFillFields: (prefill) => {
+        const applied: string[] = [];
+        if (prefill.title) {
+          setTitle(prefill.title);
+          applied.push('Sarlavha');
+        }
+        if (prefill.case_number) {
+          setCaseNumber(prefill.case_number);
+          applied.push('Ish raqami');
+        }
+        if (prefill.fabula || prefill.description) {
+          setDescription(prefill.fabula || prefill.description);
+          applied.push('Tavsif');
+        }
+        if (prefill.officer_notes) {
+          setOfficerNotes(prefill.officer_notes);
+          applied.push('Izoh');
+        }
+        return {
+          appliedCount: applied.length,
+          summary: applied.length > 0 ? `To‘ldirildi: ${applied.join(', ')}` : '',
+        };
+      },
+    },
+  );
 
   if (isEdit && isLoadingExisting) {
     return (

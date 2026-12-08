@@ -10,7 +10,14 @@ export interface SiteDomainDef {
 export interface SiteToolDef {
   id: string;
   domain_id: string;
-  action_kind: 'navigate' | 'global_search' | 'fill_form';
+  action_kind:
+    | 'navigate'
+    | 'global_search'
+    | 'fill_form'
+    | 'analyze'
+    | 'ui_action'
+    | 'confirm_action'
+    | 'chat';
   route?: string | null;
   title: string;
   description: string;
@@ -65,6 +72,44 @@ export interface CommandCandidate {
   score: number;
 }
 
+export interface ProposalDiffItem {
+  field: string;
+  label: string;
+  before: string | null;
+  after: string | null;
+}
+
+export interface ProposalApiHint {
+  method: string;
+  endpoint: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface ActionProposal {
+  proposal_id: string;
+  mutation_kind:
+    'update' | 'delete' | 'create' | 'status_change' | 'bulk_action' | 'admin_action' | string;
+  risk_level: 'low' | 'medium' | 'high' | string;
+  entity_type:
+    | 'application'
+    | 'criminal_case'
+    | 'detected_crime'
+    | 'card'
+    | 'citizen'
+    | 'transfer'
+    | 'reference'
+    | 'user'
+    | 'ip_block'
+    | 'audit'
+    | string;
+  entity_id: string | null;
+  title: string;
+  summary: string;
+  target_route: string | null;
+  api_action?: ProposalApiHint | null;
+  diff: ProposalDiffItem[];
+}
+
 export interface AgentCommandResponse {
   ok: boolean;
   domain_id: string | null;
@@ -76,6 +121,8 @@ export interface AgentCommandResponse {
     | 'ui_action'
     | 'fill_form'
     | 'form_action'
+    | 'confirm_action'
+    | 'chat'
     | 'disambiguate'
     | 'none'
     | string;
@@ -88,6 +135,7 @@ export interface AgentCommandResponse {
   mode: 'rules' | 'llm' | 'disambiguate' | 'none' | string;
   reply: string;
   candidates: CommandCandidate[];
+  proposal?: ActionProposal | null;
 }
 
 /**
@@ -96,7 +144,7 @@ export interface AgentCommandResponse {
  * only exposes Top 3–5 relevant tools to small local LLMs.
  */
 export const SITE_AGENT_MANIFEST: SiteManifest = {
-  version: '1',
+  version: '2',
   domains: [
     {
       id: 'dashboard',
@@ -467,6 +515,129 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       description: "Shaxsiy profil va qo'shimcha imkoniyatlar sozlamalarini ochish",
       keywords: ['profil', 'sozlamalar', 'qoshimcha imkoniyatlar', 'kengaytmalar'],
       allowed_query_params: ['tab'],
+    },
+    {
+      id: 'analytics.fraudsters',
+      domain_id: 'intelligence',
+      action_kind: 'analyze',
+      route: null,
+      title: "Firibgarlar ro'yxati va xavf tahlili",
+      description: "Eng xavfli firibgar karta, telefon, gumonlanuvchi va hisoblar ro'yxati",
+      keywords: ['firibgar', 'firibgarlar', 'moshennik', 'top firibgarlar', 'xavfli kartalar'],
+    },
+    {
+      id: 'analytics.clusters',
+      domain_id: 'intelligence',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Uyushgan firibgarlik guruhlari (Klasterlar)',
+      description: 'Umumiy karta, telefon va hamyonlar orqali bog‘langan jinoiy guruhlar',
+      keywords: ['klaster', 'guruh', 'uyushgan guruh', 'tarmoq', 'banda'],
+    },
+    {
+      id: 'analytics.hidden_links',
+      domain_id: 'intelligence',
+      action_kind: 'analyze',
+      route: null,
+      title: "Yashirin bog'lanishlar tahlili",
+      description: "Ko'p bosqichli yashirin bog'lanishlar va rol to'qnashuvlari",
+      keywords: ['yashirin boglanish', 'boglanish', 'zanjir', 'hidden links'],
+    },
+    {
+      id: 'analytics.anomalies',
+      domain_id: 'intelligence',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Anomaliyalar va shubhali naqshlar',
+      description: "Tezkor naqdlashtirish, keskin o'sish, smurfing va dublikat fabulalar",
+      keywords: ['anomaliya', 'shubhali', 'tezkor naqd', 'smurfing'],
+    },
+    {
+      id: 'analytics.financial_flow',
+      domain_id: 'intelligence',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Karta moliyaviy oqimi tahlili',
+      description: "Karta kiruvchi va chiquvchi pul o'tkazmalari tahlili",
+      keywords: ['karta oqimi', 'pul oqimi', 'tranzaksiya zanjiri'],
+    },
+    {
+      id: 'analytics.district_comparison',
+      domain_id: 'reports_templates',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Tumanlararo taqqoslash',
+      description: "Tumanlar bo'yicha zarar, ariza va SLA ko'rsatkichlarini taqqoslash",
+      keywords: ['tumanlarni taqqosla', 'taqqoslash', 'qaysi tuman'],
+    },
+    {
+      id: 'intel.radar',
+      domain_id: 'intelligence',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Tezkor kiber-razvedka radari',
+      description: 'Karta, telefon, IMEI yoki nikneym bo‘yicha live radar tekshiruvi',
+      keywords: ['radar', 'tezkor tekshir', 'kiber radar'],
+    },
+    {
+      id: 'ui.filter_table',
+      domain_id: 'applications',
+      action_kind: 'ui_action',
+      route: null,
+      title: 'Jadvalni filtrlash',
+      description: "Faol sahifadagi jadvalga qidiruv yoki filtr qo'llash",
+      keywords: ['filtrla', 'sarala', 'jadvaldan qidir'],
+    },
+    {
+      id: 'ui.open_create',
+      domain_id: 'applications',
+      action_kind: 'ui_action',
+      route: null,
+      title: 'Yangi yozuv oynasini ochish',
+      description: 'Faol sahifada yangi yozuv yaratish oynasi yoki sahifasini ochish',
+      keywords: ['yangi qosh', 'yaratish oynasi'],
+      disallowed_roles: ['BOSS', 'USER'],
+    },
+    {
+      id: 'mutation.propose_update',
+      domain_id: 'applications',
+      action_kind: 'confirm_action',
+      route: null,
+      title: 'Yozuvni tahrirlashni taklif qilish',
+      description: "Ma'lumotni tahrirlash uchun tasdiqlash oynasini ochish",
+      keywords: ['tahrirla', 'ozgartir', 'yangila', 'statusini ozgartir'],
+      disallowed_roles: ['BOSS', 'USER'],
+    },
+    {
+      id: 'mutation.propose_delete',
+      domain_id: 'applications',
+      action_kind: 'confirm_action',
+      route: null,
+      title: "Yozuvni o'chirishni taklif qilish",
+      description: "Yozuvni o'chirish uchun xavfsiz tasdiqlash oynasini ochish",
+      keywords: ['ochir', 'ochirib tashla', 'udalit'],
+      disallowed_roles: ['BOSS', 'USER'],
+    },
+    {
+      id: 'mutation.propose_user_action',
+      domain_id: 'admin_settings',
+      action_kind: 'confirm_action',
+      route: null,
+      title: 'Foydalanuvchi hisobini boshqarish',
+      description: 'Xodim hisobini tahrirlash/bloklash uchun tasdiqlash oynasi (Root Super Admin)',
+      keywords: ['xodimni blokla', 'foydalanuvchini ozgartir'],
+      allowed_roles: ['SUPER_ADMIN'],
+      requires_root: true,
+    },
+    {
+      id: 'mutation.propose_ip_block',
+      domain_id: 'admin_settings',
+      action_kind: 'confirm_action',
+      route: null,
+      title: 'IP manzilni bloklash',
+      description: 'Shubhali IP manzilni bloklash uchun tasdiqlash oynasi (Super Admin)',
+      keywords: ['ip blokla', 'ip manzilni blokla'],
+      allowed_roles: ['SUPER_ADMIN'],
     },
   ],
 };

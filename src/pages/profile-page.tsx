@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import { apiClient } from '@/lib/axios';
 import { useAuthStore } from '@/store';
 import type { AuthUser, UpdateProfileDto } from '@/types/auth';
@@ -485,6 +486,36 @@ export function ProfilePage() {
     setUser(updated);
     await fetchProfile();
   };
+
+  useAgentPageController(
+    {
+      page_id: 'profile',
+      title: 'Profil va sozlamalar',
+      available_tabs: isSuperAdmin
+        ? ['personal', 'password', 'notifications', 'extensions', 'bot']
+        : ['personal', 'password', 'notifications', 'extensions'],
+      available_actions: ['switch_tab', 'refresh'],
+    },
+    {
+      onSwitchTab: (tabId) => {
+        if (
+          tabId === 'personal' ||
+          tabId === 'password' ||
+          tabId === 'notifications' ||
+          tabId === 'extensions' ||
+          (tabId === 'bot' && isSuperAdmin)
+        ) {
+          handleTabChange(tabId);
+          return true;
+        }
+        return false;
+      },
+      onRefresh: () => {
+        void fetchProfile();
+        return true;
+      },
+    },
+  );
 
   return (
     <div className="w-full space-y-4">
