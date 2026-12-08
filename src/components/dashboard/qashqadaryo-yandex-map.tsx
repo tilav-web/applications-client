@@ -3,6 +3,8 @@ import {
   Check,
   Expand,
   Layers,
+  List,
+  MapPin,
   Minimize2,
   Minus,
   Move,
@@ -10,6 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   Users,
+  X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -294,6 +297,16 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<YMapsMapInstance | null>(null);
   const districtPolygonsRef = useRef<YMapsGeoObject[]>([]);
+  const districtPolygonEntriesRef = useRef<
+    Map<
+      string,
+      {
+        polygon: YMapsGeoObject;
+        defaultOptions: Record<string, unknown>;
+        hoverOptions: Record<string, unknown>;
+      }
+    >
+  >(new Map());
   const placemarksRef = useRef<YMapsGeoObject[]>([]);
   const mahallaPlacemarksRef = useRef<YMapsGeoObject[]>([]);
 
@@ -313,6 +326,24 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   }, [selectedDistrictName]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
+  const [isDistrictPanelOpen, setIsDistrictPanelOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('uvd_dashboard_map_districts_open');
+      if (saved === 'false') return false;
+    } catch {
+      /* ignore */
+    }
+    return true;
+  });
+
+  const handleSetDistrictPanelOpen = useCallback((next: boolean) => {
+    setIsDistrictPanelOpen(next);
+    try {
+      localStorage.setItem('uvd_dashboard_map_districts_open', String(next));
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [mapType, setMapType] = useState<'yandex#map' | 'yandex#satellite' | 'yandex#hybrid'>(
     () => {
       try {
@@ -620,6 +651,119 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     return map;
   }, [districtsData]);
 
+  // Chap paneldagi to'liq tumanlar ro'yxati (xarita bilan bir xil rang va tartibda)
+  const districtListItems = useMemo(() => {
+    const normalizeKey = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/['`‘’ʻʼ]/g, '')
+        .trim();
+    const seen = new Set<string>();
+    const rows: Array<{
+      name: string;
+      stat: DistrictStat;
+      assessment: ReturnType<typeof getDistrictRiskAssessment>;
+    }> = [];
+
+    const pushDistrict = (name: string) => {
+      const clean = normalizeKey(name);
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      const stat: DistrictStat = districtStatsMap.get(name) ||
+        districtStatsMap.get(clean) || {
+          id: '',
+          name,
+          count: 0,
+          totalLoss: 0,
+        };
+      rows.push({
+        name,
+        stat,
+        assessment: getDistrictRiskAssessment(stat, riskSummary, effectiveColorMode),
+      });
+    };
+
+    for (const feat of visibleDistrictFeatures) {
+      if (feat.properties.name) {
+        pushDistrict(feat.properties.name);
+      }
+    }
+    if (rows.length === 0) {
+      const allowedSet = allowedDistrictNames
+        ? new Set(allowedDistrictNames.map(normalizeKey))
+        : null;
+      for (const d of districtsData) {
+        if (!allowedSet || allowedSet.has(normalizeKey(d.name))) {
+          pushDistrict(d.name);
+        }
+      }
+    }
+
+    rows.sort((a, b) => {
+      const countDiff = (Number(b.stat.count) || 0) - (Number(a.stat.count) || 0);
+      if (countDiff !== 0) return countDiff;
+      const lossDiff = (Number(b.stat.totalLoss) || 0) - (Number(a.stat.totalLoss) || 0);
+      if (lossDiff !== 0) return lossDiff;
+      return a.name.localeCompare(b.name, 'uz');
+    });
+
+    return rows;
+  }, [
+    visibleDistrictFeatures,
+    districtsData,
+    allowedDistrictNames,
+    districtStatsMap,
+    riskSummary,
+    effectiveColorMode,
+  ]);
+
+  const provinceTotals = useMemo(() => {
+    let count = 0;
+    let totalLoss = 0;
+    let population = 0;
+    for (const item of districtListItems) {
+      count += Number(item.stat.count) || 0;
+      totalLoss += Number(item.stat.totalLoss) || 0;
+      if (item.assessment.population) {
+        population += item.assessment.population;
+      }
+    }
+    return { count, totalLoss, population };
+  }, [districtListItems]);
+
+  const prevHoveredPolygonNameRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const prevName = prevHoveredPolygonNameRef.current;
+    if (prevName && prevName !== hoveredDistrict) {
+      const prevEntry = districtPolygonEntriesRef.current.get(prevName);
+      if (prevEntry) {
+        prevEntry.polygon.options.set(prevEntry.defaultOptions);
+      }
+    }
+    if (hoveredDistrict) {
+      const nextEntry = districtPolygonEntriesRef.current.get(hoveredDistrict);
+      if (nextEntry) {
+        nextEntry.polygon.options.set(nextEntry.hoverOptions);
+      }
+    }
+    prevHoveredPolygonNameRef.current = hoveredDistrict;
+  }, [hoveredDistrict]);
+
+  const handleDistrictRowMouseEnter = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const dName = e.currentTarget.dataset.districtName;
+    if (dName) {
+      setHoveredDistrict(dName);
+    }
+  }, []);
+
+  const handleDistrictRowMouseLeave = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const dName = e.currentTarget.dataset.districtName;
+    if (dName) {
+      setHoveredDistrict((prev) => (prev === dName ? null : prev));
+    }
+  }, []);
+
   // Tanlangan tumandagi mahallalar ro'yxati
   const districtNeighborhoods = useMemo(() => {
     if (!selectedDistrictName) return [];
@@ -864,6 +1008,16 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     handleSelectDistrictRef.current = handleSelectDistrict;
   }, [handleSelectDistrict]);
 
+  const handleDistrictRowClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      const dName = e.currentTarget.dataset.districtName;
+      if (!dName) return;
+      const isCurrentlySelected = selectedDistrictName?.toLowerCase() === dName.toLowerCase();
+      handleSelectDistrict(isCurrentlySelected ? null : dName);
+    },
+    [selectedDistrictName, handleSelectDistrict],
+  );
+
   // 4. Xaritani initsializatsiya qilish (faqat 1 marta — GeoJSON yuklanganda qayta buzilmaydi!)
   useEffect(() => {
     if (!isYmapsReady || !mapContainerRef.current || mapInstanceRef.current) return;
@@ -876,7 +1030,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         {
           center: DEFAULT_CENTER,
           zoom: DEFAULT_ZOOM,
-          controls: ['zoomControl'],
+          controls: [],
           type: initialMapTypeRef.current,
         },
         {
@@ -914,6 +1068,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const mapToDestroy = mapInstanceRef.current;
       mapInstanceRef.current = null;
       districtPolygonsRef.current = [];
+      districtPolygonEntriesRef.current.clear();
       placemarksRef.current = [];
       mahallaPlacemarksRef.current = [];
       if (mapToDestroy) {
@@ -938,6 +1093,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     // Eski poligonlar va markerlarni tozalash
     districtPolygonsRef.current.forEach((poly) => map.geoObjects.remove(poly));
     districtPolygonsRef.current = [];
+    districtPolygonEntriesRef.current.clear();
 
     placemarksRef.current.forEach((pm) => map.geoObjects.remove(pm));
     placemarksRef.current = [];
@@ -1045,6 +1201,11 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
       map.geoObjects.add(districtPolygon);
       districtPolygonsRef.current.push(districtPolygon);
+      districtPolygonEntriesRef.current.set(dName, {
+        polygon: districtPolygon,
+        defaultOptions,
+        hoverOptions,
+      });
 
       // C. Tuman Ustida Arizalar Soni Nishoni (Bazadagi koordinata ustuvor, aks holda GeoJSON markazi)
       const dbCenter: [number, number] | null =
@@ -1375,27 +1536,319 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           : 'h-[580px] md:h-[640px]'
       }`}
     >
-      {/* 0. TANLANGAN TUMAN INDIKATORI (Barcha tumanlarga qaytish bilan) */}
-      {selectedDistrictName && !isMoveMode && (
-        <div className="absolute top-4 left-4 z-30 flex items-center gap-2 bg-card/95 border border-primary/40 px-3 py-1.5 rounded-xl text-xs text-foreground shadow-lg backdrop-blur-md pointer-events-auto animate-in fade-in duration-150">
-          <span className="font-bold text-primary">{selectedDistrictName}</span>
-          <span className="text-muted-foreground font-mono text-[11px]">
-            (
-            {(
-              districtStatsMap.get(selectedDistrictName) ||
-              districtStatsMap.get(selectedDistrictName.toLowerCase().replace(/['`‘’ʻʼ]/g, ''))
-            )?.count || 0}{' '}
-            ta)
-          </span>
-          <button
-            type="button"
-            onClick={() => handleSelectDistrict(null)}
-            className="ml-1 inline-flex items-center gap-1 rounded-lg bg-muted/80 hover:bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            title="Viloyat umumiy ko‘rinishiga qaytish"
-          >
-            <RotateCcw className="h-3 w-3" />
-            <span>Barcha tumanlar</span>
-          </button>
+      {/* 0. CHAP YUQORI PANEL: TUMAN MA'LUMOTI DIALOGI + TO'LIQ TUMANLAR RO'YXATI (Yopiladigan) */}
+      {!isMoveMode && (
+        <div
+          className={`absolute top-3 left-3 z-30 flex flex-col gap-2 pointer-events-none ${
+            isDistrictPanelOpen
+              ? 'bottom-[62px] w-[248px] sm:w-[264px] max-w-[calc(100%-24px)]'
+              : 'max-w-[calc(100%-24px)]'
+          }`}
+        >
+          {isDistrictPanelOpen ? (
+            <>
+              {/* A. Chap tepa burchakdagi Tuman / Viloyat ma'lumot dialogi */}
+              {(() => {
+                const activeDistrictName = hoveredDistrict || selectedDistrictName;
+                const activeStat = activeDistrictName
+                  ? districtStatsMap.get(activeDistrictName) ||
+                    districtStatsMap.get(
+                      activeDistrictName.toLowerCase().replace(/['`‘’ʻʼ]/g, ''),
+                    ) || {
+                      id: '',
+                      name: activeDistrictName,
+                      count: 0,
+                      totalLoss: 0,
+                    }
+                  : null;
+                const activeAssessment = activeStat
+                  ? getDistrictRiskAssessment(activeStat, riskSummary, effectiveColorMode)
+                  : null;
+                const isShowingHovered = Boolean(hoveredDistrict);
+                const isShowingSelected = !isShowingHovered && Boolean(selectedDistrictName);
+
+                return (
+                  <div className="shrink-0 bg-card/95 text-foreground p-2.5 rounded-xl border border-border shadow-xl pointer-events-auto">
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {activeAssessment && (
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
+                            style={{ backgroundColor: activeAssessment.colors.badgeBg }}
+                          />
+                        )}
+                        <span className="font-extrabold text-[13px] text-primary truncate">
+                          {activeDistrictName || 'Qashqadaryo viloyati'}
+                        </span>
+                      </div>
+                      <Badge className="shrink-0 bg-primary/15 text-primary border-primary/30 text-[10px] font-mono px-1.5 py-0">
+                        {(activeStat ? activeStat.count : provinceTotals.count) || 0} ta{' '}
+                        {entityLabel.toLowerCase()}
+                      </Badge>
+                    </div>
+
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <span>Aholi soni:</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {activeAssessment
+                            ? activeAssessment.population
+                              ? `${activeAssessment.population.toLocaleString('uz-UZ')} kishi`
+                              : 'Kiritilmagan'
+                            : provinceTotals.population > 0
+                              ? `${provinceTotals.population.toLocaleString('uz-UZ')} kishi`
+                              : 'Kiritilmagan'}
+                        </span>
+                      </div>
+                      {activeAssessment?.per10k !== null && activeAssessment !== null && (
+                        <div className="flex justify-between gap-2 text-muted-foreground">
+                          <span>10 ming aholiga:</span>
+                          <span className="font-mono font-bold text-foreground">
+                            {activeAssessment.per10k.toFixed(2)} ta
+                            {activeAssessment.relativeToAverage !== null &&
+                            activeAssessment.relativeToAverage > 0
+                              ? ` (${activeAssessment.relativeToAverage.toFixed(2)}×)`
+                              : ''}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <span>Yetkazilgan zarar:</span>
+                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                          {formatUZS(activeStat ? activeStat.totalLoss : provinceTotals.totalLoss)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="text-[10px] text-muted-foreground leading-tight">
+                          {isShowingSelected
+                            ? 'Tanlangan tuman statistikasi va mahallalari'
+                            : isShowingHovered
+                              ? 'Bosganda tuman statistikasi va mahallalari ko‘rinadi'
+                              : 'Tuman ustiga olib boring yoki pastdan tanlang'}
+                        </span>
+                        {selectedDistrictName && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectDistrict(null)}
+                            className="shrink-0 inline-flex items-center gap-1 rounded-md bg-muted/80 hover:bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                            title="Viloyat umumiy ko‘rinishiga qaytish"
+                          >
+                            <RotateCcw className="h-2.5 w-2.5" />
+                            <span>Barchasi</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* B. Dialog ostidagi to'liq tumanlar ro'yxati */}
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-card/95 text-foreground rounded-xl border border-border shadow-xl pointer-events-auto">
+                <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-border/60 bg-muted/30">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="text-[11px] font-bold text-foreground truncate">
+                      Tumanlar ro‘yxati
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      ({districtListItems.length})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {selectedDistrictName && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectDistrict(null)}
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                        title="Tanlovni bekor qilish"
+                        aria-label="Tanlovni bekor qilish"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSetDistrictPanelOpen(false)}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                      title="Tumanlar ro‘yxatini yopish"
+                      aria-label="Tumanlar ro‘yxatini yopish"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto py-1 divide-y divide-border/30">
+                  {districtListItems.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-[11px] text-muted-foreground">
+                      Tumanlar topilmadi
+                    </div>
+                  ) : (
+                    districtListItems.map((item) => {
+                      const isSelected =
+                        selectedDistrictName?.toLowerCase() === item.name.toLowerCase();
+                      const isHovered = hoveredDistrict?.toLowerCase() === item.name.toLowerCase();
+                      const count = Number(item.stat.count) || 0;
+                      return (
+                        <button
+                          key={item.name}
+                          type="button"
+                          data-district-name={item.name}
+                          onMouseEnter={handleDistrictRowMouseEnter}
+                          onMouseLeave={handleDistrictRowMouseLeave}
+                          onClick={handleDistrictRowClick}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-primary/15 text-primary font-bold'
+                              : isHovered
+                                ? 'bg-muted/80 text-foreground'
+                                : 'text-foreground/90 hover:bg-muted/60'
+                          }`}
+                          title={`${item.name}: ${count} ta ${entityLabel.toLowerCase()} • Zarar: ${formatUZS(item.stat.totalLoss)}`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
+                              style={{ backgroundColor: item.assessment.colors.badgeBg }}
+                            />
+                            <span className="truncate">{item.name}</span>
+                          </span>
+                          <span
+                            className={`shrink-0 min-w-[26px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                              count === 0 ? 'bg-muted text-muted-foreground' : ''
+                            }`}
+                            style={
+                              count > 0
+                                ? {
+                                    backgroundColor: item.assessment.colors.badgeBg,
+                                    color: item.assessment.colors.badgeText,
+                                  }
+                                : undefined
+                            }
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Yopiq holatda chap tepa burchakdagi ochish tugmasi va tanlangan tuman belgisi */}
+              <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={() => handleSetDistrictPanelOpen(true)}
+                  className="inline-flex items-center gap-1.5 bg-card/95 hover:bg-muted border border-border px-2.5 py-1.5 rounded-xl text-xs font-semibold text-foreground shadow-lg transition-colors cursor-pointer"
+                  title="Tumanlar ro‘yxatini ochish"
+                >
+                  <List className="h-3.5 w-3.5 text-primary" />
+                  <span>Tumanlar</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[10px] font-mono font-bold">
+                    {districtListItems.length}
+                  </span>
+                </button>
+
+                {selectedDistrictName && (
+                  <div className="flex items-center gap-2 bg-card/95 border border-primary/40 px-2.5 py-1.5 rounded-xl text-xs text-foreground shadow-lg">
+                    <span className="font-bold text-primary">{selectedDistrictName}</span>
+                    <span className="text-muted-foreground font-mono text-[11px]">
+                      (
+                      {(
+                        districtStatsMap.get(selectedDistrictName) ||
+                        districtStatsMap.get(
+                          selectedDistrictName.toLowerCase().replace(/['`‘’ʻʼ]/g, ''),
+                        )
+                      )?.count || 0}{' '}
+                      ta)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDistrict(null)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-muted/80 hover:bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                      title="Viloyat umumiy ko‘rinishiga qaytish"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Barcha tumanlar</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Ro'yxat yopiq bo'lsa ham xaritada hover qilganda chap tepada dialog chiqadi */}
+              {hoveredDistrict &&
+                !selectedDistrictName &&
+                (() => {
+                  const hoveredStat = districtStatsMap.get(hoveredDistrict) ||
+                    districtStatsMap.get(
+                      hoveredDistrict.toLowerCase().replace(/['`‘’ʻʼ]/g, ''),
+                    ) || {
+                      id: '',
+                      name: hoveredDistrict,
+                      count: 0,
+                      totalLoss: 0,
+                    };
+                  const hoveredAssessment = getDistrictRiskAssessment(
+                    hoveredStat,
+                    riskSummary,
+                    effectiveColorMode,
+                  );
+                  return (
+                    <div className="bg-card/95 text-foreground p-2.5 rounded-xl border border-border shadow-xl pointer-events-none w-[248px] sm:w-[264px]">
+                      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
+                            style={{ backgroundColor: hoveredAssessment.colors.badgeBg }}
+                          />
+                          <span className="font-extrabold text-[13px] text-primary truncate">
+                            {hoveredDistrict}
+                          </span>
+                        </div>
+                        <Badge className="shrink-0 bg-primary/15 text-primary border-primary/30 text-[10px] font-mono px-1.5 py-0">
+                          {hoveredStat.count || 0} ta {entityLabel.toLowerCase()}
+                        </Badge>
+                      </div>
+                      <div className="space-y-1 text-[11px]">
+                        <div className="flex justify-between gap-2 text-muted-foreground">
+                          <span>Aholi soni:</span>
+                          <span className="font-mono font-semibold text-foreground">
+                            {hoveredAssessment.population
+                              ? `${hoveredAssessment.population.toLocaleString('uz-UZ')} kishi`
+                              : 'Kiritilmagan'}
+                          </span>
+                        </div>
+                        {hoveredAssessment.per10k !== null && (
+                          <div className="flex justify-between gap-2 text-muted-foreground">
+                            <span>10 ming aholiga:</span>
+                            <span className="font-mono font-bold text-foreground">
+                              {hoveredAssessment.per10k.toFixed(2)} ta
+                              {hoveredAssessment.relativeToAverage !== null &&
+                              hoveredAssessment.relativeToAverage > 0
+                                ? ` (${hoveredAssessment.relativeToAverage.toFixed(2)}×)`
+                                : ''}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-2 text-muted-foreground">
+                          <span>Yetkazilgan zarar:</span>
+                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                            {formatUZS(hoveredStat.totalLoss)}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground mt-1">
+                          Bosganda ushbu tumanning statistikasi va mahallalari ko‘rinadi
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+            </>
+          )}
         </div>
       )}
 
@@ -1487,7 +1940,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       )}
 
       {/* 3. O'NG YUQORI TUGMALAR (Xarita turi, Surish, Zoom +, Zoom -, Reset, Fullscreen) */}
-      <div className="absolute top-4 right-4 z-30 flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
+      <div className="absolute top-3 right-3 z-30 flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
         <div
           className="inline-flex items-center h-9 p-0.5 rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur-md"
           title="Xarita ko‘rinishini almashtirish"
@@ -1616,7 +2069,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       )}
 
       {/* 5. CHEGARA RANGLARI TAVSIFI (LEGEND) VA REJIM ALMASHTIRGICH */}
-      <div className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-2.5 bg-card/95 border border-border px-3 py-1.5 rounded-xl text-[11px] text-foreground shadow-lg backdrop-blur-md font-semibold pointer-events-auto max-w-[calc(100%-160px)]">
+      <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2.5 bg-card/95 border border-border px-3 py-1.5 rounded-xl text-[11px] text-foreground shadow-lg font-semibold pointer-events-auto max-w-[calc(100%-160px)]">
         <div
           className="inline-flex items-center rounded-lg border border-border/80 bg-muted/50 p-0.5 gap-0.5"
           title={
@@ -1708,65 +2161,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           </span>
         </div>
       </div>
-
-      {/* 6. HOVER TOOLTIP (Sichqoncha tuman chegarasi ustiga kelganda) */}
-      {hoveredDistrict &&
-        !selectedDistrictName &&
-        (() => {
-          const hoveredStat = districtStatsMap.get(hoveredDistrict) ||
-            districtStatsMap.get(hoveredDistrict.toLowerCase().replace(/['`‘’ʻʼ]/g, '')) || {
-              id: '',
-              name: hoveredDistrict,
-              count: 0,
-              totalLoss: 0,
-            };
-          const hoveredAssessment = getDistrictRiskAssessment(
-            hoveredStat,
-            riskSummary,
-            effectiveColorMode,
-          );
-          return (
-            <div className="absolute top-16 left-4 z-30 bg-card/95 text-foreground p-3 rounded-xl border border-border shadow-2xl pointer-events-none backdrop-blur-md animate-in fade-in duration-150 min-w-[240px]">
-              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-2">
-                <span className="font-extrabold text-sm text-primary">{hoveredDistrict}</span>
-                <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
-                  {hoveredStat.count || 0} ta {entityLabel.toLowerCase()}
-                </Badge>
-              </div>
-              <div className="space-y-1 text-[11px]">
-                <div className="flex justify-between gap-3 text-muted-foreground">
-                  <span>Aholi soni:</span>
-                  <span className="font-mono font-semibold text-foreground">
-                    {hoveredAssessment.population
-                      ? `${hoveredAssessment.population.toLocaleString('uz-UZ')} kishi`
-                      : 'Kiritilmagan'}
-                  </span>
-                </div>
-                {hoveredAssessment.per10k !== null && (
-                  <div className="flex justify-between gap-3 text-muted-foreground">
-                    <span>10 ming aholiga:</span>
-                    <span className="font-mono font-bold text-foreground">
-                      {hoveredAssessment.per10k.toFixed(2)} ta
-                      {hoveredAssessment.relativeToAverage !== null &&
-                      hoveredAssessment.relativeToAverage > 0
-                        ? ` (${hoveredAssessment.relativeToAverage.toFixed(2)}×)`
-                        : ''}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between gap-3 text-muted-foreground">
-                  <span>Yetkazilgan zarar:</span>
-                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                    {formatUZS(hoveredStat.totalLoss)}
-                  </span>
-                </div>
-                <div className="text-[10px] text-muted-foreground mt-1">
-                  Bosganda ushbu tumanning statistikasi va mahallalari ko‘rinadi
-                </div>
-              </div>
-            </div>
-          );
-        })()}
     </div>
   );
 };
