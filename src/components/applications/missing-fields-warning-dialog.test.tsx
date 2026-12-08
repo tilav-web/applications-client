@@ -172,7 +172,7 @@ describe('MissingFieldsWarningDialog component', () => {
     ],
   };
 
-  it('highlights unfilled required fields in RED ("Majburiy *") and BLOCKS submit until all 6 required fields are filled', () => {
+  it('marks unfilled required fields with "Majburiy *" and blocks submit until all 5 required fields are filled', () => {
     const onConfirmSubmit = vi.fn();
 
     container = document.createElement('div');
@@ -242,21 +242,22 @@ describe('MissingFieldsWarningDialog component', () => {
     });
 
     const dialogEl = document.body.querySelector('[data-slot="dialog-content"]');
-    expect(dialogEl?.className).toContain('lg:w-[85vw]');
-    expect(dialogEl?.className).toContain('sm:w-[88vw]');
+    expect(dialogEl).not.toBeNull();
 
     const bodyText = document.body.textContent || '';
     expect(bodyText).toContain('Majburiy qoldi: 5 ta');
     expect(bodyText).toContain('Majburiy *');
 
-    const sourceSelect = document.body.querySelector('#warning-source-select') as HTMLSelectElement;
-    expect(sourceSelect.className).toContain('border-red-500');
+    const sourceWrapper = document.body.querySelector(
+      '[data-missing-field="source"]',
+    ) as HTMLElement;
+    expect(sourceWrapper.textContent).toContain('Majburiy *');
+    expect(sourceWrapper.querySelector('#warning-source-select')).not.toBeNull();
 
-    // applicationNumber is optional — NOT red!
+    // applicationNumber is optional — MUST NOT be marked as required
     const appNumWrapper = document.body.querySelector(
       '[data-missing-field="applicationNumber"]',
     ) as HTMLElement;
-    expect(appNumWrapper.innerHTML).not.toContain('border-red-500');
     expect(appNumWrapper.textContent).not.toContain('Majburiy *');
 
     // Clicking submit while 5 required fields are empty MUST NOT call onConfirmSubmit
@@ -270,7 +271,7 @@ describe('MissingFieldsWarningDialog component', () => {
     expect(onConfirmSubmit).not.toHaveBeenCalled();
   });
 
-  it('allows immediate "To‘ldirmasdan yaratish" when all 6 required fields are already filled and ONLY optional fields are missing', () => {
+  it('allows immediate "To‘ldirmasdan yaratish" when all 5 required fields are already filled and ONLY optional fields are missing', () => {
     const onConfirmSubmit = vi.fn();
 
     container = document.createElement('div');

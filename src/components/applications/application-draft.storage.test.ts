@@ -5,6 +5,7 @@ import {
   formatCoordPair,
   invalidateReferenceTabCaches,
 } from '@/components/references/reference-cache.util';
+import { queryKeys } from '@/lib/query-keys';
 
 import {
   type ApplicationCreateDraft,
@@ -21,6 +22,7 @@ import {
 
 describe('application-draft.storage', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     localStorage.clear();
   });
 
@@ -46,11 +48,11 @@ describe('application-draft.storage', () => {
     expect(loadApplicationDraft('user-A')).toBeNull();
     expect(loadApplicationDraft('user-B')?.applicationNumber).toBe('AR-B');
 
-    // Corrupted JSON or incompatible draft version safely returns null
-    localStorage.setItem('uvd_application_create_draft_v1_corrupt', '{invalid json');
+    // Corrupted JSON or incompatible draft version in sessionStorage safely returns null
+    sessionStorage.setItem('uvd_application_create_draft_v1_corrupt', '{invalid json');
     expect(loadApplicationDraft('corrupt')).toBeNull();
 
-    localStorage.setItem('uvd_application_create_draft_v1_old', JSON.stringify({ v: 99 }));
+    sessionStorage.setItem('uvd_application_create_draft_v1_old', JSON.stringify({ v: 99 }));
     expect(loadApplicationDraft('old')).toBeNull();
   });
 });
@@ -96,7 +98,14 @@ describe('references helpers (cache invalidation & coordinates)', () => {
     const mockClient = { invalidateQueries } as unknown as QueryClient;
 
     invalidateReferenceTabCaches(mockClient, 'districts');
-    expect(invalidateQueries).toHaveBeenCalledTimes(6);
+    expect(invalidateQueries.mock.calls.map(([arg]) => arg.queryKey)).toEqual([
+      [...queryKeys.references.districts],
+      [...queryKeys.references.districtsSelect],
+      ['all-districts-for-neighborhood'],
+      ['districts-for-dc-form'],
+      [...queryKeys.applications.dashboardStatistics],
+      [...queryKeys.detectedCrimes.mapStats],
+    ]);
 
     invalidateQueries.mockClear();
     invalidateReferenceTabCaches(mockClient, 'custom_unknown_tab');

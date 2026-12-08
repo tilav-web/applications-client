@@ -10,7 +10,7 @@ import {
   Trash2,
   WifiOff,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
@@ -18,16 +18,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { MyExtensionItem } from '@/lib/api/extensions';
 import {
-  applyVoiceBridgeUpdate,
   type AudioDeviceInfo,
   checkVoiceBridgeHealth,
   compareSemver,
-  deleteVoiceBridgeModel,
   formatBytes,
-  getVoiceBridgeBaseUrl,
+  getVoiceBridgeDesktopAppUrl,
   getVoiceBridgeDevices,
   getVoiceBridgeModelStatus,
-  installVoiceBridgeModels,
   type ModelDownloadProgress,
   updateVoiceBridgeConfig,
   type VoiceBridgeHealth,
@@ -72,8 +69,16 @@ function getModelKindLabel(kind: string | undefined): string {
   }
 }
 
+function openDesktopAgentAdmin(port: number, actionLabel: string) {
+  const url = getVoiceBridgeDesktopAppUrl(port);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  toast.info(
+    `${actionLabel} xavfsizlik sababli faqat lokal Applications Agent oynasida (127.0.0.1:${port}/app) bajariladi.`,
+  );
+}
+
 /**
- * Lightweight inline status badge + 1-click update pill shown on the compact extension card.
+ * Lightweight inline status badge + 1-click desktop-agent update link shown on the compact extension card.
  */
 export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
   extension,
@@ -84,18 +89,6 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
 
   const [health, setHealth] = useState<VoiceBridgeHealth | null>(null);
   const [probed, setProbed] = useState(false);
-  const [updating, setUpdating] = useState(false);
-
-  const probe = useCallback(async () => {
-    try {
-      const res = await checkVoiceBridgeHealth(port, authToken);
-      setHealth(res);
-    } catch {
-      setHealth(null);
-    } finally {
-      setProbed(true);
-    }
-  }, [port, authToken]);
 
   useEffect(() => {
     if (!extension.is_enabled) {
@@ -122,17 +115,6 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
     };
   }, [extension.is_enabled, port, authToken]);
 
-  const retryTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (retryTimerRef.current !== null) {
-        window.clearTimeout(retryTimerRef.current);
-        retryTimerRef.current = null;
-      }
-    };
-  }, []);
-
   if (!extension.is_enabled || !probed) {
     return null;
   }
@@ -148,23 +130,8 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
   const isDownloadingModel = isModelDownloadActive(health?.model_download);
   const modelsMissing = Boolean(health) && health?.voice_ready === false && !isDownloadingModel;
 
-  const handleUpdate = async () => {
-    setUpdating(true);
-    try {
-      const res = await applyVoiceBridgeUpdate(port, authToken);
-      toast.success(`Yangi versiya (v${res.version}) yuklandi — qayta ishga tushmoqda...`);
-      if (retryTimerRef.current !== null) {
-        window.clearTimeout(retryTimerRef.current);
-      }
-      retryTimerRef.current = window.setTimeout(() => {
-        retryTimerRef.current = null;
-        void probe();
-      }, 3000);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Yangilashda xatolik yuz berdi');
-    } finally {
-      setUpdating(false);
-    }
+  const handleOpenUpdateInAgent = () => {
+    openDesktopAgentAdmin(port, `Agentni yangilash (v${targetLatestVersion})`);
   };
 
   return (
@@ -208,12 +175,11 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
         <Button
           type="button"
           size="sm"
-          disabled={updating}
-          onClick={() => void handleUpdate()}
+          onClick={handleOpenUpdateInAgent}
           className="h-6 gap-1 px-2 text-[11px] bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
         >
           <ArrowUpCircle className="h-3 w-3" />
-          {updating ? 'Yangilanmoqda...' : `Yangilash (v${targetLatestVersion})`}
+          Yangilash (v{targetLatestVersion})
         </Button>
       )}
     </div>
@@ -233,24 +199,11 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
   const authToken = entry.localSecrets.auth_token ?? '';
 
   const [checking, setChecking] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [installingModelIds, setInstallingModelIds] = useState<string[] | null>(null);
-  const [deletingModelId, setDeletingModelId] = useState<string | null>(null);
   const [health, setHealth] = useState<VoiceBridgeHealth | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<ModelDownloadProgress | null>(null);
   const [devices, setDevices] = useState<AudioDeviceInfo[]>(EMPTY_DEVICES);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [serverUrlDraft, setServerUrlDraft] = useState('');
-  const reconnectTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (reconnectTimerRef.current !== null) {
-        window.clearTimeout(reconnectTimerRef.current);
-        reconnectTimerRef.current = null;
-      }
-    };
-  }, []);
 
   const handleCheckConnection = useCallback(
     async (silent = false) => {
@@ -322,8 +275,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
 
   const isConnected = Boolean(health);
   const currentBridgeLang = health?.active_lang;
-  const shouldPollProgress =
-    isConnected && (installingModelIds !== null || isModelDownloadActive(downloadProgress));
+  const shouldPollProgress = isConnected && isModelDownloadActive(downloadProgress);
 
   useEffect(() => {
     if (!shouldPollProgress) return;
@@ -339,9 +291,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             progress.state === 'idle' ||
             progress.state === 'error'
           ) {
-            if (installingModelIds === null) {
-              void handleCheckConnection(true);
-            }
+            void handleCheckConnection(true);
           }
         })
         .catch(() => undefined);
@@ -353,7 +303,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [shouldPollProgress, effectivePort, authToken, installingModelIds, handleCheckConnection]);
+  }, [shouldPollProgress, effectivePort, authToken, handleCheckConnection]);
 
   useEffect(() => {
     if (!isConnected || currentBridgeLang === effectiveLang) return;
@@ -373,118 +323,20 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     }
   };
 
-  const handleSaveUpdateServer = async () => {
-    const trimmed = serverUrlDraft.trim();
-    if (!trimmed) {
-      toast.error('Server manzilini kiriting');
-      return;
-    }
-    try {
-      const parsed = new URL(trimmed);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        toast.error('Server manzili faqat http:// yoki https:// bilan boshlanishi kerak');
-        return;
-      }
-    } catch {
-      toast.error('Server manzili noto‘g‘ri URL formatida');
-      return;
-    }
-    try {
-      await updateVoiceBridgeConfig(effectivePort, { update_server_url: trimmed }, authToken);
-      toast.success(`Kuzatiladigan server saqlandi: ${trimmed}`);
-      await handleCheckConnection(true);
-    } catch {
-      toast.error('Server manzilini lokal agentga saqlab bo‘lmadi');
-    }
+  const handleSaveUpdateServer = () => {
+    openDesktopAgentAdmin(effectivePort, 'Kuzatiladigan server manzilini o‘zgartirish');
   };
 
-  const handleApplyUpdate = async () => {
-    setUpdating(true);
-    try {
-      const res = await applyVoiceBridgeUpdate(effectivePort, authToken);
-      toast.success(`Yangi versiya (v${res.version}) yuklandi — agent qayta ishga tushmoqda...`);
-      if (reconnectTimerRef.current !== null) {
-        window.clearTimeout(reconnectTimerRef.current);
-      }
-      reconnectTimerRef.current = window.setTimeout(() => {
-        reconnectTimerRef.current = null;
-        void handleCheckConnection(true);
-      }, 3000);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Yangilashda xatolik yuz berdi');
-    } finally {
-      setUpdating(false);
-    }
+  const handleApplyUpdate = () => {
+    openDesktopAgentAdmin(effectivePort, 'Agentni yangilash');
   };
 
-  const handleInstallModels = async (ids: string[]) => {
-    setInstallingModelIds(ids);
-    setDownloadProgress({
-      state: 'downloading',
-      model_id: ids[0] ?? null,
-      model_name: null,
-      downloaded_bytes: 0,
-      total_bytes: null,
-      percent: 0,
-      message: 'Yuklab olish boshlanmoqda...',
-    });
-    try {
-      const res = await installVoiceBridgeModels(effectivePort, ids, authToken);
-      setHealth((prev) =>
-        prev
-          ? {
-              ...prev,
-              voice_ready: res.voice_ready,
-              models: res.models,
-            }
-          : prev,
-      );
-      setDownloadProgress({
-        state: 'done',
-        model_id: ids[ids.length - 1] ?? null,
-        model_name: null,
-        downloaded_bytes: 0,
-        total_bytes: null,
-        percent: 100,
-        message: "Modellar muvaffaqiyatli o'rnatildi",
-      });
-      toast.success(`Modellar yuklandi (${res.installed.join(', ')})`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Modellarni yuklab olishda xatolik';
-      setDownloadProgress({
-        state: 'error',
-        model_id: ids[0] ?? null,
-        model_name: null,
-        downloaded_bytes: 0,
-        total_bytes: null,
-        percent: 0,
-        message,
-      });
-      toast.error(message);
-    } finally {
-      setInstallingModelIds(null);
-    }
+  const handleInstallModels = (ids: string[]) => {
+    openDesktopAgentAdmin(effectivePort, `Lokal AI modellarni o‘rnatish (${ids.join(', ')})`);
   };
 
-  const handleDeleteModel = async (modelId: string) => {
-    setDeletingModelId(modelId);
-    try {
-      const res = await deleteVoiceBridgeModel(effectivePort, modelId, authToken);
-      setHealth((prev) =>
-        prev
-          ? {
-              ...prev,
-              voice_ready: res.voice_ready,
-              models: res.models,
-            }
-          : prev,
-      );
-      toast.success(`"${modelId}" modeli diskdan o'chirildi`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Modelni o'chirib bo'lmadi");
-    } finally {
-      setDeletingModelId(null);
-    }
+  const handleDeleteModel = (modelId: string) => {
+    openDesktopAgentAdmin(effectivePort, `"${modelId}" modelini o‘chirish`);
   };
 
   const targetLatestVersion =
@@ -497,7 +349,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       (health ? compareSemver(health.version, targetLatestVersion) > 0 : false));
 
   const models = health?.models ?? EMPTY_MODELS;
-  const isDownloading = installingModelIds !== null || isModelDownloadActive(downloadProgress);
+  const isDownloading = isModelDownloadActive(downloadProgress);
   const voiceReady = health ? health.voice_ready !== false : false;
 
   return (
@@ -541,12 +393,12 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
 
           <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs">
             <a
-              href={`${getVoiceBridgeBaseUrl(effectivePort)}/test`}
+              href={getVoiceBridgeDesktopAppUrl(effectivePort)}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              Lokal sinov
+              Lokal agent
             </a>
           </Button>
         </div>
@@ -563,12 +415,11 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
           <Button
             type="button"
             size="sm"
-            disabled={updating}
-            onClick={() => void handleApplyUpdate()}
+            onClick={handleApplyUpdate}
             className="h-7 gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
           >
             <ArrowUpCircle className="h-3.5 w-3.5" />
-            {updating ? 'Yangilanmoqda...' : 'Yangilash'}
+            Lokal agentda yangilash
           </Button>
         </div>
       )}
@@ -608,7 +459,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                 type="button"
                 size="sm"
                 disabled={isDownloading}
-                onClick={() => void handleInstallModels(['uz'])}
+                onClick={() => handleInstallModels(['uz'])}
                 className="h-7 gap-1.5 text-xs cursor-pointer"
               >
                 {isDownloading ? (
@@ -616,7 +467,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                {isDownloading ? 'Yuklanmoqda...' : "O'zbek tilini o'rnatish (~35 MB)"}
+                {isDownloading ? 'Yuklanmoqda...' : "Lokal agentda o'rnatish (~35 MB)"}
               </Button>
             )}
           </div>
@@ -666,8 +517,6 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                 model.installed !== undefined ? model.installed : model.source !== 'remote';
               const isEmbedded = model.source === 'embedded';
               const sizeDisplay = formatBytes(model.local_size_bytes ?? model.size_bytes);
-              const isBusyThis =
-                (installingModelIds?.includes(model.id) ?? false) || deletingModelId === model.id;
 
               return (
                 <div
@@ -702,33 +551,25 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={isDownloading || deletingModelId !== null}
-                        onClick={() => void handleInstallModels([model.id])}
+                        disabled={isDownloading}
+                        onClick={() => handleInstallModels([model.id])}
                         className="h-7 gap-1 px-2.5 text-[11px] cursor-pointer"
                       >
-                        {isBusyThis ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Download className="h-3 w-3" />
-                        )}
-                        Yuklab olish
+                        <Download className="h-3 w-3" />
+                        Agentda yuklash
                       </Button>
                     ) : !isEmbedded ? (
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
-                        disabled={isDownloading || deletingModelId !== null}
-                        title="Modelni diskdan o'chirish"
+                        disabled={isDownloading}
+                        title="Modelni lokal agent oynasidan o'chirish"
                         aria-label={`${model.id} modelini o'chirish`}
-                        onClick={() => void handleDeleteModel(model.id)}
+                        onClick={() => handleDeleteModel(model.id)}
                         className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive cursor-pointer"
                       >
-                        {deletingModelId === model.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-3.5 w-3.5" />
-                        )}
+                        <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     ) : null}
                   </div>
@@ -770,9 +611,9 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             <Input
               id="vb-update-server"
               data-voice-ignore="true"
+              readOnly
               disabled={!health}
               value={serverUrlDraft}
-              onChange={(e) => setServerUrlDraft(e.target.value)}
               placeholder="http://10.106.0.132:83"
             />
             <Button
@@ -780,10 +621,10 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
               size="sm"
               variant="secondary"
               disabled={!health}
-              onClick={() => void handleSaveUpdateServer()}
+              onClick={handleSaveUpdateServer}
               className="cursor-pointer"
             >
-              Saqlash
+              Agentda o‘zgartirish
             </Button>
           </div>
         </div>

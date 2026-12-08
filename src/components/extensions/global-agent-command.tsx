@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import {
   checkVoiceBridgeHealth,
   getVoiceBridgeWsUrl,
+  sendVoiceBridgeWsAuth,
   type VoiceBridgeWsEvent,
 } from '@/lib/voice-bridge';
 import {
@@ -333,13 +334,14 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         return;
       }
       try {
-        const ws = new WebSocket(getVoiceBridgeWsUrl(port, token, 'site'));
+        const ws = new WebSocket(getVoiceBridgeWsUrl(port, undefined, 'site'));
         socket = ws;
         passiveWsRef.current = ws;
 
         ws.onopen = () => {
           if (closed || socket !== ws) return;
           backoffMs = 5000;
+          sendVoiceBridgeWsAuth(ws, token);
           useAgentHudStore.getState().setConnected(true);
           void checkVoiceBridgeHealth(port, token)
             .then((h) => {
@@ -512,11 +514,12 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
     finalVoicePartsRef.current = [];
     setConnectingVoice(true);
 
-    const ws = new WebSocket(getVoiceBridgeWsUrl(port, token));
+    const ws = new WebSocket(getVoiceBridgeWsUrl(port));
     wsRef.current = ws;
 
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
+      sendVoiceBridgeWsAuth(ws, token);
       ws.send(JSON.stringify({ action: 'start', lang }));
     };
 

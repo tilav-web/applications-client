@@ -162,14 +162,21 @@ export function getVoiceBridgeBaseUrl(port: number): string {
   return `http://127.0.0.1:${normalizeVoiceBridgePort(port)}`;
 }
 
-export function getVoiceBridgeWsUrl(port: number, token?: string, client?: string): string {
+export function getVoiceBridgeDesktopAppUrl(port: number): string {
+  return `${getVoiceBridgeBaseUrl(port)}/app`;
+}
+
+export function getVoiceBridgeWsUrl(port: number, _token?: string, client?: string): string {
   const base = `ws://127.0.0.1:${normalizeVoiceBridgePort(port)}/ws`;
-  const parts: string[] = [];
-  const trimmed = token?.trim();
-  if (trimmed) parts.push(`token=${encodeURIComponent(trimmed)}`);
   const trimmedClient = client?.trim();
-  if (trimmedClient) parts.push(`client=${encodeURIComponent(trimmedClient)}`);
-  return parts.length > 0 ? `${base}?${parts.join('&')}` : base;
+  return trimmedClient ? `${base}?client=${encodeURIComponent(trimmedClient)}` : base;
+}
+
+export function sendVoiceBridgeWsAuth(ws: Pick<WebSocket, 'send'>, token?: string): boolean {
+  const trimmed = token?.trim();
+  if (!trimmed) return false;
+  ws.send(JSON.stringify({ action: 'auth', token: trimmed }));
+  return true;
 }
 
 function buildAuthHeaders(token?: string): HeadersInit {

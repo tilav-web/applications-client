@@ -4,11 +4,13 @@ import {
   deleteVoiceBridgeModel,
   formatBytes,
   getVoiceBridgeBaseUrl,
+  getVoiceBridgeDesktopAppUrl,
   getVoiceBridgeModelStatus,
   getVoiceBridgeWsUrl,
   insertTextIntoEditable,
   installVoiceBridgeModels,
   isEditableTextTarget,
+  sendVoiceBridgeWsAuth,
   upsertLiveTextInEditable,
 } from './voice-bridge';
 
@@ -17,12 +19,26 @@ describe('voice-bridge helpers', () => {
     vi.restoreAllMocks();
   });
 
-  it('builds HTTP and WebSocket URLs cleanly', () => {
+  it('builds HTTP, desktop app, and WebSocket URLs without leaking auth token in query string', () => {
     expect(getVoiceBridgeBaseUrl(18490)).toBe('http://127.0.0.1:18490');
+    expect(getVoiceBridgeDesktopAppUrl(18490)).toBe('http://127.0.0.1:18490/app');
     expect(getVoiceBridgeWsUrl(18490)).toBe('ws://127.0.0.1:18490/ws');
-    expect(getVoiceBridgeWsUrl(18490, 'secret token')).toBe(
-      'ws://127.0.0.1:18490/ws?token=secret%20token',
+    expect(getVoiceBridgeWsUrl(18490, 'secret token')).toBe('ws://127.0.0.1:18490/ws');
+    expect(getVoiceBridgeWsUrl(18490, 'secret token', 'site')).toBe(
+      'ws://127.0.0.1:18490/ws?client=site',
     );
+  });
+
+  it('sends first-frame WebSocket auth payload only when token is non-empty', () => {
+    const send = vi.fn();
+
+    expect(sendVoiceBridgeWsAuth({ send }, undefined)).toBe(false);
+    expect(sendVoiceBridgeWsAuth({ send }, '   ')).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+
+    expect(sendVoiceBridgeWsAuth({ send }, '  my-secret-token  ')).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(JSON.stringify({ action: 'auth', token: 'my-secret-token' }));
   });
 
   it('formats byte sizes cleanly for model manager UI', () => {

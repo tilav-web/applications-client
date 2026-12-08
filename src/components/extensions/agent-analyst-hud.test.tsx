@@ -1,0 +1,133 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useAuthStore } from '@/store';
+import { useAgentHudStore } from '@/store/use-agent-hud-store';
+
+import { AgentAnalystHud } from './agent-analyst-hud';
+
+vi.mock('@/lib/agent/offline-fallback', () => ({
+  resolveOfflineBrowserIntent: vi.fn(() => ({
+    matched: true,
+    action: 'reply',
+    reply: 'Statistika tayyorlandi',
+    route: null,
+  })),
+}));
+
+vi.mock('@/lib/agent/analyst-engine', () => ({
+  runAnalystQuery: vi.fn().mockResolvedValue({
+    topic: 'Arizalar tahlili',
+    summary: 'Jami 12 ta ariza topildi',
+    kpis: [{ label: 'Jami', value: '12', tone: 'primary' }],
+    highlights: ['Qarshi sh. yetakchi'],
+    links: [],
+  }),
+}));
+
+describe('AgentAnalystHud', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    useAuthStore.setState({
+      isAuthenticated: true,
+      user: {
+        id: 'u-1',
+        username: 'admin',
+        role: 'SUPER_ADMIN',
+        is_root: true,
+        profile: null,
+      },
+    });
+    useAgentHudStore.setState({
+      connected: false,
+      panelOpen: true,
+      expanded: false,
+      status: 'ready',
+      wakeWord: 'E-Cyber',
+      lastHeardText: null,
+      entries: [
+        {
+          id: 'turn-1',
+          question: 'Arizalarni ko‘rsat',
+          topic: 'Arizalar natijasi',
+          summary: '2 ta havola tekshiruvi',
+          kpis: [{ label: 'Topildi', value: '2', tone: 'primary' }],
+          highlights: ['Asosiy ariza'],
+          links: [
+            { label: 'Xavfsiz ariza', route: '/applications/11111111-1111-4111-8111-111111111111' },
+            { label: 'Xavfli XSS havola', route: 'javascript:alert(1)' },
+            { label: 'Tashqi domen', route: '//evil.example/phish' },
+          ],
+          mode: 'facts',
+          loading: false,
+          error: undefined,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const renderHud = () =>
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<AgentAnalystHud />} />
+          <Route
+            path="/applications/11111111-1111-4111-8111-111111111111"
+            element={
+              <>
+                <div>APPLICATION 123 DETAIL</div>
+                <AgentAnalystHud />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it('renders only safe internal routes, navigates on click, and closes HUD panel cleanly', async () => {
+    const user = userEvent.setup();
+    renderHud();
+
+    expect(screen.getByLabelText('E-Cyber AI Agent Chati')).toBeInTheDocument();
+    expect(screen.getByText('Xavfsiz ariza')).toBeInTheDocument();
+
+    // Unsafe routes must NEVER be rendered as clickable links
+    expect(screen.queryByText('Xavfli XSS havola')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tashqi domen')).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('Xavfsiz ariza'));
+    await waitFor(() => {
+      expect(screen.getByText('APPLICATION 123 DETAIL')).toBeInTheDocument();
+    });
+
+    // Reopen panel and test close button
+    useAgentHudStore.getState().setPanelOpen(true);
+    const closeBtn = await screen.findByTitle('Yopish');
+    await user.click(closeBtn);
+    expect(useAgentHudStore.getState().panelOpen).toBe(false);
+    expect(screen.queryByLabelText('E-Cyber AI Agent Chati')).not.toBeInTheDocument();
+  });
+
+  it('submits user question from composer and clears chat history via trash button', async () => {
+    const user = userEvent.setup();
+    renderHud();
+
+    const input = screen.getByPlaceholderText(/Savol|buyruq|yozing/i);
+    await user.type(input, 'Qarshi statistikasi{Enter}');
+
+    await waitFor(() => {
+      expect(useAgentHudStore.getState().entries.length).toBeGreaterThanOrEqual(2);
+    });
+
+    const clearBtn = screen.getByTitle('Chat tarixini tozalash');
+    await user.click(clearBtn);
+    expect(useAgentHudStore.getState().entries).toHaveLength(0);
+  });
+});

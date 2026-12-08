@@ -7,6 +7,7 @@ import {
   getVoiceBridgeWsUrl,
   isEditableTextTarget,
   type LiveEditableRange,
+  sendVoiceBridgeWsAuth,
   upsertLiveTextInEditable,
   type VoiceBridgeWsEvent,
 } from '@/lib/voice-bridge';
@@ -190,7 +191,7 @@ export function GlobalVoiceBridge() {
       setConnecting(true);
       setAnchorRect(readTargetRect(target));
 
-      const ws = new WebSocket(getVoiceBridgeWsUrl(voiceBridgePort, voiceBridgeToken));
+      const ws = new WebSocket(getVoiceBridgeWsUrl(voiceBridgePort));
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -199,6 +200,7 @@ export function GlobalVoiceBridge() {
           closeSocket();
           return;
         }
+        sendVoiceBridgeWsAuth(ws, voiceBridgeToken);
         ws.send(JSON.stringify({ action: 'start', lang: voiceBridgeLang }));
       };
 
