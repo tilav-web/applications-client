@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Expand,
-  Layers,
   List,
   MapPin,
   Minimize2,
@@ -11,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Users,
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -532,34 +530,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     setIsMoveMode(false);
   };
 
-  // Xarita ranglash rejimi (10 ming aholiga nisbatan vs Mutlaq soni)
-  const [userSelectedMode, setUserSelectedMode] = useState<MapColorMode | null>(() => {
-    try {
-      const saved = localStorage.getItem('uvd_dashboard_map_color_mode');
-      if (saved === 'per_capita' || saved === 'absolute') return saved;
-    } catch {
-      /* ignore */
-    }
-    return null;
-  });
-
-  const handleChangeColorMode = (mode: MapColorMode) => {
-    setUserSelectedMode(mode);
-    try {
-      localStorage.setItem('uvd_dashboard_map_color_mode', mode);
-    } catch {
-      /* ignore */
-    }
-  };
-
   // Viloyat o'rtachasi (10 ming aholiga) va eng yuqori son xulosasi
   const riskSummary = useMemo(() => computeMapRiskSummary(districtsData || []), [districtsData]);
 
   const effectiveColorMode: MapColorMode = useMemo(() => {
     if (!riskSummary.canUsePerCapita) return 'absolute';
-    if (userSelectedMode) return userSelectedMode;
     return riskSummary.canAutoDefaultPerCapita ? 'per_capita' : 'absolute';
-  }, [riskSummary.canUsePerCapita, riskSummary.canAutoDefaultPerCapita, userSelectedMode]);
+  }, [riskSummary.canUsePerCapita, riskSummary.canAutoDefaultPerCapita]);
 
   // GeoJSON ma'lumotlarni JS bundle dan chiqarib, public/geo/ dan lazy yuklaymiz
   const { data: realDistrictsData } = useQuery<GeoJsonFeatureCollection>({
@@ -1541,7 +1518,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         <div
           className={`absolute top-3 left-3 z-30 flex flex-col gap-2 pointer-events-none ${
             isDistrictPanelOpen
-              ? 'bottom-[62px] w-[248px] sm:w-[264px] max-w-[calc(100%-24px)]'
+              ? 'bottom-3 w-[264px] sm:w-[276px] max-w-[calc(100%-24px)]'
               : 'max-w-[calc(100%-24px)]'
           }`}
         >
@@ -1564,8 +1541,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                 const activeAssessment = activeStat
                   ? getDistrictRiskAssessment(activeStat, riskSummary, effectiveColorMode)
                   : null;
-                const isShowingHovered = Boolean(hoveredDistrict);
-                const isShowingSelected = !isShowingHovered && Boolean(selectedDistrictName);
 
                 return (
                   <div className="shrink-0 bg-card/95 text-foreground p-2.5 rounded-xl border border-border shadow-xl pointer-events-auto">
@@ -1618,15 +1593,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                           {formatUZS(activeStat ? activeStat.totalLoss : provinceTotals.totalLoss)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <span className="text-[10px] text-muted-foreground leading-tight">
-                          {isShowingSelected
-                            ? 'Tanlangan tuman statistikasi va mahallalari'
-                            : isShowingHovered
-                              ? 'Bosganda tuman statistikasi va mahallalari ko‘rinadi'
-                              : 'Tuman ustiga olib boring yoki pastdan tanlang'}
-                        </span>
-                        {selectedDistrictName && (
+                      {selectedDistrictName && (
+                        <div className="flex justify-end pt-0.5">
                           <button
                             type="button"
                             onClick={() => handleSelectDistrict(null)}
@@ -1636,8 +1604,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                             <RotateCcw className="h-2.5 w-2.5" />
                             <span>Barchasi</span>
                           </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -1839,9 +1807,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                           <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
                             {formatUZS(hoveredStat.totalLoss)}
                           </span>
-                        </div>
-                        <div className="text-[10px] text-muted-foreground mt-1">
-                          Bosganda ushbu tumanning statistikasi va mahallalari ko‘rinadi
                         </div>
                       </div>
                     </div>
@@ -2067,100 +2032,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           </div>
         )
       )}
-
-      {/* 5. CHEGARA RANGLARI TAVSIFI (LEGEND) VA REJIM ALMASHTIRGICH */}
-      <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2.5 bg-card/95 border border-border px-3 py-1.5 rounded-xl text-[11px] text-foreground shadow-lg font-semibold pointer-events-auto max-w-[calc(100%-160px)]">
-        <div
-          className="inline-flex items-center rounded-lg border border-border/80 bg-muted/50 p-0.5 gap-0.5"
-          title={
-            riskSummary.canUsePerCapita
-              ? 'Xarita ranglash mezonini tanlang'
-              : '10 ming aholiga hisoblash uchun avval Ma’lumotnomalar → Tumanlar bo‘limidan aholi sonini kiriting'
-          }
-        >
-          <button
-            type="button"
-            disabled={!riskSummary.canUsePerCapita}
-            onClick={() => handleChangeColorMode('per_capita')}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold transition-all ${
-              !riskSummary.canUsePerCapita
-                ? 'opacity-45 cursor-not-allowed text-muted-foreground'
-                : effectiveColorMode === 'per_capita'
-                  ? 'bg-primary text-primary-foreground shadow-xs cursor-pointer'
-                  : 'text-muted-foreground hover:text-foreground cursor-pointer'
-            }`}
-          >
-            <Users className="h-3 w-3" />
-            <span>10 ming aholiga</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleChangeColorMode('absolute')}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold transition-all cursor-pointer ${
-              effectiveColorMode === 'absolute'
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Layers className="h-3 w-3" />
-            <span>Mutlaq soni</span>
-          </button>
-        </div>
-
-        <div className="hidden sm:flex items-center gap-2.5 flex-wrap border-l border-border/70 pl-2.5">
-          {effectiveColorMode === 'per_capita' && riskSummary.provincePer10k > 0 && (
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-              O‘rtacha: {riskSummary.provincePer10k.toFixed(2)} / 10 ming
-            </span>
-          )}
-          <span
-            className="flex items-center gap-1"
-            title={
-              effectiveColorMode === 'per_capita'
-                ? 'Viloyat o‘rtachasidan 1.25× va undan yuqori'
-                : 'Eng ko‘p tushgan tumandan 60% va yuqori'
-            }
-          >
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-red-600 shadow"></span>
-            <span>Ko‘p</span>
-            <span className="text-[9px] text-muted-foreground font-mono">
-              {effectiveColorMode === 'per_capita' ? '(≥1.25×)' : '(≥60%)'}
-            </span>
-          </span>
-          <span
-            className="flex items-center gap-1"
-            title={
-              effectiveColorMode === 'per_capita'
-                ? 'Viloyat o‘rtachasining 0.75× – 1.25× oralig‘ida'
-                : '25% – 59%'
-            }
-          >
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-yellow-500 shadow"></span>
-            <span>O‘rtacha</span>
-            <span className="text-[9px] text-muted-foreground font-mono">
-              {effectiveColorMode === 'per_capita' ? '(0.75–1.25×)' : '(25–59%)'}
-            </span>
-          </span>
-          <span
-            className="flex items-center gap-1"
-            title={
-              effectiveColorMode === 'per_capita'
-                ? 'Viloyat o‘rtachasidan 0.75× dan past'
-                : '25% dan kam'
-            }
-          >
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-emerald-600 shadow"></span>
-            <span>Kam</span>
-            <span className="text-[9px] text-muted-foreground font-mono">
-              {effectiveColorMode === 'per_capita' ? '(<0.75×)' : '(<25%)'}
-            </span>
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-3 w-3 rounded-full border-2 border-white bg-slate-500 shadow"></span>
-            <span>Tinch</span>
-          </span>
-        </div>
-      </div>
     </div>
   );
 };
