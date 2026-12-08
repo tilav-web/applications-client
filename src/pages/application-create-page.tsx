@@ -67,6 +67,7 @@ import {
 } from '@/components/ui/dialog';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
 import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { PhoneInput } from '@/components/ui/phone-input';
@@ -3657,10 +3658,36 @@ export function ApplicationCreatePage() {
 
             {/* Jinoyat turi */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <BookmarkCheck className="h-3.5 w-3.5 text-primary" />
-                  Jinoyat turi *
+                  <span>Jinoyat turi *</span>
+                  {(() => {
+                    const selectedCrime = selectedCrimeId
+                      ? allCrimes.find((c) => c.id === selectedCrimeId)
+                      : null;
+                    const items = selectedCrime
+                      ? selectedCrime.description
+                        ? [
+                            {
+                              title: selectedCrime.article || selectedCrime.title || 'Jinoyat turi',
+                              text: selectedCrime.description,
+                            },
+                          ]
+                        : []
+                      : sortedCrimes
+                          .filter((c) => Boolean(c.description?.trim()))
+                          .map((c) => ({
+                            title: c.article || c.title || 'Jinoyat turi',
+                            text: c.description!.trim(),
+                          }));
+                    return items.length > 0 ? (
+                      <InfoTooltip
+                        items={items}
+                        ariaLabel="Jinoyat turlari haqida to‘liq ma’lumot"
+                      />
+                    ) : null;
+                  })()}
                 </label>
                 {selectedCrimeId && (
                   <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
@@ -3697,7 +3724,7 @@ export function ApplicationCreatePage() {
               >
                 <option value="">-- JINOYAT TURINI TANLANG --</option>
                 {sortedCrimes.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <option key={c.id} value={c.id} title={c.description || undefined}>
                     {(c.article || c.title || '').toUpperCase()}
                   </option>
                 ))}
@@ -3711,10 +3738,30 @@ export function ApplicationCreatePage() {
 
             {/* Jinoyat sodir etish usuli (Grouped Select) */}
             <div className="space-y-1.5 md:col-span-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-primary" />
-                  Jinoyat sodir etish usuli
+                  <span>Jinoyat sodir etish usuli</span>
+                  {(() => {
+                    const items = selectedCrimeMethod
+                      ? selectedCrimeMethod.description
+                        ? [
+                            {
+                              title: selectedCrimeMethod.name,
+                              text: selectedCrimeMethod.description,
+                            },
+                          ]
+                        : []
+                      : allCrimeMethods
+                          .filter((m) => Boolean(m.description?.trim()))
+                          .map((m) => ({ title: m.name, text: m.description!.trim() }));
+                    return items.length > 0 ? (
+                      <InfoTooltip
+                        items={items}
+                        ariaLabel="Jinoyat usullari haqida to‘liq ma’lumot"
+                      />
+                    ) : null;
+                  })()}
                 </label>
                 {selectedCrimeMethodId && (
                   <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">

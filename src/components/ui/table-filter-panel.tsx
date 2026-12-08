@@ -248,6 +248,7 @@ export const FilterInput: React.FC<FilterInputProps> = ({
 
 interface FilterSelectProps {
   label: string;
+  labelRight?: React.ReactNode;
   value: string;
   onChange: (value: string) => void;
   children: React.ReactNode;
@@ -256,6 +257,7 @@ interface FilterSelectProps {
 
 export const FilterSelect: React.FC<FilterSelectProps> = ({
   label,
+  labelRight,
   value,
   onChange,
   children,
@@ -265,9 +267,12 @@ export const FilterSelect: React.FC<FilterSelectProps> = ({
 
   return (
     <div className={cn('space-y-1 min-w-0', className)}>
-      <label className="block text-[11px] font-semibold text-muted-foreground truncate">
-        {label}
-      </label>
+      <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <label className="block text-[11px] font-semibold text-muted-foreground truncate">
+          {label}
+        </label>
+        {labelRight}
+      </div>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}

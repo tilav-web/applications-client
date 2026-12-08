@@ -38,6 +38,7 @@ import { Card } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { TableRowsSkeleton } from '@/components/ui/page-skeletons';
 import { useStatsSheetState } from '@/components/ui/page-stats-sheet';
 import { PaginationBar } from '@/components/ui/pagination-bar';
@@ -759,11 +760,33 @@ export function ApplicationsPage() {
             />
           </div>
         );
-      case 'crime':
+      case 'crime': {
+        const selectedCrime = crimeFilter ? allCrimes.find((c) => c.id === crimeFilter) : null;
+        const crimeGuideItems = selectedCrime
+          ? selectedCrime.description
+            ? [
+                {
+                  title: selectedCrime.article || selectedCrime.title || 'Jinoyat turi',
+                  text: selectedCrime.description,
+                },
+              ]
+            : []
+          : allCrimes
+              .filter((c) => Boolean(c.description?.trim()))
+              .map((c) => ({
+                title: c.article || c.title || 'Jinoyat turi',
+                text: c.description!.trim(),
+              }));
+
         return (
           <FilterSelect
             key="crime"
             label="Jinoyat turi"
+            labelRight={
+              crimeGuideItems.length > 0 ? (
+                <InfoTooltip items={crimeGuideItems} ariaLabel="Jinoyat turlari haqida ma’lumot" />
+              ) : null
+            }
             value={crimeFilter}
             onChange={(v) => {
               setCrimeFilter(v);
@@ -773,17 +796,37 @@ export function ApplicationsPage() {
           >
             <option value="">Barcha jinoyat turlari</option>
             {allCrimes.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id} title={c.description || undefined}>
                 {c.article || c.title}
               </option>
             ))}
           </FilterSelect>
         );
-      case 'crime_method':
+      }
+      case 'crime_method': {
+        const selectedMethod = crimeMethodFilter
+          ? allCrimeMethods.find((m) => m.id === crimeMethodFilter)
+          : null;
+        const methodGuideItems = selectedMethod
+          ? selectedMethod.description
+            ? [{ title: selectedMethod.name, text: selectedMethod.description }]
+            : []
+          : allCrimeMethods
+              .filter((m) => Boolean(m.description?.trim()))
+              .map((m) => ({ title: m.name, text: m.description!.trim() }));
+
         return (
           <FilterSelect
             key="crime_method"
             label="Jinoyat usuli"
+            labelRight={
+              methodGuideItems.length > 0 ? (
+                <InfoTooltip
+                  items={methodGuideItems}
+                  ariaLabel="Jinoyat usullari haqida ma’lumot"
+                />
+              ) : null
+            }
             value={crimeMethodFilter}
             onChange={(v) => {
               setCrimeMethodFilter(v);
@@ -792,12 +835,13 @@ export function ApplicationsPage() {
           >
             <option value="">Barcha jinoyat usullari</option>
             {allCrimeMethods.map((m) => (
-              <option key={m.id} value={m.id}>
+              <option key={m.id} value={m.id} title={m.description || undefined}>
                 {m.group_name ? `${m.name} (${m.group_name})` : m.name}
               </option>
             ))}
           </FilterSelect>
         );
+      }
       case 'status':
         return (
           <FilterSelect
@@ -1991,11 +2035,26 @@ export function ApplicationsPage() {
                                     {app.district.name}
                                   </div>
                                 )}
-                                {app.crime && (
-                                  <span className="text-[11px] font-semibold text-primary block leading-snug">
-                                    {app.crime.article || app.crime.title}
-                                  </span>
-                                )}
+                                {app.crime &&
+                                  (() => {
+                                    const crimeLabel = app.crime.article || app.crime.title || '';
+                                    const crimeInfo =
+                                      app.crime.description ||
+                                      allCrimes.find((c) => c.id === app.crime?.id)?.description ||
+                                      null;
+                                    return (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary leading-snug">
+                                        <span>{crimeLabel}</span>
+                                        {crimeInfo && (
+                                          <InfoTooltip
+                                            size="xs"
+                                            title={crimeLabel}
+                                            text={crimeInfo}
+                                          />
+                                        )}
+                                      </span>
+                                    );
+                                  })()}
                                 {!app.district && !app.crime && (
                                   <span className="text-muted-foreground">—</span>
                                 )}
@@ -2287,7 +2346,27 @@ export function ApplicationsPage() {
                           return (
                             <TableCell key={col.id}>
                               <span className="text-xs text-foreground">
-                                {app.crime_method?.name || '—'}
+                                {app.crime_method
+                                  ? (() => {
+                                      const methodInfo =
+                                        app.crime_method.description ||
+                                        allCrimeMethods.find((m) => m.id === app.crime_method?.id)
+                                          ?.description ||
+                                        null;
+                                      return (
+                                        <span className="inline-flex items-center gap-1">
+                                          <span>{app.crime_method.name}</span>
+                                          {methodInfo && (
+                                            <InfoTooltip
+                                              size="xs"
+                                              title={app.crime_method.name}
+                                              text={methodInfo}
+                                            />
+                                          )}
+                                        </span>
+                                      );
+                                    })()
+                                  : '—'}
                               </span>
                             </TableCell>
                           );

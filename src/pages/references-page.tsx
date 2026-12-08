@@ -27,6 +27,7 @@ import { WorkplacesReferenceTab } from '@/components/references/workplaces-refer
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
 import { TableRowsSkeleton } from '@/components/ui/page-skeletons';
 import { PaginationBar } from '@/components/ui/pagination-bar';
@@ -353,6 +354,7 @@ export function ReferencesPage() {
         return crimesApi.create({
           article: formData.name || formData.title || formData.article || '',
           title: formData.name || formData.title || formData.article || '',
+          description: (formData.description as string) || undefined,
           scope: crimeScope,
           sort_order:
             formData.sort_order !== undefined && formData.sort_order !== null
@@ -515,6 +517,8 @@ export function ReferencesPage() {
         return crimesApi.update(targetItem.id, {
           article: formData.name || formData.title || formData.article || undefined,
           title: formData.name || formData.title || formData.article || undefined,
+          description:
+            formData.description !== undefined ? (formData.description as string) : undefined,
           sort_order:
             formData.sort_order !== undefined && formData.sort_order !== null
               ? Number(formData.sort_order)
@@ -1017,7 +1021,15 @@ export function ReferencesPage() {
                       crimesData.items.map((crime: Crime, index: number) => (
                         <TableRow key={crime.id}>
                           <TableCell className="font-semibold text-foreground">
-                            {crime.article || crime.title || '—'}
+                            <div className="inline-flex items-center gap-1.5">
+                              <span>{crime.article || crime.title || '—'}</span>
+                              {crime.description && (
+                                <InfoTooltip
+                                  title={crime.article || crime.title}
+                                  text={crime.description}
+                                />
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-center">
                             <div className="inline-flex items-center gap-1">
@@ -1068,6 +1080,7 @@ export function ReferencesPage() {
                                 openEditModal({
                                   ...crime,
                                   name: crime.article || crime.title || '',
+                                  description: crime.description || '',
                                   sort_order: crime.sort_order ?? 0,
                                 })
                               }
@@ -1153,7 +1166,12 @@ export function ReferencesPage() {
                       crimeMethodsData.items.map((method: CrimeMethod) => (
                         <TableRow key={method.id} className="border-b border-border">
                           <TableCell className="font-semibold text-foreground max-w-md">
-                            {method.name}
+                            <div className="inline-flex items-center gap-1.5">
+                              <span>{method.name}</span>
+                              {method.description && (
+                                <InfoTooltip title={method.name} text={method.description} />
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <Badge

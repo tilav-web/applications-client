@@ -133,25 +133,39 @@ export function ReferenceDialogs({
               />
             </div>
 
-            {/* Jinoyat turi (crimes) qo'shimcha maydoni */}
+            {/* Jinoyat turi (crimes) qo'shimcha maydonlari */}
             {activeTab === 'crimes' && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">
-                  Tartib raqami (Sort order)
-                </label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={formData.sort_order ?? 0}
-                  onChange={(e) => {
-                    const parsed = Number.parseInt(e.target.value, 10);
-                    setFormData({
-                      ...formData,
-                      sort_order: Number.isNaN(parsed) || parsed < 0 ? 0 : parsed,
-                    });
-                  }}
-                  className="h-10 text-xs sm:text-sm font-mono"
-                />
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">
+                    Tartib raqami (Sort order)
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={formData.sort_order ?? 0}
+                    onChange={(e) => {
+                      const parsed = Number.parseInt(e.target.value, 10);
+                      setFormData({
+                        ...formData,
+                        sort_order: Number.isNaN(parsed) || parsed < 0 ? 0 : parsed,
+                      });
+                    }}
+                    className="h-10 text-xs sm:text-sm font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">
+                    To‘liq ma’lumot (Info — ! belgisi ustida chiqadi)
+                  </label>
+                  <textarea
+                    rows={4}
+                    placeholder="Masalan: JK 168-modda — Firibgarlik: aldash yoki ishonchni suiiste'mol qilish yo'li bilan..."
+                    value={(formData.description as string) || ''}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs sm:text-sm leading-relaxed shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
               </div>
             )}
 
@@ -350,7 +364,7 @@ export function ReferenceDialogs({
                     required
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground">
                       Tartib raqami (Sort order)
@@ -365,12 +379,15 @@ export function ReferenceDialogs({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-foreground">Qo'shimcha izoh</label>
-                    <Input
-                      placeholder="Qisqacha izoh..."
+                    <label className="text-xs font-semibold text-foreground">
+                      To‘liq ma’lumot (Info — ! belgisi ustida chiqadi)
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Ushbu jinoyat usuli haqida qisqacha tushuntirish va belgilari..."
                       value={(formData.description as string) || ''}
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="h-10 text-xs sm:text-sm"
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-xs sm:text-sm leading-relaxed shadow-xs focus:outline-none focus:ring-2 focus:ring-ring"
                     />
                   </div>
                 </div>

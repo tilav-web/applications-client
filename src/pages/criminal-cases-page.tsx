@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { TableRowsSkeleton } from '@/components/ui/page-skeletons';
 import { useStatsSheetState } from '@/components/ui/page-stats-sheet';
 import { PaginationBar } from '@/components/ui/pagination-bar';
@@ -390,11 +391,33 @@ export function CriminalCasesPage() {
             ))}
           </FilterSelect>
         );
-      case 'crime':
+      case 'crime': {
+        const selectedCrime = crimeId ? crimes.find((c) => c.id === crimeId) : null;
+        const crimeGuideItems = selectedCrime
+          ? selectedCrime.description
+            ? [
+                {
+                  title: selectedCrime.article || selectedCrime.title || 'JK Moddasi',
+                  text: selectedCrime.description,
+                },
+              ]
+            : []
+          : crimes
+              .filter((c) => Boolean(c.description?.trim()))
+              .map((c) => ({
+                title: c.article || c.title || 'JK Moddasi',
+                text: c.description!.trim(),
+              }));
+
         return (
           <FilterSelect
             key={filterId}
             label="JK Moddasi"
+            labelRight={
+              crimeGuideItems.length > 0 ? (
+                <InfoTooltip items={crimeGuideItems} ariaLabel="JK moddalari haqida ma’lumot" />
+              ) : null
+            }
             value={crimeId}
             onChange={(val) => {
               setCrimeId(val);
@@ -403,12 +426,13 @@ export function CriminalCasesPage() {
           >
             <option value="">Barcha moddalar</option>
             {crimes.map((c) => (
-              <option key={c.id} value={c.id}>
+              <option key={c.id} value={c.id} title={c.description || undefined}>
                 {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
               </option>
             ))}
           </FilterSelect>
         );
+      }
       case 'procedural_stage':
         return (
           <FilterSelect
@@ -428,11 +452,30 @@ export function CriminalCasesPage() {
             <option value="SUSPENDED_UNKNOWN">To‘xtatilgan (noma’lum)</option>
           </FilterSelect>
         );
-      case 'crime_method':
+      case 'crime_method': {
+        const selectedMethod = crimeMethodId
+          ? crimeMethods.find((m) => m.id === crimeMethodId)
+          : null;
+        const methodGuideItems = selectedMethod
+          ? selectedMethod.description
+            ? [{ title: selectedMethod.name, text: selectedMethod.description }]
+            : []
+          : crimeMethods
+              .filter((m) => Boolean(m.description?.trim()))
+              .map((m) => ({ title: m.name, text: m.description!.trim() }));
+
         return (
           <FilterSelect
             key={filterId}
             label="Kiber-jinoyat usuli"
+            labelRight={
+              methodGuideItems.length > 0 ? (
+                <InfoTooltip
+                  items={methodGuideItems}
+                  ariaLabel="Kiber-jinoyat usullari haqida ma’lumot"
+                />
+              ) : null
+            }
             value={crimeMethodId}
             onChange={(val) => {
               setCrimeMethodId(val);
@@ -441,12 +484,13 @@ export function CriminalCasesPage() {
           >
             <option value="">Barcha usullar</option>
             {crimeMethods.map((m) => (
-              <option key={m.id} value={m.id}>
+              <option key={m.id} value={m.id} title={m.description || undefined}>
                 {m.name}
               </option>
             ))}
           </FilterSelect>
         );
+      }
       case 'platform':
         return (
           <FilterSelect
@@ -670,15 +714,29 @@ export function CriminalCasesPage() {
           </TableCell>
         );
 
-      case 'crime':
+      case 'crime': {
+        const crimeInfo =
+          item.crime?.description ||
+          (item.crime?.id ? crimes.find((c) => c.id === item.crime?.id)?.description : null) ||
+          null;
         return (
           <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
-            <div className="font-semibold text-foreground text-xs">{articleText || '—'}</div>
+            <div className="inline-flex items-center gap-1 font-semibold text-foreground text-xs">
+              <span>{articleText || '—'}</span>
+              {crimeInfo && (
+                <InfoTooltip
+                  size="xs"
+                  title={item.crime?.article || articleText}
+                  text={crimeInfo}
+                />
+              )}
+            </div>
             {item.crime_gravity && (
               <div className="text-[11px] text-muted-foreground">{item.crime_gravity}</div>
             )}
           </TableCell>
         );
+      }
 
       case 'location':
         return (

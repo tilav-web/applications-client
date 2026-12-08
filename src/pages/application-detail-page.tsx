@@ -58,6 +58,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
@@ -741,9 +742,16 @@ export function ApplicationDetailPage() {
           {app.crime && (
             <Badge
               variant="outline"
-              className="border-primary/30 text-primary font-semibold text-xs py-1 px-3"
+              className="border-primary/30 text-primary font-semibold text-xs py-1 px-3 gap-1.5"
             >
-              {app.crime.article || app.crime.title}
+              <span>{app.crime.article || app.crime.title}</span>
+              {app.crime.description && (
+                <InfoTooltip
+                  size="xs"
+                  title={app.crime.article || app.crime.title}
+                  text={app.crime.description}
+                />
+              )}
             </Badge>
           )}
           {app.awareness_status && (
@@ -1249,8 +1257,21 @@ export function ApplicationDetailPage() {
                 <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
                   Jinoyat Kodeksi Moddasi:
                 </span>
-                <p className="font-bold text-sm text-primary break-words">
-                  {app.crime ? `${app.crime.article || ''} - ${app.crime.title || ''}` : '—'}
+                <p className="font-bold text-sm text-primary break-words inline-flex items-center gap-1.5">
+                  <span>
+                    {app.crime
+                      ? app.crime.title && app.crime.title !== app.crime.article
+                        ? `${app.crime.article || ''} - ${app.crime.title}`
+                        : app.crime.article || app.crime.title
+                      : '—'}
+                  </span>
+                  {app.crime?.description && (
+                    <InfoTooltip
+                      size="xs"
+                      title={app.crime.article || app.crime.title}
+                      text={app.crime.description}
+                    />
+                  )}
                 </p>
               </div>
 
@@ -1269,8 +1290,15 @@ export function ApplicationDetailPage() {
                   <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
                     Jinoyat Sodir Etish Usuli ({app.crime_method.group_name || 'Modus operandi'}):
                   </span>
-                  <p className="font-semibold text-xs text-foreground break-words">
-                    {app.crime_method.name}
+                  <p className="font-semibold text-xs text-foreground break-words inline-flex items-center gap-1.5">
+                    <span>{app.crime_method.name}</span>
+                    {app.crime_method.description && (
+                      <InfoTooltip
+                        size="xs"
+                        title={app.crime_method.name}
+                        text={app.crime_method.description}
+                      />
+                    )}
                   </p>
                 </div>
               )}
