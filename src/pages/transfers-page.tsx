@@ -58,8 +58,10 @@ import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/tab
 import {
   TableActionSelect,
   TableCheckbox,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import { cardsApi, paymentProvidersApi, transfersApi } from '@/lib/api';
@@ -428,6 +430,51 @@ export function TransfersPage() {
                 : null
             }
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                list.push(
+                  {
+                    code: 'KeyR',
+                    enabled: Boolean(single.receiver_card_id),
+                    action: () => {
+                      if (single.receiver_card_id) navigate(`/cards/${single.receiver_card_id}`);
+                    },
+                  },
+                  {
+                    code: 'KeyS',
+                    enabled: Boolean(single.sender_card_id),
+                    action: () => {
+                      if (single.sender_card_id) navigate(`/cards/${single.sender_card_id}`);
+                    },
+                  },
+                  {
+                    code: 'Enter',
+                    enabled: Boolean(single.application_id),
+                    action: () => {
+                      if (single.application_id) navigate(`/applications/${single.application_id}`);
+                    },
+                  },
+                  {
+                    code: 'F2',
+                    enabled: canWrite,
+                    action: () => openEditModal(single),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => openDeleteModal(single),
+                  },
+                );
+              } else if (selection.selectedIds.length > 0 && canWrite) {
+                list.push({
+                  code: 'Delete',
+                  action: () => setIsBulkDeleteOpen(true),
+                });
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected ? (
               <>
@@ -439,6 +486,7 @@ export function TransfersPage() {
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-rose-500" />
                     <span>Qabul qiluvchi karta 360°</span>
+                    <TableShortcutKbd>R</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
 
@@ -450,6 +498,7 @@ export function TransfersPage() {
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
                     <span>Jo‘natuvchi karta 360°</span>
+                    <TableShortcutKbd>S</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
 
@@ -463,6 +512,7 @@ export function TransfersPage() {
                   >
                     <FileText className="h-3.5 w-3.5 text-primary" />
                     <span>Arizani ochish</span>
+                    <TableShortcutKbd>Enter</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
 
@@ -474,6 +524,7 @@ export function TransfersPage() {
                     >
                       <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                       <span>Tahrirlash</span>
+                      <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -484,6 +535,7 @@ export function TransfersPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>O‘chirish</span>
+                      <TableShortcutKbd>Del</TableShortcutKbd>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -495,6 +547,7 @@ export function TransfersPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                <TableShortcutKbd>Del</TableShortcutKbd>
               </DropdownMenuItem>
             ) : null}
           </TableActionSelect>

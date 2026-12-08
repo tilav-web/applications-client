@@ -64,8 +64,10 @@ import {
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import {
   patchApplicationsCacheItems,
   useApplicationsRealtime,
@@ -1478,6 +1480,118 @@ export function ApplicationsPage() {
                 : null
             }
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                list.push(
+                  {
+                    code: 'Enter',
+                    action: () => navigate(`/applications/${single.id}`),
+                  },
+                  {
+                    code: 'KeyB',
+                    action: () => navigate(`/applications/${single.id}/relations`),
+                  },
+                  {
+                    code: 'F2',
+                    enabled: canWrite,
+                    action: () => navigate(`/applications/edit/${single.id}`),
+                  },
+                  {
+                    code: 'KeyW',
+                    action: () => setBulkDocxModal({ isOpen: true, mode: 'ids' }),
+                  },
+                  {
+                    code: 'KeyX',
+                    enabled: !isExportingCyberControl,
+                    action: () => handleExportCyberControl([single.id]),
+                  },
+                  {
+                    code: 'KeyT',
+                    enabled: canWrite,
+                    action: () => setTemplateGenForApp(single),
+                  },
+                  {
+                    code: 'KeyN',
+                    enabled: canWrite,
+                    action: () => setCreateWordForApp(single),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => setDeleteTargetId(single.id),
+                  },
+                );
+                if (canWrite) {
+                  activeRowColorOptions.slice(0, 9).forEach((opt, idx) => {
+                    list.push({
+                      code: `Digit${idx + 1}`,
+                      enabled: !rowColorMutation.isPending,
+                      action: () => {
+                        rowColorMutation.mutate({
+                          id: single.id,
+                          row_color: single.row_color === opt.key ? null : opt.key,
+                        });
+                        selection.clearSelection();
+                      },
+                    });
+                  });
+                  list.push({
+                    code: 'Digit0',
+                    enabled: !rowColorMutation.isPending,
+                    action: () => {
+                      rowColorMutation.mutate({ id: single.id, row_color: null });
+                      selection.clearSelection();
+                    },
+                  });
+                }
+              } else if (selection.effectiveSelectedCount > 0) {
+                list.push(
+                  {
+                    code: 'KeyW',
+                    action: () =>
+                      setBulkDocxModal({
+                        isOpen: true,
+                        mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
+                      }),
+                  },
+                  {
+                    code: 'KeyX',
+                    enabled: selection.selectionScope === 'ids' && !isExportingCyberControl,
+                    action: () => handleExportCyberControl(selection.selectedIds),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => setIsBulkDeleteOpen(true),
+                  },
+                );
+                if (canWrite) {
+                  activeRowColorOptions.slice(0, 9).forEach((opt, idx) => {
+                    list.push({
+                      code: `Digit${idx + 1}`,
+                      enabled: !bulkRowColorMutation.isPending,
+                      action: () =>
+                        bulkRowColorMutation.mutate({
+                          payload: selection.getBulkPayload(currentFiltersPayload),
+                          row_color: opt.key,
+                        }),
+                    });
+                  });
+                  list.push({
+                    code: 'Digit0',
+                    enabled: !bulkRowColorMutation.isPending,
+                    action: () =>
+                      bulkRowColorMutation.mutate({
+                        payload: selection.getBulkPayload(currentFiltersPayload),
+                        row_color: null,
+                      }),
+                  });
+                }
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected ? (
               <>
@@ -1488,6 +1602,7 @@ export function ApplicationsPage() {
                 >
                   <Eye className="h-3.5 w-3.5 text-primary" />
                   <span>Arizani ko‘rish</span>
+                  <TableShortcutKbd>Enter</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -1509,6 +1624,7 @@ export function ApplicationsPage() {
                         })`
                       : ''}
                   </span>
+                  <TableShortcutKbd>B</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 {canWrite && (
@@ -1519,6 +1635,7 @@ export function ApplicationsPage() {
                   >
                     <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                     <span>Tahrirlash</span>
+                    <TableShortcutKbd>F2</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
 
@@ -1533,6 +1650,7 @@ export function ApplicationsPage() {
                 >
                   <Layers className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                   <span>Word Hisobot (.docx) yuklash</span>
+                  <TableShortcutKbd>W</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -1542,6 +1660,7 @@ export function ApplicationsPage() {
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                   <span>CyberControl shablonida yuklash (.xlsx)</span>
+                  <TableShortcutKbd>X</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 {(Boolean(selection.singleSelected.documents?.length) || canWrite) && (
@@ -1570,6 +1689,7 @@ export function ApplicationsPage() {
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>Shablondan Word (.docx) yaratish...</span>
+                      <TableShortcutKbd>T</TableShortcutKbd>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setCreateWordForApp(selection.singleSelected)}
@@ -1577,17 +1697,24 @@ export function ApplicationsPage() {
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Bo‘sh Word hujjat yaratish...</span>
+                      <TableShortcutKbd>N</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
 
                     <div className="px-2 py-1.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <Palette className="h-3 w-3 text-primary" />
-                        <span>Qator rangi</span>
+                      <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Palette className="h-3 w-3 text-primary" />
+                          <span>Qator rangi</span>
+                        </span>
+                        <TableShortcutKbd className="text-[9px] h-4 px-1">
+                          1–{Math.min(activeRowColorOptions.length, 9)}, 0
+                        </TableShortcutKbd>
                       </div>
                       <RowColorSwatchRow
                         size="sm"
+                        showShortcutNumbers
                         colors={activeRowColorOptions}
                         activeColor={selection.singleSelected.row_color}
                         disabled={rowColorMutation.isPending}
@@ -1609,6 +1736,7 @@ export function ApplicationsPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Arizani o‘chirish</span>
+                      <TableShortcutKbd>Del</TableShortcutKbd>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -1628,6 +1756,7 @@ export function ApplicationsPage() {
                   <span>
                     Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
                   </span>
+                  <TableShortcutKbd>W</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 {selection.selectionScope === 'ids' && (
@@ -1638,6 +1767,7 @@ export function ApplicationsPage() {
                   >
                     <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>CyberControl shablonida yuklash ({selection.selectedIds.length} ta)</span>
+                    <TableShortcutKbd>X</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
 
@@ -1646,14 +1776,20 @@ export function ApplicationsPage() {
                     <DropdownMenuSeparator />
 
                     <div className="px-2 py-1.5 space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <Palette className="h-3 w-3 text-primary" />
-                        <span>
-                          Rang berish ({selection.effectiveSelectedCount.toLocaleString()} ta)
+                      <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Palette className="h-3 w-3 text-primary" />
+                          <span>
+                            Rang berish ({selection.effectiveSelectedCount.toLocaleString()} ta)
+                          </span>
                         </span>
+                        <TableShortcutKbd className="text-[9px] h-4 px-1">
+                          1–{Math.min(activeRowColorOptions.length, 9)}, 0
+                        </TableShortcutKbd>
                       </div>
                       <RowColorSwatchRow
                         size="sm"
+                        showShortcutNumbers
                         colors={activeRowColorOptions}
                         showClearWhenUnset
                         disabled={bulkRowColorMutation.isPending}
@@ -1677,6 +1813,7 @@ export function ApplicationsPage() {
                         Tanlanganlarni o‘chirish (
                         {selection.effectiveSelectedCount.toLocaleString()} ta)
                       </span>
+                      <TableShortcutKbd>Del</TableShortcutKbd>
                     </DropdownMenuItem>
                   </>
                 )}

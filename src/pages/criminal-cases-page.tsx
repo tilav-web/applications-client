@@ -56,8 +56,10 @@ import {
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { crimeMethodsApi, crimesApi, criminalCasesApi, districtsApi } from '@/lib/api';
@@ -891,6 +893,68 @@ export function CriminalCasesPage() {
                 : null
             }
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                list.push(
+                  {
+                    code: 'Enter',
+                    action: () => navigate(`/criminal-cases/${single.id}`),
+                  },
+                  {
+                    code: 'KeyB',
+                    enabled: canWrite,
+                    action: () => setLinkTargetCase(single),
+                  },
+                  {
+                    code: 'F2',
+                    enabled: canWrite,
+                    action: () => navigate(`/criminal-cases/${single.id}/edit`),
+                  },
+                  {
+                    code: 'KeyF',
+                    enabled: canWrite && !bulkSolvedMutation.isPending,
+                    action: () =>
+                      bulkSolvedMutation.mutate({
+                        payload: { mode: 'ids', ids: [single.id] },
+                        solved: !single.is_solved,
+                      }),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => setIsBulkDeleteOpen(true),
+                  },
+                );
+              } else if (selection.effectiveSelectedCount > 0 && canWrite) {
+                list.push(
+                  {
+                    code: 'KeyF',
+                    enabled: !bulkSolvedMutation.isPending,
+                    action: () =>
+                      bulkSolvedMutation.mutate({
+                        payload: selection.getBulkPayload(currentFilters),
+                        solved: true,
+                      }),
+                  },
+                  {
+                    code: 'KeyU',
+                    enabled: !bulkSolvedMutation.isPending,
+                    action: () =>
+                      bulkSolvedMutation.mutate({
+                        payload: selection.getBulkPayload(currentFilters),
+                        solved: false,
+                      }),
+                  },
+                  {
+                    code: 'Delete',
+                    action: () => setIsBulkDeleteOpen(true),
+                  },
+                );
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected ? (
               <>
@@ -901,6 +965,7 @@ export function CriminalCasesPage() {
                 >
                   <Eye className="h-3.5 w-3.5 text-primary" />
                   <span>Kartochkani ko‘rish</span>
+                  <TableShortcutKbd>Enter</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 {canWrite && (
@@ -911,6 +976,7 @@ export function CriminalCasesPage() {
                     >
                       <Link2 className="h-3.5 w-3.5" />
                       <span>Ariza biriktirish...</span>
+                      <TableShortcutKbd>B</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
@@ -922,6 +988,7 @@ export function CriminalCasesPage() {
                     >
                       <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                       <span>Tahrirlash</span>
+                      <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -947,6 +1014,7 @@ export function CriminalCasesPage() {
                           <span>Fosh etilgan deb belgilash</span>
                         </>
                       )}
+                      <TableShortcutKbd>F</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -957,6 +1025,7 @@ export function CriminalCasesPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Jinoyat ishini o‘chirish</span>
+                      <TableShortcutKbd>Del</TableShortcutKbd>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -978,6 +1047,7 @@ export function CriminalCasesPage() {
                     Fosh etilgan deb belgilash ({selection.effectiveSelectedCount.toLocaleString()}{' '}
                     ta)
                   </span>
+                  <TableShortcutKbd>F</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -995,6 +1065,7 @@ export function CriminalCasesPage() {
                     Fosh etilmagan deb belgilash (
                     {selection.effectiveSelectedCount.toLocaleString()} ta)
                   </span>
+                  <TableShortcutKbd>U</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
@@ -1008,6 +1079,7 @@ export function CriminalCasesPage() {
                     Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
                     ta)
                   </span>
+                  <TableShortcutKbd>Del</TableShortcutKbd>
                 </DropdownMenuItem>
               </>
             ) : (

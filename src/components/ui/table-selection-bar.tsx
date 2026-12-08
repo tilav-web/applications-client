@@ -8,6 +8,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  findMatchingTableShortcut,
+  hasOpenModalDialog,
+  isEditableKeyboardTarget,
+  type TableShortcutItem,
+} from '@/components/ui/table-shortcuts.utils';
 import { cn } from '@/lib/utils';
 
 export type BulkSelectionPayload<F = Record<string, string | undefined>> =
@@ -401,10 +407,27 @@ export const TableCheckbox: React.FC<TableCheckboxProps> = ({
   );
 };
 
+export const TableShortcutKbd: React.FC<{ children: React.ReactNode; className?: string }> = ({
+  children,
+  className,
+}) => (
+  <kbd
+    className={cn(
+      'ml-auto inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 rounded border border-border/80 bg-muted/70 text-[10px] font-mono font-semibold text-muted-foreground leading-none shrink-0 select-none',
+      className,
+    )}
+  >
+    {children}
+  </kbd>
+);
+
+const EMPTY_SHORTCUTS: readonly TableShortcutItem[] = [];
+
 interface TableActionSelectProps {
   selectedCount: number;
   singleLabel?: string | null;
   onClear: () => void;
+  shortcuts?: readonly TableShortcutItem[];
   children: React.ReactNode;
 }
 
@@ -412,27 +435,82 @@ export const TableActionSelect: React.FC<TableActionSelectProps> = ({
   selectedCount,
   singleLabel,
   onClear,
+  shortcuts = EMPTY_SHORTCUTS,
   children,
 }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const shortcutsRef = useRef<readonly TableShortcutItem[]>(shortcuts);
+  const menuOpenRef = useRef(menuOpen);
+  const onClearRef = useRef(onClear);
+
+  useEffect(() => {
+    shortcutsRef.current = shortcuts;
+  }, [shortcuts]);
+
+  useEffect(() => {
+    menuOpenRef.current = menuOpen;
+  }, [menuOpen]);
+
+  useEffect(() => {
+    onClearRef.current = onClear;
+  }, [onClear]);
+
   useEffect(() => {
     if (selectedCount === 0) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClear();
+      if (hasOpenModalDialog()) return;
+      if (isEditableKeyboardTarget(e.target) || isEditableKeyboardTarget(document.activeElement)) {
+        return;
+      }
+
+      if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!menuOpenRef.current) {
+          e.preventDefault();
+          onClearRef.current();
+        }
+        return;
+      }
+
+      if (
+        !e.defaultPrevented &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        (e.code === 'KeyM' || (!e.code && e.key.toLowerCase() === 'm'))
+      ) {
+        e.preventDefault();
+        setMenuOpen((prev) => !prev);
+        return;
+      }
+
+      const matched = findMatchingTableShortcut(e, shortcutsRef.current, menuOpenRef.current);
+      if (matched) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenuOpen(false);
+        matched.action();
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedCount, onClear]);
+  }, [selectedCount]);
+
+  const effectiveMenuOpen = selectedCount > 0 ? menuOpen : false;
 
   if (selectedCount === 0) return null;
 
   return (
     <div className="inline-flex items-center gap-1.5 animate-in fade-in zoom-in-95 duration-150 shrink-0 max-w-full">
-      <DropdownMenu>
+      <DropdownMenu open={effectiveMenuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
+            data-table-action-trigger="true"
+            title="Amallar menyusini ochish (M)"
             className="inline-flex items-center justify-between gap-2 h-9 px-3 min-w-[165px] sm:min-w-[205px] max-w-full rounded-lg border border-primary/50 bg-primary/[0.07] hover:bg-primary/[0.12] text-xs font-semibold text-foreground shadow-2xs transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <span className="flex items-center gap-2 min-w-0">
@@ -449,31 +527,39 @@ export const TableActionSelect: React.FC<TableActionSelectProps> = ({
           </button>
         </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="start" className="w-64 p-1.5">
-          <DropdownMenuLabel className="text-[11px] text-muted-foreground flex items-center justify-between py-1 px-2">
-            <span>
+        <DropdownMenuContent align="start" className="w-72 p-1.5">
+          <DropdownMenuLabel className="text-[11px] text-muted-foreground flex items-center justify-between gap-2 py-1 px-2">
+            <span className="truncate">
               {selectedCount === 1
                 ? singleLabel || '1 ta yozuv tanlandi'
                 : `${selectedCount.toLocaleString()} ta yozuv tanlandi`}
             </span>
+            <TableShortcutKbd className="text-[9px] h-4 px-1">M</TableShortcutKbd>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           {children}
           <DropdownMenuSeparator />
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => {
+              setMenuOpen(false);
+              onClear();
+            }}
             className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
-            <span>Tanlovni bekor qilish (Esc)</span>
+            <span>Tanlovni bekor qilish</span>
+            <TableShortcutKbd>Esc</TableShortcutKbd>
           </button>
         </DropdownMenuContent>
       </DropdownMenu>
 
       <button
         type="button"
-        onClick={onClear}
+        onClick={() => {
+          setMenuOpen(false);
+          onClear();
+        }}
         className="h-9 w-9 rounded-lg border border-border/80 bg-background hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer shrink-0"
         title="Tanlovni tozalash (Esc)"
       >

@@ -54,8 +54,10 @@ import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/tab
 import {
   TableActionSelect,
   TableCheckbox,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { crimeMethodsApi, districtsApi, type UserItem, usersApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
@@ -117,6 +119,8 @@ export function UsersPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState<{
@@ -467,6 +471,30 @@ export function UsersPage() {
             selectedCount={selection.selectedIds.length}
             singleLabel={selection.singleSelected ? `@${selection.singleSelected.username}` : null}
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                const canDeleteSingle = currentUser?.id !== single.id && !single.is_root;
+                list.push(
+                  {
+                    code: 'F2',
+                    action: () => handleOpenEdit(single),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canDeleteSingle,
+                    action: () => setDeleteTargetId(single.id),
+                  },
+                );
+              } else if (selection.selectedIds.length > 0) {
+                list.push({
+                  code: 'Delete',
+                  action: () => setIsBulkDeleteOpen(true),
+                });
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected ? (
               <>
@@ -476,6 +504,7 @@ export function UsersPage() {
                 >
                   <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                   <span>Tahrirlash</span>
+                  <TableShortcutKbd>F2</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
@@ -490,37 +519,17 @@ export function UsersPage() {
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>O‘chirish</span>
+                  <TableShortcutKbd>Del</TableShortcutKbd>
                 </DropdownMenuItem>
               </>
             ) : (
               <DropdownMenuItem
-                onClick={async () => {
-                  const protectedIds = new Set(
-                    (data?.items || []).filter((u) => u.is_root).map((u) => u.id),
-                  );
-                  const deletable = selection.selectedIds.filter(
-                    (id) => id !== currentUser?.id && !protectedIds.has(id),
-                  );
-                  if (deletable.length === 0) {
-                    toast.error('Asosiy (Root) Super Admin yoki o‘z hisobingizni o‘chira olmaysiz');
-                    return;
-                  }
-                  try {
-                    await Promise.all(deletable.map((id) => usersApi.delete(id)));
-                    await Promise.all([
-                      queryClient.invalidateQueries({ queryKey: ['users'] }),
-                      queryClient.invalidateQueries({ queryKey: ['users-stats'] }),
-                    ]);
-                    toast.success(`${deletable.length} ta hodim o‘chirildi`);
-                    selection.clearSelection();
-                  } catch (err) {
-                    toast.error('Xatolik yuz berdi', { description: getErrorMessage(err) });
-                  }
-                }}
+                onClick={() => setIsBulkDeleteOpen(true)}
                 className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                <TableShortcutKbd>Del</TableShortcutKbd>
               </DropdownMenuItem>
             )}
           </TableActionSelect>
@@ -1211,6 +1220,75 @@ export function UsersPage() {
               className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20 gap-2"
             >
               {deleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>Ha, o‘chirish</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <Dialog
+        open={isBulkDeleteOpen}
+        onOpenChange={(open) => {
+          if (!open && !isBulkDeleting) setIsBulkDeleteOpen(false);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2 text-lg font-bold">
+              <Trash2 className="h-5 w-5" />
+              <span>Tanlangan hodimlarni o‘chirish</span>
+            </DialogTitle>
+            <DialogDescription>
+              Belgilangan {selection.selectedIds.length} ta hodimni tizimdan o‘chirishni
+              tasdiqlaysizmi? Asosiy (Root) Super Admin va o‘z hisobingiz saqlanib qoladi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="default"
+              onClick={() => setIsBulkDeleteOpen(false)}
+              disabled={isBulkDeleting}
+              className="text-xs sm:text-sm h-10 px-4 cursor-pointer font-medium"
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              variant="destructive"
+              size="default"
+              disabled={isBulkDeleting}
+              onClick={async () => {
+                const protectedIds = new Set(
+                  (data?.items || []).filter((u) => u.is_root).map((u) => u.id),
+                );
+                const deletable = selection.selectedIds.filter(
+                  (id) => id !== currentUser?.id && !protectedIds.has(id),
+                );
+                if (deletable.length === 0) {
+                  toast.error('Asosiy (Root) Super Admin yoki o‘z hisobingizni o‘chira olmaysiz');
+                  setIsBulkDeleteOpen(false);
+                  return;
+                }
+                setIsBulkDeleting(true);
+                try {
+                  await Promise.all(deletable.map((id) => usersApi.delete(id)));
+                  await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ['users'] }),
+                    queryClient.invalidateQueries({ queryKey: ['users-stats'] }),
+                  ]);
+                  toast.success(`${deletable.length} ta hodim o‘chirildi`);
+                  selection.clearSelection();
+                  setIsBulkDeleteOpen(false);
+                } catch (err) {
+                  toast.error('Xatolik yuz berdi', { description: getErrorMessage(err) });
+                } finally {
+                  setIsBulkDeleting(false);
+                }
+              }}
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20 gap-2"
+            >
+              {isBulkDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>Ha, o‘chirish</span>
             </Button>
           </DialogFooter>

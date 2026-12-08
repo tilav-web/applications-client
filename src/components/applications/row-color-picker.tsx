@@ -2,6 +2,7 @@ import { Check, Eraser, Palette } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { parseRowColorDigitKey } from '@/components/ui/table-shortcuts.utils';
 import { cn } from '@/lib/utils';
 import type { Application, ApplicationRowColor } from '@/types/models';
 
@@ -18,6 +19,7 @@ interface RowColorSwatchRowProps {
   onSelect: (color: ApplicationRowColor | null) => void;
   disabled?: boolean;
   showClearWhenUnset?: boolean;
+  showShortcutNumbers?: boolean;
   size?: 'sm' | 'md';
 }
 
@@ -27,6 +29,7 @@ export function RowColorSwatchRow({
   onSelect,
   disabled = false,
   showClearWhenUnset = false,
+  showShortcutNumbers = false,
   size = 'md',
 }: RowColorSwatchRowProps) {
   const btnSize = size === 'sm' ? 'h-6 w-6' : 'h-7 w-7';
@@ -34,9 +37,12 @@ export function RowColorSwatchRow({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {colors.map((opt) => {
+      {colors.map((opt, index) => {
         const isActive = activeColor === opt.key;
-        const hoverText = opt.meaning || opt.label;
+        const shortcutNum = showShortcutNumbers && index < 9 ? index + 1 : null;
+        const hoverText = shortcutNum
+          ? `${opt.meaning || opt.label} (${shortcutNum})`
+          : opt.meaning || opt.label;
         return (
           <button
             key={opt.key}
@@ -58,7 +64,13 @@ export function RowColorSwatchRow({
               isActive && 'ring-2 ring-offset-2 ring-offset-popover ring-foreground/70 scale-105',
             )}
           >
-            {isActive && <Check className={cn(iconSize, 'stroke-[3]')} />}
+            {isActive ? (
+              <Check className={cn(iconSize, 'stroke-[3]')} />
+            ) : shortcutNum !== null ? (
+              <span className="text-[10px] font-mono font-bold leading-none select-none">
+                {shortcutNum}
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -71,8 +83,8 @@ export function RowColorSwatchRow({
             e.stopPropagation();
             onSelect(null);
           }}
-          title="Rangni tozalash"
-          aria-label="Rangni tozalash"
+          title={showShortcutNumbers ? 'Rangni tozalash (0)' : 'Rangni tozalash'}
+          aria-label={showShortcutNumbers ? 'Rangni tozalash (0)' : 'Rangni tozalash'}
           className={cn(
             btnSize,
             'rounded-full border border-border bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground',
@@ -129,22 +141,42 @@ export function RowColorFloatingMenu({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (isUpdating || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+      const colorIdx = parseRowColorDigitKey(e);
+      if (colorIdx === null) return;
+      if (colorIdx === -1) {
+        e.preventDefault();
+        e.stopPropagation();
+        onSelect(null);
+        onClose();
+        return;
+      }
+      const chosen = colors[colorIdx];
+      if (chosen) {
+        e.preventDefault();
+        e.stopPropagation();
+        onSelect(app.row_color === chosen.key ? null : chosen.key);
         onClose();
       }
     };
     const handleDismiss = () => onClose();
 
     window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('scroll', handleDismiss, true);
     window.addEventListener('resize', handleDismiss);
     return () => {
       window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('scroll', handleDismiss, true);
       window.removeEventListener('resize', handleDismiss);
     };
-  }, [onClose]);
+  }, [onClose, colors, onSelect, isUpdating, app.row_color]);
 
   const currentMeta = getRowColorMeta(app.row_color, allColors || colors);
   const formattedTime = formatRowColorTime(app.row_color_updated_at);
@@ -170,6 +202,7 @@ export function RowColorFloatingMenu({
       <RowColorSwatchRow
         activeColor={app.row_color}
         colors={colors}
+        showShortcutNumbers
         disabled={isUpdating}
         onSelect={(color) => {
           onSelect(color);

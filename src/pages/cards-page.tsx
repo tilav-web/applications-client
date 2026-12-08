@@ -58,8 +58,10 @@ import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/tab
 import {
   TableActionSelect,
   TableCheckbox,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import { banksApi, cardsApi, citizensApi } from '@/lib/api';
@@ -371,6 +373,49 @@ export function CardsPage() {
                 : null
             }
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                list.push(
+                  {
+                    code: 'Enter',
+                    action: () => navigate(`/cards/${single.id}`),
+                  },
+                  {
+                    code: 'KeyV',
+                    action: () => setQuickPreviewId(single.id),
+                  },
+                  {
+                    code: 'KeyC',
+                    enabled: Boolean(single.card_number),
+                    action: () => {
+                      if (!single.card_number) return;
+                      void copyTextToClipboard(single.card_number).then((ok) => {
+                        if (ok) toast.success('Karta raqami nusxalandi');
+                        else toast.error('Nusxa olib bo‘lmadi');
+                      });
+                    },
+                  },
+                  {
+                    code: 'F2',
+                    enabled: canWrite,
+                    action: () => navigate(`/cards/${single.id}/edit`),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => openDeleteModal(single),
+                  },
+                );
+              } else if (selection.selectedIds.length > 0 && canWrite) {
+                list.push({
+                  code: 'Delete',
+                  action: () => setIsBulkDeleteOpen(true),
+                });
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected ? (
               <>
@@ -381,6 +426,7 @@ export function CardsPage() {
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-primary" />
                   <span>360° Dosyeni ochish</span>
+                  <TableShortcutKbd>Enter</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -389,6 +435,7 @@ export function CardsPage() {
                 >
                   <Eye className="h-3.5 w-3.5 text-amber-500" />
                   <span>Tezkor ko‘rish</span>
+                  <TableShortcutKbd>V</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 {selection.singleSelected.card_number && (
@@ -405,6 +452,7 @@ export function CardsPage() {
                   >
                     <Copy className="h-3.5 w-3.5" />
                     <span>Raqamdan nusxa olish</span>
+                    <TableShortcutKbd>C</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
 
@@ -417,6 +465,7 @@ export function CardsPage() {
                     >
                       <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                       <span>To‘liq tahrirlash</span>
+                      <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -427,6 +476,7 @@ export function CardsPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>O‘chirish</span>
+                      <TableShortcutKbd>Del</TableShortcutKbd>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -438,6 +488,7 @@ export function CardsPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                <TableShortcutKbd>Del</TableShortcutKbd>
               </DropdownMenuItem>
             ) : null}
           </TableActionSelect>

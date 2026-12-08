@@ -53,8 +53,10 @@ import {
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -327,6 +329,59 @@ export function DetectedCrimesPage() {
                 : null
             }
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                list.push(
+                  {
+                    code: 'Enter',
+                    action: () => navigate(`/detected-crimes/${single.id}`),
+                  },
+                  {
+                    code: 'F2',
+                    enabled: canWrite,
+                    action: () => navigate(`/detected-crimes/${single.id}/edit`),
+                  },
+                );
+              }
+              if (selection.effectiveSelectedCount > 0) {
+                list.push(
+                  {
+                    code: 'KeyW',
+                    action: () =>
+                      setBulkDocxModal({
+                        isOpen: true,
+                        mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
+                      }),
+                  },
+                  {
+                    code: 'KeyF',
+                    enabled: canWrite && !bulkSolvedMutation.isPending,
+                    action: () =>
+                      bulkSolvedMutation.mutate({
+                        payload: selection.getBulkPayload(currentFiltersPayload),
+                        solved: true,
+                      }),
+                  },
+                  {
+                    code: 'KeyU',
+                    enabled: canWrite && !bulkSolvedMutation.isPending,
+                    action: () =>
+                      bulkSolvedMutation.mutate({
+                        payload: selection.getBulkPayload(currentFiltersPayload),
+                        solved: false,
+                      }),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => setIsBulkDeleteOpen(true),
+                  },
+                );
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected && (
               <>
@@ -337,6 +392,7 @@ export function DetectedCrimesPage() {
                 >
                   <Eye className="h-3.5 w-3.5 text-primary" />
                   <span>Kartochkani ko‘rish</span>
+                  <TableShortcutKbd>Enter</TableShortcutKbd>
                 </DropdownMenuItem>
                 {canWrite && (
                   <DropdownMenuItem
@@ -348,6 +404,7 @@ export function DetectedCrimesPage() {
                   >
                     <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                     <span>Tahrirlash</span>
+                    <TableShortcutKbd>F2</TableShortcutKbd>
                   </DropdownMenuItem>
                 )}
               </>
@@ -366,6 +423,7 @@ export function DetectedCrimesPage() {
                 Shablon asosida Word (.docx) yuklash (
                 {selection.effectiveSelectedCount.toLocaleString()} ta)
               </span>
+              <TableShortcutKbd>W</TableShortcutKbd>
             </DropdownMenuItem>
 
             {canWrite && (
@@ -387,6 +445,7 @@ export function DetectedCrimesPage() {
                     Fosh etilgan deb belgilash ({selection.effectiveSelectedCount.toLocaleString()}{' '}
                     ta)
                   </span>
+                  <TableShortcutKbd>F</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -404,6 +463,7 @@ export function DetectedCrimesPage() {
                     Fosh etilmagan deb belgilash (
                     {selection.effectiveSelectedCount.toLocaleString()} ta)
                   </span>
+                  <TableShortcutKbd>U</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
@@ -417,6 +477,7 @@ export function DetectedCrimesPage() {
                     Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
                     ta)
                   </span>
+                  <TableShortcutKbd>Del</TableShortcutKbd>
                 </DropdownMenuItem>
               </>
             )}

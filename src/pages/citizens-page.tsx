@@ -58,8 +58,10 @@ import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/tab
 import {
   TableActionSelect,
   TableCheckbox,
+  TableShortcutKbd,
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
+import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import { citizensApi, districtsApi } from '@/lib/api';
@@ -399,6 +401,38 @@ export function CitizensPage() {
                 : null
             }
             onClear={selection.clearSelection}
+            shortcuts={(() => {
+              const list: TableShortcutItem[] = [];
+              const single = selection.singleSelected;
+              if (single) {
+                list.push(
+                  {
+                    code: 'Enter',
+                    action: () => navigate(`/citizens/${single.id}`),
+                  },
+                  {
+                    code: 'KeyV',
+                    action: () => setQuickPreviewId(single.id),
+                  },
+                  {
+                    code: 'F2',
+                    enabled: canWrite,
+                    action: () => openEditModal(single),
+                  },
+                  {
+                    code: 'Delete',
+                    enabled: canWrite,
+                    action: () => openDeleteModal(single),
+                  },
+                );
+              } else if (selection.selectedIds.length > 0 && canWrite) {
+                list.push({
+                  code: 'Delete',
+                  action: () => setIsBulkDeleteOpen(true),
+                });
+              }
+              return list;
+            })()}
           >
             {selection.singleSelected ? (
               <>
@@ -409,6 +443,7 @@ export function CitizensPage() {
                 >
                   <ExternalLink className="h-3.5 w-3.5 text-primary" />
                   <span>360° Dosyeni ochish</span>
+                  <TableShortcutKbd>Enter</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
@@ -417,6 +452,7 @@ export function CitizensPage() {
                 >
                   <Eye className="h-3.5 w-3.5 text-amber-500" />
                   <span>Tezkor ko‘rish</span>
+                  <TableShortcutKbd>V</TableShortcutKbd>
                 </DropdownMenuItem>
 
                 {canWrite && (
@@ -427,6 +463,7 @@ export function CitizensPage() {
                     >
                       <Edit2 className="h-3.5 w-3.5 text-blue-500" />
                       <span>Tahrirlash</span>
+                      <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />
@@ -437,6 +474,7 @@ export function CitizensPage() {
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>O‘chirish</span>
+                      <TableShortcutKbd>Del</TableShortcutKbd>
                     </DropdownMenuItem>
                   </>
                 )}
@@ -448,6 +486,7 @@ export function CitizensPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Tanlanganlarni o‘chirish ({selection.selectedIds.length} ta)</span>
+                <TableShortcutKbd>Del</TableShortcutKbd>
               </DropdownMenuItem>
             ) : null}
           </TableActionSelect>
