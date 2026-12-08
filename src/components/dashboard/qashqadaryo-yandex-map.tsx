@@ -1666,8 +1666,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                         </span>
                       </div>
                       <Badge className="shrink-0 bg-primary/15 text-primary border-primary/30 text-[10px] font-mono px-1.5 py-0">
-                        {(activeStat ? activeStat.count : provinceTotals.count) || 0} ta{' '}
-                        {entityLabel.toLowerCase()}
+                        {(activeStat ? activeStat.count : provinceTotals.count) || 0} ta
                       </Badge>
                     </div>
 
@@ -1887,7 +1886,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                           </span>
                         </div>
                         <Badge className="shrink-0 bg-primary/15 text-primary border-primary/30 text-[10px] font-mono px-1.5 py-0">
-                          {hoveredStat.count || 0} ta {entityLabel.toLowerCase()}
+                          {hoveredStat.count || 0} ta
                         </Badge>
                       </div>
                       <div className="space-y-1 text-[11px]">
