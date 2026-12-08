@@ -333,7 +333,7 @@ export function DashboardPage() {
             }`}
           >
             <FileText className="h-3.5 w-3.5" />
-            <span>Arizalar xaritasi</span>
+            <span>Arizalar</span>
             <Badge
               variant="secondary"
               className={`text-[10px] px-1.5 py-0 font-mono ${
@@ -354,7 +354,7 @@ export function DashboardPage() {
             }`}
           >
             <Scale className="h-3.5 w-3.5" />
-            <span>Qo‘zg‘atilgan jinoyatlar xaritasi</span>
+            <span>Qo‘zg‘atilgan jinoyatlar</span>
             <Badge
               variant="secondary"
               className={`text-[10px] px-1.5 py-0 font-mono ${
@@ -375,7 +375,7 @@ export function DashboardPage() {
             }`}
           >
             <Radar className="h-3.5 w-3.5" />
-            <span>Aniqlangan jinoyatlar xaritasi</span>
+            <span>Aniqlangan jinoyatlar</span>
             <Badge
               variant="secondary"
               className={`text-[10px] px-1.5 py-0 font-mono ${
