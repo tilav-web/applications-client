@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   FileSpreadsheet,
@@ -6,14 +7,17 @@ import {
   Loader2,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
 interface TableFilterPanelProps {
@@ -285,6 +289,204 @@ export const FilterSelect: React.FC<FilterSelectProps> = ({
       >
         {children}
       </select>
+    </div>
+  );
+};
+
+export interface FilterMultiSelectOption {
+  value: string;
+  label: string;
+  info?: string | null;
+}
+
+export interface FilterMultiSelectPreset {
+  label: string;
+  values: string[];
+}
+
+interface FilterMultiSelectProps {
+  label: string;
+  labelRight?: React.ReactNode;
+  placeholder: string;
+  options: readonly FilterMultiSelectOption[];
+  selectedValues: readonly string[];
+  onChange: (nextValues: string[]) => void;
+  presets?: readonly FilterMultiSelectPreset[];
+  className?: string;
+}
+
+export const FilterMultiSelect: React.FC<FilterMultiSelectProps> = ({
+  label,
+  labelRight,
+  placeholder,
+  options,
+  selectedValues,
+  onChange,
+  presets,
+  className,
+}) => {
+  const [open, setOpen] = useState(false);
+
+  const selectedSet = useMemo(() => new Set(selectedValues), [selectedValues]);
+  const selectedLabels = useMemo(
+    () => options.filter((o) => selectedSet.has(o.value)).map((o) => o.label),
+    [options, selectedSet],
+  );
+
+  const hasValue = selectedValues.length > 0;
+
+  const isPresetActive = (preset: FilterMultiSelectPreset) =>
+    preset.values.length > 0 &&
+    preset.values.length === selectedValues.length &&
+    preset.values.every((v) => selectedSet.has(v));
+
+  const matchedPreset = presets?.find(isPresetActive);
+
+  const displayText = !hasValue
+    ? placeholder
+    : matchedPreset
+      ? matchedPreset.label
+      : selectedLabels.length === 1
+        ? selectedLabels[0]
+        : selectedLabels.length === 2
+          ? `${selectedLabels[0]} + ${selectedLabels[1]}`
+          : `${selectedLabels.length || selectedValues.length} ta tanlandi`;
+
+  const handleToggle = (val: string) => {
+    if (selectedSet.has(val)) {
+      onChange(selectedValues.filter((v) => v !== val));
+    } else {
+      onChange([...selectedValues, val]);
+    }
+  };
+
+  return (
+    <div className={cn('space-y-1 min-w-0', className)}>
+      <div className="flex items-center justify-between gap-1.5 min-w-0">
+        <label className="block text-[11px] font-semibold text-muted-foreground truncate">
+          {label}
+        </label>
+        {labelRight}
+      </div>
+
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            title={selectedLabels.length > 0 ? selectedLabels.join(', ') : placeholder}
+            className={cn(
+              'h-8 w-full rounded-md border bg-background/90 px-2.5 text-xs font-medium text-foreground focus:ring-1 focus:ring-primary focus:outline-none cursor-pointer transition-colors flex items-center justify-between gap-1.5 min-w-0',
+              hasValue
+                ? 'border-primary/50 bg-primary/[0.03] text-primary font-semibold'
+                : 'border-input',
+            )}
+          >
+            <span className="truncate text-left">{displayText}</span>
+            <span className="inline-flex items-center gap-1 shrink-0">
+              {hasValue && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  title="Tozalash"
+                  aria-label="Tozalash"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onChange([]);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onChange([]);
+                    }
+                  }}
+                  className="text-muted-foreground hover:text-destructive p-0.5 rounded"
+                >
+                  <X className="h-3 w-3" />
+                </span>
+              )}
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            </span>
+          </button>
+        </PopoverTrigger>
+
+        <PopoverContent align="start" className="w-64 p-1.5 space-y-1">
+          {presets && presets.length > 0 && (
+            <div className="pb-1.5 mb-1 border-b border-border/70 space-y-1">
+              {presets.map((preset) => {
+                const active = isPresetActive(preset);
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => onChange(active ? [] : [...preset.values])}
+                    className={cn(
+                      'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                      active
+                        ? 'bg-primary text-primary-foreground shadow-2xs'
+                        : 'bg-primary/10 text-primary hover:bg-primary/15',
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Sparkles className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{preset.label}</span>
+                    </span>
+                    {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="max-h-60 overflow-y-auto space-y-0.5">
+            {options.map((opt) => {
+              const checked = selectedSet.has(opt.value);
+              return (
+                <div
+                  key={opt.value}
+                  role="option"
+                  aria-selected={checked}
+                  onClick={() => handleToggle(opt.value)}
+                  className={cn(
+                    'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer select-none',
+                    checked
+                      ? 'bg-primary/[0.08] text-foreground font-semibold'
+                      : 'text-foreground hover:bg-muted/70',
+                  )}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={cn(
+                        'h-3.5 w-3.5 rounded-[3px] border flex items-center justify-center shrink-0 transition-colors',
+                        checked
+                          ? 'bg-primary border-primary text-primary-foreground'
+                          : 'border-muted-foreground/45 bg-background',
+                      )}
+                    >
+                      {checked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                    </span>
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {opt.info && <InfoTooltip size="xs" title={opt.label} text={opt.info} />}
+                </div>
+              );
+            })}
+          </div>
+
+          {hasValue && (
+            <div className="pt-1.5 mt-1 border-t border-border/70 flex items-center justify-between px-2 text-[11px]">
+              <span className="text-muted-foreground">{selectedValues.length} ta tanlandi</span>
+              <button
+                type="button"
+                onClick={() => onChange([])}
+                className="font-semibold text-destructive hover:underline cursor-pointer"
+              >
+                Tozalash
+              </button>
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 };

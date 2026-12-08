@@ -51,7 +51,13 @@ import {
   useTableColumns,
   useTableFilters,
 } from '@/components/ui/table-columns-manager';
-import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
+import {
+  FilterInput,
+  FilterMultiSelect,
+  type FilterMultiSelectPreset,
+  FilterSelect,
+  TableFilterPanel,
+} from '@/components/ui/table-filter-panel';
 import {
   type BulkSelectionPayload,
   TableActionSelect,
@@ -392,25 +398,42 @@ export function CriminalCasesPage() {
           </FilterSelect>
         );
       case 'crime': {
-        const selectedCrime = crimeId ? crimes.find((c) => c.id === crimeId) : null;
-        const crimeGuideItems = selectedCrime
-          ? selectedCrime.description
+        const selectedCrimeIds = crimeId
+          ? crimeId
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        const selectedCrimeSet = new Set(selectedCrimeIds);
+        const crimeGuideItems =
+          selectedCrimeIds.length > 0
+            ? crimes
+                .filter((c) => selectedCrimeSet.has(c.id) && Boolean(c.description?.trim()))
+                .map((c) => ({
+                  title: c.article || c.title || 'JK Moddasi',
+                  text: c.description!.trim(),
+                }))
+            : crimes
+                .filter((c) => Boolean(c.description?.trim()))
+                .map((c) => ({
+                  title: c.article || c.title || 'JK Moddasi',
+                  text: c.description!.trim(),
+                }));
+
+        const art168 = crimes.find((c) => (c.article || '').toLowerCase().startsWith('168'));
+        const art169 = crimes.find((c) => (c.article || '').toLowerCase().startsWith('169'));
+        const crimePresets: FilterMultiSelectPreset[] =
+          art168 && art169
             ? [
                 {
-                  title: selectedCrime.article || selectedCrime.title || 'JK Moddasi',
-                  text: selectedCrime.description,
+                  label: '168 + 169-modda (Firibgarlik + O‘g‘rilik)',
+                  values: [art168.id, art169.id],
                 },
               ]
-            : []
-          : crimes
-              .filter((c) => Boolean(c.description?.trim()))
-              .map((c) => ({
-                title: c.article || c.title || 'JK Moddasi',
-                text: c.description!.trim(),
-              }));
+            : [];
 
         return (
-          <FilterSelect
+          <FilterMultiSelect
             key={filterId}
             label="JK Moddasi"
             labelRight={
@@ -418,19 +441,21 @@ export function CriminalCasesPage() {
                 <InfoTooltip items={crimeGuideItems} ariaLabel="JK moddalari haqida ma’lumot" />
               ) : null
             }
-            value={crimeId}
-            onChange={(val) => {
-              setCrimeId(val);
+            placeholder="Barcha moddalar"
+            options={crimes.map((c) => ({
+              value: c.id,
+              label:
+                `${c.article || ''}${c.title && c.title !== c.article ? ` — ${c.title}` : ''}`.trim() ||
+                '—',
+              info: c.description,
+            }))}
+            selectedValues={selectedCrimeIds}
+            presets={crimePresets}
+            onChange={(nextIds) => {
+              setCrimeId(nextIds.join(','));
               setPage(1);
             }}
-          >
-            <option value="">Barcha moddalar</option>
-            {crimes.map((c) => (
-              <option key={c.id} value={c.id} title={c.description || undefined}>
-                {c.article} {c.title && c.title !== c.article ? `— ${c.title}` : ''}
-              </option>
-            ))}
-          </FilterSelect>
+          />
         );
       }
       case 'procedural_stage':

@@ -59,7 +59,13 @@ import {
   useTableColumns,
   useTableFilters,
 } from '@/components/ui/table-columns-manager';
-import { FilterInput, FilterSelect, TableFilterPanel } from '@/components/ui/table-filter-panel';
+import {
+  FilterInput,
+  FilterMultiSelect,
+  type FilterMultiSelectPreset,
+  FilterSelect,
+  TableFilterPanel,
+} from '@/components/ui/table-filter-panel';
 import {
   type BulkSelectionPayload,
   TableActionSelect,
@@ -761,25 +767,52 @@ export function ApplicationsPage() {
           </div>
         );
       case 'crime': {
-        const selectedCrime = crimeFilter ? allCrimes.find((c) => c.id === crimeFilter) : null;
-        const crimeGuideItems = selectedCrime
-          ? selectedCrime.description
+        const selectedCrimeIds = crimeFilter
+          ? crimeFilter
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        const selectedCrimeSet = new Set(selectedCrimeIds);
+        const crimeGuideItems =
+          selectedCrimeIds.length > 0
+            ? allCrimes
+                .filter((c) => selectedCrimeSet.has(c.id) && Boolean(c.description?.trim()))
+                .map((c) => ({
+                  title: c.article || c.title || 'Jinoyat turi',
+                  text: c.description!.trim(),
+                }))
+            : allCrimes
+                .filter((c) => Boolean(c.description?.trim()))
+                .map((c) => ({
+                  title: c.article || c.title || 'Jinoyat turi',
+                  text: c.description!.trim(),
+                }));
+
+        const normCrimeLabel = (s?: string | null) =>
+          (s || '')
+            .toLowerCase()
+            .replace(/[‘’'`ʻʼ]/g, "'")
+            .trim();
+        const firibgarlikCrime = allCrimes.find((c) =>
+          normCrimeLabel(c.article || c.title).includes('firibgar'),
+        );
+        const ogrilikCrime = allCrimes.find((c) => {
+          const n = normCrimeLabel(c.article || c.title);
+          return n.includes("o'g'rilik") || n.includes("o'g'irlik");
+        });
+        const crimePresets: FilterMultiSelectPreset[] =
+          firibgarlikCrime && ogrilikCrime
             ? [
                 {
-                  title: selectedCrime.article || selectedCrime.title || 'Jinoyat turi',
-                  text: selectedCrime.description,
+                  label: 'Firibgarlik + O‘g‘rilik',
+                  values: [firibgarlikCrime.id, ogrilikCrime.id],
                 },
               ]
-            : []
-          : allCrimes
-              .filter((c) => Boolean(c.description?.trim()))
-              .map((c) => ({
-                title: c.article || c.title || 'Jinoyat turi',
-                text: c.description!.trim(),
-              }));
+            : [];
 
         return (
-          <FilterSelect
+          <FilterMultiSelect
             key="crime"
             label="Jinoyat turi"
             labelRight={
@@ -787,20 +820,20 @@ export function ApplicationsPage() {
                 <InfoTooltip items={crimeGuideItems} ariaLabel="Jinoyat turlari haqida ma’lumot" />
               ) : null
             }
-            value={crimeFilter}
-            onChange={(v) => {
-              setCrimeFilter(v);
+            placeholder="Barcha jinoyat turlari"
+            options={allCrimes.map((c) => ({
+              value: c.id,
+              label: c.article || c.title || '—',
+              info: c.description,
+            }))}
+            selectedValues={selectedCrimeIds}
+            presets={crimePresets}
+            onChange={(nextIds) => {
+              setCrimeFilter(nextIds.join(','));
               setCrimeMethodFilter('');
               setPage(1);
             }}
-          >
-            <option value="">Barcha jinoyat turlari</option>
-            {allCrimes.map((c) => (
-              <option key={c.id} value={c.id} title={c.description || undefined}>
-                {c.article || c.title}
-              </option>
-            ))}
-          </FilterSelect>
+          />
         );
       }
       case 'crime_method': {
