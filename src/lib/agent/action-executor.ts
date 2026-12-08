@@ -15,6 +15,11 @@ import {
 import { applicationsApi, cardsApi, citizensApi, transfersApi } from '@/lib/api';
 
 const TOOL_BY_ID = new Map<string, SiteToolDef>(SITE_AGENT_MANIFEST.tools.map((t) => [t.id, t]));
+const TOOL_BY_ROUTE = new Map<string, SiteToolDef>(
+  SITE_AGENT_MANIFEST.tools
+    .filter((t): t is SiteToolDef & { route: string } => Boolean(t.route))
+    .map((t) => [t.route, t]),
+);
 const ALLOWED_ROUTES = new Set<string>(
   SITE_AGENT_MANIFEST.tools.map((t) => t.route).filter((r): r is string => Boolean(r)),
 );
@@ -56,7 +61,8 @@ export function isSafeInternalAgentRoute(route: string | null | undefined): rout
   if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('..')) {
     return false;
   }
-  return ALLOWED_ROUTES.has(trimmed) || SAFE_DYNAMIC_DETAIL_ROUTE.test(trimmed);
+  const pathname = trimmed.split('?')[0].split('#')[0];
+  return ALLOWED_ROUTES.has(pathname) || SAFE_DYNAMIC_DETAIL_ROUTE.test(pathname);
 }
 
 export function canUserAccessTool(
@@ -132,7 +138,10 @@ export function executeAgentAction(
     };
   }
 
-  const tool = response.tool_id ? TOOL_BY_ID.get(response.tool_id) : undefined;
+  const routePathname = response.route?.trim().split('?')[0].split('#')[0];
+  const tool =
+    (response.tool_id ? TOOL_BY_ID.get(response.tool_id) : undefined) ??
+    (routePathname ? TOOL_BY_ROUTE.get(routePathname) : undefined);
   const perm = canUserAccessTool(tool, deps.userRole, deps.isRoot);
   if (!perm.allowed) {
     return {

@@ -148,12 +148,22 @@ export const VOICE_BRIDGE_LANG_OPTIONS: ReadonlyArray<{
 
 const EDITABLE_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'tel', 'email']);
 
+const DEFAULT_SAFE_BRIDGE_PORT = 18490;
+
+export function normalizeVoiceBridgePort(port: number): number {
+  const n = Math.trunc(Number(port));
+  if (!Number.isFinite(n) || n < 1024 || n > 65535) {
+    return DEFAULT_SAFE_BRIDGE_PORT;
+  }
+  return n;
+}
+
 export function getVoiceBridgeBaseUrl(port: number): string {
-  return `http://127.0.0.1:${port}`;
+  return `http://127.0.0.1:${normalizeVoiceBridgePort(port)}`;
 }
 
 export function getVoiceBridgeWsUrl(port: number, token?: string, client?: string): string {
-  const base = `ws://127.0.0.1:${port}/ws`;
+  const base = `ws://127.0.0.1:${normalizeVoiceBridgePort(port)}/ws`;
   const parts: string[] = [];
   const trimmed = token?.trim();
   if (trimmed) parts.push(`token=${encodeURIComponent(trimmed)}`);

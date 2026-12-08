@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { clearAllApplicationDrafts } from '@/components/applications/application-draft.storage';
+import { clearAgentBackendSession } from '@/lib/agent/site-manifest';
 import {
   apiClient,
   setAuthClearCallback,
@@ -8,11 +10,39 @@ import {
   setTokenUpdateCallback,
 } from '@/lib/axios';
 import { queryClient } from '@/lib/query-client';
+import { useAgentHudStore } from '@/store/use-agent-hud-store';
+import { DEFAULT_VOICE_BRIDGE_PORT, useExtensionsStore } from '@/store/use-extensions-store';
+import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { AuthUser } from '@/types/auth';
 
 function clearClientSessionCaches() {
   setInMemoryAccessToken(null);
+
+  // Desktop agent RAM'idagi agent:read JWT sessiyasini unmount'ga tayanmasdan darhol tozalaymiz
   try {
+    const extState = useExtensionsStore.getState();
+    const bridgeEntry = extState.entries['local_voice_bridge'];
+    const rawPort = Number(bridgeEntry?.config?.port);
+    const port =
+      Number.isFinite(rawPort) && rawPort >= 1024 && rawPort <= 65535
+        ? Math.trunc(rawPort)
+        : DEFAULT_VOICE_BRIDGE_PORT;
+    const agentToken =
+      bridgeEntry?.localSecrets?.auth_token ||
+      extState.secretsByCode?.['local_voice_bridge']?.auth_token ||
+      undefined;
+    if (bridgeEntry?.enabled || agentToken) {
+      void clearAgentBackendSession(port, agentToken);
+    }
+    extState.clearSecrets();
+  } catch {
+    // ignore agent cleanup errors
+  }
+
+  try {
+    useAgentHudStore.getState().clearEntries();
+    useImportJobsStore.getState().reset();
+    clearAllApplicationDrafts();
     localStorage.removeItem('auth_token');
     localStorage.removeItem('global_recent_searches_v1');
   } catch {

@@ -53,7 +53,7 @@ export const setTokenUpdateCallback = (cb: TokenUpdateCallback) => {
 
 let isRefreshing = false;
 let failedQueue: Array<{
-  resolve: (value?: unknown) => void;
+  resolve: (value: string | null) => void;
   reject: (reason?: unknown) => void;
 }> = [];
 
@@ -92,12 +92,15 @@ apiClient.interceptors.response.use(
       !originalRequest.url?.includes('/auth/login') &&
       !originalRequest.url?.includes('/auth/refresh')
     ) {
+      // Parallel navbatga tushgan so'rovlar ham qayta 401 da cheksiz siklga kirmasligi uchun avval belgilaymiz
+      originalRequest._retry = true;
+
       if (isRefreshing) {
-        return new Promise((resolve, reject) => {
+        return new Promise<string | null>((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
           .then((token) => {
-            if (originalRequest.headers && token) {
+            if (originalRequest.headers && typeof token === 'string' && token.length > 0) {
               originalRequest.headers.Authorization = `Bearer ${token}`;
             }
             return apiClient(originalRequest);
@@ -105,24 +108,27 @@ apiClient.interceptors.response.use(
           .catch((err) => Promise.reject(err));
       }
 
-      originalRequest._retry = true;
       isRefreshing = true;
 
       try {
-        const { data } = await axios.post<{ access_token: string }>(
+        const { data } = await axios.post<{ access_token?: string }>(
           `${BASE_URL}/auth/refresh`,
           {},
           { withCredentials: true, timeout: 15000 },
         );
 
-        const newAccessToken = data.access_token;
-        inMemoryAccessToken = newAccessToken;
-        if (tokenUpdateCallback) {
-          tokenUpdateCallback(newAccessToken);
-        }
-
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        const newAccessToken =
+          typeof data?.access_token === 'string' && data.access_token.trim().length > 0
+            ? data.access_token.trim()
+            : null;
+        if (newAccessToken) {
+          inMemoryAccessToken = newAccessToken;
+          if (tokenUpdateCallback) {
+            tokenUpdateCallback(newAccessToken);
+          }
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+          }
         }
         processQueue(null, newAccessToken);
         return apiClient(originalRequest);

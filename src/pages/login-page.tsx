@@ -70,6 +70,7 @@ export function LoginPage() {
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
+          aria-label={theme === 'dark' ? "Yorug' rejimga o'tish" : "Tungi rejimga o'tish"}
           className="rounded-lg text-muted-foreground hover:text-foreground"
         >
           {theme === 'dark' ? (
@@ -103,10 +104,13 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Login</label>
+              <label htmlFor="login-username" className="text-xs font-medium text-muted-foreground">
+                Login
+              </label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
+                  id="login-username"
                   type="text"
                   placeholder="Loginni kiriting"
                   value={username}
@@ -121,10 +125,13 @@ export function LoginPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">Parol</label>
+              <label htmlFor="login-password" className="text-xs font-medium text-muted-foreground">
+                Parol
+              </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Parolni kiriting"
                   value={password}
@@ -137,7 +144,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
+                  aria-label={showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

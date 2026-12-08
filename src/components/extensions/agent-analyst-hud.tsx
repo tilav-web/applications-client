@@ -23,7 +23,7 @@ import { openGlobalSearchModal } from '@/components/intelligence/global-search-m
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { executeAgentAction } from '@/lib/agent/action-executor';
+import { executeAgentAction, isSafeInternalAgentRoute } from '@/lib/agent/action-executor';
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
 import { resolveOfflineBrowserIntent } from '@/lib/agent/offline-fallback';
 import { sendAgentCommand } from '@/lib/agent/site-manifest';
@@ -194,19 +194,21 @@ const ChatTurn = memo(function ChatTurn({
                 </ul>
               )}
 
-              {entry.links.length > 0 && (
+              {entry.links.some((lnk) => isSafeInternalAgentRoute(lnk.route)) && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {entry.links.map((lnk) => (
-                    <button
-                      key={`${lnk.route}-${lnk.label}`}
-                      type="button"
-                      onClick={() => onNavigate(lnk.route)}
-                      className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/5 hover:bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary transition-colors cursor-pointer"
-                    >
-                      <span>{lnk.label}</span>
-                      <ArrowUpRight className="h-3 w-3" />
-                    </button>
-                  ))}
+                  {entry.links
+                    .filter((lnk) => isSafeInternalAgentRoute(lnk.route))
+                    .map((lnk) => (
+                      <button
+                        key={`${lnk.route}-${lnk.label}`}
+                        type="button"
+                        onClick={() => onNavigate(lnk.route)}
+                        className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/5 hover:bg-primary/15 px-2 py-1 text-[11px] font-medium text-primary transition-colors cursor-pointer"
+                      >
+                        <span>{lnk.label}</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </button>
+                    ))}
                 </div>
               )}
 
@@ -334,6 +336,9 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
   }, [panelOpen, expanded, setExpanded, setPanelOpen]);
 
   const handleNavigate = (route: string) => {
+    if (!isSafeInternalAgentRoute(route)) {
+      return;
+    }
     if (expanded) {
       setExpanded(false);
     }
@@ -389,8 +394,9 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           return;
         }
         let delegatedToAnalyst = false;
+        let execResult: ReturnType<typeof executeAgentAction> | null = null;
         if (res.ok) {
-          executeAgentAction(res, {
+          execResult = executeAgentAction(res, {
             isAuthenticated,
             userRole,
             isRoot,
@@ -415,22 +421,31 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
         }
         if (delegatedToAnalyst) return;
         const isChat = res.action === 'chat';
-        const replyText =
-          res.reply?.trim() || (res.ok ? 'Topshiriq bajarildi.' : 'Buyruqqa mos bo‘lim topilmadi.');
+        const blockedByExec = Boolean(execResult && !execResult.executed);
+        const isSuccess = Boolean(res.ok && !blockedByExec);
+        const replyText = blockedByExec
+          ? execResult?.message || 'Ushbu bo‘limga kirish uchun ruxsat yetarli emas.'
+          : res.reply?.trim() ||
+            (res.ok ? 'Topshiriq bajarildi.' : 'Buyruqqa mos bo‘lim topilmadi.');
+        const safeRoute = isSuccess && isSafeInternalAgentRoute(res.route) ? res.route : null;
         updateEntry(entryId, {
-          topic: isChat
-            ? 'E-Cyber AI Agent'
-            : res.ok
-              ? 'Topshiriq bajarildi'
-              : 'Buyruq aniqlanmadi',
+          topic: blockedByExec
+            ? execResult?.reason === 'forbidden'
+              ? 'Ruxsat cheklangan'
+              : 'Buyruq bajarilmadi'
+            : isChat
+              ? 'E-Cyber AI Agent'
+              : res.ok
+                ? 'Topshiriq bajarildi'
+                : 'Buyruq aniqlanmadi',
           loading: false,
           loadingText: undefined,
-          mode: res.ok ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
+          mode: isSuccess ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
           kpis: [],
-          summary: res.ok ? replyText : '',
+          summary: isSuccess ? replyText : '',
           highlights: [],
-          links: res.route ? [{ label: 'Sahifaga o‘tish', route: res.route }] : [],
-          error: res.ok ? undefined : replyText,
+          links: safeRoute ? [{ label: 'Sahifaga o‘tish', route: safeRoute }] : [],
+          error: isSuccess ? undefined : replyText,
         });
         resetIdleStatus();
       })

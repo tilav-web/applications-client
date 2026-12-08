@@ -20,6 +20,7 @@ interface ImportJobsStoreState {
   setJobs: (jobs: ImportJobState[]) => void;
   upsertJob: (job: ImportJobState) => void;
   dismissWidget: (jobId: string) => void;
+  reset: () => void;
 }
 
 export const useImportJobsStore = create<ImportJobsStoreState>((set, get) => ({
@@ -81,5 +82,14 @@ export const useImportJobsStore = create<ImportJobsStoreState>((set, get) => ({
         ? state.dismissedWidgetIds
         : [...state.dismissedWidgetIds, jobId],
     }));
+  },
+
+  reset: () => {
+    set({
+      jobs: [],
+      dialogOpen: false,
+      activeJobId: null,
+      dismissedWidgetIds: [],
+    });
   },
 }));

@@ -26,6 +26,7 @@ interface ExtensionsState {
   setExtensionEnabled: (code: string, enabled: boolean) => void;
   setExtensionConfig: (code: string, patch: Record<string, unknown>) => void;
   setExtensionSecret: (code: string, key: string, value: string) => void;
+  clearSecrets: () => void;
 }
 
 export const useExtensionsStore = create<ExtensionsState>()(
@@ -110,9 +111,37 @@ export const useExtensionsStore = create<ExtensionsState>()(
             },
           };
         }),
+
+      clearSecrets: () =>
+        set((state) => {
+          const sanitizedEntries: Record<string, ExtensionRuntimeEntry> = {};
+          for (const [code, entry] of Object.entries(state.entries)) {
+            sanitizedEntries[code] = {
+              enabled: entry.enabled,
+              config: entry.config,
+              localSecrets: {},
+            };
+          }
+          return {
+            entries: sanitizedEntries,
+            secretsByCode: {},
+          };
+        }),
     }),
     {
       name: 'extensions-storage-v2',
+      // Xavfsizlik: agent auth_token va boshqa localSecrets hech qachon localStorage ga yozilmaydi
+      partialize: (state) => {
+        const safeEntries: Record<string, ExtensionRuntimeEntry> = {};
+        for (const [code, entry] of Object.entries(state.entries)) {
+          safeEntries[code] = {
+            enabled: entry.enabled,
+            config: entry.config,
+            localSecrets: {},
+          };
+        }
+        return { entries: safeEntries };
+      },
     },
   ),
 );

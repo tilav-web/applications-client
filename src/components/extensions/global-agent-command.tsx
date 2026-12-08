@@ -199,7 +199,13 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
           void navigate(-1);
         },
         refreshActiveData: () => {
-          void queryClient.invalidateQueries();
+          void queryClient.invalidateQueries({
+            refetchType: 'active',
+            predicate: (q) => {
+              const head = q.queryKey[0];
+              return head !== 'geo' && head !== 'regions' && head !== 'districts-autocomplete';
+            },
+          });
         },
         openGlobalSearch: (q) => openGlobalSearchModal(q),
         onAnalyze: (analyzeRes) => {
@@ -298,6 +304,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
     let closed = false;
     let socket: WebSocket | null = null;
     let reconnectTimer: number | null = null;
+    let wakeArmedTimer: number | null = null;
     let backoffMs = 5000;
 
     const clearReconnect = () => {
@@ -360,7 +367,9 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
               hud.setConnected(true, msg.wake_word);
               hud.setStatus('armed');
               hud.setHeardText(null);
-              window.setTimeout(() => {
+              if (wakeArmedTimer) window.clearTimeout(wakeArmedTimer);
+              wakeArmedTimer = window.setTimeout(() => {
+                wakeArmedTimer = null;
                 const cur = useAgentHudStore.getState();
                 if (cur.status === 'armed') {
                   cur.setStatus(cur.connected ? 'ready' : 'offline');
@@ -428,6 +437,10 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
     return () => {
       closed = true;
       clearReconnect();
+      if (wakeArmedTimer !== null) {
+        window.clearTimeout(wakeArmedTimer);
+        wakeArmedTimer = null;
+      }
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onWindowFocus);
       if (socket) {

@@ -137,6 +137,7 @@ export const AppHeader = memo(function AppHeader() {
           onClick={toggleTheme}
           className="rounded-lg text-muted-foreground hover:text-foreground hover:bg-primary/10 h-9 w-9"
           title={theme === 'dark' ? "Yorug' rejim" : 'Tungi rejim'}
+          aria-label={theme === 'dark' ? "Yorug' rejimga o'tish" : "Tungi rejimga o'tish"}
         >
           {theme === 'dark' ? (
             <Sun className="h-4 w-4 text-amber-300" />
