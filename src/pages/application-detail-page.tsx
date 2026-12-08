@@ -273,7 +273,6 @@ export function ApplicationDetailPage() {
     initialTemplateId?: string;
   }>({
     isOpen: false,
-    initialTemplateId: 'tushuntirish-telegram',
   });
 
   const createBlankDocMutation = useMutation({
@@ -1636,7 +1635,6 @@ export function ApplicationDetailPage() {
                   onClick={() =>
                     setTemplateModalState({
                       isOpen: true,
-                      initialTemplateId: 'tushuntirish-telegram',
                     })
                   }
                   className="h-8 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs"

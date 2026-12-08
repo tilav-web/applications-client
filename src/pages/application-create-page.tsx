@@ -801,7 +801,6 @@ export function ApplicationCreatePage() {
     initialTemplateId?: string;
   }>({
     isOpen: false,
-    initialTemplateId: 'tushuntirish-telegram',
   });
 
   const { data: appDocuments = [], refetch: refetchDocuments } = useQuery({

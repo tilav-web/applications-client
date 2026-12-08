@@ -105,7 +105,10 @@ import type {
   ApplicationRowColor,
   ApplicationStatus,
   ApplicationStatusItem,
+  Crime,
 } from '@/types/models';
+
+const EMPTY_CRIMES: Crime[] = [];
 
 const BulkTemplateGeneratorModal = lazy(() =>
   import('@/components/documents/bulk-template-generator-modal').then((m) => ({
@@ -216,7 +219,56 @@ export function ApplicationsPage() {
   const [districtFilter, setDistrictFilter] = useState<string>(
     () => searchParams.get('district_id') || '',
   );
-  const [crimeFilter, setCrimeFilter] = useState<string>(() => searchParams.get('crime_id') || '');
+  const [crimeFilterOverride, setCrimeFilterOverride] = useState<string | null>(() => {
+    if (searchParams.has('crime_id')) {
+      return searchParams.get('crime_id') || '';
+    }
+    if (Array.from(searchParams.keys()).length > 0) {
+      return '';
+    }
+    return null;
+  });
+
+  // Crimes Query (Jinoyat turlari filtri uchun — default "Firibgarlik + O'g'rilik" shu yerdan aniqlanadi)
+  const { data: crimesData, isPending: isCrimesPending } = useQuery({
+    queryKey: ['crimes-autocomplete'],
+    queryFn: () => crimesApi.getAll({ limit: 100 }),
+    staleTime: 5 * 60_000,
+  });
+  const allCrimes = crimesData?.items ?? EMPTY_CRIMES;
+
+  const { defaultCrimeFilter, crimePresets } = useMemo(() => {
+    const normCrimeLabel = (s?: string | null) =>
+      (s || '')
+        .toLowerCase()
+        .replace(/[‘’'`ʻʼ]/g, "'")
+        .trim();
+    const firibgarlikCrime = allCrimes.find((c) =>
+      normCrimeLabel(c.article || c.title).includes('firibgar'),
+    );
+    const ogrilikCrime = allCrimes.find((c) => {
+      const n = normCrimeLabel(c.article || c.title);
+      return n.includes("o'g'rilik") || n.includes("o'g'irlik");
+    });
+    if (firibgarlikCrime && ogrilikCrime) {
+      return {
+        defaultCrimeFilter: `${firibgarlikCrime.id},${ogrilikCrime.id}`,
+        crimePresets: [
+          {
+            label: 'Firibgarlik + O‘g‘rilik',
+            values: [firibgarlikCrime.id, ogrilikCrime.id],
+          },
+        ] as FilterMultiSelectPreset[],
+      };
+    }
+    return {
+      defaultCrimeFilter: '',
+      crimePresets: [] as FilterMultiSelectPreset[],
+    };
+  }, [allCrimes]);
+
+  const crimeFilter = crimeFilterOverride !== null ? crimeFilterOverride : defaultCrimeFilter;
+  const isWaitingDefaultCrime = crimeFilterOverride === null && isCrimesPending;
   const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>(
     () => searchParams.get('crime_method_id') || '',
   );
@@ -448,18 +500,11 @@ export function ApplicationsPage() {
   });
   const allDistricts = districtsData?.items || [];
 
-  // Crimes Query (Jinoyat turlari filtri uchun)
-  const { data: crimesData } = useQuery({
-    queryKey: ['crimes-autocomplete'],
-    queryFn: () => crimesApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
-  const allCrimes = crimesData?.items || [];
-
   // Crime Methods Query (Jinoyat usullari filtri uchun)
   const { data: crimeMethodsData } = useQuery({
     queryKey: ['crime-methods-active', crimeFilter || null],
     queryFn: () => crimeMethodsApi.getAllActive(crimeFilter || undefined),
+    enabled: !isWaitingDefaultCrime,
     staleTime: 5 * 60_000,
   });
   const allCrimeMethods = crimeMethodsData || [];
@@ -528,7 +573,7 @@ export function ApplicationsPage() {
 
   const handleClearAllFilters = () => {
     setDistrictFilter('');
-    setCrimeFilter('');
+    setCrimeFilterOverride('');
     setCrimeMethodFilter('');
     setAppNumberFilter('');
     setCitizenNameFilter('');
@@ -593,7 +638,7 @@ export function ApplicationsPage() {
         setDistrictFilter('');
         break;
       case 'crime':
-        setCrimeFilter('');
+        setCrimeFilterOverride('');
         break;
       case 'crime_method':
         setCrimeMethodFilter('');
@@ -789,28 +834,6 @@ export function ApplicationsPage() {
                   text: c.description!.trim(),
                 }));
 
-        const normCrimeLabel = (s?: string | null) =>
-          (s || '')
-            .toLowerCase()
-            .replace(/[‘’'`ʻʼ]/g, "'")
-            .trim();
-        const firibgarlikCrime = allCrimes.find((c) =>
-          normCrimeLabel(c.article || c.title).includes('firibgar'),
-        );
-        const ogrilikCrime = allCrimes.find((c) => {
-          const n = normCrimeLabel(c.article || c.title);
-          return n.includes("o'g'rilik") || n.includes("o'g'irlik");
-        });
-        const crimePresets: FilterMultiSelectPreset[] =
-          firibgarlikCrime && ogrilikCrime
-            ? [
-                {
-                  label: 'Firibgarlik + O‘g‘rilik',
-                  values: [firibgarlikCrime.id, ogrilikCrime.id],
-                },
-              ]
-            : [];
-
         return (
           <FilterMultiSelect
             key="crime"
@@ -829,7 +852,7 @@ export function ApplicationsPage() {
             selectedValues={selectedCrimeIds}
             presets={crimePresets}
             onChange={(nextIds) => {
-              setCrimeFilter(nextIds.join(','));
+              setCrimeFilterOverride(nextIds.join(','));
               setCrimeMethodFilter('');
               setPage(1);
             }}
@@ -1150,7 +1173,7 @@ export function ApplicationsPage() {
   const {
     items: applicationsItems,
     meta: applicationsMeta,
-    isLoading,
+    isLoading: isApplicationsLoading,
     isFetching,
     isFetchingNextPage,
     hasNextPage,
@@ -1186,6 +1209,7 @@ export function ApplicationsPage() {
     ],
     page,
     limit,
+    enabled: !isWaitingDefaultCrime,
     staleTime: 0,
     queryFn: async ({ page: p, limit: l }) => {
       const res = await applicationsApi.getAll({
@@ -1196,6 +1220,7 @@ export function ApplicationsPage() {
       return { data: res.items || [], meta: res.meta };
     },
   });
+  const isLoading = isApplicationsLoading || isWaitingDefaultCrime;
 
   // 2. Ariza tanlash UX Mantiqi (Gmail-style excludedIds + all_filtered)
   const filterResetKey = JSON.stringify(currentFiltersPayload);
@@ -1473,6 +1498,7 @@ export function ApplicationsPage() {
       {/* 1. YAGONA YUQORI FILTR, USTUNLAR VA AMALLAR PANELI */}
       <TableFilterPanel
         title="Arizalarni aniq filtrlash"
+        defaultOpen
         activeFiltersCount={activeFiltersCount}
         onClearAll={handleClearAllFilters}
         onRefresh={() => refetch()}

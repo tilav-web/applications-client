@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import * as React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -70,23 +70,23 @@ export function TemplateGeneratorModal({
 
   const [script, setScript] = useState<'lotin' | 'krill'>('lotin');
   const [templates, setTemplates] = useState<DocumentTemplateItem[]>([]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(initialTemplateId || '');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
+    initialTemplateId === 'blank' ? 'blank' : '',
+  );
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [documentTitle, setDocumentTitle] = useState('');
-
-  useEffect(() => {
-    if (isOpen && initialTemplateId) {
-      setSelectedTemplateId(initialTemplateId);
-    }
-  }, [isOpen, initialTemplateId]);
+  const initializedForOpenRef = useRef(false);
 
   // 1. Load available templates for target entity (application or detected_crime)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedForOpenRef.current = false;
+      return;
+    }
     let cancelled = false;
     setIsLoadingTemplates(true);
     documentsApi
@@ -94,13 +94,18 @@ export function TemplateGeneratorModal({
       .then((data) => {
         if (cancelled) return;
         setTemplates(data);
-        setSelectedTemplateId((prev) => {
-          if (data.length > 0 && !data.some((t) => t.id === prev)) {
-            const firstNonBlank = data.find((t) => t.id !== 'blank');
-            return initialTemplateId || firstNonBlank?.id || data[0].id;
-          }
-          return prev;
-        });
+        const matchingInitial = initialTemplateId
+          ? data.find((t) => t.id === initialTemplateId)
+          : undefined;
+        const firstNonBlank = data.find((t) => t.id !== 'blank');
+        const fallbackId = matchingInitial?.id || firstNonBlank?.id || data[0]?.id || '';
+
+        if (!initializedForOpenRef.current) {
+          initializedForOpenRef.current = true;
+          setSelectedTemplateId(fallbackId);
+        } else {
+          setSelectedTemplateId((prev) => (data.some((t) => t.id === prev) ? prev : fallbackId));
+        }
       })
       .catch((err) => {
         if (cancelled) return;
@@ -116,6 +121,9 @@ export function TemplateGeneratorModal({
     };
   }, [isOpen, script, target, initialTemplateId]);
 
+  const isSelectedTemplateLoaded =
+    selectedTemplateId === 'blank' || templates.some((t) => t.id === selectedTemplateId);
+
   // 2. Load preview / editable field defaults whenever template or script changes
   useEffect(() => {
     if (!isOpen || !entityId || !selectedTemplateId) return;
@@ -123,6 +131,9 @@ export function TemplateGeneratorModal({
       setFieldValues({});
       setDocumentTitle(script === 'krill' ? 'Янги ҳужжат' : 'Yangi hujjat');
       setIsLoadingPreview(false);
+      return;
+    }
+    if (!isSelectedTemplateLoaded) {
       return;
     }
 
@@ -155,7 +166,7 @@ export function TemplateGeneratorModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, entityId, target, selectedTemplateId, script]);
+  }, [isOpen, entityId, target, selectedTemplateId, script, isSelectedTemplateLoaded]);
 
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
   const isBlankDoc = selectedTemplateId === 'blank';

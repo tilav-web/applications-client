@@ -236,7 +236,7 @@ interface EvidenceAndCitizensSectionProps {
   wordFileInputRef: RefObject<HTMLInputElement | null>;
   isUploadingWord: boolean;
   onOpenWordUploadDialog: (file: File) => void;
-  onOpenTemplateModal: (initialTemplateId: string) => void;
+  onOpenTemplateModal: (initialTemplateId?: string) => void;
   onEditDocument: (docId: string) => void;
   onRequestDeleteDocument: (doc: { id: string; title: string }) => void;
   customFields: AppCustomFieldState[];
@@ -479,7 +479,7 @@ export function EvidenceAndCitizensSection({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => onOpenTemplateModal('tushuntirish-telegram')}
+                onClick={() => onOpenTemplateModal()}
                 className="h-8 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs"
                 title="Rasmiy tergov shablonlari (Tushuntirish xati, Bayonnoma, Sanksiya) asosida avtomatik to‘ldirib yaratish"
               >
