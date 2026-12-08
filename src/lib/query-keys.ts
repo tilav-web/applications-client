@@ -16,6 +16,7 @@ export const queryKeys = {
   },
   criminalCases: {
     all: ['criminal-cases'] as const,
+    mapStats: ['criminal-cases-map-stats'] as const,
     districtReport: (params: Record<string, string | number | undefined>) =>
       ['criminal-cases-district-report', params] as const,
   },

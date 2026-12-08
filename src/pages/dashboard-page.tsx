@@ -36,7 +36,11 @@ import {
 
 import { DashboardStatsPanel } from '@/components/dashboard/dashboard-stats-panel';
 import { buildDashboardStatsPanelSummary } from '@/components/dashboard/dashboard-stats-summary';
-import { QashqadaryoYandexMap } from '@/components/dashboard/qashqadaryo-yandex-map';
+import {
+  type DistrictStat,
+  type NeighborhoodStat,
+  QashqadaryoYandexMap,
+} from '@/components/dashboard/qashqadaryo-yandex-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -72,6 +76,9 @@ const formatDate = (dateStr?: string | null) => {
     return dateStr;
   }
 };
+
+const EMPTY_DISTRICTS: DistrictStat[] = [];
+const EMPTY_NEIGHBORHOODS: NeighborhoodStat[] = [];
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: string }> = {
   YANGI: {
@@ -145,7 +152,9 @@ export function DashboardPage() {
   }, [period, queryParams.startDate, queryParams.endDate]);
 
   // Tab view states (list vs table) for breakdown cards & map layer
-  const [mapTab, setMapTab] = useState<'applications' | 'detected_crimes'>('applications');
+  const [mapTab, setMapTab] = useState<'applications' | 'criminal_cases' | 'detected_crimes'>(
+    'applications',
+  );
   const urlDistrict = searchParams.get('district')?.trim() || null;
   const [prevUrlDistrict, setPrevUrlDistrict] = useState<string | null>(urlDistrict);
   const [selectedDistrictName, setSelectedDistrictName] = useState<string | null>(urlDistrict);
@@ -204,6 +213,18 @@ export function DashboardPage() {
   });
 
   const {
+    data: ccMapStats,
+    isLoading: isCcMapLoading,
+    isFetching: isCcMapFetching,
+    refetch: refetchCcMap,
+  } = useQuery({
+    queryKey: [...queryKeys.criminalCases.mapStats, queryParams],
+    queryFn: () => criminalCasesApi.getMapStats(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 45_000,
+  });
+
+  const {
     data: dcMapStats,
     isLoading: isDcMapLoading,
     isFetching: isDcMapFetching,
@@ -251,7 +272,13 @@ export function DashboardPage() {
   );
 
   const handleRefreshAll = () => {
-    void Promise.all([refetch(), refetchDcMap(), refetchAppReport(), refetchCcReport()]);
+    void Promise.all([
+      refetch(),
+      refetchCcMap(),
+      refetchDcMap(),
+      refetchAppReport(),
+      refetchCcReport(),
+    ]);
   };
 
   const handlePeriodChange = (newPeriod: CalendarPeriodKey) => {
@@ -295,7 +322,7 @@ export function DashboardPage() {
       {/* YAGONA BOSHQARUV QATORI: XARITA TABLARI (CHAP) + DAVR FILTRI (O'NG)   */}
       {/* ===================================================================== */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="inline-flex items-center rounded-xl border border-border/80 bg-card/80 p-1 shadow-sm gap-1">
+        <div className="inline-flex flex-wrap items-center rounded-xl border border-border/80 bg-card/80 p-1 shadow-sm gap-1">
           <button
             type="button"
             onClick={() => setMapTab('applications')}
@@ -314,6 +341,27 @@ export function DashboardPage() {
               }`}
             >
               {isLoading && !data ? '…' : summary.totalApplications}
+            </Badge>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMapTab('criminal_cases')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              mapTab === 'criminal_cases'
+                ? 'bg-amber-600 text-white shadow-sm'
+                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>Qo‘zg‘atilgan jinoyatlar xaritasi</span>
+            <Badge
+              variant="secondary"
+              className={`text-[10px] px-1.5 py-0 font-mono ${
+                mapTab === 'criminal_cases' ? 'bg-white/20 text-white' : ''
+              }`}
+            >
+              {isCcMapLoading && !ccMapStats ? '…' : (ccMapStats?.total ?? 0)}
             </Badge>
           </button>
 
@@ -365,14 +413,24 @@ export function DashboardPage() {
             variant="outline"
             size="icon"
             onClick={handleRefreshAll}
-            disabled={isFetching || isAppReportFetching || isCcReportFetching}
+            disabled={
+              isFetching ||
+              isCcMapFetching ||
+              isDcMapFetching ||
+              isAppReportFetching ||
+              isCcReportFetching
+            }
             className="h-9 w-9 p-0 shadow-sm shrink-0"
             title="Ma‘lumotlarni yangilash"
             aria-label="Ma‘lumotlarni yangilash"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${
-                isFetching || isAppReportFetching || isCcReportFetching
+                isFetching ||
+                isCcMapFetching ||
+                isDcMapFetching ||
+                isAppReportFetching ||
+                isCcReportFetching
                   ? 'animate-spin text-primary'
                   : ''
               }`}
@@ -421,7 +479,7 @@ export function DashboardPage() {
       )}
 
       {/* DAVR ALMASHGANDA YUQORIDAGI NOZIK YANGILANISH CHIZIG'I (Xarita uzilmaydi) */}
-      {(isFetching || isDcMapFetching) && Boolean(data) && (
+      {(isFetching || isCcMapFetching || isDcMapFetching) && Boolean(data) && (
         <div className="h-0.5 w-full overflow-hidden bg-primary/15">
           <div className="h-full w-1/3 bg-primary animate-[loading-bar_1.2s_ease-in-out_infinite]" />
         </div>
@@ -436,18 +494,36 @@ export function DashboardPage() {
           <div className="relative flex-1 min-w-0">
             <QashqadaryoYandexMap
               districtsData={
-                mapTab === 'applications' ? districtData : dcMapStats?.byDistrict || []
+                mapTab === 'applications'
+                  ? districtData
+                  : mapTab === 'criminal_cases'
+                    ? (ccMapStats?.byDistrict ?? EMPTY_DISTRICTS)
+                    : (dcMapStats?.byDistrict ?? EMPTY_DISTRICTS)
               }
               neighborhoodsData={
-                mapTab === 'applications' ? mahallaData : dcMapStats?.byNeighborhood || []
+                mapTab === 'applications'
+                  ? mahallaData
+                  : mapTab === 'criminal_cases'
+                    ? (ccMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
+                    : (dcMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
               }
               allowedDistrictNames={data?.scopedDistrictNames ?? undefined}
               selectedDistrict={selectedDistrictName}
               onDistrictSelect={setSelectedDistrictName}
               isLoading={
-                mapTab === 'applications' ? isLoading && !data : isDcMapLoading && !dcMapStats
+                mapTab === 'applications'
+                  ? isLoading && !data
+                  : mapTab === 'criminal_cases'
+                    ? isCcMapLoading && !ccMapStats
+                    : isDcMapLoading && !dcMapStats
               }
-              entityLabel={mapTab === 'applications' ? 'Arizalar' : 'Aniqlangan jinoyatlar'}
+              entityLabel={
+                mapTab === 'applications'
+                  ? 'Arizalar'
+                  : mapTab === 'criminal_cases'
+                    ? 'Qo‘zg‘atilgan jinoyatlar'
+                    : 'Aniqlangan jinoyatlar'
+              }
               periodLabel={
                 period === 'today'
                   ? 'Bugun'

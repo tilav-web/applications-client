@@ -55,6 +55,34 @@ export interface CriminalCaseDistrictReportRow {
   methodCounts: Record<string, Record<string, number>>;
 }
 
+export interface CriminalCaseMapStatsResponse {
+  total: number;
+  totalDamage: number;
+  byDistrict: Array<{
+    id: string;
+    name: string;
+    region_id?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    population?: number | null;
+    count: number;
+    totalLoss: number;
+    percent: number;
+  }>;
+  byNeighborhood: Array<{
+    id: string;
+    name: string;
+    district_id: string;
+    district_name: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    population?: number | null;
+    count: number;
+    totalLoss: number;
+    percent: number;
+  }>;
+}
+
 export interface CriminalCaseDistrictReportResponse {
   period: string;
   startDate: string;
@@ -153,6 +181,13 @@ export const criminalCasesApi = {
     district_id?: string;
   }) => {
     const res = await apiClient.get<CriminalCaseStats>('/criminal-cases/stats', { params });
+    return res.data;
+  },
+
+  getMapStats: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+    const res = await apiClient.get<CriminalCaseMapStatsResponse>('/criminal-cases/map-stats', {
+      params,
+    });
     return res.data;
   },
 
