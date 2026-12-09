@@ -1464,8 +1464,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       });
     }
 
-    const pendingClickTimers: Array<ReturnType<typeof setTimeout>> = [];
-
     // Ruxsat etilgan tuman chegaralari (DISTRICT_OFFICER uchun faqat biriktirilgan tumanlar)
     visibleDistrictFeatures.forEach((feat) => {
       const dName = feat.properties.name;
@@ -1603,34 +1601,14 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           );
         });
 
-        // 2 marta bosganda surishni ochish (yoki bir marta bosganda yaqinlashish)
-        let clickTimer: ReturnType<typeof setTimeout> | null = null;
+        // Bosilganda tumanga yaqinlashish (surish faqat yuqoridagi "Surish" tugmasi orqali yoqiladi)
         placemark.events.add('click', () => {
           if (isMoveMode) return;
-          if (clickTimer) {
-            clearTimeout(clickTimer);
-            clickTimer = null;
-            placemark.options.set('draggable', true);
-            setIsMoveMode(true);
-            setLastMovedDistrict(dName);
-            return;
-          }
-          clickTimer = setTimeout(() => {
-            clickTimer = null;
-            handleSelectDistrict(dName);
-          }, 250);
-          pendingClickTimers.push(clickTimer);
+          handleSelectDistrict(dName);
         });
 
         placemark.events.add('dblclick', (e) => {
           e.preventDefault();
-          if (clickTimer) {
-            clearTimeout(clickTimer);
-            clickTimer = null;
-          }
-          placemark.options.set('draggable', true);
-          setIsMoveMode(true);
-          setLastMovedDistrict(dName);
         });
 
         placemark.events.add('mouseenter', () => {
@@ -1647,10 +1625,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         placemarksRef.current.push(placemark);
       }
     });
-
-    return () => {
-      pendingClickTimers.forEach((t) => clearTimeout(t));
-    };
   }, [
     isYmapsReady,
     effectiveDistrictsData,
@@ -1724,7 +1698,6 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       DEFAULT_CENTER;
 
     let approxIndex = 0;
-    const pendingMahallaClickTimers: Array<ReturnType<typeof setTimeout>> = [];
 
     districtNeighborhoods.forEach((mahalla) => {
       const safeCount = Number(mahalla.count) || 0;
@@ -1840,44 +1813,19 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         );
       });
 
-      // 1 marta bosganda chap panelda shu mahallaning arizalarini ochish, 2 marta bosganda surishni yoqish
-      let mahallaClickTimer: ReturnType<typeof setTimeout> | null = null;
+      // Bosilganda chap panelda shu mahallaning arizalarini ochish (surish faqat yuqoridagi "Surish" tugmasi orqali yoqiladi)
       placemark.events.add('click', () => {
         if (isMoveMode) return;
-        if (mahallaClickTimer) {
-          clearTimeout(mahallaClickTimer);
-          mahallaClickTimer = null;
-          placemark.options.set('draggable', true);
-          setIsMoveMode(true);
-          setLastMovedMahalla(coordKey);
-          return;
-        }
-        mahallaClickTimer = setTimeout(() => {
-          mahallaClickTimer = null;
-          handleOpenMahallaFromMapRef.current(mahalla.id);
-        }, 220);
-        pendingMahallaClickTimers.push(mahallaClickTimer);
+        handleOpenMahallaFromMapRef.current(mahalla.id);
       });
 
-      // 2 marta bosganda surishni ochish
       placemark.events.add('dblclick', (e) => {
         e.preventDefault();
-        if (mahallaClickTimer) {
-          clearTimeout(mahallaClickTimer);
-          mahallaClickTimer = null;
-        }
-        placemark.options.set('draggable', true);
-        setIsMoveMode(true);
-        setLastMovedMahalla(coordKey);
       });
 
       map.geoObjects.add(placemark);
       mahallaPlacemarksRef.current.push(placemark);
     });
-
-    return () => {
-      pendingMahallaClickTimers.forEach((t) => clearTimeout(t));
-    };
   }, [
     isYmapsReady,
     selectedDistrictName,
