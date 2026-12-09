@@ -507,7 +507,8 @@ export function ExtensionsSettingsPanel() {
   );
 
   const release = releaseQuery.data ?? null;
-  const models = release?.models ?? EMPTY_MODELS;
+  const rawModels = release?.models ?? EMPTY_MODELS;
+  const models = useMemo(() => rawModels.filter((m) => Boolean(m.sha256)), [rawModels]);
 
   const voiceModels = useMemo(
     () => models.filter((m) => (MODEL_KIND_META[m.kind]?.group ?? 'voice') === 'voice'),

@@ -128,7 +128,9 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
     (Boolean(health?.update_available) ||
       (health ? compareSemver(health.version, targetLatestVersion) > 0 : false));
   const isDownloadingModel = isModelDownloadActive(health?.model_download);
-  const modelsMissing = Boolean(health) && health?.voice_ready === false && !isDownloadingModel;
+  const isProtected = health?.state === 'protected';
+  const modelsMissing =
+    Boolean(health) && !isProtected && health?.voice_ready === false && !isDownloadingModel;
 
   const handleOpenUpdateInAgent = () => {
     openDesktopAgentAdmin(port, `Agentni yangilash (v${targetLatestVersion})`);
@@ -158,6 +160,17 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
         >
           <Loader2 className="h-3 w-3 animate-spin" />
           Model yuklanmoqda ({health.model_download.percent}%)
+        </Badge>
+      )}
+
+      {isProtected && (
+        <Badge
+          variant="outline"
+          title="Desktop Agent xavfsizlik tokeni bilan himoyalangan. 'Sozlash' tugmasini bosib Agent Auth Tokenni kiriting."
+          className="gap-1 border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px]"
+        >
+          <AlertTriangle className="h-3 w-3" />
+          Token kiritilmagan (Sozlash)
         </Badge>
       )}
 
@@ -350,7 +363,8 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
 
   const models = health?.models ?? EMPTY_MODELS;
   const isDownloading = isModelDownloadActive(downloadProgress);
-  const voiceReady = health ? health.voice_ready !== false : false;
+  const isProtected = health?.state === 'protected';
+  const voiceReady = health ? !isProtected && health.voice_ready !== false : false;
 
   return (
     <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
@@ -367,7 +381,16 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
               Lokal agent ishga tushmagan
             </Badge>
           )}
-          {health && !voiceReady && !isDownloading && (
+          {health && isProtected && (
+            <Badge
+              variant="outline"
+              className="gap-1 border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+            >
+              <AlertTriangle className="h-3 w-3" />
+              Token talab qilinadi
+            </Badge>
+          )}
+          {health && !isProtected && !voiceReady && !isDownloading && (
             <Badge
               variant="outline"
               className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
@@ -421,6 +444,14 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             <ArrowUpCircle className="h-3.5 w-3.5" />
             Lokal agentda yangilash
           </Button>
+        </div>
+      )}
+
+      {health && isProtected && (
+        <div className="rounded-lg border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-200">
+          Desktop Agent xavfsizlik tokeni bilan himoyalangan. Ovoz va lokal AI modellari ulanganini
+          ko&apos;rish hamda boshqarish uchun quyidagi <strong>Agent Auth Token</strong> maydoniga
+          Desktop Agent sozlamalaridagi tokenni kiriting.
         </div>
       )}
 
@@ -631,7 +662,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
 
         <div className="space-y-1.5">
           <label htmlFor="vb-token" className="text-xs font-medium text-muted-foreground">
-            Ixtiyoriy Auth Token (faqat shu brauzerda)
+            Agent Auth Token (faqat shu brauzerda saqlanadi)
           </label>
           <Input
             id="vb-token"
@@ -639,7 +670,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             type="password"
             value={authToken}
             onChange={(e) => setExtensionSecret(extension.code, 'auth_token', e.target.value)}
-            placeholder="Bo'sh qoldirish mumkin"
+            placeholder="Desktop Agent tokenini kiriting"
           />
         </div>
       </div>
