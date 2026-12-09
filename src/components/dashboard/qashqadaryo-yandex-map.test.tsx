@@ -285,8 +285,19 @@ describe('QashqadaryoYandexMap', () => {
     expect(screen.queryByText('Guzor Markaz MFY')).not.toBeInTheDocument();
     expect(loadNeighborhoodItems).not.toHaveBeenCalled();
 
+    // Hovering Navo MFY updates top summary card damage (8.0 mln -> 5.0 mln UZS) & count (16 ta -> 5 ta)
+    const navoBtn = screen.getByText('Navo MFY').closest('button')!;
+    expect(screen.getByText(/8\.0 mln UZS/i)).toBeInTheDocument();
+    await user.hover(navoBtn);
+    expect(screen.getByText(/5\.0 mln UZS/i)).toBeInTheDocument();
+    expect(screen.getByText('5 ta')).toBeInTheDocument();
+
+    // Unhovering Navo MFY restores Qarshi sh. totals (8.0 mln UZS)
+    await user.unhover(navoBtn);
+    expect(screen.getByText(/8\.0 mln UZS/i)).toBeInTheDocument();
+
     // Click Navo MFY -> opens mahalla accordion and fetches applications lazily
-    await user.click(screen.getByText('Navo MFY').closest('button')!);
+    await user.click(navoBtn);
     await waitFor(() => {
       expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-1', 'all');
       expect(screen.getByText('AR-2026-001')).toBeInTheDocument();

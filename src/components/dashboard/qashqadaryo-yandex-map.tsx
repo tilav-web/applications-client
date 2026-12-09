@@ -420,6 +420,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   }, [selectedDistrictName]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
+  const [hoveredNeighborhoodId, setHoveredNeighborhoodId] = useState<string | null>(null);
   const [crimeFilter, setCrimeFilter] = useState<MapCrimeFilter>('all');
   const [expandedMahallaState, setExpandedMahallaState] = useState<{
     districtKey: string;
@@ -961,6 +962,11 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   }, [selectedDistrictName, effectiveNeighborhoodsData, districtStatsMap]);
 
   // Faol ochiq mahalla ID (tuman yoki qatlam almashganda avtomatik yopiladi — useEffect setState siz)
+  const hoveredNeighborhood = useMemo(() => {
+    if (!hoveredNeighborhoodId || !selectedDistrictName) return null;
+    return districtNeighborhoods.find((m) => m.id === hoveredNeighborhoodId) ?? null;
+  }, [hoveredNeighborhoodId, selectedDistrictName, districtNeighborhoods]);
+
   const activeMahallaId = useMemo(() => {
     if (!selectedDistrictName || !expandedMahallaState) return null;
     if (
@@ -1816,6 +1822,14 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         },
       );
 
+      // Mahalla pin ustiga sichqoncha kelganda yuqori kartochkadagi zarar va sonni yangilash
+      placemark.events.add('mouseenter', () => {
+        setHoveredNeighborhoodId(mahalla.id);
+      });
+      placemark.events.add('mouseleave', () => {
+        setHoveredNeighborhoodId((prev) => (prev === mahalla.id ? null : prev));
+      });
+
       // Kordinata surib yakunlanganda saqlash
       placemark.events.add('dragend', () => {
         const newCoords = placemark.geometry.getCoordinates();
@@ -1900,7 +1914,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         >
           {isDistrictPanelOpen ? (
             <>
-              {/* A. Chap tepa burchakdagi Tuman / Viloyat ma'lumot dialogi */}
+              {/* A. Chap tepa burchakdagi Tuman / Viloyat / Mahalla ma'lumot dialogi */}
               {(() => {
                 const activeDistrictName = hoveredDistrict || selectedDistrictName;
                 const activeStat = activeDistrictName
@@ -1914,26 +1928,50 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                       totalLoss: 0,
                     }
                   : null;
-                const activeAssessment = activeStat
-                  ? getDistrictRiskAssessment(activeStat, riskSummary, effectiveColorMode)
-                  : null;
+                const activeAssessment =
+                  !hoveredNeighborhood && activeStat
+                    ? getDistrictRiskAssessment(activeStat, riskSummary, effectiveColorMode)
+                    : null;
+
+                const headerTitle = hoveredNeighborhood
+                  ? hoveredNeighborhood.name
+                  : activeDistrictName || 'Qashqadaryo viloyati';
+                const displayCount = hoveredNeighborhood
+                  ? Number(hoveredNeighborhood.count) || 0
+                  : (activeStat ? activeStat.count : provinceTotals.count) || 0;
+                const displayPopulation = hoveredNeighborhood
+                  ? hoveredNeighborhood.population
+                  : activeAssessment
+                    ? activeAssessment.population
+                    : provinceTotals.population > 0
+                      ? provinceTotals.population
+                      : null;
+                const displayLoss = hoveredNeighborhood
+                  ? hoveredNeighborhood.totalLoss
+                  : activeStat
+                    ? activeStat.totalLoss
+                    : provinceTotals.totalLoss;
 
                 return (
                   <div className="shrink-0 bg-card/95 text-foreground p-2.5 rounded-xl border border-border shadow-xl pointer-events-auto">
                     <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        {activeAssessment && (
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
-                            style={{ backgroundColor: activeAssessment.colors.badgeBg }}
-                          />
+                        {hoveredNeighborhood ? (
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15 bg-rose-500" />
+                        ) : (
+                          activeAssessment && (
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
+                              style={{ backgroundColor: activeAssessment.colors.badgeBg }}
+                            />
+                          )
                         )}
                         <span className="font-extrabold text-[13px] text-primary truncate">
-                          {activeDistrictName || 'Qashqadaryo viloyati'}
+                          {headerTitle}
                         </span>
                       </div>
                       <Badge className="shrink-0 bg-primary/15 text-primary border-primary/30 text-[10px] font-mono px-1.5 py-0">
-                        {(activeStat ? activeStat.count : provinceTotals.count) || 0} ta
+                        {displayCount} ta
                       </Badge>
                     </div>
 
@@ -1941,13 +1979,9 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                       <div className="flex justify-between gap-2 text-muted-foreground">
                         <span>Aholi soni:</span>
                         <span className="font-mono font-semibold text-foreground">
-                          {activeAssessment
-                            ? activeAssessment.population
-                              ? `${activeAssessment.population.toLocaleString('uz-UZ')} kishi`
-                              : 'Kiritilmagan'
-                            : provinceTotals.population > 0
-                              ? `${provinceTotals.population.toLocaleString('uz-UZ')} kishi`
-                              : 'Kiritilmagan'}
+                          {displayPopulation
+                            ? `${Number(displayPopulation).toLocaleString('uz-UZ')} kishi`
+                            : 'Kiritilmagan'}
                         </span>
                       </div>
                       {activeAssessment?.per10k !== null && activeAssessment !== null && (
@@ -1965,7 +1999,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                       <div className="flex justify-between gap-2 text-muted-foreground">
                         <span>Yetkazilgan zarar:</span>
                         <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
-                          {formatUZS(activeStat ? activeStat.totalLoss : provinceTotals.totalLoss)}
+                          {formatUZS(displayLoss)}
                         </span>
                       </div>
                       {selectedDistrictName && (
@@ -2096,6 +2130,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                 <div className="space-y-0.5">
                                   {districtNeighborhoods.map((mahalla) => {
                                     const isMahallaExpanded = activeMahallaId === mahalla.id;
+                                    const isMahallaHovered = hoveredNeighborhoodId === mahalla.id;
                                     const mCount = Number(mahalla.count) || 0;
                                     return (
                                       <div
@@ -2107,11 +2142,19 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                           type="button"
                                           data-mahalla-id={mahalla.id}
                                           aria-expanded={isMahallaExpanded}
+                                          onMouseEnter={() => setHoveredNeighborhoodId(mahalla.id)}
+                                          onMouseLeave={() =>
+                                            setHoveredNeighborhoodId((prev) =>
+                                              prev === mahalla.id ? null : prev,
+                                            )
+                                          }
                                           onClick={() => handleToggleMahalla(mahalla.id)}
                                           className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 text-left text-[11px] rounded-md transition-colors cursor-pointer ${
                                             isMahallaExpanded
                                               ? 'bg-primary/10 text-primary font-semibold'
-                                              : 'text-foreground/90 hover:bg-muted/70'
+                                              : isMahallaHovered
+                                                ? 'bg-muted/80 text-foreground font-medium'
+                                                : 'text-foreground/90 hover:bg-muted/70'
                                           }`}
                                           title={`${mahalla.name}: ${mCount} ta ${entityLabel.toLowerCase()} • Zarar: ${formatUZS(mahalla.totalLoss)}`}
                                         >
