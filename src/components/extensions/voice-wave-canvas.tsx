@@ -8,6 +8,8 @@ interface VoiceWaveCanvasProps {
   mode: VoiceWaveMode;
   /** Monotonic pulse counter incremented whenever new live speech text arrives */
   speechPulse?: number;
+  /** When true, renders purely transparent with soft edge-less aura (no rectangular box) */
+  transparent?: boolean;
   className?: string;
 }
 
@@ -88,14 +90,14 @@ const RIBBON_FAMILIES: readonly RibbonFamily[] = [
 function getModeTargets(mode: VoiceWaveMode): { amplitude: number; speed: number; glow: number } {
   switch (mode) {
     case 'listening':
-      return { amplitude: 0.95, speed: 1.0, glow: 1.0 };
+      return { amplitude: 1.05, speed: 1.08, glow: 1.0 };
     case 'processing':
-      return { amplitude: 0.68, speed: 1.65, glow: 0.92 };
+      return { amplitude: 0.78, speed: 1.72, glow: 0.96 };
     case 'connecting':
-      return { amplitude: 0.42, speed: 0.72, glow: 0.65 };
+      return { amplitude: 0.56, speed: 0.82, glow: 0.78 };
     case 'idle':
     default:
-      return { amplitude: 0.14, speed: 0.38, glow: 0.35 };
+      return { amplitude: 0.28, speed: 0.48, glow: 0.62 };
   }
 }
 
@@ -107,6 +109,7 @@ function getModeTargets(mode: VoiceWaveMode): { amplitude: number; speed: number
 export const VoiceWaveCanvas = memo(function VoiceWaveCanvas({
   mode,
   speechPulse = 0,
+  transparent = false,
   className,
 }: VoiceWaveCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -180,20 +183,20 @@ export const VoiceWaveCanvas = memo(function VoiceWaveCanvas({
         const midY = height * 0.52;
         const maxWaveHeight = height * 0.42;
 
-        // 1. Deep midnight E-Cyber acoustic backdrop
+        // 1. Soft edge-less cobalt aura halo behind the floating ribbon
         ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, width, height);
 
         const bgGrad = ctx.createRadialGradient(
           width * 0.5,
           midY,
-          8,
+          4,
           width * 0.5,
           midY,
-          width * 0.56,
+          Math.min(width * 0.46, height * 1.15),
         );
-        bgGrad.addColorStop(0, `rgba(29, 78, 216, ${0.26 * currentGlow})`);
-        bgGrad.addColorStop(0.45, `rgba(15, 23, 62, ${0.22 * currentGlow})`);
+        bgGrad.addColorStop(0, `rgba(37, 99, 235, ${0.28 * currentGlow})`);
+        bgGrad.addColorStop(0.45, `rgba(56, 189, 248, ${0.12 * currentGlow})`);
         bgGrad.addColorStop(1, 'rgba(5, 9, 24, 0)');
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, width, height);
@@ -295,7 +298,8 @@ export const VoiceWaveCanvas = memo(function VoiceWaveCanvas({
   return (
     <div
       className={cn(
-        'relative w-full overflow-hidden bg-[#050918] border border-primary/25 select-none',
+        'relative w-full select-none',
+        transparent ? 'bg-transparent' : 'overflow-hidden bg-[#050918] border border-primary/25',
         className,
       )}
     >
