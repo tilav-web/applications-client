@@ -46,21 +46,27 @@ export function DistrictSearchSelect({
 }: DistrictSearchSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const open = isOpen && !disabled;
 
   // Tashqariga bosilganda yoki Escape bosilganda yopish
   useEffect(() => {
-    if (!isOpen) return;
+    if (!open) return;
     const handleOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
+        setSearch('');
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
         setIsOpen(false);
+        setSearch('');
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -69,17 +75,17 @@ export function DistrictSearchSelect({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [isOpen]);
+  }, [open]);
 
   // Ochilganda qidiruv inputiga fokus berish
   useEffect(() => {
-    if (isOpen) {
+    if (open) {
       const timer = setTimeout(() => {
         searchInputRef.current?.focus();
       }, 15);
       return () => clearTimeout(timer);
     }
-  }, [isOpen]);
+  }, [open]);
 
   const scopedDistricts = useMemo(() => {
     if (!onlyRegionCode) return districts;
@@ -150,12 +156,50 @@ export function DistrictSearchSelect({
     return groups;
   }, [filteredDistricts, groupedByRegion]);
 
+  const flatDistricts = useMemo(() => groupedList.flatMap((g) => g.items), [groupedList]);
+
+  const indexById = useMemo(() => {
+    const map = new Map<string, number>();
+    flatDistricts.forEach((d, idx) => map.set(d.id, idx));
+    return map;
+  }, [flatDistricts]);
+
+  const safeActiveIndex =
+    flatDistricts.length > 0 ? Math.min(Math.max(activeIndex, 0), flatDistricts.length - 1) : -1;
+
   const heightCls = size === 'sm' ? 'h-9 px-3 py-1.5' : 'h-10 px-3 py-2';
 
   const handleSelect = (d: District) => {
     onChange(d.id, d);
     setIsOpen(false);
     setSearch('');
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (flatDistricts.length > 0) {
+        const next = (safeActiveIndex + 1) % flatDistricts.length;
+        setActiveIndex(next);
+        listRef.current
+          ?.querySelector<HTMLElement>(`[data-district-idx="${next}"]`)
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (flatDistricts.length > 0) {
+        const next = (safeActiveIndex - 1 + flatDistricts.length) % flatDistricts.length;
+        setActiveIndex(next);
+        listRef.current
+          ?.querySelector<HTMLElement>(`[data-district-idx="${next}"]`)
+          ?.scrollIntoView?.({ block: 'nearest' });
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (safeActiveIndex >= 0 && flatDistricts[safeActiveIndex]) {
+        handleSelect(flatDistricts[safeActiveIndex]);
+      }
+    }
   };
 
   return (
@@ -166,7 +210,11 @@ export function DistrictSearchSelect({
         onClick={() => {
           if (disabled) return;
           setIsOpen((prev) => {
-            if (prev) setSearch('');
+            if (prev) {
+              setSearch('');
+            } else {
+              setActiveIndex(0);
+            }
             return !prev;
           });
         }}
@@ -222,13 +270,13 @@ export function DistrictSearchSelect({
           )}
           <ChevronDown
             className={`h-4 w-4 text-muted-foreground transition-transform duration-150 ${
-              isOpen ? 'rotate-180' : ''
+              open ? 'rotate-180' : ''
             }`}
           />
         </span>
       </button>
 
-      {isOpen && (
+      {open && (
         <div
           className={`${
             inlineDropdown
@@ -244,7 +292,11 @@ export function DistrictSearchSelect({
                 ref={searchInputRef}
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={handleSearchKeyDown}
                 placeholder={searchPlaceholder}
                 className="w-full h-8 rounded-md border border-input bg-background pl-8 pr-7 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
               />
@@ -253,6 +305,7 @@ export function DistrictSearchSelect({
                   type="button"
                   onClick={() => {
                     setSearch('');
+                    setActiveIndex(0);
                     searchInputRef.current?.focus();
                   }}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
@@ -264,7 +317,10 @@ export function DistrictSearchSelect({
           </div>
 
           {/* GURUHLANGAN YOKI ODDIY RO'YXAT */}
-          <div className={`${size === 'sm' ? 'max-h-48' : 'max-h-64'} overflow-y-auto p-1`}>
+          <div
+            ref={listRef}
+            className={`${size === 'sm' ? 'max-h-48' : 'max-h-64'} overflow-y-auto p-1`}
+          >
             {filteredDistricts.length === 0 ? (
               <div className="py-5 px-3 text-center space-y-2.5">
                 <p className="text-xs text-muted-foreground">«{search}» bo‘yicha tuman topilmadi</p>
@@ -300,16 +356,22 @@ export function DistrictSearchSelect({
                   )}
                   <div className="py-0.5 space-y-0.5">
                     {group.items.map((d) => {
+                      const idx = indexById.get(d.id) ?? -1;
                       const isSelected = d.id === value;
+                      const isHighlighted = idx === safeActiveIndex && !isSelected;
                       return (
                         <button
                           key={d.id}
                           type="button"
+                          data-district-idx={idx}
+                          onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => handleSelect(d)}
                           className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs text-left transition-colors cursor-pointer ${
                             isSelected
                               ? 'bg-primary text-primary-foreground font-semibold'
-                              : 'hover:bg-muted text-foreground font-medium'
+                              : isHighlighted
+                                ? 'bg-muted text-foreground font-medium'
+                                : 'hover:bg-muted text-foreground font-medium'
                           }`}
                         >
                           <span className="uppercase truncate">{d.name || '—'}</span>
