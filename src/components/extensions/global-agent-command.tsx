@@ -1,5 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Bot, Loader2, Mic, MicOff, Send, ShieldAlert } from 'lucide-react';
+import {
+  ArrowRight,
+  Bot,
+  KeyRound,
+  Loader2,
+  MessageSquare,
+  Mic,
+  MicOff,
+  Send,
+  ShieldAlert,
+} from 'lucide-react';
 import { type FormEvent, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -44,6 +54,15 @@ import {
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const EMPTY_CANDIDATES: CommandCandidate[] = [];
+const VOICE_WAVE_BARS = [
+  { height: 14, delay: '0ms', duration: '620ms' },
+  { height: 26, delay: '90ms', duration: '540ms' },
+  { height: 34, delay: '180ms', duration: '680ms' },
+  { height: 22, delay: '260ms', duration: '500ms' },
+  { height: 32, delay: '120ms', duration: '640ms' },
+  { height: 24, delay: '220ms', duration: '560ms' },
+  { height: 14, delay: '60ms', duration: '600ms' },
+] as const;
 
 /**
  * Lazy-mounted Client-side Local UI Agent Command Bar (Alt + K).
@@ -60,6 +79,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   const isRoot = useAuthStore((s) => s.user?.is_root === true);
 
   const entry = useExtensionsStore((s) => s.entries.local_voice_bridge ?? EMPTY_EXTENSION_ENTRY);
+  const setExtensionSecret = useExtensionsStore((s) => s.setExtensionSecret);
   const port =
     typeof entry.config.port === 'number' ? entry.config.port : DEFAULT_VOICE_BRIDGE_PORT;
   const lang = typeof entry.config.lang === 'string' ? entry.config.lang : 'uz-Latn';
@@ -67,6 +87,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
 
   const [open, setOpen] = useState(false);
   const [commandText, setCommandText] = useState('');
+  const [tokenDraft, setTokenDraft] = useState('');
   const [running, setRunning] = useState(false);
   const [listening, setListening] = useState(false);
   const [connectingVoice, setConnectingVoice] = useState(false);
@@ -646,31 +667,41 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
     });
   };
 
+  const handleOpenTextChat = () => {
+    stopVoice();
+    setOpen(false);
+    useAgentHudStore.getState().setPanelOpen(true);
+  };
+
+  const handleSaveQuickToken = (e: FormEvent) => {
+    e.preventDefault();
+    const cleaned = tokenDraft.trim();
+    if (!cleaned) return;
+    setExtensionSecret('local_voice_bridge', 'auth_token', cleaned);
+    setTokenDraft('');
+    setLastError(null);
+    toast.success('Agent tokeni saqlandi — mikrofon ulanmoqda...');
+  };
+
   if (!open) {
     return null;
   }
 
+  const isAuthError = Boolean(lastError && /autentifikatsiya|token|401|403/i.test(lastError));
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-lg p-4 gap-3">
+      <DialogContent className="sm:max-w-md p-6 gap-4 overflow-hidden">
+        {/* Top bar */}
         <div className="flex items-center justify-between gap-2 pr-6">
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-primary" />
-            <DialogTitle className="text-sm font-semibold">Applications Agent</DialogTitle>
-            {listening ? (
-              <Badge className="gap-1 bg-destructive/15 text-destructive border-destructive/30 text-[10px]">
-                <span className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
-                Eshitilmoqda...
-              </Badge>
-            ) : connectingVoice ? (
+            <DialogTitle className="text-sm font-semibold">Ovozli AI Agent</DialogTitle>
+            {lastMode && !listening && !connectingVoice && !running && (
               <Badge variant="outline" className="text-[10px] font-normal">
-                Mikrofon ulanmoqda...
+                {lastMode === 'llm' ? 'Lokal AI' : 'Tezkor'}
               </Badge>
-            ) : lastMode ? (
-              <Badge variant="outline" className="text-[10px] font-normal">
-                {lastMode === 'llm' ? 'Lokal AI' : 'Tezkor (0 MB)'}
-              </Badge>
-            ) : null}
+            )}
           </div>
           <DialogDescription className="text-[11px]">
             <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">Alt</kbd> +{' '}
@@ -678,56 +709,148 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
           </DialogDescription>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex items-center gap-2">
-          <Input
-            ref={inputRef}
-            data-voice-ignore="true"
-            value={commandText}
-            onChange={(e) => {
-              // If user starts typing manually, pause the mic so keyboard input isn't overwritten
-              if (listening || connectingVoice) stopVoice();
-              setCommandText(e.target.value);
-            }}
-            placeholder={
-              listening
-                ? 'Gapiring... (masalan: "Yangi ariza och")'
-                : 'Masalan: "Yangi ariza och", "8600... kartani tekshir", "Audit log"'
-            }
-            disabled={running}
-            className="h-9 text-sm"
-          />
-          <Button
-            type="button"
-            size="icon"
-            variant={listening ? 'destructive' : 'outline'}
-            onClick={toggleVoiceInput}
-            title={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
-            aria-label={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
-            className={cn('h-9 w-9 shrink-0 cursor-pointer', listening && 'animate-pulse')}
-          >
-            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-          </Button>
-          <Button
-            type="submit"
-            size="icon"
-            disabled={running || !commandText.trim()}
-            title="Bajarish"
-            aria-label="Buyruqni bajarish"
-            className="h-9 w-9 shrink-0 cursor-pointer"
-          >
-            {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          </Button>
-        </form>
+        {/* Centerpiece Voice-Listening Orb & Live Waveform */}
+        <div className="flex flex-col items-center justify-center py-3 text-center gap-3.5">
+          <div className="relative flex items-center justify-center h-28 w-28">
+            {listening && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-1 rounded-full bg-primary/20 animate-ping"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full border-2 border-primary/40 animate-pulse"
+                />
+              </>
+            )}
+            {connectingVoice && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-2 rounded-full border-2 border-primary/30 border-t-primary animate-spin"
+              />
+            )}
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              disabled={running}
+              title={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
+              aria-label={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
+              className={cn(
+                'relative z-10 h-20 w-20 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer border-2',
+                listening
+                  ? 'bg-primary text-primary-foreground border-primary/60 shadow-primary/40 scale-105'
+                  : running
+                    ? 'bg-primary/15 text-primary border-primary/40'
+                    : 'bg-muted/60 text-foreground border-border hover:border-primary/50 hover:bg-primary/10',
+              )}
+            >
+              {running || connectingVoice ? (
+                <Loader2 className="h-8 w-8 animate-spin" />
+              ) : listening ? (
+                <Mic className="h-8 w-8" />
+              ) : (
+                <MicOff className="h-7 w-7 text-muted-foreground" />
+              )}
+            </button>
+          </div>
+
+          {/* 7-bar animated voice waveform equalizer */}
+          <div aria-hidden="true" className="flex items-center justify-center gap-1.5 h-9">
+            {VOICE_WAVE_BARS.map((bar, idx) => (
+              <span
+                key={idx}
+                className={cn(
+                  'w-1.5 rounded-full transition-colors duration-200',
+                  listening
+                    ? 'bg-primary'
+                    : connectingVoice || running
+                      ? 'bg-primary/45'
+                      : 'bg-muted-foreground/25',
+                )}
+                style={{
+                  height: `${bar.height}px`,
+                  transform: listening ? undefined : 'scaleY(0.32)',
+                  animation: listening
+                    ? `voice-wave-bar ${bar.duration} ease-in-out ${bar.delay} infinite`
+                    : undefined,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Live status & recognized speech preview */}
+          <div className="space-y-1 max-w-full px-2">
+            <div className="text-xs font-semibold tracking-wide text-primary">
+              {running
+                ? 'Buyruq bajarilmoqda...'
+                : connectingVoice
+                  ? 'Mikrofon ulanmoqda...'
+                  : listening
+                    ? 'Eshitilmoqda — gapiring...'
+                    : 'Mikrofon pauzada'}
+            </div>
+            <p className="text-sm font-medium text-foreground min-h-[2.5rem] flex items-center justify-center break-words">
+              {commandText ? (
+                <span>“{commandText}”</span>
+              ) : (
+                <span className="text-xs font-normal text-muted-foreground">
+                  Masalan: “Yangi ariza och”, “Eng xavfli firibgarlar”, “8600... kartani tekshir”
+                </span>
+              )}
+            </p>
+          </div>
+
+          {/* Optional send button when user stopped mic with text */}
+          {!listening && !running && commandText.trim() && (
+            <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
+              <Input
+                ref={inputRef}
+                data-voice-ignore="true"
+                value={commandText}
+                onChange={(e) => setCommandText(e.target.value)}
+                className="h-9 text-xs"
+              />
+              <Button type="submit" size="sm" className="h-9 gap-1.5 cursor-pointer shrink-0">
+                <Send className="h-3.5 w-3.5" />
+                Bajarish
+              </Button>
+            </form>
+          )}
+        </div>
 
         {lastError && (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{lastError}</span>
+          <div className="space-y-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{lastError}</span>
+            </div>
+            {isAuthError && (
+              <form onSubmit={handleSaveQuickToken} className="flex items-center gap-2 pt-1">
+                <Input
+                  data-voice-ignore="true"
+                  type="password"
+                  value={tokenDraft}
+                  onChange={(e) => setTokenDraft(e.target.value)}
+                  placeholder="Desktop Agent Auth Tokenini kiriting..."
+                  className="h-8 text-xs bg-background text-foreground"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!tokenDraft.trim()}
+                  className="h-8 gap-1 text-xs shrink-0 cursor-pointer"
+                >
+                  <KeyRound className="h-3 w-3" />
+                  Ulash
+                </Button>
+              </form>
+            )}
           </div>
         )}
 
         {lastReply && !lastError && (
-          <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-foreground">
+          <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-foreground text-center">
             {lastReply}
           </div>
         )}
@@ -747,6 +870,21 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             ))}
           </div>
         )}
+
+        {/* Footer: switch to bottom-right Robot Chat for typed tasks */}
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
+          <span>Yopish: Esc</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleOpenTextChat}
+            className="h-7 gap-1.5 px-2 text-xs text-primary hover:text-primary cursor-pointer"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            Yozib berish (Chat)
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );
