@@ -180,6 +180,8 @@ describe('AgentAnalystHud', () => {
       await waitFor(() => {
         expect(sendSpy).toHaveBeenCalledTimes(1);
       });
+      expect(await screen.findByText('Tayyor.')).toBeInTheDocument();
+      expect(screen.queryByText('Topshiriq bajarildi')).not.toBeInTheDocument();
       const sentCtx = sendSpy.mock.calls[0]?.[2];
       expect(sentCtx?.active_page?.page_id).toBe('applications');
       expect(sentCtx?.reference_hints?.districts).toEqual([{ id: 'd-1', name: 'Qarshi sh.' }]);

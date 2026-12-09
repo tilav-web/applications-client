@@ -100,6 +100,12 @@ const ChatTurn = memo(function ChatTurn({
     });
   };
 
+  const showReportHeader =
+    !entry.loading &&
+    !entry.error &&
+    Boolean(entry.topic?.trim()) &&
+    (entry.kpis.length > 0 || entry.highlights.length > 0);
+
   return (
     <div className="space-y-2.5">
       {/* User message bubble (right) */}
@@ -118,18 +124,20 @@ const ChatTurn = memo(function ChatTurn({
           <Bot className="h-3.5 w-3.5" />
         </div>
 
-        <div className="flex-1 min-w-0 rounded-2xl rounded-tl-sm border border-border/80 bg-muted/25 px-3.5 py-2.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-xs font-semibold text-foreground truncate">{entry.topic}</span>
-              {entry.mode === 'llm' && (
-                <Badge variant="outline" className="text-[9px] px-1.5 py-0 gap-0.5 shrink-0">
-                  <Sparkles className="h-2.5 w-2.5 text-primary" />
-                  Lokal AI
-                </Badge>
-              )}
-            </div>
-            {!entry.loading && !entry.error && (
+        <div className="group relative flex-1 min-w-0 rounded-2xl rounded-tl-sm border border-border/80 bg-muted/25 px-3.5 py-2.5 space-y-2.5">
+          {showReportHeader ? (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-xs font-semibold text-foreground truncate">
+                  {entry.topic}
+                </span>
+                {entry.mode === 'llm' && (
+                  <Badge variant="outline" className="text-[9px] px-1.5 py-0 gap-0.5 shrink-0">
+                    <Sparkles className="h-2.5 w-2.5 text-primary" />
+                    Lokal AI
+                  </Badge>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleCopy}
@@ -142,8 +150,24 @@ const ChatTurn = memo(function ChatTurn({
                   <Copy className="h-3.5 w-3.5" />
                 )}
               </button>
-            )}
-          </div>
+            </div>
+          ) : (
+            !entry.loading &&
+            !entry.error && (
+              <button
+                type="button"
+                onClick={handleCopy}
+                title="Xabarni nusxalash"
+                className="absolute top-2 right-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/80 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )
+          )}
 
           {entry.loading ? (
             <div className="space-y-1.5 py-2">
@@ -385,10 +409,10 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     addEntry({
       id: entryId,
       question: q,
-      topic: 'E-Cyber AI Agent',
+      topic: '',
       createdAt: Date.now(),
       loading: true,
-      loadingText: 'AI buyruqni tahlil qilmoqda...',
+      loadingText: 'O‘ylamoqda...',
       mode: 'llm',
       kpis: [],
       summary: '',
@@ -451,24 +475,14 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           });
         }
         if (delegatedToAnalyst) return;
-        const isChat = res.action === 'chat';
         const blockedByExec = Boolean(execResult && !execResult.executed);
         const isSuccess = Boolean(res.ok && !blockedByExec);
         const replyText = blockedByExec
           ? execResult?.message || 'Ushbu bo‘limga kirish uchun ruxsat yetarli emas.'
-          : res.reply?.trim() ||
-            (res.ok ? 'Topshiriq bajarildi.' : 'Buyruqqa mos bo‘lim topilmadi.');
+          : res.reply?.trim() || (res.ok ? 'Tayyor.' : 'Buyruqqa mos bo‘lim topilmadi.');
         const safeRoute = isSuccess && isSafeInternalAgentRoute(res.route) ? res.route : null;
         updateEntry(entryId, {
-          topic: blockedByExec
-            ? execResult?.reason === 'forbidden'
-              ? 'Ruxsat cheklangan'
-              : 'Buyruq bajarilmadi'
-            : isChat
-              ? 'E-Cyber AI Agent'
-              : res.ok
-                ? 'Topshiriq bajarildi'
-                : 'Buyruq aniqlanmadi',
+          topic: '',
           loading: false,
           loadingText: undefined,
           mode: isSuccess ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
