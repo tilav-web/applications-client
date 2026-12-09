@@ -1,3 +1,4 @@
+import type { GeoJsonPolygon } from '@/lib/geo/polygon-geometry.util';
 import type {
   ApplicationSource,
   ApplicationStatusItem,
@@ -117,7 +118,38 @@ export const neighborhoodsApi = {
     );
     return res.data;
   },
+  getBoundaries: async (districtId?: string) => {
+    const res = await apiClient.get<NeighborhoodBoundaryItem[]>('/neighborhoods/boundaries', {
+      params: districtId ? { district_id: districtId } : undefined,
+    });
+    return res.data;
+  },
+  updateBoundary: async (
+    id: string,
+    payload: { boundary_geojson: GeoJsonPolygon; update_center?: boolean },
+  ) => {
+    const res = await apiClient.patch<NeighborhoodBoundaryItem>(
+      `/neighborhoods/${id}/boundary`,
+      payload,
+    );
+    return res.data;
+  },
+  deleteBoundary: async (id: string) => {
+    const res = await apiClient.delete<NeighborhoodBoundaryItem>(`/neighborhoods/${id}/boundary`);
+    return res.data;
+  },
 };
+
+export interface NeighborhoodBoundaryItem {
+  id: string;
+  name: string;
+  district_id: string;
+  latitude: number | null;
+  longitude: number | null;
+  boundary_geojson: GeoJsonPolygon | null;
+  boundary_area_km2: number | null;
+  boundary_updated_at: string | null;
+}
 
 // 5.2. Application Statuses API
 export const applicationStatusesApi = {

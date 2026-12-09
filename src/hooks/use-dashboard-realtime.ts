@@ -47,6 +47,7 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
 
   const hadDisconnectRef = useRef(false);
   const pendingDomainsRef = useRef<Set<DashboardStatsDomain>>(new Set());
+  const pendingBoundariesRef = useRef(false);
   const flushTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -63,8 +64,10 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
       }
 
       const domains = Array.from(pendingDomains);
-      if (domains.length === 0) return;
+      const shouldRefreshBoundaries = pendingBoundariesRef.current;
+      if (domains.length === 0 && !shouldRefreshBoundaries) return;
       pendingDomains.clear();
+      pendingBoundariesRef.current = false;
 
       for (const domain of domains) {
         const keys = DOMAIN_QUERY_KEYS[domain];
@@ -75,6 +78,13 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
             refetchType: 'active',
           });
         }
+      }
+
+      if (shouldRefreshBoundaries) {
+        void queryClient.invalidateQueries({
+          queryKey: ['neighborhood-boundaries'],
+          refetchType: 'active',
+        });
       }
 
       setLastUpdatedAt(updatedAt || new Date().toISOString());
@@ -139,6 +149,9 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
     const handleStatsUpdated = (event: MessageEvent<string>) => {
       try {
         const payload = JSON.parse(event.data) as StatsUpdatedEventPayload;
+        if (payload.reason === 'boundary_update') {
+          pendingBoundariesRef.current = true;
+        }
         if (!Array.isArray(payload.domains) || payload.domains.length === 0) return;
         scheduleDomains(payload.domains, payload.updated_at);
       } catch {

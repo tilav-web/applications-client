@@ -68,6 +68,9 @@ const FinancialFlowPage = lazy(() =>
   import('@/pages/financial-flow-page').then((m) => ({ default: m.FinancialFlowPage })),
 );
 const LoginPage = lazy(() => import('@/pages/login-page').then((m) => ({ default: m.LoginPage })));
+const MapSettingsPage = lazy(() =>
+  import('@/pages/map-settings-page').then((m) => ({ default: m.MapSettingsPage })),
+);
 const NotFoundPage = lazy(() =>
   import('@/pages/not-found-page').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -294,6 +297,14 @@ export const router = createBrowserRouter([
             element: (
               <RoleRoute allowedRoles={['SUPER_ADMIN']}>
                 <AuditPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'map-settings',
+            element: (
+              <RoleRoute disallowedRoles={['BOSS']}>
+                <MapSettingsPage />
               </RoleRoute>
             ),
           },

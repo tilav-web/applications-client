@@ -42,6 +42,8 @@ export const queryKeys = {
     districts: ['districts'] as const,
     districtsSelect: ['districts-autocomplete'] as const,
     neighborhoods: ['neighborhoods'] as const,
+    neighborhoodBoundaries: (districtId?: string | null) =>
+      ['neighborhood-boundaries', districtId || 'all'] as const,
     crimes: ['crimes'] as const,
     crimesSelect: ['crimes-autocomplete'] as const,
     crimesCriminalCodeSelect: ['crimes-autocomplete', 'CRIMINAL_CODE'] as const,

@@ -9,6 +9,7 @@ import {
   Gavel,
   GitFork,
   LayoutDashboard,
+  Map,
   Network,
   Radar,
   Settings,
@@ -161,6 +162,15 @@ export const navigationConfig: NavItem[] = [
     badge: 'Super',
     allowedRoles: ['SUPER_ADMIN'],
     description: 'Audit jurnali, trafik monitoringi va CrowdSec himoyasi',
+  },
+  {
+    id: 'map-settings',
+    title: 'Xaritani sozlash',
+    path: '/map-settings',
+    icon: Map,
+    category: 'management',
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'INSPECTOR', 'STAFF', 'DISTRICT_OFFICER', 'OPERATOR'],
+    description: 'Mahallalarning hududiy chegaralarini xaritada chizish va boshqarish',
   },
   {
     id: 'profile',

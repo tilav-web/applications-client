@@ -35,8 +35,16 @@ import {
   criminalCasesApi,
   detectedCrimesApi,
   districtsApi,
+  type NeighborhoodBoundaryItem,
   neighborhoodsApi,
 } from '@/lib/api';
+import {
+  computeVisualInteriorCenter,
+  distributePointsInPolygon,
+  geoJsonToYmapsRing,
+  type LatLon,
+  ringBounds,
+} from '@/lib/geo/polygon-geometry.util';
 import { queryKeys } from '@/lib/query-keys';
 import { useAppStore } from '@/store';
 
@@ -91,6 +99,7 @@ interface YMapsMapInstance {
     bounds: [[number, number], [number, number]],
     options?: Record<string, unknown>,
   ) => void;
+  setCenter?: (center: [number, number], zoom?: number, options?: Record<string, unknown>) => void;
   getZoom: () => number;
   setZoom: (zoom: number, options?: Record<string, unknown>) => void;
   setType: (type: 'yandex#map' | 'yandex#satellite' | 'yandex#hybrid') => void;
@@ -117,6 +126,11 @@ interface YMapsNamespace {
   ) => YMapsMapInstance;
   Polygon: new (
     geometry: YMapsPolygonCoords,
+    properties?: Record<string, unknown>,
+    options?: Record<string, unknown>,
+  ) => YMapsGeoObject;
+  Polyline?: new (
+    geometry: [number, number][],
     properties?: Record<string, unknown>,
     options?: Record<string, unknown>,
   ) => YMapsGeoObject;
@@ -390,6 +404,10 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   >(new Map());
   const placemarksRef = useRef<YMapsGeoObject[]>([]);
   const mahallaPlacemarksRef = useRef<YMapsGeoObject[]>([]);
+  const mahallaPolygonsRef = useRef<YMapsGeoObject[]>([]);
+  const splitRecordObjectsRef = useRef<YMapsGeoObject[]>([]);
+  const mahallaResolvedCoordsRef = useRef<Map<string, LatLon>>(new Map());
+  const prevZoomedMahallaIdRef = useRef<string | null>(null);
 
   const [isYmapsReady, setIsYmapsReady] = useState(false);
   const [mapLoadError, setMapLoadError] = useState<string | null>(null);
@@ -409,6 +427,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const [fullscreenContainerEl, setFullscreenContainerEl] = useState<HTMLElement | null>(null);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
   const [hoveredNeighborhoodId, setHoveredNeighborhoodId] = useState<string | null>(null);
+  const [highlightedRecordId, setHighlightedRecordId] = useState<string | null>(null);
   const [crimeFilter, setCrimeFilter] = useState<MapCrimeFilter>('all');
   const [expandedMahallaState, setExpandedMahallaState] = useState<{
     districtKey: string;
@@ -689,6 +708,38 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     staleTime: Infinity,
     gcTime: Infinity,
   });
+
+  // Tanlangan tuman ID sini aniqlab, uning chizilgan mahalla poligonlarini lazy yuklaymiz
+  const selectedDistrictDbId = useMemo(() => {
+    if (!selectedDistrictName) return null;
+    const norm = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/['`‘’ʻʼ]/g, '')
+        .trim();
+    const target = norm(selectedDistrictName);
+    const match = districtsData.find((d) => norm(d.name || '') === target);
+    return match?.id || null;
+  }, [selectedDistrictName, districtsData]);
+
+  const { data: mahallaBoundariesData } = useQuery<NeighborhoodBoundaryItem[]>({
+    queryKey: queryKeys.references.neighborhoodBoundaries(selectedDistrictDbId),
+    queryFn: () => neighborhoodsApi.getBoundaries(selectedDistrictDbId!),
+    enabled: Boolean(selectedDistrictDbId),
+    staleTime: 5 * 60_000,
+  });
+
+  const mahallaBoundaryRingMap = useMemo(() => {
+    const map = new Map<string, LatLon[]>();
+    if (!mahallaBoundariesData) return map;
+    for (const item of mahallaBoundariesData) {
+      const ring = geoJsonToYmapsRing(item.boundary_geojson);
+      if (ring.length >= 3) {
+        map.set(item.id, ring);
+      }
+    }
+    return map;
+  }, [mahallaBoundariesData]);
 
   // Tuman xodimi (DISTRICT_OFFICER) uchun faqat ruxsat etilgan tumanlar chegaralari
   const visibleDistrictFeatures = useMemo(() => {
@@ -1644,7 +1695,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     provinceBoundaryData,
   ]);
 
-  // 6. TANLANGAN TUMAN ICHIDA MAHALLALARNI KO'RSATISH
+  // 6. TANLANGAN TUMAN ICHIDA MAHALLALAR (POLIGONLAR + PINLAR) NI KO'RSATISH
   useEffect(() => {
     const map = mapInstanceRef.current;
     const ymaps = window.ymaps;
@@ -1652,8 +1703,90 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
     mahallaPlacemarksRef.current.forEach((pm) => map.geoObjects.remove(pm));
     mahallaPlacemarksRef.current = [];
+    mahallaPolygonsRef.current.forEach((pg) => map.geoObjects.remove(pg));
+    mahallaPolygonsRef.current = [];
+    mahallaResolvedCoordsRef.current.clear();
 
     if (!selectedDistrictName) return;
+
+    // 6.1. Chizilgan mahalla poligonlarini tuman ichida ko'rsatish
+    const mahallaStatsById = new Map<string, NeighborhoodStat>();
+    for (const m of districtNeighborhoods) {
+      mahallaStatsById.set(m.id, m);
+    }
+
+    if (mahallaBoundariesData && mahallaBoundariesData.length > 0) {
+      for (const b of mahallaBoundariesData) {
+        const ring = mahallaBoundaryRingMap.get(b.id);
+        if (!ring || ring.length < 3) continue;
+
+        const stat = mahallaStatsById.get(b.id);
+        const cnt = Number(stat?.count) || 0;
+        const isActive = activeMahallaId === b.id;
+
+        const fillColor = isActive
+          ? '#2563eb3d'
+          : cnt >= 5
+            ? '#ef444445'
+            : cnt >= 2
+              ? '#f59e0b42'
+              : cnt === 1
+                ? '#3b82f636'
+                : isDark
+                  ? '#94a3b814'
+                  : '#64748b14';
+        const strokeColor = isActive
+          ? '#1d4ed8'
+          : cnt >= 5
+            ? '#dc2626'
+            : cnt >= 2
+              ? '#d97706'
+              : cnt === 1
+                ? '#2563eb'
+                : isDark
+                  ? '#94a3b870'
+                  : '#47556970';
+        const defaultPolyOpts = {
+          fillColor,
+          strokeColor,
+          strokeWidth: isActive ? 3 : cnt > 0 ? 2 : 1.25,
+          cursor: 'pointer',
+        };
+        const hoverPolyOpts = {
+          fillColor: isActive ? '#2563eb4d' : cnt > 0 ? '#ef444459' : '#3b82f626',
+          strokeColor: '#1d4ed8',
+          strokeWidth: 3,
+        };
+
+        const poly = new ymaps.Polygon(
+          [[...ring, ring[0]]],
+          {
+            hintContent: `<b>${escapeHtml(b.name)}</b><br/>${escapeHtml(entityLabel)}: ${cnt} ta${
+              stat?.totalLoss ? `<br/>Zarar: ${escapeHtml(formatUZS(stat.totalLoss))}` : ''
+            }${b.boundary_area_km2 ? `<br/>Yuza: ${b.boundary_area_km2.toFixed(2)} km²` : ''}`,
+          },
+          defaultPolyOpts,
+        );
+
+        poly.events.add('mouseenter', () => {
+          poly.options.set(hoverPolyOpts);
+          if (stat) setHoveredNeighborhoodId(b.id);
+        });
+        poly.events.add('mouseleave', () => {
+          poly.options.set(defaultPolyOpts);
+          setHoveredNeighborhoodId((prev) => (prev === b.id ? null : prev));
+        });
+        poly.events.add('click', () => {
+          if (isMoveMode) return;
+          if (stat && cnt > 0) {
+            handleOpenMahallaFromMapRef.current(b.id);
+          }
+        });
+
+        map.geoObjects.add(poly);
+        mahallaPolygonsRef.current.push(poly);
+      }
+    }
 
     const normalizeMahallaKey = (raw: string) =>
       raw
@@ -1711,7 +1844,10 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         neighborhoodsCoordsData?.[coordKey] ||
         normalizedDistrictCoords.get(normalizeMahallaKey(mahalla.name)) ||
         null;
-      const resolvedCoords = customMahallaCenters[coordKey] || dbCoords || jsonCoords;
+      const boundaryRing = mahallaBoundaryRingMap.get(mahalla.id);
+      const boundaryCenter = boundaryRing ? computeVisualInteriorCenter(boundaryRing) : null;
+      const resolvedCoords =
+        customMahallaCenters[coordKey] || boundaryCenter || dbCoords || jsonCoords;
       const isApproxCoord = !resolvedCoords;
 
       let currentCoords: [number, number];
@@ -1725,6 +1861,14 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           districtFallbackCenter[0] + Math.sin(angle) * radius,
           districtFallbackCenter[1] + Math.cos(angle) * radius,
         ];
+      }
+
+      mahallaResolvedCoordsRef.current.set(mahalla.id, currentCoords);
+
+      // Agar bu mahalla bosilib ochilgan va 1 tadan ko'p arizasi alohida pinlarga ajralgan bo'lsa,
+      // umumiy raqamli doirani yashiramiz (alohida pinlar 7-effektda chiziladi)
+      if (mahalla.id === activeMahallaId && mahallaRecords.length > 1 && !isMoveMode) {
+        return;
       }
 
       const isCustom = Boolean(customMahallaCenters[coordKey]);
@@ -1838,6 +1982,198 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     visibleDistrictFeatures,
     districtStatsMap,
     customCenters,
+    mahallaBoundariesData,
+    mahallaBoundaryRingMap,
+    activeMahallaId,
+    mahallaRecords.length,
+    isDark,
+  ]);
+
+  // 7. MAHALLA TANLANGANDA ZOOM + 1 TADAN KO'P ARIZALARNI ALOHIDA PINLARGA AJRATISH
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const ymaps = window.ymaps;
+    if (!map || !ymaps) return;
+
+    splitRecordObjectsRef.current.forEach((obj) => map.geoObjects.remove(obj));
+    splitRecordObjectsRef.current = [];
+
+    if (!selectedDistrictName || !activeMahallaId) {
+      prevZoomedMahallaIdRef.current = null;
+      return;
+    }
+
+    const activeRing = mahallaBoundaryRingMap.get(activeMahallaId) ?? null;
+    const fallbackCenter = mahallaResolvedCoordsRef.current.get(activeMahallaId) ?? null;
+    const activeCenter =
+      (activeRing ? computeVisualInteriorCenter(activeRing) : null) || fallbackCenter;
+
+    // Yangi mahalla tanlanganda silliq zoom qilamiz
+    if (prevZoomedMahallaIdRef.current !== activeMahallaId) {
+      prevZoomedMahallaIdRef.current = activeMahallaId;
+      if (activeRing && activeRing.length >= 3) {
+        const b = ringBounds(activeRing);
+        if (b) {
+          map.setBounds(b, { checkZoomRange: true, zoomMargin: 75, duration: 400 });
+        }
+      } else if (activeCenter && typeof map.setCenter === 'function') {
+        map.setCenter(activeCenter, Math.max(map.getZoom(), 15), { duration: 400 });
+      }
+    }
+
+    // Faqat 1 tadan ko'p ariza/yozuv bo'lganda alohida pinlarga ajratamiz
+    if (isMoveMode || !activeCenter || mahallaRecords.length <= 1) {
+      return;
+    }
+
+    const MAX_SPLIT_PINS = 18;
+    const visibleRecords = mahallaRecords.slice(0, MAX_SPLIT_PINS);
+    const overflowCount = Math.max(0, mahallaRecords.length - MAX_SPLIT_PINS);
+    const totalSlots = visibleRecords.length + (overflowCount > 0 ? 1 : 0);
+    const zoom = Math.max(map.getZoom(), 14);
+    const positions = distributePointsInPolygon(totalSlots, activeCenter, activeRing, zoom);
+
+    visibleRecords.forEach((record, idx) => {
+      const pos = positions[idx];
+      if (!pos) return;
+
+      // Poligonsiz mahallada markazdan chiroyli spiderfy chiziqcha chizamiz
+      if (!activeRing && ymaps.Polyline) {
+        const spoke = new ymaps.Polyline(
+          [activeCenter, pos],
+          {},
+          {
+            strokeColor: '#3b82f6aa',
+            strokeWidth: 1.5,
+            strokeStyle: 'shortdash',
+            interactivityModel: 'default#transparent',
+          },
+        );
+        map.geoObjects.add(spoke);
+        splitRecordObjectsRef.current.push(spoke);
+      }
+
+      const pinColor = record.crimeArticle
+        ? resolveCrimeDotColor(record.crimeArticle)
+        : record.statusColor || '#2563eb';
+      const safeNum = escapeHtml(record.number || `#${idx + 1}`);
+      const safeTitle = escapeHtml(record.title || entityLabel);
+      const safeFabula = record.fabula
+        ? escapeHtml(record.fabula.length > 140 ? `${record.fabula.slice(0, 140)}…` : record.fabula)
+        : '';
+      const safeAmount =
+        record.amount && record.amount > 0
+          ? `<br/>Zarar: <b>${escapeHtml(formatUZS(record.amount))}</b>`
+          : '';
+
+      const RecordPinLayout = ymaps.templateLayoutFactory.createClass(`
+        <div style="
+          transform: translate(-50%, -50%);
+          cursor: pointer;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          user-select: none;
+        ">
+          <div style="
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: ${pinColor};
+            color: #ffffff;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 800;
+            font-family: monospace;
+          ">${idx + 1}</div>
+        </div>
+      `);
+
+      const pin = new ymaps.Placemark(
+        pos,
+        {
+          hintContent: `<b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<br/><span style="font-size:11px;opacity:.9">${safeFabula}</span>` : ''}<br/><i style="font-size:10px">2 marta bosib ochish</i>`,
+        },
+        {
+          iconLayout: RecordPinLayout,
+          iconPane: 'overlaps',
+          hasBalloon: false,
+          cursor: 'pointer',
+        },
+      );
+
+      pin.events.add('mouseenter', () => {
+        setHighlightedRecordId(record.id);
+      });
+      pin.events.add('mouseleave', () => {
+        setHighlightedRecordId((prev) => (prev === record.id ? null : prev));
+      });
+      pin.events.add('click', () => {
+        setHighlightedRecordId(record.id);
+        handleSetDistrictPanelOpen(true);
+        const cardEl = document.querySelector<HTMLElement>(`[data-map-record-id="${record.id}"]`);
+        cardEl?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      });
+      pin.events.add('dblclick', (e) => {
+        e.preventDefault();
+        if (record.href) {
+          if (onNavigateItem) {
+            onNavigateItem(record.href);
+          } else {
+            window.location.assign(record.href);
+          }
+        }
+      });
+
+      map.geoObjects.add(pin);
+      splitRecordObjectsRef.current.push(pin);
+    });
+
+    if (overflowCount > 0) {
+      const overflowPos = positions[visibleRecords.length];
+      if (overflowPos) {
+        const OverflowLayout = ymaps.templateLayoutFactory.createClass(`
+          <div style="
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.94);
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            border-radius: 9999px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 800;
+            font-family: monospace;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+            cursor: pointer;
+            white-space: nowrap;
+          ">+${overflowCount}</div>
+        `);
+        const overflowPin = new ymaps.Placemark(
+          overflowPos,
+          { hintContent: `Yana ${overflowCount} ta ${entityLabel.toLowerCase()} chap ro‘yxatda` },
+          { iconLayout: OverflowLayout, iconPane: 'overlaps', hasBalloon: false },
+        );
+        overflowPin.events.add('click', () => {
+          handleSetDistrictPanelOpen(true);
+        });
+        map.geoObjects.add(overflowPin);
+        splitRecordObjectsRef.current.push(overflowPin);
+      }
+    }
+  }, [
+    isYmapsReady,
+    selectedDistrictName,
+    activeMahallaId,
+    mahallaRecords,
+    mahallaBoundaryRingMap,
+    isMoveMode,
+    entityLabel,
+    onNavigateItem,
+    handleSetDistrictPanelOpen,
   ]);
 
   return (
@@ -2187,7 +2523,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                                           }
                                                         }
                                                       }}
-                                                      className="group block rounded-md border border-border/50 bg-card hover:border-primary/50 hover:bg-primary/[0.06] px-2 py-1.5 transition-colors cursor-pointer select-none"
+                                                      data-map-record-id={record.id}
+                                                      className={`group block rounded-md border px-2 py-1.5 transition-colors cursor-pointer select-none ${
+                                                        highlightedRecordId === record.id
+                                                          ? 'border-primary bg-primary/15 ring-1 ring-primary/40'
+                                                          : 'border-border/50 bg-card hover:border-primary/50 hover:bg-primary/[0.06]'
+                                                      }`}
                                                       title={hoverTitle}
                                                     >
                                                       <div className="flex items-center justify-between gap-1.5">
