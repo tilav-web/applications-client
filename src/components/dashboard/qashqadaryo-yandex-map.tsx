@@ -245,6 +245,7 @@ interface Props {
     neighborhoodId: string,
     crimeCategory: MapCrimeFilter,
   ) => Promise<MapNeighborhoodRecordItem[]>;
+  renderFullscreenFilter?: (portalContainer: HTMLElement | null) => React.ReactNode;
 }
 
 const YANDEX_API_KEY = (import.meta.env.VITE_YANDEX_MAPS_API_KEY || '').trim();
@@ -383,6 +384,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   onDistrictSelect,
   onNavigateItem,
   loadNeighborhoodItems,
+  renderFullscreenFilter,
 }) => {
   const queryClient = useQueryClient();
   const { isReadOnly } = usePermissions();
@@ -419,6 +421,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     selectedDistrictNameRef.current = selectedDistrictName;
   }, [selectedDistrictName]);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenContainerEl, setFullscreenContainerEl] = useState<HTMLElement | null>(null);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
   const [hoveredNeighborhoodId, setHoveredNeighborhoodId] = useState<string | null>(null);
   const [crimeFilter, setCrimeFilter] = useState<MapCrimeFilter>('all');
@@ -1112,7 +1115,9 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   useEffect(() => {
     let fsTimer: ReturnType<typeof setTimeout> | null = null;
     const handleFsChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
+      const active = !!document.fullscreenElement;
+      setIsFullscreen(active);
+      setFullscreenContainerEl(active ? outerWrapperRef.current : null);
       if (mapInstanceRef.current) {
         if (fsTimer) clearTimeout(fsTimer);
         fsTimer = setTimeout(() => mapInstanceRef.current?.container?.fitToViewport(), 200);
@@ -1146,10 +1151,17 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const toggleFullscreen = async () => {
     if (!outerWrapperRef.current) return;
     if (!document.fullscreenElement) {
+      if (isFullscreen) {
+        setIsFullscreen(false);
+        setFullscreenContainerEl(null);
+        return;
+      }
       try {
         await outerWrapperRef.current.requestFullscreen();
+        setFullscreenContainerEl(outerWrapperRef.current);
       } catch {
         setIsFullscreen(true);
+        setFullscreenContainerEl(outerWrapperRef.current);
       }
     } else {
       try {
@@ -2500,98 +2512,106 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 3. O'NG YUQORI TUGMALAR (Xarita turi, Surish, Zoom +, Zoom -, Reset, Fullscreen) */}
-      <div className="absolute top-3 right-3 z-30 flex flex-wrap items-center justify-end gap-1.5 pointer-events-auto">
-        <div
-          className="inline-flex items-center h-9 p-0.5 rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur-md"
-          title="Xarita ko‘rinishini almashtirish"
-        >
-          {(
-            [
-              { id: 'yandex#map', label: 'Sxema' },
-              { id: 'yandex#satellite', label: 'Sputnik' },
-              { id: 'yandex#hybrid', label: 'Gibrid' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => handleChangeMapType(opt.id)}
-              className={`h-full px-2.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                mapType === opt.id
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      {/* 3. O'NG YUQORI TUGMALAR (Fullscreen davr filtri + Xarita turi, Surish, Zoom +, Zoom -, Reset, Fullscreen) */}
+      <div className="absolute top-3 right-3 z-30 flex flex-wrap items-start justify-end gap-1.5 pointer-events-auto max-w-[calc(100%-340px)]">
+        {isFullscreen && renderFullscreenFilter && (
+          <div className="flex flex-col items-end gap-1.5">
+            {renderFullscreenFilter(fullscreenContainerEl)}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <div
+            className="inline-flex items-center h-9 p-0.5 rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur-md"
+            title="Xarita ko‘rinishini almashtirish"
+          >
+            {(
+              [
+                { id: 'yandex#map', label: 'Sxema' },
+                { id: 'yandex#satellite', label: 'Sputnik' },
+                { id: 'yandex#hybrid', label: 'Gibrid' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleChangeMapType(opt.id)}
+                className={`h-full px-2.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                  mapType === opt.id
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsMoveMode((prev) => !prev)}
+            className={`h-9 px-2.5 gap-1.5 text-xs shadow-lg backdrop-blur-md rounded-xl cursor-pointer border ${
+              isMoveMode
+                ? 'bg-sky-600 text-white border-sky-400 font-bold hover:bg-sky-700'
+                : 'bg-card/95 text-foreground border-border hover:bg-muted'
+            }`}
+            title={
+              isMoveMode
+                ? 'Surish rejimini yakunlash'
+                : selectedDistrictName
+                  ? "Mahallalar o'rnini surib sozlash"
+                  : "Aylana nishonlar o'rnini surib sozlash"
+            }
+          >
+            <Move className="h-4 w-4" />
+            <span className="hidden sm:inline">{isMoveMode ? 'Saqlash' : 'Surish'}</span>
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleZoomIn}
+            className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
+            title="Kattalashtirish (+)"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleZoomOut}
+            className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
+            title="Kichraytirish (-)"
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => handleSelectDistrict(null)}
+            className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
+            title="Markazga qaytarish"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={toggleFullscreen}
+            className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
+            title={isFullscreen ? 'Kichraytirish' : "To'liq ekranga (Full Screen)"}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4 text-amber-500" />
+            ) : (
+              <Expand className="h-4 w-4" />
+            )}
+          </Button>
         </div>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setIsMoveMode((prev) => !prev)}
-          className={`h-9 px-2.5 gap-1.5 text-xs shadow-lg backdrop-blur-md rounded-xl cursor-pointer border ${
-            isMoveMode
-              ? 'bg-sky-600 text-white border-sky-400 font-bold hover:bg-sky-700'
-              : 'bg-card/95 text-foreground border-border hover:bg-muted'
-          }`}
-          title={
-            isMoveMode
-              ? 'Surish rejimini yakunlash'
-              : selectedDistrictName
-                ? "Mahallalar o'rnini surib sozlash"
-                : "Aylana nishonlar o'rnini surib sozlash"
-          }
-        >
-          <Move className="h-4 w-4" />
-          <span className="hidden sm:inline">{isMoveMode ? 'Saqlash' : 'Surish'}</span>
-        </Button>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleZoomIn}
-          className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
-          title="Kattalashtirish (+)"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleZoomOut}
-          className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
-          title="Kichraytirish (-)"
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => handleSelectDistrict(null)}
-          className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
-          title="Markazga qaytarish"
-        >
-          <RefreshCw className="h-4 w-4" />
-        </Button>
-
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={toggleFullscreen}
-          className="h-9 w-9 p-0 bg-card/95 text-foreground border-border hover:bg-muted shadow-lg backdrop-blur-md rounded-xl cursor-pointer"
-          title={isFullscreen ? 'Kichraytirish' : "To'liq ekranga (Full Screen)"}
-        >
-          {isFullscreen ? (
-            <Minimize2 className="h-4 w-4 text-amber-500" />
-          ) : (
-            <Expand className="h-4 w-4" />
-          )}
-        </Button>
       </div>
 
       {/* 3. ASOSIY YANDEX XARITA DIVI */}

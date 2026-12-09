@@ -578,6 +578,58 @@ export function DashboardPage() {
                           ? `${startDate} — ${endDate}`
                           : 'Barcha davr'
               }
+              renderFullscreenFilter={(portalContainer) => (
+                <>
+                  <div className="inline-flex items-center rounded-xl border border-border bg-card/95 shadow-lg backdrop-blur-md p-0.5">
+                    <PeriodFilterControl
+                      period={period}
+                      selectedYear={selectedYear}
+                      selectedMonth={selectedMonth}
+                      currentYear={currentYear}
+                      displayedStartDate={displayedDateRange.startDate}
+                      displayedEndDate={displayedDateRange.endDate}
+                      showDateBadge={false}
+                      portalContainer={portalContainer}
+                      onPeriodChange={handlePeriodChange}
+                      onYearAdjust={setSelectedYear}
+                      onSelectMonth={(year, monthIndex) => {
+                        setSelectedYear(year);
+                        setSelectedMonth(monthIndex);
+                        handlePeriodChange('month');
+                      }}
+                      onSelectYear={(year) => {
+                        setSelectedYear(year);
+                        handlePeriodChange('year');
+                      }}
+                    />
+                  </div>
+                  {showCustomRange && (
+                    <div className="flex flex-wrap items-center gap-1.5 border border-border bg-card/95 px-2.5 py-1.5 shadow-lg backdrop-blur-md text-xs">
+                      <span className="text-muted-foreground">Dan:</span>
+                      <Input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="h-7 text-xs font-mono w-32 bg-background"
+                      />
+                      <span className="text-muted-foreground">Gacha:</span>
+                      <Input
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="h-7 text-xs font-mono w-32 bg-background"
+                      />
+                      <Button
+                        size="sm"
+                        onClick={() => handleRefreshAll()}
+                        className="h-7 text-xs font-semibold px-3 cursor-pointer"
+                      >
+                        Ko‘rish
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
             />
 
             {/* O'ng tomonga biriktirilgan < / > ochish-yopish tugmasi */}

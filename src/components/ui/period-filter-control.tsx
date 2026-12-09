@@ -25,6 +25,7 @@ interface PeriodFilterControlProps {
   weekLabel?: string;
   customLabel?: string;
   showDateBadge?: boolean;
+  portalContainer?: HTMLElement | null;
   className?: string;
 }
 
@@ -42,6 +43,7 @@ export function PeriodFilterControl({
   weekLabel = 'Hafta',
   customLabel = 'Maxsus sana',
   showDateBadge = true,
+  portalContainer,
   className,
 }: PeriodFilterControlProps) {
   const [monthPopoverOpen, setMonthPopoverOpen] = useState(false);
@@ -100,7 +102,7 @@ export function PeriodFilterControl({
               <ChevronDown className="h-3 w-3 opacity-80" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-72 p-3">
+          <PopoverContent align="start" portalContainer={portalContainer} className="w-72 p-3">
             <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
               <button
                 type="button"
@@ -172,7 +174,7 @@ export function PeriodFilterControl({
               <ChevronDown className="h-3 w-3 opacity-80" />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-48 p-2.5">
+          <PopoverContent align="start" portalContainer={portalContainer} className="w-48 p-2.5">
             <p className="text-[11px] font-semibold text-muted-foreground mb-2 px-1">
               Yilni tanlang
             </p>

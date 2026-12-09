@@ -308,4 +308,36 @@ describe('QashqadaryoYandexMap', () => {
     await user.click(screen.getByText('AR-2026-001').closest('a')!);
     expect(onNavigateItem).toHaveBeenCalledWith('/applications/app-1');
   });
+
+  it('renders custom period filter toolbar inside map only when fullscreen is active', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QashqadaryoYandexMap
+          districtsData={districtsData}
+          entityLabel="Arizalar"
+          renderFullscreenFilter={() => <div>FS_PERIOD_FILTER</div>}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Qarshi sh.')).toBeInTheDocument();
+    });
+
+    // Not visible in normal mode
+    expect(screen.queryByText('FS_PERIOD_FILTER')).not.toBeInTheDocument();
+
+    // Toggle fullscreen -> filter appears inside map toolbar
+    await user.click(screen.getByTitle(/To'liq ekranga/i));
+    expect(await screen.findByText('FS_PERIOD_FILTER')).toBeInTheDocument();
+
+    // Toggle exit fullscreen -> filter hides again
+    await user.click(screen.getByTitle('Kichraytirish'));
+    expect(screen.queryByText('FS_PERIOD_FILTER')).not.toBeInTheDocument();
+  });
 });
