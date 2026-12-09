@@ -9,6 +9,7 @@ import {
   importJobsApi,
   type ImportJobState,
 } from '@/lib/api/import-jobs';
+import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
 import { isJobActive, useImportJobsStore } from '@/store/use-import-jobs-store';
 
@@ -60,12 +61,17 @@ export function GlobalImportTracker() {
       if (entityType === 'CRIMINAL_CASES') {
         void queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
         void queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
-        void queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
+        void queryClient.invalidateQueries({ queryKey: [...queryKeys.criminalCases.mapStats] });
+        void queryClient.invalidateQueries({
+          queryKey: [...queryKeys.applications.dashboardStatistics],
+        });
         void queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
         void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
       } else if (entityType === 'APPLICATIONS') {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
-        void queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'] });
+        void queryClient.invalidateQueries({
+          queryKey: [...queryKeys.applications.dashboardStatistics],
+        });
         void queryClient.invalidateQueries({ queryKey: ['applications-side-statistics'] });
         void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
         void queryClient.invalidateQueries({ queryKey: ['citizens'] });
@@ -73,7 +79,7 @@ export function GlobalImportTracker() {
         void queryClient.invalidateQueries({ queryKey: ['transfers'] });
       } else if (entityType === 'DETECTED_CRIMES') {
         void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
-        void queryClient.invalidateQueries({ queryKey: ['detected-crimes-map-stats'] });
+        void queryClient.invalidateQueries({ queryKey: [...queryKeys.detectedCrimes.mapStats] });
       }
     },
     [queryClient],
