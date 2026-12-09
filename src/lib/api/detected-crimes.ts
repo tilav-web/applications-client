@@ -192,6 +192,20 @@ export const investigatorsApi = {
   },
 };
 
+export interface NeighborhoodDetectedCrimeItem {
+  id: string;
+  case_number: string | null;
+  title: string | null;
+  suspect_name: string | null;
+  crime_article: string | null;
+  crime_title: string | null;
+  amount: number;
+  date: string | null;
+  status_name: string | null;
+  status_color: string | null;
+  is_solved: boolean;
+}
+
 export const detectedCrimesApi = {
   getAll: async (params?: {
     page?: number;
@@ -265,6 +279,21 @@ export const detectedCrimesApi = {
         crimeLoss?: { fraud: number; theft: number; other: number };
       }>;
     }>('/detected-crimes/map-stats', { params });
+    return res.data;
+  },
+  getByNeighborhood: async (
+    neighborhoodId: string,
+    params?: {
+      period?: string;
+      startDate?: string;
+      endDate?: string;
+      crime_category?: 'all' | 'fraud' | 'theft' | 'other';
+    },
+  ) => {
+    const res = await apiClient.get<NeighborhoodDetectedCrimeItem[]>(
+      `/detected-crimes/by-neighborhood/${neighborhoodId}`,
+      { params },
+    );
     return res.data;
   },
   getOne: async (id: string) => {

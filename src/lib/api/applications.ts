@@ -89,6 +89,21 @@ export const applicationsApi = {
     );
     return res.data;
   },
+  getByNeighborhood: async (
+    neighborhoodId: string,
+    params?: {
+      period?: string;
+      startDate?: string;
+      endDate?: string;
+      crime_category?: 'all' | 'fraud' | 'theft' | 'other';
+    },
+  ) => {
+    const res = await apiClient.get<NeighborhoodApplicationItem[]>(
+      `/applications/by-neighborhood/${neighborhoodId}`,
+      { params },
+    );
+    return res.data;
+  },
   create: async (data: Record<string, unknown>) => {
     const res = await apiClient.post<Application>('/applications', data);
     return res.data;
@@ -277,6 +292,19 @@ export const applicationsApi = {
     return res.data as Blob;
   },
 };
+
+export interface NeighborhoodApplicationItem {
+  id: string;
+  application_number: string | null;
+  citizen_name: string | null;
+  description: string | null;
+  crime_article: string | null;
+  crime_title: string | null;
+  amount: number;
+  date: string | null;
+  status_name: string | null;
+  status_color: string | null;
+}
 
 export interface ApplicationImportCellError {
   sheet: 'APPLICATIONS' | 'EXTRA_TRANSFERS' | 'SUSPECT_CLUES';

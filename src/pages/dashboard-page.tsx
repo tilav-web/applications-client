@@ -18,7 +18,7 @@ import {
   Table as TableIcon,
   TrendingUp,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Area,
@@ -190,6 +190,13 @@ export function DashboardPage() {
     window.addEventListener('app:agent-select-map-district', onSelectDistrict);
     return () => window.removeEventListener('app:agent-select-map-district', onSelectDistrict);
   }, []);
+  const handleNavigateMapItem = useCallback(
+    (href: string) => {
+      navigate(href);
+    },
+    [navigate],
+  );
+
   const handleToggleStatsPanel = () => {
     setIsStatsPanelOpen((prev) => {
       const next = !prev;
@@ -541,6 +548,9 @@ export function DashboardPage() {
               allowedDistrictNames={data?.scopedDistrictNames ?? undefined}
               selectedDistrict={selectedDistrictName}
               onDistrictSelect={setSelectedDistrictName}
+              mapLayer={mapTab}
+              queryParams={queryParams}
+              onNavigateItem={handleNavigateMapItem}
               isLoading={
                 mapTab === 'applications'
                   ? isLoading && !data

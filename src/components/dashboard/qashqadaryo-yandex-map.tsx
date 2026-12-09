@@ -1,8 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpRight,
   Check,
+  ChevronDown,
+  ChevronRight,
   Expand,
+  FileText,
   List,
+  Loader2,
   MapPin,
   Minimize2,
   Minus,
@@ -25,7 +30,13 @@ import { Button } from '@/components/ui/button';
 import { MapCanvasSkeleton } from '@/components/ui/page-skeletons';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
-import { districtsApi, neighborhoodsApi } from '@/lib/api';
+import {
+  applicationsApi,
+  criminalCasesApi,
+  detectedCrimesApi,
+  districtsApi,
+  neighborhoodsApi,
+} from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { useAppStore } from '@/store';
 
@@ -174,6 +185,20 @@ export interface CrimeCategoryBreakdown {
 }
 
 export type MapCrimeFilter = 'all' | 'fraud' | 'theft' | 'other';
+export type MapLayerType = 'applications' | 'criminal_cases' | 'detected_crimes';
+
+export interface MapNeighborhoodRecordItem {
+  id: string;
+  number: string | null;
+  title: string;
+  subtitle?: string | null;
+  crimeArticle?: string | null;
+  amount?: number | null;
+  date?: string | null;
+  statusName?: string | null;
+  statusColor?: string | null;
+  href: string;
+}
 
 export interface DistrictStat {
   id: string;
@@ -212,7 +237,14 @@ interface Props {
   isLoading?: boolean;
   periodLabel?: string;
   entityLabel?: string;
+  mapLayer?: MapLayerType;
+  queryParams?: { period?: string; startDate?: string; endDate?: string };
   onDistrictSelect?: (districtName: string | null) => void;
+  onNavigateItem?: (href: string) => void;
+  loadNeighborhoodItems?: (
+    neighborhoodId: string,
+    crimeCategory: MapCrimeFilter,
+  ) => Promise<MapNeighborhoodRecordItem[]>;
 }
 
 const YANDEX_API_KEY = (import.meta.env.VITE_YANDEX_MAPS_API_KEY || '').trim();
@@ -238,6 +270,53 @@ const formatUZS = (val?: number | null) => {
   if (val >= 1000000) return `${(val / 1000000).toFixed(1)} mln UZS`;
   if (val >= 1000) return `${(val / 1000).toFixed(0)} ming UZS`;
   return `${val.toLocaleString('uz-UZ')} UZS`;
+};
+
+const formatShortDate = (dateStr?: string | null) => {
+  if (!dateStr) return '';
+  try {
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}.${month}.${year}`;
+  } catch {
+    return '';
+  }
+};
+
+const NAMED_STATUS_COLORS: Record<string, string> = {
+  blue: '#3b82f6',
+  amber: '#f59e0b',
+  yellow: '#eab308',
+  emerald: '#10b981',
+  green: '#22c55e',
+  red: '#ef4444',
+  rose: '#f43f5e',
+  purple: '#a855f7',
+  violet: '#8b5cf6',
+  orange: '#f97316',
+  cyan: '#06b6d4',
+  slate: '#64748b',
+  gray: '#6b7280',
+};
+
+const resolveStatusDotColor = (color?: string | null) => {
+  if (!color) return '#3b82f6';
+  const trimmed = color.trim();
+  if (trimmed.startsWith('#') || trimmed.startsWith('rgb') || trimmed.startsWith('hsl')) {
+    return trimmed;
+  }
+  return NAMED_STATUS_COLORS[trimmed.toLowerCase()] || '#3b82f6';
+};
+
+const PROCEDURAL_STAGE_LABELS: Record<string, string> = {
+  SENT_TO_COURT: 'Sudga yuborilgan',
+  TERMINATED: 'Tugatilgan',
+  WANTED: 'Qidiruvda',
+  IN_INVESTIGATION: 'Tergovda',
+  SUSPENDED_UNKNOWN: 'To‘xtatilgan',
 };
 
 function getDistrictPolygonOptions(
@@ -290,6 +369,7 @@ function getDistrictPolygonOptions(
 }
 
 const EMPTY_NEIGHBORHOODS_DATA: NonNullable<Props['neighborhoodsData']> = [];
+const EMPTY_MAHALLA_RECORDS: MapNeighborhoodRecordItem[] = [];
 
 export const QashqadaryoYandexMap: React.FC<Props> = ({
   districtsData,
@@ -298,7 +378,11 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   selectedDistrict,
   isLoading = false,
   entityLabel = 'Arizalar',
+  mapLayer = 'applications',
+  queryParams,
   onDistrictSelect,
+  onNavigateItem,
+  loadNeighborhoodItems,
 }) => {
   const queryClient = useQueryClient();
   const { isReadOnly } = usePermissions();
@@ -337,6 +421,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
   const [crimeFilter, setCrimeFilter] = useState<MapCrimeFilter>('all');
+  const [expandedMahallaState, setExpandedMahallaState] = useState<{
+    districtKey: string;
+    layer: MapLayerType;
+    mahallaId: string;
+  } | null>(null);
+  const selectedDistrictItemRef = useRef<HTMLDivElement | null>(null);
   const [isDistrictPanelOpen, setIsDistrictPanelOpen] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('uvd_dashboard_map_districts_open');
@@ -850,20 +940,167 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     }
   }, []);
 
-  // Tanlangan tumandagi mahallalar ro'yxati
+  // Tanlangan tumandagi mahallalar ro'yxati (faqat arizalar/jinoyatlar tushgan mahallalar)
   const districtNeighborhoods = useMemo(() => {
-    if (!selectedDistrictName) return [];
+    if (!selectedDistrictName) return EMPTY_NEIGHBORHOODS_DATA;
     const targetClean = selectedDistrictName.replace(/['`‘’ʻʼ]/g, '').toLowerCase();
+    const selectedStat =
+      districtStatsMap.get(selectedDistrictName) || districtStatsMap.get(targetClean);
+    const selectedId = selectedStat?.id || null;
     return effectiveNeighborhoodsData
       .filter((m) => {
+        if ((Number(m.count) || 0) <= 0) return false;
+        if (selectedId && m.district_id && m.district_id === selectedId) return true;
         if (!m.district_name) return false;
         return (
           m.district_name.toLowerCase() === selectedDistrictName.toLowerCase() ||
           m.district_name.replace(/['`‘’ʻʼ]/g, '').toLowerCase() === targetClean
         );
       })
-      .sort((a, b) => b.count - a.count);
-  }, [selectedDistrictName, effectiveNeighborhoodsData]);
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'uz'));
+  }, [selectedDistrictName, effectiveNeighborhoodsData, districtStatsMap]);
+
+  // Faol ochiq mahalla ID (tuman yoki qatlam almashganda avtomatik yopiladi — useEffect setState siz)
+  const activeMahallaId = useMemo(() => {
+    if (!selectedDistrictName || !expandedMahallaState) return null;
+    if (
+      expandedMahallaState.districtKey !== selectedDistrictName.toLowerCase() ||
+      expandedMahallaState.layer !== mapLayer
+    ) {
+      return null;
+    }
+    const stillExists = districtNeighborhoods.some((m) => m.id === expandedMahallaState.mahallaId);
+    return stillExists ? expandedMahallaState.mahallaId : null;
+  }, [selectedDistrictName, expandedMahallaState, mapLayer, districtNeighborhoods]);
+
+  const handleToggleMahalla = useCallback(
+    (mahallaId: string) => {
+      if (!selectedDistrictName) return;
+      const districtKey = selectedDistrictName.toLowerCase();
+      setExpandedMahallaState((prev) => {
+        if (
+          prev &&
+          prev.districtKey === districtKey &&
+          prev.layer === mapLayer &&
+          prev.mahallaId === mahallaId
+        ) {
+          return null;
+        }
+        return { districtKey, layer: mapLayer, mahallaId };
+      });
+    },
+    [selectedDistrictName, mapLayer],
+  );
+
+  const mahallaQueryParams = useMemo(
+    () => ({
+      period: queryParams?.period,
+      startDate: queryParams?.startDate,
+      endDate: queryParams?.endDate,
+      crime_category: crimeFilter === 'all' ? undefined : crimeFilter,
+    }),
+    [queryParams?.period, queryParams?.startDate, queryParams?.endDate, crimeFilter],
+  );
+
+  const mahallaItemsQueryKey = useMemo(() => {
+    if (mapLayer === 'criminal_cases') {
+      return queryKeys.criminalCases.byNeighborhood(activeMahallaId, mahallaQueryParams);
+    }
+    if (mapLayer === 'detected_crimes') {
+      return queryKeys.detectedCrimes.byNeighborhood(activeMahallaId, mahallaQueryParams);
+    }
+    return queryKeys.applications.byNeighborhood(activeMahallaId, mahallaQueryParams);
+  }, [mapLayer, activeMahallaId, mahallaQueryParams]);
+
+  const {
+    data: mahallaRecordsData,
+    isLoading: isMahallaRecordsLoading,
+    isError: isMahallaRecordsError,
+    refetch: refetchMahallaRecords,
+  } = useQuery<MapNeighborhoodRecordItem[]>({
+    queryKey: mahallaItemsQueryKey,
+    enabled: Boolean(activeMahallaId),
+    staleTime: 45_000,
+    queryFn: async () => {
+      if (!activeMahallaId) return EMPTY_MAHALLA_RECORDS;
+      if (loadNeighborhoodItems) {
+        return loadNeighborhoodItems(activeMahallaId, crimeFilter);
+      }
+      if (mapLayer === 'criminal_cases') {
+        const items = await criminalCasesApi.getByNeighborhood(activeMahallaId, mahallaQueryParams);
+        return items.map((c) => ({
+          id: c.id,
+          number: c.case_number,
+          title: c.victim_full_name || c.fabula || 'Jinoyat ishi',
+          crimeArticle: c.crime_article,
+          amount: c.amount,
+          date: c.date,
+          statusName: c.is_solved
+            ? 'Fosh etilgan'
+            : (c.procedural_stage && PROCEDURAL_STAGE_LABELS[c.procedural_stage]) || 'Tergovda',
+          statusColor: c.is_solved ? '#10b981' : '#f59e0b',
+          href: `/criminal-cases/${c.id}`,
+        }));
+      }
+      if (mapLayer === 'detected_crimes') {
+        const items = await detectedCrimesApi.getByNeighborhood(
+          activeMahallaId,
+          mahallaQueryParams,
+        );
+        return items.map((d) => ({
+          id: d.id,
+          number: d.case_number,
+          title: d.title || d.suspect_name || 'Aniqlangan jinoyat',
+          subtitle: d.title && d.suspect_name ? d.suspect_name : null,
+          crimeArticle: d.crime_article,
+          amount: d.amount,
+          date: d.date,
+          statusName: d.status_name || (d.is_solved ? 'Fosh etilgan' : 'Jarayonda'),
+          statusColor: d.status_color || (d.is_solved ? '#10b981' : '#f59e0b'),
+          href: `/detected-crimes/${d.id}`,
+        }));
+      }
+      const items = await applicationsApi.getByNeighborhood(activeMahallaId, mahallaQueryParams);
+      return items.map((a) => ({
+        id: a.id,
+        number: a.application_number,
+        title: a.citizen_name || a.description || 'Ariza tafsiloti',
+        subtitle: a.citizen_name && a.description ? a.description : null,
+        crimeArticle: a.crime_article,
+        amount: a.amount,
+        date: a.date,
+        statusName: a.status_name,
+        statusColor: a.status_color,
+        href: `/applications/${a.id}`,
+      }));
+    },
+  });
+
+  const mahallaRecords = mahallaRecordsData ?? EMPTY_MAHALLA_RECORDS;
+
+  const handleOpenMahallaFromMap = useCallback(
+    (mahallaId: string) => {
+      if (!selectedDistrictName) return;
+      handleSetDistrictPanelOpen(true);
+      setExpandedMahallaState({
+        districtKey: selectedDistrictName.toLowerCase(),
+        layer: mapLayer,
+        mahallaId,
+      });
+    },
+    [selectedDistrictName, mapLayer, handleSetDistrictPanelOpen],
+  );
+
+  const handleOpenMahallaFromMapRef = useRef(handleOpenMahallaFromMap);
+  useEffect(() => {
+    handleOpenMahallaFromMapRef.current = handleOpenMahallaFromMap;
+  }, [handleOpenMahallaFromMap]);
+
+  // Xaritadan tuman tanlanganda chap ro'yxatdagi mos qatorni ko'rinish maydoniga silliq olib kelish
+  useEffect(() => {
+    if (!selectedDistrictName || !isDistrictPanelOpen) return;
+    selectedDistrictItemRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedDistrictName, isDistrictPanelOpen]);
 
   // 1. Fullscreen hodisasini kuzatish
   useEffect(() => {
@@ -1481,6 +1718,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       DEFAULT_CENTER;
 
     let approxIndex = 0;
+    const pendingMahallaClickTimers: Array<ReturnType<typeof setTimeout>> = [];
 
     districtNeighborhoods.forEach((mahalla) => {
       const safeCount = Number(mahalla.count) || 0;
@@ -1588,9 +1826,32 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         );
       });
 
+      // 1 marta bosganda chap panelda shu mahallaning arizalarini ochish, 2 marta bosganda surishni yoqish
+      let mahallaClickTimer: ReturnType<typeof setTimeout> | null = null;
+      placemark.events.add('click', () => {
+        if (isMoveMode) return;
+        if (mahallaClickTimer) {
+          clearTimeout(mahallaClickTimer);
+          mahallaClickTimer = null;
+          placemark.options.set('draggable', true);
+          setIsMoveMode(true);
+          setLastMovedMahalla(coordKey);
+          return;
+        }
+        mahallaClickTimer = setTimeout(() => {
+          mahallaClickTimer = null;
+          handleOpenMahallaFromMapRef.current(mahalla.id);
+        }, 220);
+        pendingMahallaClickTimers.push(mahallaClickTimer);
+      });
+
       // 2 marta bosganda surishni ochish
       placemark.events.add('dblclick', (e) => {
         e.preventDefault();
+        if (mahallaClickTimer) {
+          clearTimeout(mahallaClickTimer);
+          mahallaClickTimer = null;
+        }
         placemark.options.set('draggable', true);
         setIsMoveMode(true);
         setLastMovedMahalla(coordKey);
@@ -1599,6 +1860,10 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       map.geoObjects.add(placemark);
       mahallaPlacemarksRef.current.push(placemark);
     });
+
+    return () => {
+      pendingMahallaClickTimers.forEach((t) => clearTimeout(t));
+    };
   }, [
     isYmapsReady,
     selectedDistrictName,
@@ -1625,9 +1890,11 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       {/* 0. CHAP YUQORI PANEL: TUMAN MA'LUMOTI DIALOGI + TO'LIQ TUMANLAR RO'YXATI (Yopiladigan) */}
       {!isMoveMode && (
         <div
-          className={`absolute top-3 left-3 z-30 flex flex-col gap-2 pointer-events-none ${
+          className={`absolute top-3 left-3 z-30 flex flex-col gap-2 pointer-events-none transition-[width] duration-200 ${
             isDistrictPanelOpen
-              ? 'bottom-3 w-[264px] sm:w-[276px] max-w-[calc(100%-24px)]'
+              ? selectedDistrictName
+                ? 'bottom-3 w-[288px] sm:w-[312px] max-w-[calc(100%-24px)]'
+                : 'bottom-3 w-[264px] sm:w-[276px] max-w-[calc(100%-24px)]'
               : 'max-w-[calc(100%-24px)]'
           }`}
         >
@@ -1767,45 +2034,223 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                       const isHovered = hoveredDistrict?.toLowerCase() === item.name.toLowerCase();
                       const count = Number(item.stat.count) || 0;
                       return (
-                        <button
-                          key={item.name}
-                          type="button"
-                          data-district-name={item.name}
-                          onMouseEnter={handleDistrictRowMouseEnter}
-                          onMouseLeave={handleDistrictRowMouseLeave}
-                          onClick={handleDistrictRowClick}
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-primary/15 text-primary font-bold'
-                              : isHovered
-                                ? 'bg-muted/80 text-foreground'
-                                : 'text-foreground/90 hover:bg-muted/60'
-                          }`}
-                          title={`${item.name}: ${count} ta ${entityLabel.toLowerCase()} • Zarar: ${formatUZS(item.stat.totalLoss)}`}
-                        >
-                          <span className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
-                              style={{ backgroundColor: item.assessment.colors.badgeBg }}
-                            />
-                            <span className="truncate">{item.name}</span>
-                          </span>
-                          <span
-                            className={`shrink-0 min-w-[26px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
-                              count === 0 ? 'bg-muted text-muted-foreground' : ''
+                        <div key={item.name} ref={isSelected ? selectedDistrictItemRef : undefined}>
+                          <button
+                            type="button"
+                            data-district-name={item.name}
+                            aria-expanded={isSelected}
+                            onMouseEnter={handleDistrictRowMouseEnter}
+                            onMouseLeave={handleDistrictRowMouseLeave}
+                            onClick={handleDistrictRowClick}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-primary/15 text-primary font-bold'
+                                : isHovered
+                                  ? 'bg-muted/80 text-foreground'
+                                  : 'text-foreground/90 hover:bg-muted/60'
                             }`}
-                            style={
-                              count > 0
-                                ? {
-                                    backgroundColor: item.assessment.colors.badgeBg,
-                                    color: item.assessment.colors.badgeText,
-                                  }
-                                : undefined
-                            }
+                            title={`${item.name}: ${count} ta ${entityLabel.toLowerCase()} • Zarar: ${formatUZS(item.stat.totalLoss)}`}
                           >
-                            {count}
-                          </span>
-                        </button>
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              {isSelected ? (
+                                <ChevronDown className="h-3 w-3 shrink-0 text-primary" />
+                              ) : (
+                                <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                              )}
+                              <span
+                                className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15"
+                                style={{ backgroundColor: item.assessment.colors.badgeBg }}
+                              />
+                              <span className="truncate">{item.name}</span>
+                            </span>
+                            <span
+                              className={`shrink-0 min-w-[26px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                                count === 0 ? 'bg-muted text-muted-foreground' : ''
+                              }`}
+                              style={
+                                count > 0
+                                  ? {
+                                      backgroundColor: item.assessment.colors.badgeBg,
+                                      color: item.assessment.colors.badgeText,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {count}
+                            </span>
+                          </button>
+
+                          {/* 1-DARAJALI AKKORDEON: TANLANGAN TUMAN MAHALLALARI */}
+                          {isSelected && (
+                            <div className="bg-muted/25 border-t border-border/40 px-2 py-1.5 space-y-1">
+                              <div className="flex items-center justify-between px-1 text-[10px] font-semibold text-muted-foreground">
+                                <span>Mahallalar ro‘yxati</span>
+                                <span className="font-mono">({districtNeighborhoods.length})</span>
+                              </div>
+
+                              {districtNeighborhoods.length === 0 ? (
+                                <div className="px-2 py-2 text-[10px] text-muted-foreground text-center rounded-md bg-background/60 border border-border/40">
+                                  Mahalla ko‘rsatilgan {entityLabel.toLowerCase()} topilmadi
+                                </div>
+                              ) : (
+                                <div className="space-y-0.5">
+                                  {districtNeighborhoods.map((mahalla) => {
+                                    const isMahallaExpanded = activeMahallaId === mahalla.id;
+                                    const mCount = Number(mahalla.count) || 0;
+                                    return (
+                                      <div
+                                        key={mahalla.id}
+                                        className="rounded-lg overflow-hidden border border-transparent data-[open=true]:border-primary/25 data-[open=true]:bg-background/80"
+                                        data-open={isMahallaExpanded}
+                                      >
+                                        <button
+                                          type="button"
+                                          data-mahalla-id={mahalla.id}
+                                          aria-expanded={isMahallaExpanded}
+                                          onClick={() => handleToggleMahalla(mahalla.id)}
+                                          className={`w-full flex items-center justify-between gap-1.5 px-2 py-1.5 text-left text-[11px] rounded-md transition-colors cursor-pointer ${
+                                            isMahallaExpanded
+                                              ? 'bg-primary/10 text-primary font-semibold'
+                                              : 'text-foreground/90 hover:bg-muted/70'
+                                          }`}
+                                          title={`${mahalla.name}: ${mCount} ta ${entityLabel.toLowerCase()} • Zarar: ${formatUZS(mahalla.totalLoss)}`}
+                                        >
+                                          <span className="flex items-center gap-1.5 min-w-0">
+                                            {isMahallaExpanded ? (
+                                              <ChevronDown className="h-3 w-3 shrink-0 text-primary" />
+                                            ) : (
+                                              <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                            )}
+                                            <span className="truncate">{mahalla.name}</span>
+                                          </span>
+                                          <span
+                                            className={`shrink-0 min-w-[22px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                                              isMahallaExpanded
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                            }`}
+                                          >
+                                            {mCount}
+                                          </span>
+                                        </button>
+
+                                        {/* 2-DARAJALI AKKORDEON: MAHALLADAGI ARIZALAR / JINOYATLAR RO'YXATI */}
+                                        {isMahallaExpanded && (
+                                          <div className="px-1.5 pb-1.5 pt-1 border-t border-border/40 bg-background/70">
+                                            {isMahallaRecordsLoading ? (
+                                              <div className="flex items-center justify-center gap-1.5 py-2.5 text-[10px] text-muted-foreground">
+                                                <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                                                <span>Yuklanmoqda...</span>
+                                              </div>
+                                            ) : isMahallaRecordsError ? (
+                                              <div className="flex flex-col items-center gap-1 py-2 text-[10px] text-rose-500">
+                                                <span>Ro‘yxatni yuklashda xatolik</span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => void refetchMahallaRecords()}
+                                                  className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                                                >
+                                                  Qayta urinish
+                                                </button>
+                                              </div>
+                                            ) : mahallaRecords.length === 0 ? (
+                                              <div className="py-2 text-center text-[10px] text-muted-foreground">
+                                                Ushbu mahallada ma‘lumot topilmadi
+                                              </div>
+                                            ) : (
+                                              <div className="space-y-1 max-h-[220px] overflow-y-auto pr-0.5">
+                                                {mahallaRecords.map((record) => {
+                                                  const shortDate = formatShortDate(record.date);
+                                                  return (
+                                                    <a
+                                                      key={record.id}
+                                                      href={record.href}
+                                                      data-nav-to={record.href}
+                                                      onClick={(e) => {
+                                                        if (
+                                                          onNavigateItem &&
+                                                          !e.metaKey &&
+                                                          !e.ctrlKey &&
+                                                          !e.shiftKey &&
+                                                          !e.altKey &&
+                                                          e.button === 0
+                                                        ) {
+                                                          e.preventDefault();
+                                                          onNavigateItem(record.href);
+                                                        }
+                                                      }}
+                                                      className="group block rounded-md border border-border/50 bg-card hover:border-primary/50 hover:bg-primary/[0.06] px-2 py-1.5 transition-colors cursor-pointer"
+                                                      title={`${record.number || ''} ${record.title}`.trim()}
+                                                    >
+                                                      <div className="flex items-center justify-between gap-1.5">
+                                                        <span className="inline-flex items-center gap-1 min-w-0 font-mono text-[10px] font-bold text-primary truncate">
+                                                          <FileText className="h-2.5 w-2.5 shrink-0" />
+                                                          <span className="truncate">
+                                                            {record.number || 'Raqamsiz'}
+                                                          </span>
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-0.5 shrink-0 text-[9.5px] font-mono text-muted-foreground">
+                                                          {shortDate && <span>{shortDate}</span>}
+                                                          <ArrowUpRight className="h-2.5 w-2.5 opacity-60 group-hover:opacity-100 group-hover:text-primary transition-opacity" />
+                                                        </span>
+                                                      </div>
+
+                                                      <div className="mt-0.5 text-[10.5px] font-medium text-foreground truncate">
+                                                        {record.title}
+                                                      </div>
+
+                                                      {(record.crimeArticle ||
+                                                        (record.amount && record.amount > 0) ||
+                                                        record.statusName) && (
+                                                        <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-muted-foreground">
+                                                          <span className="inline-flex items-center gap-1 min-w-0 truncate">
+                                                            {record.statusName && (
+                                                              <>
+                                                                <span
+                                                                  className="h-1.5 w-1.5 rounded-full shrink-0"
+                                                                  style={{
+                                                                    backgroundColor:
+                                                                      resolveStatusDotColor(
+                                                                        record.statusColor,
+                                                                      ),
+                                                                  }}
+                                                                />
+                                                                <span className="truncate">
+                                                                  {record.statusName}
+                                                                </span>
+                                                              </>
+                                                            )}
+                                                            {record.crimeArticle && (
+                                                              <span className="font-mono text-primary/85 shrink-0">
+                                                                {record.statusName ? '· ' : ''}
+                                                                {record.crimeArticle}
+                                                              </span>
+                                                            )}
+                                                          </span>
+                                                          {record.amount !== undefined &&
+                                                            record.amount !== null &&
+                                                            record.amount > 0 && (
+                                                              <span className="font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                                                                {formatUZS(record.amount)}
+                                                              </span>
+                                                            )}
+                                                        </div>
+                                                      )}
+                                                    </a>
+                                                  );
+                                                })}
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       );
                     })
                   )}

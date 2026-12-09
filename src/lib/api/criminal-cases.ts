@@ -55,6 +55,19 @@ export interface CriminalCaseDistrictReportRow {
   methodCounts: Record<string, Record<string, number>>;
 }
 
+export interface NeighborhoodCriminalCaseItem {
+  id: string;
+  case_number: string | null;
+  victim_full_name: string | null;
+  fabula: string | null;
+  crime_article: string | null;
+  crime_title: string | null;
+  amount: number;
+  date: string | null;
+  is_solved: boolean;
+  procedural_stage: string | null;
+}
+
 export interface CriminalCaseMapStatsResponse {
   total: number;
   totalDamage: number;
@@ -192,6 +205,22 @@ export const criminalCasesApi = {
     const res = await apiClient.get<CriminalCaseMapStatsResponse>('/criminal-cases/map-stats', {
       params,
     });
+    return res.data;
+  },
+
+  getByNeighborhood: async (
+    neighborhoodId: string,
+    params?: {
+      period?: string;
+      startDate?: string;
+      endDate?: string;
+      crime_category?: 'all' | 'fraud' | 'theft' | 'other';
+    },
+  ) => {
+    const res = await apiClient.get<NeighborhoodCriminalCaseItem[]>(
+      `/criminal-cases/by-neighborhood/${neighborhoodId}`,
+      { params },
+    );
     return res.data;
   },
 

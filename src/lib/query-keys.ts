@@ -13,18 +13,24 @@ export const queryKeys = {
     dashboardStatistics: ['dashboard-statistics'] as const,
     districtReport: (params: Record<string, string | number | undefined>) =>
       ['applications-district-report', params] as const,
+    byNeighborhood: (neighborhoodId: string | null, params: Record<string, string | undefined>) =>
+      ['applications-by-neighborhood', neighborhoodId, params] as const,
   },
   criminalCases: {
     all: ['criminal-cases'] as const,
     mapStats: ['criminal-cases-map-stats'] as const,
     districtReport: (params: Record<string, string | number | undefined>) =>
       ['criminal-cases-district-report', params] as const,
+    byNeighborhood: (neighborhoodId: string | null, params: Record<string, string | undefined>) =>
+      ['criminal-cases-by-neighborhood', neighborhoodId, params] as const,
   },
   detectedCrimes: {
     all: ['detected-crimes'] as const,
     stats: ['detected-crimes-stats'] as const,
     mapStats: ['detected-crimes-map-stats'] as const,
     detail: (id?: string) => ['detected-crime', id] as const,
+    byNeighborhood: (neighborhoodId: string | null, params: Record<string, string | undefined>) =>
+      ['detected-crimes-by-neighborhood', neighborhoodId, params] as const,
   },
   financialFlow: {
     graph: (params: { searchCard?: string; riskLevel?: string; minAmount?: number }) =>

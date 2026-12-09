@@ -203,4 +203,98 @@ describe('QashqadaryoYandexMap', () => {
       expect(destroySpy).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('expands selected district as accordion showing mahallas, expands mahalla to load applications, and navigates on click', async () => {
+    const user = userEvent.setup();
+    const onNavigateItem = vi.fn();
+    const loadNeighborhoodItems = vi.fn().mockResolvedValue([
+      {
+        id: 'app-1',
+        number: 'AR-2026-001',
+        title: 'Alimov Sardor',
+        crimeArticle: '168-modda',
+        amount: 5_000_000,
+        date: '2026-12-08T10:00:00.000Z',
+        statusName: 'Yangi',
+        statusColor: 'blue',
+        href: '/applications/app-1',
+      },
+    ]);
+
+    const neighborhoodsData = [
+      {
+        id: 'mahalla-1',
+        name: 'Navo MFY',
+        district_id: 'dist-qarshi',
+        district_name: 'Qarshi sh.',
+        count: 5,
+        totalLoss: 5_000_000,
+        crimeBreakdown: { fraud: 4, theft: 1, other: 0 },
+        crimeLoss: { fraud: 4_000_000, theft: 1_000_000, other: 0 },
+      },
+      {
+        id: 'mahalla-2',
+        name: 'Mustaqillik MFY',
+        district_id: 'dist-qarshi',
+        district_name: 'Qarshi sh.',
+        count: 0,
+        totalLoss: 0,
+        crimeBreakdown: { fraud: 0, theft: 0, other: 0 },
+        crimeLoss: { fraud: 0, theft: 0, other: 0 },
+      },
+      {
+        id: 'mahalla-3',
+        name: 'Guzor Markaz MFY',
+        district_id: 'dist-guzor',
+        district_name: "G'uzor t.",
+        count: 3,
+        totalLoss: 2_000_000,
+        crimeBreakdown: { fraud: 1, theft: 2, other: 0 },
+        crimeLoss: { fraud: 500_000, theft: 1_500_000, other: 0 },
+      },
+    ];
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QashqadaryoYandexMap
+          districtsData={districtsData}
+          neighborhoodsData={neighborhoodsData}
+          entityLabel="Arizalar"
+          onNavigateItem={onNavigateItem}
+          loadNeighborhoodItems={loadNeighborhoodItems}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Qarshi sh.')).toBeInTheDocument();
+    });
+
+    // Initially no mahallas are rendered (collapsed accordion)
+    expect(screen.queryByText('Navo MFY')).not.toBeInTheDocument();
+    expect(loadNeighborhoodItems).not.toHaveBeenCalled();
+
+    // Click Qarshi sh. -> opens district accordion, shows only mahallas with count > 0 in Qarshi sh.
+    await user.click(screen.getByText('Qarshi sh.').closest('button')!);
+    expect(screen.getByText('Navo MFY')).toBeInTheDocument();
+    expect(screen.queryByText('Mustaqillik MFY')).not.toBeInTheDocument();
+    expect(screen.queryByText('Guzor Markaz MFY')).not.toBeInTheDocument();
+    expect(loadNeighborhoodItems).not.toHaveBeenCalled();
+
+    // Click Navo MFY -> opens mahalla accordion and fetches applications lazily
+    await user.click(screen.getByText('Navo MFY').closest('button')!);
+    await waitFor(() => {
+      expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-1', 'all');
+      expect(screen.getByText('AR-2026-001')).toBeInTheDocument();
+      expect(screen.getByText('Alimov Sardor')).toBeInTheDocument();
+    });
+
+    // Click application link -> navigates to detail page
+    await user.click(screen.getByText('AR-2026-001').closest('a')!);
+    expect(onNavigateItem).toHaveBeenCalledWith('/applications/app-1');
+  });
 });
