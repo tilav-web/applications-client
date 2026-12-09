@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { executeAgentAction } from '@/lib/agent/action-executor';
 import { runAnalystQuery } from '@/lib/agent/analyst-engine';
+import { ensureAgentAutoAuth, resetAgentAutoAuthState } from '@/lib/agent/auto-auth';
 import {
   buildAgentClientContext,
   CLIENT_TAB_ID,
@@ -32,12 +33,9 @@ import {
   clearAgentBackendSession,
   type ClientContextSnapshot,
   type CommandCandidate,
-  resolveAbsoluteApiBaseUrl,
   sendAgentCommand,
-  syncAgentBackendSession,
   syncAgentManifest,
 } from '@/lib/agent/site-manifest';
-import { agentApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import {
   checkVoiceBridgeHealth,
@@ -75,6 +73,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   const queryClient = useQueryClient();
 
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const userRole = useAuthStore((s) => s.user?.role ?? null);
   const isRoot = useAuthStore((s) => s.user?.is_root === true);
 
@@ -98,16 +97,23 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
 
   const manifestSyncedRef = useRef(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const voiceSeqRef = useRef(0);
   const finalVoicePartsRef = useRef<string[]>([]);
   const autoRunTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const applyResponseRef = useRef<(res: AgentCommandResponse) => void>(() => {});
   const passiveWsRef = useRef<WebSocket | null>(null);
+  const prevAuthRef = useRef(isAuthenticated);
+  const tokenRef = useRef(token);
   const buildContextRef = useRef<() => ClientContextSnapshot>(() => ({
     current_route: '/',
     user_role: null,
     is_authenticated: false,
   }));
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   const clearAutoRunTimer = useCallback(() => {
     if (autoRunTimerRef.current !== null) {
@@ -117,6 +123,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   }, []);
 
   const stopVoice = useCallback(() => {
+    voiceSeqRef.current += 1;
     clearAutoRunTimer();
     const ws = wsRef.current;
     wsRef.current = null;
@@ -223,35 +230,31 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
 
   const pushBackendSession = useCallback(async () => {
     if (!isAuthenticated) return;
-    try {
-      const issued = await agentApi.createToken();
-      await syncAgentBackendSession(
-        port,
-        {
-          agent_token: issued.agent_token,
-          api_base_url: resolveAbsoluteApiBaseUrl(),
-          expires_in_sec: issued.expires_in_sec,
-          user_role: userRole,
-          is_root: isRoot,
-        },
-        token,
-      );
-    } catch {
-      // Ignore transient auth/agent errors; on-demand 401 retry handles query time
-    }
-  }, [isAuthenticated, isRoot, port, token, userRole]);
+    await ensureAgentAutoAuth(port, {
+      userId,
+      userRole,
+      isRoot,
+      force: true,
+    });
+  }, [isAuthenticated, isRoot, port, userId, userRole]);
 
   const pushBackendSessionRef = useRef(pushBackendSession);
   useEffect(() => {
     pushBackendSessionRef.current = pushBackendSession;
   }, [pushBackendSession]);
 
-  // Clear RAM-only session on desktop agent immediately when user logs out
+  // Clear RAM-only backend session, web_token, and AI memory on desktop agent immediately on logout
   useEffect(() => {
-    if (!isAuthenticated) {
-      void clearAgentBackendSession(port, token);
+    const wasAuthenticated = prevAuthRef.current;
+    prevAuthRef.current = isAuthenticated;
+    if (wasAuthenticated && !isAuthenticated) {
+      const activeToken = tokenRef.current;
+      resetAgentAutoAuthState();
+      void clearAgentBackendSession(port, activeToken).finally(() => {
+        setExtensionSecret('local_voice_bridge', 'auth_token', '');
+      });
     }
-  }, [isAuthenticated, port, token]);
+  }, [isAuthenticated, port, setExtensionSecret]);
 
   // Keep short-lived agent:read token refreshed every 12 minutes while tab is active
   useEffect(() => {
@@ -300,102 +303,113 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       ) {
         return;
       }
-      try {
-        const ws = new WebSocket(getVoiceBridgeWsUrl(port, undefined, 'site'));
-        socket = ws;
-        passiveWsRef.current = ws;
 
-        ws.onopen = () => {
-          if (closed || socket !== ws) return;
-          backoffMs = 5000;
-          sendVoiceBridgeWsAuth(ws, token);
-          useAgentHudStore.getState().setConnected(true);
-          void checkVoiceBridgeHealth(port, token)
-            .then((h) => {
-              if (!closed && h.wake_word) {
-                useAgentHudStore.getState().setConnected(true, h.wake_word);
-              }
-            })
-            .catch(() => undefined);
-          sendLivePageContext();
-          void pushBackendSessionRef.current();
-          if (!manifestSyncedRef.current) {
-            manifestSyncedRef.current = true;
-            void syncAgentManifest(port, token).catch(() => {
-              manifestSyncedRef.current = false;
-            });
-          }
-        };
+      void (async () => {
+        const resolvedToken =
+          (await ensureAgentAutoAuth(port, { userId, userRole, isRoot })) ?? token;
+        if (closed || document.hidden) return;
+        if (
+          socket &&
+          (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+        ) {
+          return;
+        }
+        try {
+          const ws = new WebSocket(getVoiceBridgeWsUrl(port, undefined, 'site'));
+          socket = ws;
+          passiveWsRef.current = ws;
 
-        ws.onmessage = (event) => {
-          if (closed || socket !== ws) return;
-          try {
-            const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
-            if (msg.type === 'wake_armed') {
-              const hud = useAgentHudStore.getState();
-              hud.setConnected(true, msg.wake_word);
-              hud.setStatus('armed');
-              hud.setHeardText(null);
-              if (wakeArmedTimer) window.clearTimeout(wakeArmedTimer);
-              wakeArmedTimer = window.setTimeout(() => {
-                wakeArmedTimer = null;
-                const cur = useAgentHudStore.getState();
-                if (cur.status === 'armed') {
-                  cur.setStatus(cur.connected ? 'ready' : 'offline');
+          ws.onopen = () => {
+            if (closed || socket !== ws) return;
+            backoffMs = 5000;
+            sendVoiceBridgeWsAuth(ws, resolvedToken);
+            useAgentHudStore.getState().setConnected(true);
+            void checkVoiceBridgeHealth(port, resolvedToken)
+              .then((h) => {
+                if (!closed && h.wake_word) {
+                  useAgentHudStore.getState().setConnected(true, h.wake_word);
                 }
-              }, 8200);
-            } else if (msg.type === 'wake_heard') {
-              const hud = useAgentHudStore.getState();
-              hud.setHeardText(msg.text);
-              if (hud.status === 'armed') {
-                hud.setStatus('ready');
-              }
-            } else if (msg.type === 'agent_step') {
-              if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
-                return;
-              }
-              if (!msg.target_tab_id && document.hidden) {
-                return;
-              }
-              const hud = useAgentHudStore.getState();
-              hud.setStatus('analyzing');
-              hud.setActiveStep({
-                step: msg.step,
-                maxSteps: msg.max_steps,
-                label: msg.label,
+              })
+              .catch(() => undefined);
+            sendLivePageContext();
+            if (!manifestSyncedRef.current) {
+              manifestSyncedRef.current = true;
+              void syncAgentManifest(port, resolvedToken).catch(() => {
+                manifestSyncedRef.current = false;
               });
-            } else if (msg.type === 'agent_command') {
-              // Single-tab guard: ignore commands addressed to another tab (or received while hidden)
-              if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
-                return;
-              }
-              if (!msg.target_tab_id && document.hidden) {
-                return;
-              }
-              applyResponseRef.current(msg.command);
             }
-          } catch {
-            // Ignore malformed frame
-          }
-        };
+          };
 
-        ws.onerror = () => {
-          // Handled cleanly by onclose backoff
-        };
+          ws.onmessage = (event) => {
+            if (closed || socket !== ws) return;
+            try {
+              const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
+              if (msg.type === 'wake_armed') {
+                const hud = useAgentHudStore.getState();
+                hud.setConnected(true, msg.wake_word);
+                hud.setStatus('armed');
+                hud.setHeardText(null);
+                if (wakeArmedTimer) window.clearTimeout(wakeArmedTimer);
+                wakeArmedTimer = window.setTimeout(() => {
+                  wakeArmedTimer = null;
+                  const cur = useAgentHudStore.getState();
+                  if (cur.status === 'armed') {
+                    cur.setStatus(cur.connected ? 'ready' : 'offline');
+                  }
+                }, 8200);
+              } else if (msg.type === 'wake_heard') {
+                const hud = useAgentHudStore.getState();
+                hud.setHeardText(msg.text);
+                if (hud.status === 'armed') {
+                  hud.setStatus('ready');
+                }
+              } else if (msg.type === 'agent_step') {
+                if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
+                  return;
+                }
+                if (!msg.target_tab_id && document.hidden) {
+                  return;
+                }
+                const hud = useAgentHudStore.getState();
+                hud.setStatus('analyzing');
+                hud.setActiveStep({
+                  step: msg.step,
+                  maxSteps: msg.max_steps,
+                  label: msg.label,
+                });
+              } else if (msg.type === 'agent_command') {
+                // Single-tab guard: ignore commands addressed to another tab (or received while hidden)
+                if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
+                  return;
+                }
+                if (!msg.target_tab_id && document.hidden) {
+                  return;
+                }
+                applyResponseRef.current(msg.command);
+              }
+            } catch {
+              // Ignore malformed frame
+            }
+          };
 
-        ws.onclose = () => {
-          if (socket === ws) {
-            socket = null;
-          }
-          if (passiveWsRef.current === ws) {
-            passiveWsRef.current = null;
-          }
-          useAgentHudStore.getState().setConnected(false);
+          ws.onerror = () => {
+            // Handled cleanly by onclose backoff
+          };
+
+          ws.onclose = () => {
+            if (socket === ws) {
+              socket = null;
+            }
+            if (passiveWsRef.current === ws) {
+              passiveWsRef.current = null;
+            }
+            useAgentHudStore.getState().setConnected(false);
+            scheduleReconnect();
+          };
+        } catch {
           scheduleReconnect();
-        };
-      } catch {
-        scheduleReconnect();
-      }
+        }
+      })();
     };
 
     const onVisibilityChange = () => {
@@ -438,7 +452,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         passiveWsRef.current = null;
       }
     };
-  }, [isAuthenticated, port, sendLivePageContext, token]);
+  }, [isAuthenticated, isRoot, port, sendLivePageContext, token, userId, userRole]);
 
   // Push lightweight live page context to applications-agent.exe whenever route or active page controller changes
   useEffect(() => {
@@ -472,7 +486,12 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       setLastReply(null);
 
       try {
-        const res = await sendAgentCommand(port, trimmed, buildContextSnapshot(), token);
+        const activeToken =
+          token ||
+          (isAuthenticated
+            ? ((await ensureAgentAutoAuth(port, { userId, userRole, isRoot })) ?? '')
+            : '');
+        const res = await sendAgentCommand(port, trimmed, buildContextSnapshot(), activeToken);
         applyResponse(res);
       } catch (err) {
         setLastError(
@@ -484,75 +503,106 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         setRunning(false);
       }
     },
-    [applyResponse, buildContextSnapshot, port, stopVoice, token],
+    [
+      applyResponse,
+      buildContextSnapshot,
+      isAuthenticated,
+      isRoot,
+      port,
+      stopVoice,
+      token,
+      userId,
+      userRole,
+    ],
   );
 
   const startVoice = useCallback(() => {
     stopVoice();
+    const mySeq = voiceSeqRef.current;
     setLastError(null);
     setLastReply(null);
     setCandidates(EMPTY_CANDIDATES);
     finalVoicePartsRef.current = [];
     setConnectingVoice(true);
 
-    const ws = new WebSocket(getVoiceBridgeWsUrl(port));
-    wsRef.current = ws;
+    void (async () => {
+      const resolvedToken =
+        token ||
+        (isAuthenticated
+          ? ((await ensureAgentAutoAuth(port, { userId, userRole, isRoot })) ?? '')
+          : '');
+      if (voiceSeqRef.current !== mySeq) return;
 
-    ws.onopen = () => {
-      if (wsRef.current !== ws) return;
-      sendVoiceBridgeWsAuth(ws, token);
-      ws.send(JSON.stringify({ action: 'start', lang }));
-    };
+      const ws = new WebSocket(getVoiceBridgeWsUrl(port));
+      wsRef.current = ws;
 
-    ws.onmessage = (event) => {
-      if (wsRef.current !== ws) return;
-      try {
-        const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
-        if (msg.type === 'status') {
-          const active = msg.state === 'listening';
-          setConnectingVoice(false);
-          setListening(active);
-        } else if (msg.type === 'partial') {
-          clearAutoRunTimer();
-          const joined = [...finalVoicePartsRef.current, msg.text || ''].join(' ').trim();
-          if (joined) setCommandText(joined);
-        } else if (msg.type === 'final') {
-          if (msg.text?.trim()) {
-            finalVoicePartsRef.current.push(msg.text.trim());
-            const full = finalVoicePartsRef.current.join(' ').trim();
-            setCommandText(full);
+      ws.onopen = () => {
+        if (wsRef.current !== ws) return;
+        sendVoiceBridgeWsAuth(ws, resolvedToken);
+        ws.send(JSON.stringify({ action: 'start', lang }));
+      };
+
+      ws.onmessage = (event) => {
+        if (wsRef.current !== ws) return;
+        try {
+          const msg = JSON.parse(String(event.data)) as VoiceBridgeWsEvent;
+          if (msg.type === 'status') {
+            const active = msg.state === 'listening';
+            setConnectingVoice(false);
+            setListening(active);
+          } else if (msg.type === 'partial') {
             clearAutoRunTimer();
-            // Hands-free auto-execute shortly after user finishes speaking
-            autoRunTimerRef.current = window.setTimeout(() => {
-              autoRunTimerRef.current = null;
-              void runCommand(full);
-            }, 650);
+            const joined = [...finalVoicePartsRef.current, msg.text || ''].join(' ').trim();
+            if (joined) setCommandText(joined);
+          } else if (msg.type === 'final') {
+            if (msg.text?.trim()) {
+              finalVoicePartsRef.current.push(msg.text.trim());
+              const full = finalVoicePartsRef.current.join(' ').trim();
+              setCommandText(full);
+              clearAutoRunTimer();
+              // Hands-free auto-execute shortly after user finishes speaking
+              autoRunTimerRef.current = window.setTimeout(() => {
+                autoRunTimerRef.current = null;
+                void runCommand(full);
+              }, 650);
+            }
+          } else if (msg.type === 'replace') {
+            finalVoicePartsRef.current = msg.text?.trim() ? [msg.text.trim()] : [];
+            setCommandText(msg.text?.trim() || '');
+          } else if (msg.type === 'error') {
+            setLastError(msg.message);
+            stopVoice();
           }
-        } else if (msg.type === 'replace') {
-          finalVoicePartsRef.current = msg.text?.trim() ? [msg.text.trim()] : [];
-          setCommandText(msg.text?.trim() || '');
-        } else if (msg.type === 'error') {
-          setLastError(msg.message);
-          stopVoice();
+        } catch {
+          // Ignore malformed frame
         }
-      } catch {
-        // Ignore malformed frame
-      }
-    };
+      };
 
-    ws.onerror = () => {
-      if (wsRef.current !== ws) return;
-      setLastError(`127.0.0.1:${port} agentiga ulanib bo'lmadi.`);
-      stopVoice();
-    };
+      ws.onerror = () => {
+        if (wsRef.current !== ws) return;
+        setLastError(`127.0.0.1:${port} agentiga ulanib bo'lmadi.`);
+        stopVoice();
+      };
 
-    ws.onclose = () => {
-      if (wsRef.current !== ws) return;
-      wsRef.current = null;
-      setListening(false);
-      setConnectingVoice(false);
-    };
-  }, [clearAutoRunTimer, lang, port, runCommand, stopVoice, token]);
+      ws.onclose = () => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
+        setListening(false);
+        setConnectingVoice(false);
+      };
+    })();
+  }, [
+    clearAutoRunTimer,
+    isAuthenticated,
+    isRoot,
+    lang,
+    port,
+    runCommand,
+    stopVoice,
+    token,
+    userId,
+    userRole,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -566,11 +616,16 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       const text = (e as CustomEvent<{ text?: string }>).detail?.text?.trim();
       if (!text) return;
       useAgentHudStore.getState().setHeardText(text);
-      void sendAgentCommand(port, text, buildContextRef.current(), token)
-        .then((res) => {
+      void (async () => {
+        const activeToken =
+          token ||
+          (isAuthenticated
+            ? ((await ensureAgentAutoAuth(port, { userId, userRole, isRoot })) ?? '')
+            : '');
+        try {
+          const res = await sendAgentCommand(port, text, buildContextRef.current(), activeToken);
           applyResponseRef.current(res);
-        })
-        .catch(() => {
+        } catch {
           // Offline fallback so HUD quick prompts work even without applications-agent.exe running
           const lower = text.toLowerCase();
           let toolId = 'analytics.overview';
@@ -603,9 +658,10 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
               reply: 'Tahlil qilinmoqda...',
               candidates: [],
             },
-            { port, token, userRole, currentRoute: location.pathname },
+            { port, token: activeToken, userRole, isRoot, currentRoute: location.pathname },
           );
-        });
+        }
+      })();
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -617,7 +673,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       window.removeEventListener('app:agent-ask', onAgentAsk);
       stopVoice();
     };
-  }, [location.pathname, port, stopVoice, token, userRole]);
+  }, [isAuthenticated, isRoot, location.pathname, port, stopVoice, token, userId, userRole]);
 
   useEffect(() => {
     if (!open) {

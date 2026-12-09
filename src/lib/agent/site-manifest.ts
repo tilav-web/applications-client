@@ -751,12 +751,54 @@ export function resolveAbsoluteApiBaseUrl(): string {
   return `${origin}${normalizedPath}`.replace(/\/+$/, '');
 }
 
+export interface WebSessionAuthResponse {
+  ok: boolean;
+  web_token: string;
+  expires_in_sec: number;
+  session_active: boolean;
+}
+
+export class AgentWebSessionError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'AgentWebSessionError';
+    this.status = status;
+  }
+}
+
+export async function bootstrapAgentWebSession(
+  port: number,
+  payload: {
+    agent_token: string;
+    api_base_url: string;
+    expires_in_sec: number;
+    user_id?: string | null;
+    user_role?: string | null;
+    is_root?: boolean;
+  },
+): Promise<WebSessionAuthResponse> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/auth/web-session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new AgentWebSessionError(res.status, errText || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as WebSessionAuthResponse;
+}
+
 export async function syncAgentBackendSession(
   port: number,
   payload: {
     agent_token: string;
     api_base_url: string;
     expires_in_sec: number;
+    user_id?: string | null;
     user_role?: string | null;
     is_root?: boolean;
   },

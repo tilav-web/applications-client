@@ -1,12 +1,14 @@
 import {
   type AgentCommandResponse,
   AgentDirectQueryError,
+  bootstrapAgentWebSession,
   resolveAbsoluteApiBaseUrl,
   runDirectAgentQuery,
   syncAgentBackendSession,
 } from '@/lib/agent/site-manifest';
 import { agentApi, type AgentFactsApiResponse } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { useAuthStore, useExtensionsStore } from '@/store';
 import { type AnalystCardEntry, useAgentHudStore } from '@/store/use-agent-hud-store';
 
 export interface RunAnalystDeps {
@@ -79,19 +81,30 @@ async function fetchViaBrowserFallback(
   return agentApi.getOverview(params.period || 'month');
 }
 
-async function refreshAgentSession(deps: RunAnalystDeps): Promise<void> {
+async function refreshAgentSession(deps: RunAnalystDeps): Promise<string | undefined> {
+  const userId = useAuthStore.getState().user?.id ?? null;
   const issued = await agentApi.createToken();
-  await syncAgentBackendSession(
-    deps.port,
-    {
-      agent_token: issued.agent_token,
-      api_base_url: resolveAbsoluteApiBaseUrl(),
-      expires_in_sec: issued.expires_in_sec,
-      user_role: deps.userRole,
-      is_root: deps.isRoot,
-    },
-    deps.token,
-  );
+  const payload = {
+    agent_token: issued.agent_token,
+    api_base_url: resolveAbsoluteApiBaseUrl(),
+    expires_in_sec: issued.expires_in_sec,
+    user_id: userId,
+    user_role: deps.userRole,
+    is_root: deps.isRoot,
+  };
+  try {
+    const bootstrapped = await bootstrapAgentWebSession(deps.port, payload);
+    if (bootstrapped?.ok && bootstrapped.web_token) {
+      useExtensionsStore
+        .getState()
+        .setExtensionSecret('local_voice_bridge', 'auth_token', bootstrapped.web_token);
+      return bootstrapped.web_token;
+    }
+  } catch {
+    // Fall back to /agent/session for older applications-agent.exe builds
+  }
+  await syncAgentBackendSession(deps.port, payload, deps.token);
+  return deps.token;
 }
 
 /**
@@ -157,12 +170,16 @@ export async function runAnalystQuery(
 
     try {
       let directRes;
+      let activeToken =
+        deps.token ||
+        useExtensionsStore.getState().entries.local_voice_bridge?.localSecrets.auth_token ||
+        undefined;
       try {
-        directRes = await runDirectAgentQuery(deps.port, queryPayload, deps.token);
+        directRes = await runDirectAgentQuery(deps.port, queryPayload, activeToken);
       } catch (err) {
         if (err instanceof AgentDirectQueryError && err.status === 401) {
-          await refreshAgentSession(deps);
-          directRes = await runDirectAgentQuery(deps.port, queryPayload, deps.token);
+          activeToken = (await refreshAgentSession(deps)) ?? activeToken;
+          directRes = await runDirectAgentQuery(deps.port, queryPayload, activeToken);
         } else {
           throw err;
         }

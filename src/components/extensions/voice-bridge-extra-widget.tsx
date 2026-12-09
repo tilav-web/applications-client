@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ensureAgentAutoAuth } from '@/lib/agent/auto-auth';
 import type { MyExtensionItem } from '@/lib/api/extensions';
 import {
   type AudioDeviceInfo,
@@ -30,7 +31,12 @@ import {
   type VoiceBridgeHealth,
   type VoiceBridgeModelInfo,
 } from '@/lib/voice-bridge';
-import { DEFAULT_VOICE_BRIDGE_PORT, EMPTY_EXTENSION_ENTRY, useExtensionsStore } from '@/store';
+import {
+  DEFAULT_VOICE_BRIDGE_PORT,
+  EMPTY_EXTENSION_ENTRY,
+  useAuthStore,
+  useExtensionsStore,
+} from '@/store';
 
 const EMPTY_DEVICES: AudioDeviceInfo[] = [];
 const EMPTY_MODELS: VoiceBridgeModelInfo[] = [];
@@ -83,6 +89,10 @@ function openDesktopAgentAdmin(port: number, actionLabel: string) {
 export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
   extension,
 }: ExtensionExtraWidgetProps) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const userRole = useAuthStore((s) => s.user?.role ?? null);
+  const isRoot = useAuthStore((s) => s.user?.is_root === true);
   const entry = useExtensionsStore((s) => s.entries[extension.code] ?? EMPTY_EXTENSION_ENTRY);
   const { port } = getEffectiveVoiceParams(extension);
   const authToken = entry.localSecrets.auth_token ?? '';
@@ -98,11 +108,22 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
     }
     let cancelled = false;
     void checkVoiceBridgeHealth(port, authToken)
-      .then((res) => {
-        if (!cancelled) {
-          setHealth(res);
-          setProbed(true);
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.state === 'protected' && isAuthenticated) {
+          const autoToken = await ensureAgentAutoAuth(port, { userId, userRole, isRoot });
+          if (cancelled) return;
+          if (autoToken && autoToken !== authToken) {
+            const unlocked = await checkVoiceBridgeHealth(port, autoToken).catch(() => res);
+            if (!cancelled) {
+              setHealth(unlocked);
+              setProbed(true);
+            }
+            return;
+          }
         }
+        setHealth(res);
+        setProbed(true);
       })
       .catch(() => {
         if (!cancelled) {
@@ -113,7 +134,7 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
     return () => {
       cancelled = true;
     };
-  }, [extension.is_enabled, port, authToken]);
+  }, [extension.is_enabled, port, authToken, isAuthenticated, userId, userRole, isRoot]);
 
   if (!extension.is_enabled || !probed) {
     return null;
@@ -205,6 +226,10 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
 export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
   extension,
 }: ExtensionExtraWidgetProps) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const userRole = useAuthStore((s) => s.user?.role ?? null);
+  const isRoot = useAuthStore((s) => s.user?.is_root === true);
   const entry = useExtensionsStore((s) => s.entries[extension.code] ?? EMPTY_EXTENSION_ENTRY);
   const setExtensionSecret = useExtensionsStore((s) => s.setExtensionSecret);
 
@@ -223,13 +248,26 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       setChecking(true);
       setCheckError(null);
       try {
-        const res = await checkVoiceBridgeHealth(effectivePort, authToken);
+        let activeToken = authToken;
+        let res = await checkVoiceBridgeHealth(effectivePort, activeToken);
+        if (res.state === 'protected' && isAuthenticated) {
+          const autoToken = await ensureAgentAutoAuth(effectivePort, {
+            userId,
+            userRole,
+            isRoot,
+            force: !silent,
+          });
+          if (autoToken && autoToken !== activeToken) {
+            activeToken = autoToken;
+            res = await checkVoiceBridgeHealth(effectivePort, activeToken);
+          }
+        }
         setHealth(res);
         setDownloadProgress(res.model_download ?? null);
         if (res.update_server_url) {
           setServerUrlDraft(res.update_server_url);
         }
-        const devs = await getVoiceBridgeDevices(effectivePort, authToken).catch(
+        const devs = await getVoiceBridgeDevices(effectivePort, activeToken).catch(
           () => EMPTY_DEVICES,
         );
         setDevices(devs);
@@ -250,21 +288,36 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
         setChecking(false);
       }
     },
-    [effectivePort, authToken],
+    [effectivePort, authToken, isAuthenticated, userId, userRole, isRoot],
   );
 
   useEffect(() => {
     let cancelled = false;
     void checkVoiceBridgeHealth(effectivePort, authToken)
-      .then(async (res) => {
+      .then(async (initialRes) => {
         if (cancelled) return;
+        let activeToken = authToken;
+        let res = initialRes;
+        if (res.state === 'protected' && isAuthenticated) {
+          const autoToken = await ensureAgentAutoAuth(effectivePort, {
+            userId,
+            userRole,
+            isRoot,
+          });
+          if (cancelled) return;
+          if (autoToken && autoToken !== activeToken) {
+            activeToken = autoToken;
+            res = await checkVoiceBridgeHealth(effectivePort, activeToken).catch(() => res);
+            if (cancelled) return;
+          }
+        }
         setHealth(res);
         setDownloadProgress(res.model_download ?? null);
         if (res.update_server_url) {
           setServerUrlDraft(res.update_server_url);
         }
         setCheckError(null);
-        const devs = await getVoiceBridgeDevices(effectivePort, authToken).catch(
+        const devs = await getVoiceBridgeDevices(effectivePort, activeToken).catch(
           () => EMPTY_DEVICES,
         );
         if (!cancelled) {
@@ -284,7 +337,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
     return () => {
       cancelled = true;
     };
-  }, [effectivePort, authToken]);
+  }, [effectivePort, authToken, isAuthenticated, userId, userRole, isRoot]);
 
   const isConnected = Boolean(health);
   const currentBridgeLang = health?.active_lang;
