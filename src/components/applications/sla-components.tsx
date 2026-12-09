@@ -362,31 +362,51 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
 
   return (
     <>
-      <div className="rounded-xl border border-border/80 bg-card/70 px-3.5 py-2 shadow-2xs space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <CalendarClock className="h-3.5 w-3.5 text-primary shrink-0" />
-            <span className="text-xs font-semibold text-foreground">Protsessual muddat:</span>
-            <SlaBadge app={app} />
+      <Card className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
+        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarClock className="h-4 w-4 text-primary shrink-0" />
+            <span className="text-xs font-bold text-foreground truncate">Protsessual muddat</span>
+          </div>
+          <SlaBadge app={app} />
+        </div>
 
-            {deadlineMs && (
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                <div className="hidden sm:block w-24 h-1.5 rounded-full bg-muted overflow-hidden shrink-0">
-                  <div
-                    className={`h-full transition-all ${barColor}`}
-                    style={{ width: `${state.kind === 'overdue' ? 100 : progress}%` }}
-                  />
-                </div>
-                <span className="tabular-nums">
-                  {new Date(baseMs).toLocaleDateString('uz-UZ')} →{' '}
-                  <b className="text-foreground">
-                    {new Date(deadlineMs).toLocaleDateString('uz-UZ')}
-                  </b>{' '}
-                  <span className="opacity-80">({app.sla_days || 10} kun)</span>
+        <CardContent className="p-4 space-y-3">
+          {deadlineMs ? (
+            <div className="space-y-1.5">
+              <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className={`h-full transition-all ${barColor}`}
+                  style={{ width: `${state.kind === 'overdue' ? 100 : progress}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                <span>{new Date(baseMs).toLocaleDateString('uz-UZ')}</span>
+                <span className="font-medium text-foreground">
+                  {new Date(deadlineMs).toLocaleDateString('uz-UZ')}{' '}
+                  <span className="text-muted-foreground font-normal">
+                    ({app.sla_days || 10} kun)
+                  </span>
                 </span>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              JPK 329-modda bo‘yicha muddat belgilanmagan.
+            </p>
+          )}
+
+          {app.extension_reason && (
+            <div className="rounded-lg bg-indigo-500/5 border border-indigo-500/20 px-2.5 py-2 text-[11px] space-y-0.5">
+              <div className="font-semibold text-indigo-700 dark:text-indigo-300">
+                Uzaytirilgan
+                {app.prosecutor_approval_number
+                  ? ` • Prokuror roziligi № ${app.prosecutor_approval_number}`
+                  : ''}
+              </div>
+              <p className="text-muted-foreground">{app.extension_reason}</p>
+            </div>
+          )}
 
           {canEdit && state.kind !== 'closed' && (
             <Button
@@ -394,27 +414,14 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
               variant="outline"
               size="sm"
               onClick={() => setOpen(true)}
-              className="h-7 px-2.5 text-[11px] gap-1.5 cursor-pointer shrink-0"
+              className="w-full h-8 text-xs gap-1.5 cursor-pointer print:hidden"
             >
-              <Clock className="h-3 w-3 text-indigo-600" />
+              <Clock className="h-3.5 w-3.5 text-indigo-600" />
               Muddatni uzaytirish
             </Button>
           )}
-        </div>
-
-        {app.extension_reason && (
-          <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-indigo-700 dark:text-indigo-300 border-t border-border/50 pt-1">
-            <span className="font-semibold">
-              Uzaytirilgan
-              {app.prosecutor_approval_number
-                ? ` (Prokuror roziligi № ${app.prosecutor_approval_number})`
-                : ''}
-              :
-            </span>
-            <span className="text-muted-foreground">{app.extension_reason}</span>
-          </div>
-        )}
-      </div>
+        </CardContent>
+      </Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
@@ -498,6 +505,8 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
 }
 
 export function StatusTimelineCard({ history }: { history?: ApplicationStatusHistoryItem[] }) {
+  const [expanded, setExpanded] = useState(false);
+
   if (!history || history.length === 0) return null;
 
   const actionLabels: Record<ApplicationStatusHistoryItem['action'], string> = {
@@ -508,27 +517,39 @@ export function StatusTimelineCard({ history }: { history?: ApplicationStatusHis
     CLOSED: 'Ariza yakunlandi',
   };
 
+  const visibleItems = expanded ? history : history.slice(0, 4);
+  const hiddenCount = Math.max(0, history.length - visibleItems.length);
+
   return (
-    <Card className="border-border/80 bg-card/70">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-bold flex items-center gap-2">
-          <History className="h-4 w-4 text-primary" />
-          Status va Muddat Tarixi ({history.length})
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Card className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
+      <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <History className="h-4 w-4 text-primary shrink-0" />
+          <span className="text-xs font-bold text-foreground truncate">Holat va muddat tarixi</span>
+        </div>
+        <Badge variant="secondary" className="text-[10px] font-mono shrink-0">
+          {history.length}
+        </Badge>
+      </div>
+      <CardContent className="p-4 space-y-3">
         <div className="relative pl-4 border-l-2 border-border/70 space-y-3">
-          {history.map((h) => {
+          {visibleItems.map((h) => {
             const actor = h.changed_by
               ? `${h.changed_by.last_name || ''} ${h.changed_by.first_name || ''}`.trim()
               : null;
             return (
               <div key={h.id} className="relative text-xs">
-                <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-background" />
-                <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-card" />
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <span className="font-semibold text-foreground">{actionLabels[h.action]}</span>
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    {new Date(h.created_at).toLocaleString('uz-UZ')}
+                  <span className="text-[10px] text-muted-foreground font-mono shrink-0">
+                    {new Date(h.created_at).toLocaleString('uz-UZ', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                   </span>
                 </div>
                 {(h.from_status_name || h.to_status_name) && (
@@ -538,23 +559,31 @@ export function StatusTimelineCard({ history }: { history?: ApplicationStatusHis
                   </div>
                 )}
                 {h.new_deadline_at && (
-                  <div className="text-[11px] text-indigo-600 mt-0.5">
+                  <div className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5">
                     Muddat: {new Date(h.new_deadline_at).toLocaleDateString('uz-UZ')}
-                    {h.prosecutor_approval_number
-                      ? ` (Prokuror roziligi: № ${h.prosecutor_approval_number})`
-                      : ''}
+                    {h.prosecutor_approval_number ? ` (№ ${h.prosecutor_approval_number})` : ''}
                   </div>
                 )}
                 {h.note && (
                   <div className="text-[11px] text-muted-foreground italic mt-0.5">{h.note}</div>
                 )}
-                {actor && (
-                  <div className="text-[10px] text-muted-foreground mt-0.5">Xodim: {actor}</div>
-                )}
+                {actor && <div className="text-[10px] text-muted-foreground mt-0.5">{actor}</div>}
               </div>
             );
           })}
         </div>
+
+        {history.length > 4 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setExpanded((prev) => !prev)}
+            className="w-full h-7 text-[11px] text-primary hover:text-primary cursor-pointer print:hidden"
+          >
+            {expanded ? 'Qisqartirish' : `Barchasini ko‘rish (+${hiddenCount})`}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

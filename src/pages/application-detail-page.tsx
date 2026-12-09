@@ -3,6 +3,8 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
+  Briefcase,
   Calendar,
   CheckCircle2,
   CreditCard,
@@ -25,7 +27,6 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
-  TrendingUp,
   UploadCloud,
   User,
   X,
@@ -37,31 +38,15 @@ import { ApplicationChainCard } from '@/components/applications/application-chai
 import { SlaProgressCard, StatusTimelineCard } from '@/components/applications/sla-components';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { Badge } from '@/components/ui/badge';
-import { useAgentPageController } from '@/lib/agent/page-registry';
-
-const CreateWordDialog = lazy(() =>
-  import('@/components/documents/create-word-dialog').then((m) => ({
-    default: m.CreateWordDialog,
-  })),
-);
-const DocumentEditorModal = lazy(() =>
-  import('@/components/documents/document-editor-modal').then((m) => ({
-    default: m.DocumentEditorModal,
-  })),
-);
-const TemplateGeneratorModal = lazy(() =>
-  import('@/components/documents/template-generator-modal').then((m) => ({
-    default: m.TemplateGeneratorModal,
-  })),
-);
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationsApi,
   applicationStatusesApi,
@@ -78,10 +63,31 @@ import {
   APPLICATION_DAMAGE_TYPE_LABELS,
   type ApplicationStatus,
   type ApplicationStatusItem,
+  type ExternalSystem,
 } from '@/types/models';
 
+const CreateWordDialog = lazy(() =>
+  import('@/components/documents/create-word-dialog').then((m) => ({
+    default: m.CreateWordDialog,
+  })),
+);
+const DocumentEditorModal = lazy(() =>
+  import('@/components/documents/document-editor-modal').then((m) => ({
+    default: m.DocumentEditorModal,
+  })),
+);
+const TemplateGeneratorModal = lazy(() =>
+  import('@/components/documents/template-generator-modal').then((m) => ({
+    default: m.TemplateGeneratorModal,
+  })),
+);
+
+const EMPTY_STATUSES: ApplicationStatusItem[] = [];
+const EMPTY_EXTERNAL_SYSTEMS: ExternalSystem[] = [];
+const EMPTY_DOCUMENTS: Awaited<ReturnType<typeof documentsApi.getByApplication>> = [];
+
 const formatCurrency = (amount?: number | string | null, currency = 'UZS') => {
-  if (amount === undefined || amount === null || amount === '') return '0 UZS';
+  if (amount === undefined || amount === null || amount === '') return `0 ${currency}`;
   const num = typeof amount === 'string' ? parseFloat(amount) : amount;
   if (isNaN(num)) return `0 ${currency}`;
   return `${new Intl.NumberFormat('uz-UZ').format(Math.round(num))} ${currency}`;
@@ -108,6 +114,67 @@ const formatCardNumber = (num?: string | null) => {
     return `${clean.slice(0, 4)} ${clean.slice(4, 8)} ${clean.slice(8, 12)} ${clean.slice(12, 16)}`;
   }
   return num;
+};
+
+const getStatusTone = (
+  status: ApplicationStatus | null | undefined,
+  statusItem?: ApplicationStatusItem | null,
+) => {
+  const color = (statusItem?.color || '').toLowerCase();
+  if (color.includes('amber') || color.includes('yellow') || status === 'JARAYONDA') {
+    return {
+      pill: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/35',
+      dot: 'bg-amber-500',
+      icon: 'dot' as const,
+    };
+  }
+  if (color.includes('emerald') || color.includes('green') || status === 'HAL_QILINDI') {
+    return {
+      pill: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/35',
+      dot: 'bg-emerald-500',
+      icon: 'check' as const,
+    };
+  }
+  if (color.includes('red') || color.includes('rose') || status === 'RAD_ETILDI') {
+    return {
+      pill: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/35',
+      dot: 'bg-red-500',
+      icon: 'x' as const,
+    };
+  }
+  if (color.includes('purple')) {
+    return {
+      pill: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/35',
+      dot: 'bg-purple-500',
+      icon: 'dot' as const,
+    };
+  }
+  return {
+    pill: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/35',
+    dot: 'bg-blue-500',
+    icon: 'dot' as const,
+  };
+};
+
+const isAttachmentCustomField = (cf: {
+  key?: string | null;
+  type?: string | null;
+  label?: string | null;
+  value?: unknown;
+}) =>
+  cf.key === 'evidence_attachments' ||
+  cf.type === 'FILES' ||
+  cf.type === 'IMAGES' ||
+  (Array.isArray(cf.value) &&
+    (cf.label?.toLowerCase().includes('isbot') ||
+      cf.label?.toLowerCase().includes('dalil') ||
+      cf.label?.toLowerCase().includes('hujjat')));
+
+const scrollToSection = (sectionId: string) => {
+  const el = document.getElementById(sectionId);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 };
 
 export function ApplicationDetailPage() {
@@ -188,7 +255,7 @@ export function ApplicationDetailPage() {
     queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60_000,
   });
-  const allApplicationStatuses = statusesData?.items || [];
+  const allApplicationStatuses = statusesData?.items ?? EMPTY_STATUSES;
 
   // 3. Quick Status Update Mutation
   const updateStatusMutation = useMutation({
@@ -215,11 +282,12 @@ export function ApplicationDetailPage() {
   });
 
   // 4. Hujjatlar (Word .docx) so'rovi va amallari
-  const { data: appDocuments = [], refetch: refetchDocuments } = useQuery({
+  const { data: appDocumentsData, refetch: refetchDocuments } = useQuery({
     queryKey: ['application-documents', id],
     queryFn: () => (id ? documentsApi.getByApplication(id) : []),
     enabled: !!id,
   });
+  const appDocuments = appDocumentsData ?? EMPTY_DOCUMENTS;
 
   useAgentPageController(
     {
@@ -246,11 +314,12 @@ export function ApplicationDetailPage() {
   );
 
   // 4.5. Tashqi tizimlar (CardBlock, E-Elektron, ...) ro'yxati va tezkor belgilash
-  const { data: activeExternalSystems = [] } = useQuery({
+  const { data: activeExternalSystemsData } = useQuery({
     queryKey: ['external-systems-active'],
     queryFn: () => externalSystemsApi.getAll(),
     staleTime: 5 * 60_000,
   });
+  const activeExternalSystems = activeExternalSystemsData ?? EMPTY_EXTERNAL_SYSTEMS;
 
   const toggleExternalSystemMutation = useMutation({
     mutationFn: ({
@@ -343,70 +412,6 @@ export function ApplicationDetailPage() {
     },
   });
 
-  const getStatusBadge = (
-    status: ApplicationStatus | null | undefined,
-    statusItem?: ApplicationStatusItem | null,
-  ) => {
-    const item =
-      statusItem || allApplicationStatuses.find((s) => s.code === status || s.name === status);
-    const label = item?.name || status || 'Noma‘lum';
-    const color = (item?.color || '').toLowerCase();
-
-    if (color.includes('amber') || color.includes('yellow') || status === 'JARAYONDA') {
-      return (
-        <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 inline-block animate-pulse" />
-          {label}
-        </Badge>
-      );
-    }
-    if (color.includes('emerald') || color.includes('green') || status === 'HAL_QILINDI') {
-      return (
-        <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-          <CheckCircle2 className="h-3 w-3" />
-          {label}
-        </Badge>
-      );
-    }
-    if (color.includes('red') || color.includes('rose') || status === 'RAD_ETILDI') {
-      return (
-        <Badge className="bg-red-500/10 text-red-500 border-red-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-          <X className="h-3 w-3" />
-          {label}
-        </Badge>
-      );
-    }
-    if (color.includes('purple')) {
-      return (
-        <Badge className="bg-purple-500/10 text-purple-500 border-purple-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-          <span className="h-1.5 w-1.5 rounded-full bg-purple-500 inline-block" />
-          {label}
-        </Badge>
-      );
-    }
-
-    return (
-      <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 inline-block" />
-        {label}
-      </Badge>
-    );
-  };
-
-  const isAttachmentCustomField = (cf: {
-    key?: string | null;
-    type?: string | null;
-    label?: string | null;
-    value?: unknown;
-  }) =>
-    cf.key === 'evidence_attachments' ||
-    cf.type === 'FILES' ||
-    cf.type === 'IMAGES' ||
-    (Array.isArray(cf.value) &&
-      (cf.label?.toLowerCase().includes('isbot') ||
-        cf.label?.toLowerCase().includes('dalil') ||
-        cf.label?.toLowerCase().includes('hujjat')));
-
   // Dalillar va fayllarni ajratib olish
   const evidenceFiles: UploadedFile[] = useMemo(() => {
     const list: UploadedFile[] = [];
@@ -454,9 +459,11 @@ export function ApplicationDetailPage() {
       transferDate: string | null;
       transferTime: string | null;
       providerName: string | null;
+      senderCardId: string | null;
       senderCardNumber: string | null;
       senderFullName: string | null;
       senderBankName: string | null;
+      receiverCardId: string | null;
       receiverCardNumber: string | null;
       receiverFullName: string | null;
       receiverBankName: string | null;
@@ -467,15 +474,17 @@ export function ApplicationDetailPage() {
 
     if (app?.transfer || app?.card) {
       list.push({
-        title: 'Asosiy O‘tkazma',
+        title: 'Asosiy o‘tkazma',
         amount: app.transfer?.amount ?? null,
         currency: app.transfer?.currency || 'UZS',
         transferDate: app.transfer?.transfer_date || null,
         transferTime: app.transfer?.transfer_time || null,
         providerName: app.transfer?.payment_provider?.name || null,
+        senderCardId: app.transfer?.sender_card?.id || app.card?.id || null,
         senderCardNumber: app.transfer?.sender_card?.card_number || app.card?.card_number || null,
         senderFullName: app.transfer?.sender_card?.full_name || app.card?.full_name || null,
         senderBankName: app.transfer?.sender_card?.bank?.name || app.card?.bank?.name || null,
+        receiverCardId: app.transfer?.receiver_card?.id || null,
         receiverCardNumber: app.transfer?.receiver_card?.card_number || null,
         receiverFullName: app.transfer?.receiver_card?.full_name || null,
         receiverBankName: app.transfer?.receiver_card?.bank?.name || null,
@@ -495,15 +504,17 @@ export function ApplicationDetailPage() {
           const sc = isTransit ? t?.sender_card || cf.card : cf.card || t?.sender_card;
           const rc = t?.receiver_card;
           list.push({
-            title: cf.label || `${customIdx}-O‘tkazma shakli`,
+            title: cf.label || `${customIdx}-o‘tkazma`,
             amount: t?.amount ?? null,
             currency: t?.currency || 'UZS',
             transferDate: t?.transfer_date || null,
             transferTime: t?.transfer_time || null,
             providerName: t?.payment_provider?.name || null,
+            senderCardId: sc?.id || null,
             senderCardNumber: sc?.card_number || null,
             senderFullName: sc?.full_name || null,
             senderBankName: sc?.bank?.name || null,
+            receiverCardId: rc?.id || null,
             receiverCardNumber: rc?.card_number || null,
             receiverFullName: rc?.full_name || null,
             receiverBankName: rc?.bank?.name || null,
@@ -533,6 +544,18 @@ export function ApplicationDetailPage() {
     }
     return sum;
   }, [allTransfersList, app]);
+
+  const damagesSubtotal = useMemo(() => {
+    if (!Array.isArray(app?.damages)) return 0;
+    return app.damages.reduce((acc, item) => acc + Number(item.amount || 0), 0);
+  }, [app]);
+
+  const enteredExternalSystemsCount = useMemo(() => {
+    if (!activeExternalSystems.length || !app?.external_systems?.length) return 0;
+    return activeExternalSystems.filter((sys) =>
+      app.external_systems?.some((es) => es.external_system_id === sys.id),
+    ).length;
+  }, [activeExternalSystems, app]);
 
   if (isLoading) {
     return (
@@ -571,122 +594,104 @@ export function ApplicationDetailPage() {
     );
   }
 
+  const resolvedStatusItem =
+    app.application_status ||
+    allApplicationStatuses.find((s) => s.code === app.status || s.name === app.status);
+  const statusLabel = resolvedStatusItem?.name || app.status || 'Noma‘lum';
+  const statusTone = getStatusTone(app.status, resolvedStatusItem);
+
+  const createdByName = app.created_by
+    ? `${app.created_by.last_name || ''} ${app.created_by.first_name || ''}`.trim() ||
+      app.created_by.username
+    : null;
+
+  const workplace = app.workplace || app.citizen?.workplace || null;
+  const workPosition = app.work_position || app.citizen?.work_position || null;
+  const hasOccupationBlock = Boolean(
+    app.citizen?.occupation_category || app.citizen?.occupation || workplace || workPosition,
+  );
+
+  const hasDecisionInfo = Boolean(
+    app.decision_number || app.decision_date || app.decision_note || app.rejection_reason,
+  );
+
+  const financialCount = allTransfersList.length + (app.damages?.length || 0);
+
   return (
-    <div className="w-full space-y-6 pb-16">
+    <div className="w-full space-y-4 pb-16">
       {/* ===================================================================== */}
-      {/* 1. TOP NAVIGATSIYA VA AMALLAR PANELI */}
+      {/* 1. YUQORI NAVIGATSIYA VA AMALLAR QATORI */}
       {/* ===================================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Button
           type="button"
           variant="ghost"
           size="sm"
           data-nav-to={previousItem.to}
           onClick={goBack}
-          className="gap-2 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 self-start"
+          className="gap-2 text-muted-foreground hover:text-foreground cursor-pointer -ml-2"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Orqaga: {previousItem.label}</span>
         </Button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Holatni tezkor o'zgartirish dropdown */}
-          {canWrite && (
-            <select
-              value={app.status_id || app.status || 'YANGI'}
-              onChange={(e) => {
-                const val = e.target.value;
-                const found = allApplicationStatuses.find((s) => s.id === val || s.code === val);
-                if (found) {
-                  updateStatusMutation.mutate({
-                    status: found.code || found.name,
-                    status_id: found.id,
-                  });
-                } else {
-                  updateStatusMutation.mutate({ status: val });
-                }
-              }}
-              disabled={updateStatusMutation.isPending}
-              className="h-9 rounded-lg border border-input bg-card px-3 py-1 text-xs shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary font-medium cursor-pointer"
-            >
-              {allApplicationStatuses.length > 0 ? (
-                allApplicationStatuses.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="YANGI">Yangi (Qabul qilindi)</option>
-                  <option value="JARAYONDA">Jarayonda (Tergovda)</option>
-                  <option value="HAL_QILINDI">Hal qilindi</option>
-                  <option value="RAD_ETILDI">Rad etildi</option>
-                </>
-              )}
-            </select>
-          )}
-
-          {/* Bog'liqliklar tugmasi */}
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
             size="sm"
             data-nav-to={`/applications/${app.id}/relations`}
             onClick={() => navigateWithTrail(`/applications/${app.id}/relations`)}
-            className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
+            className="h-8 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
             title="Mazkur arizaning boshqa arizalar bilan bog'liqliklarini ko'rish"
           >
             <Link2 className="h-3.5 w-3.5 text-primary" />
             <span>Bog‘liqliklar</span>
           </Button>
 
-          {/* Yangilash */}
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted cursor-pointer"
+            className="h-8 px-2.5 text-xs gap-1.5 border-border/80 hover:bg-muted cursor-pointer"
             title="Qayta yuklash"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin text-primary')} />
             <span className="hidden sm:inline">Yangilash</span>
           </Button>
 
-          {/* Chop etish */}
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => window.print()}
-            className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
+            className="h-8 px-2.5 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5 text-primary" />
-            <span>Chop etish</span>
+            <span className="hidden sm:inline">Chop etish</span>
           </Button>
 
           {canWrite && (
             <>
-              {/* Tahrirlash */}
               <Button
                 type="button"
                 size="sm"
                 data-nav-to={`/applications/edit/${app.id}`}
                 onClick={() => navigate(`/applications/edit/${app.id}`)}
-                className="h-9 px-3.5 text-xs gap-1.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs cursor-pointer"
+                className="h-8 px-3.5 text-xs gap-1.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs cursor-pointer"
               >
                 <Edit2 className="h-3.5 w-3.5" />
                 <span>Tahrirlash</span>
               </Button>
 
-              {/* O'chirish */}
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsDeleteModalOpen(true)}
-                className="h-9 w-9 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
+                className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
                 title="Arizani o‘chirish"
               >
                 <Trash2 className="h-4 w-4" />
@@ -697,116 +702,238 @@ export function ApplicationDetailPage() {
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. SARLAVHA BANNERI */}
+      {/* 2. IXCHAM SARLAVHA VA ASOSIY HOLAT PANELI (TAKRORLARSIZ) */}
       {/* ===================================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-2.5">
-            <span>Ariza</span>
-            <span className="font-mono text-primary text-xl sm:text-2xl font-bold bg-primary/10 px-2.5 py-0.5 rounded-md border border-primary/20">
-              № {app.application_number || 'Raqamsiz'}
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Ro‘yxatga olingan sana:{' '}
-            <span className="font-semibold text-foreground">{formatDate(app.date)}</span>
-            {app.district && (
-              <>
-                {' '}
-                &bull; Hudud:{' '}
-                <span className="font-semibold text-foreground">{app.district.name}</span>
-              </>
-            )}
-            {app.officer_notes && (
-              <>
-                {' '}
-                &bull; Mas‘ul xodim qaydi:{' '}
-                <span className="italic text-foreground">{app.officer_notes}</span>
-              </>
-            )}
-            {app.awareness_status && (
-              <>
-                {' '}
-                &bull; Targ‘ibot:{' '}
-                <span className="font-semibold text-foreground">
-                  {app.awareness_status.name}
-                  {app.awareness_note ? ` (${app.awareness_note})` : ''}
+      <Card className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Chap: Ariza raqami va ro'yxatga olish metama'lumotlari */}
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
+                  Ariza
+                </h1>
+                <span className="font-mono text-primary text-lg sm:text-xl font-bold bg-primary/10 px-2.5 py-0.5 rounded-md border border-primary/20">
+                  № {app.application_number || 'Raqamsiz'}
                 </span>
-              </>
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {app.repeat_type === 'REPEAT' && (
-            <Badge
-              variant="outline"
-              className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold text-xs py-1 px-2.5"
-            >
-              Takroriy #{app.repeat_sequence || 2}
-            </Badge>
-          )}
-          {app.repeat_type === 'DUPLICATE' && (
-            <Badge
-              variant="outline"
-              className="border-purple-500/40 bg-purple-500/15 text-purple-600 dark:text-purple-400 font-bold text-xs py-1 px-2.5"
-            >
-              Dublikat
-            </Badge>
-          )}
-          {app.repeat_type === 'SUPPLEMENTAL' && (
-            <Badge
-              variant="outline"
-              className="border-blue-500/40 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold text-xs py-1 px-2.5"
-            >
-              Qo‘shimcha
-            </Badge>
-          )}
-          {getStatusBadge(app.status, app.application_status)}
-          {app.crime && (
-            <Badge
-              variant="outline"
-              className="border-primary/30 text-primary font-semibold text-xs py-1 px-3 gap-1.5"
-            >
-              <span>{app.crime.article || app.crime.title}</span>
-              {app.crime.description && (
-                <InfoTooltip
-                  size="xs"
-                  title={app.crime.article || app.crime.title}
-                  text={app.crime.description}
-                />
-              )}
-            </Badge>
-          )}
-          {app.awareness_status && (
-            <Badge
-              variant="outline"
-              className={cn(
-                'text-xs py-1 px-2.5 gap-1 font-medium',
-                app.awareness_status.is_informed
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-              )}
-              title={app.awareness_note || app.awareness_status.name}
-            >
-              <Megaphone className="h-3 w-3 shrink-0" />
-              <span className="max-w-[240px] truncate">{app.awareness_status.name}</span>
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      {/* QO'ZG'ATILGAN JINOYAT ISHI (1:N BOG'LANGAN BO'LSA) */}
-      {app.criminal_case && (
-        <Card className="border-emerald-500/40 bg-emerald-500/[0.04] shadow-2xs">
-          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <Gavel className="h-5 w-5" />
+                {app.repeat_type === 'REPEAT' && (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold text-xs py-0.5 px-2"
+                  >
+                    Takroriy #{app.repeat_sequence || 2}
+                  </Badge>
+                )}
+                {app.repeat_type === 'DUPLICATE' && (
+                  <Badge
+                    variant="outline"
+                    className="border-purple-500/40 bg-purple-500/15 text-purple-600 dark:text-purple-400 font-bold text-xs py-0.5 px-2"
+                  >
+                    Dublikat
+                  </Badge>
+                )}
+                {app.repeat_type === 'SUPPLEMENTAL' && (
+                  <Badge
+                    variant="outline"
+                    className="border-blue-500/40 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold text-xs py-0.5 px-2"
+                  >
+                    Qo‘shimcha
+                  </Badge>
+                )}
               </div>
-              <div className="space-y-1 min-w-0">
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-muted-foreground/80" />
+                  Ro‘yxatga olingan:{' '}
+                  <strong className="text-foreground font-mono">{formatDate(app.date)}</strong>
+                </span>
+                {app.source?.name && (
+                  <>
+                    <span className="text-border">&bull;</span>
+                    <span>
+                      Manba: <strong className="text-foreground">{app.source.name}</strong>
+                    </span>
+                  </>
+                )}
+                {createdByName && (
+                  <>
+                    <span className="text-border">&bull;</span>
+                    <span>
+                      Kiritgan: <strong className="text-foreground">{createdByName}</strong>
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* O'ng: Yagona holat boshqaruvi va jami zarar */}
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {totalCalculatedLoss > 0 && (
+                <div className="flex items-center gap-2 rounded-lg border border-red-500/25 bg-red-500/[0.06] px-3 py-1.5">
+                  <span className="text-[11px] font-medium text-muted-foreground">Zarar:</span>
+                  <span className="font-mono text-sm font-extrabold text-red-600 dark:text-red-400">
+                    {formatCurrency(totalCalculatedLoss)}
+                  </span>
+                </div>
+              )}
+
+              {canWrite ? (
+                <div
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-lg border px-2.5 h-9 transition-colors print:hidden',
+                    statusTone.pill,
+                  )}
+                >
+                  <span className={cn('h-2 w-2 rounded-full shrink-0', statusTone.dot)} />
+                  <select
+                    aria-label="Ariza holati"
+                    value={app.status_id || app.status || 'YANGI'}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const found = allApplicationStatuses.find(
+                        (s) => s.id === val || s.code === val,
+                      );
+                      if (found) {
+                        updateStatusMutation.mutate({
+                          status: found.code || found.name,
+                          status_id: found.id,
+                        });
+                      } else {
+                        updateStatusMutation.mutate({ status: val });
+                      }
+                    }}
+                    disabled={updateStatusMutation.isPending}
+                    className="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer pr-1"
+                  >
+                    {allApplicationStatuses.length > 0 ? (
+                      allApplicationStatuses.map((st) => (
+                        <option
+                          key={st.id}
+                          value={st.id}
+                          className="bg-card text-foreground font-medium"
+                        >
+                          {st.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="YANGI" className="bg-card text-foreground">
+                          Yangi (Qabul qilindi)
+                        </option>
+                        <option value="JARAYONDA" className="bg-card text-foreground">
+                          Jarayonda (Tergovda)
+                        </option>
+                        <option value="HAL_QILINDI" className="bg-card text-foreground">
+                          Hal qilindi
+                        </option>
+                        <option value="RAD_ETILDI" className="bg-card text-foreground">
+                          Rad etildi
+                        </option>
+                      </>
+                    )}
+                  </select>
+                </div>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className={cn('gap-1.5 text-xs py-1.5 px-3 font-semibold', statusTone.pill)}
+                >
+                  {statusTone.icon === 'check' ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : statusTone.icon === 'x' ? (
+                    <X className="h-3.5 w-3.5" />
+                  ) : (
+                    <span className={cn('h-2 w-2 rounded-full inline-block', statusTone.dot)} />
+                  )}
+                  {statusLabel}
+                </Badge>
+              )}
+              {/* Chop etishda ko'rinadigan holat belgisi */}
+              {canWrite && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'hidden print:inline-flex gap-1.5 text-xs py-1 px-2.5 font-semibold',
+                    statusTone.pill,
+                  )}
+                >
+                  {statusLabel}
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {/* Bo'limlarga tezkor o'tish va tarkib ko'rsatkichi */}
+          <div className="mt-3 pt-3 border-t border-border/60 flex flex-wrap items-center gap-1.5 print:hidden">
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-incident')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+            >
+              <ShieldAlert className="h-3.5 w-3.5 text-primary" />
+              <span>Hodisa tafsilotlari</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-finance')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+            >
+              <CreditCard className="h-3.5 w-3.5 text-amber-600" />
+              <span>O‘tkazmalar va zarar</span>
+              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
+                {financialCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-documents')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+            >
+              <FileText className="h-3.5 w-3.5 text-blue-600" />
+              <span>Word hujjatlar</span>
+              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
+                {appDocuments.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-evidence')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+            >
+              <Paperclip className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Dalillar</span>
+              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
+                {evidenceFiles.length}
+              </span>
+            </button>
+            {otherCustomFields.length > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToSection('section-extra')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+              >
+                <span>Qo‘shimcha</span>
+                <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
+                  {otherCustomFields.length}
+                </span>
+              </button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* SHARTLI MUHIM XABARLAR: QO'ZG'ATILGAN JINOYAT ISHI */}
+      {app.criminal_case && (
+        <Card className="py-0 gap-0 border-emerald-500/40 bg-emerald-500/[0.04] shadow-2xs overflow-hidden">
+          <CardContent className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="h-9 w-9 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Gavel className="h-4.5 w-4.5" />
+              </div>
+              <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                     Qo‘zg‘atilgan jinoyat ishi biriktirilgan
                   </span>
                   <Badge className="bg-emerald-600 text-white font-mono text-xs">
@@ -861,9 +988,9 @@ export function ApplicationDetailPage() {
               type="button"
               size="sm"
               variant="outline"
-              data-nav-to={`/criminal-cases/${app.criminal_case!.id}`}
+              data-nav-to={`/criminal-cases/${app.criminal_case.id}`}
               onClick={() => navigate(`/criminal-cases/${app.criminal_case!.id}`)}
-              className="shrink-0 gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+              className="shrink-0 h-8 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer print:hidden"
             >
               <span>Jinoyat ishini ochish</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -872,1081 +999,1058 @@ export function ApplicationDetailPage() {
         </Card>
       )}
 
-      {/* ===================================================================== */}
-      {/* 2.5. PROTSESSUAL MUDDAT NAZORATI (JPK 329-MODDA SLA) */}
-      {/* ===================================================================== */}
-      <SlaProgressCard app={app} canEdit={canWrite} />
-
-      {/* ===================================================================== */}
-      {/* 2.6. MUROJAAT ZANJIRI (BIRLAMCHI -> TAKRORIY / DUBLIKAT / QO'SHIMCHA) */}
-      {/* ===================================================================== */}
-      <ApplicationChainCard applicationId={app.id} />
-
-      {/* ===================================================================== */}
-      {/* 2.7. TASHQI TIZIMLARGA KIRITILGANLIK NAZORATI */}
-      {/* ===================================================================== */}
-      {activeExternalSystems.length > 0 && (
-        <Card className="py-0 gap-0 border-indigo-500/25 shadow-2xs overflow-hidden">
-          <CardContent className="p-4 flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                  <Server className="h-4 w-4" />
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-foreground block">
-                    Tashqi tizimlarga kiritilganlik holati
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {canWrite
-                      ? 'Tizimga kiritganingizdan so‘ng shu yerdan 1 bosishda «Ha / Yo‘q» deb belgilashingiz mumkin'
-                      : 'Ariza qaysi tashqi tizimlarga kiritilgani'}
-                  </span>
-                </div>
-              </div>
-              <Badge
-                variant="outline"
-                className="text-xs font-mono border-indigo-500/35 text-indigo-700 dark:text-indigo-300"
-              >
-                {
-                  activeExternalSystems.filter((sys) =>
-                    app.external_systems?.some((es) => es.external_system_id === sys.id),
-                  ).length
-                }{' '}
-                / {activeExternalSystems.length} kiritilgan
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              {activeExternalSystems.map((sys) => {
-                const isEntered = Boolean(
-                  app.external_systems?.some((es) => es.external_system_id === sys.id),
-                );
-                return (
-                  <div
-                    key={sys.id}
-                    className={cn(
-                      'rounded-lg border px-3 py-2 flex items-center justify-between gap-2 transition-colors',
-                      isEntered
-                        ? 'bg-emerald-500/10 border-emerald-500/35'
-                        : 'bg-muted/25 border-border/70',
-                    )}
-                    title={sys.description || sys.name}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: sys.color || '#2563EB' }}
-                      />
-                      <span className="text-xs font-semibold text-foreground truncate">
-                        {sys.name}
-                      </span>
-                    </div>
-
-                    {canWrite ? (
-                      <div className="flex items-center rounded-md border border-input bg-muted/40 p-0.5 shrink-0">
-                        <button
-                          type="button"
-                          disabled={toggleExternalSystemMutation.isPending}
-                          onClick={() => {
-                            if (!isEntered) {
-                              toggleExternalSystemMutation.mutate({
-                                externalSystemId: sys.id,
-                                systemName: sys.name,
-                                entered: true,
-                              });
-                            }
-                          }}
-                          className={cn(
-                            'px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer',
-                            isEntered
-                              ? 'bg-emerald-600 text-white shadow-2xs'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          Ha
-                        </button>
-                        <button
-                          type="button"
-                          disabled={toggleExternalSystemMutation.isPending}
-                          onClick={() => {
-                            if (isEntered) {
-                              toggleExternalSystemMutation.mutate({
-                                externalSystemId: sys.id,
-                                systemName: sys.name,
-                                entered: false,
-                              });
-                            }
-                          }}
-                          className={cn(
-                            'px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer',
-                            !isEntered
-                              ? 'bg-background text-foreground shadow-2xs border border-border/60'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          Yo‘q
-                        </button>
-                      </div>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-[10px] shrink-0',
-                          isEntered
-                            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        {isEntered ? 'Ha' : 'Yo‘q'}
-                      </Badge>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
+      {/* SHARTLI MUHIM XABARLAR: KO'RIB CHIQISH TUGATILGAN (O'RQ-445) */}
+      {app.is_review_terminated && (
+        <div className="rounded-lg border border-rose-500/35 bg-rose-500/[0.06] px-4 py-2.5 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+          <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-bold">O‘RQ-445 30-modda: ko‘rib chiqish tugatilgan.</span>{' '}
+            {app.termination_note && <span>{app.termination_note}</span>}
+          </div>
+        </div>
       )}
 
       {/* ===================================================================== */}
-      {/* 3. 4 TA KPI KO'RSATKICHLAR BLOKI */}
+      {/* 3. ASOSIY 2-USTUNLI DOSYE TUZILMASI */}
+      {/*    Chap (8/12): Hodisa, O'tkazmalar/Zarar, Hujjatlar, Dalillar */}
+      {/*    O'ng (4/12): Arizachi, Muddat (SLA), Tashqi tizimlar, Zanjir, Tarix */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Umumiy Zarar */}
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20 shrink-0">
-              <TrendingUp className="h-5 w-5" />
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* =================================================================== */}
+        {/* CHAP USTUN — ASOSIY ISH MAZMUNI */}
+        {/* =================================================================== */}
+        <div className="xl:col-span-8 space-y-5 min-w-0">
+          {/* ----------------------------------------------------------------- */}
+          {/* BO'LIM 1: HODISA TAFSILOTLARI VA JINOYAT MALAKALANISHI */}
+          {/* ----------------------------------------------------------------- */}
+          <Card
+            id="section-incident"
+            className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden scroll-mt-4"
+          >
+            <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldAlert className="h-4.5 w-4.5 text-primary shrink-0" />
+                <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
+                  Hodisa Tafsilotlari va Malakalash
+                </h2>
+              </div>
             </div>
-            <div className="overflow-hidden">
-              <span className="text-xs text-muted-foreground block">Aniqlangan Zarar</span>
-              <span className="text-sm sm:text-base font-bold text-red-600 dark:text-red-400 font-mono truncate block">
-                {formatCurrency(totalCalculatedLoss)}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Kartalar / O'tkazmalar */}
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
-              <CreditCard className="h-5 w-5" />
-            </div>
-            <div className="overflow-hidden">
-              <span className="text-xs text-muted-foreground block">Pul O‘tkazmalari</span>
-              <span className="text-sm sm:text-base font-bold text-foreground font-mono block">
-                {allTransfersList.length > 0
-                  ? `${allTransfersList.length} ta shakl`
-                  : app.damages && app.damages.length > 0
-                    ? `${app.damages.length} ta kredit/nasiya`
-                    : 'Mavjud emas'}
-              </span>
-              {allTransfersList.length > 0 && app.damages && app.damages.length > 0 && (
-                <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold block">
-                  + {app.damages.length} ta kartasiz zarar
-                </span>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Word hujjatlari */}
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 border border-blue-500/20 shrink-0">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div className="overflow-hidden">
-              <span className="text-xs text-muted-foreground block">Rasmiy Word Hujjatlari</span>
-              <span className="text-sm sm:text-base font-bold text-foreground font-mono block">
-                {appDocuments.length} ta .docx
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Tergov Dalillari */}
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
-            <div className="overflow-hidden">
-              <span className="text-xs text-muted-foreground block">Tergov Dalillari</span>
-              <span className="text-sm sm:text-base font-bold text-foreground font-mono block">
-                {evidenceFiles.length} ta fayl
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ===================================================================== */}
-      {/* 4. ASOSIY MAZMUN: TARTIBLI KARTALAR LAYOUTI */}
-      {/* ===================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* ================================================================= */}
-        {/* KARTA 1: ARIZACHI (JABRLANUVCHI FUQARO) MA'LUMOTLARI */}
-        {/* ================================================================= */}
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs flex flex-col min-w-0 overflow-hidden">
-          <CardHeader className="p-4 sm:p-5 border-b border-border/60">
-            <div className="flex items-center gap-2.5 text-primary">
-              <User className="h-5 w-5 shrink-0" />
-              <CardTitle className="text-base font-bold text-foreground">
-                Arizachi (Fuqaro) Shaxsiy Ma‘lumotlari
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs">
-              Murojaat qilgan fuqaroning rasmiy identifikatsion rekvizitlari
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 flex-1 min-w-0">
-            {app.citizen ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs min-w-0">
-                <div
-                  data-nav-to={`/citizens/${app.citizen!.id}`}
-                  onClick={() => navigateWithTrail(`/citizens/${app.citizen!.id}`)}
-                  className="p-3 rounded-xl bg-muted/30 border border-border/50 hover:border-primary/50 hover:bg-primary/5 sm:col-span-2 flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-all group min-w-0"
-                >
-                  <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                      To‘liq F.I.SH:
-                    </span>
-                    <p className="font-bold text-base text-foreground group-hover:text-primary group-hover:underline break-words">
-                      {app.citizen.full_name?.trim() || '—'}
-                    </p>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="text-[11px] gap-1 text-primary border-primary/30 shrink-0"
-                  >
-                    360° Dosye <ArrowRight className="h-3 w-3" />
-                  </Badge>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Tug‘ilgan Sana:
+            <CardContent className="p-4 sm:p-5 space-y-4">
+              {/* Tuzilmali 2-ustunli kalit-qiymat bloki (Har bir maydon faqat shu yerda!) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border/60 border border-border/60 overflow-hidden">
+                {/* Jinoyat moddasi */}
+                <div className="bg-card p-3 space-y-1 min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
+                    Jinoyat kodeksi moddasi / turi
                   </span>
-                  <p className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-                    <Calendar className="h-3 w-3 text-primary" />
+                  <div className="text-sm font-bold text-primary flex items-center gap-1.5 break-words">
                     <span>
-                      {app.citizen.birth_date
-                        ? new Date(app.citizen.birth_date).toLocaleDateString('uz-UZ')
-                        : '—'}
+                      {app.crime
+                        ? app.crime.title && app.crime.title !== app.crime.article
+                          ? `${app.crime.article || ''} — ${app.crime.title}`
+                          : app.crime.article || app.crime.title
+                        : 'Ko‘rsatilmagan'}
                     </span>
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Jinsi:
-                  </span>
-                  <p className="font-semibold text-foreground text-xs flex items-center gap-1.5">
-                    {app.citizen.gender === 'male' ? (
-                      <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/30 text-[11px] py-0 px-2 font-semibold gap-1">
-                        <MaleIcon className="h-3 w-3" /> Erkak
-                      </Badge>
-                    ) : app.citizen.gender === 'female' ? (
-                      <Badge className="bg-pink-500/10 text-pink-500 border-pink-500/30 text-[11px] py-0 px-2 font-semibold gap-1">
-                        <FemaleIcon className="h-3 w-3" /> Ayol
-                      </Badge>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Pasport Seriya & Raqam:
-                  </span>
-                  <p className="font-mono font-bold text-foreground text-sm">
-                    {app.citizen.passport || '—'}
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    JSHSHIR (PINFL - 14 ta raqam):
-                  </span>
-                  <p className="font-mono font-bold text-foreground text-sm">
-                    {app.citizen.pinfl || '—'}
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Telefon Raqami:
-                  </span>
-                  <p className="font-mono font-semibold text-foreground text-xs flex items-center gap-1.5">
-                    <Phone className="h-3 w-3 text-primary" />
-                    <span>{app.citizen.phone_number || '—'}</span>
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Yashash Tumani & Mahallasi:
-                  </span>
-                  <p className="font-semibold text-foreground text-xs flex items-center gap-1">
-                    <MapPin className="h-3 w-3 text-primary" />
-                    <span>
-                      {app.citizen.district?.name || '—'}
-                      {app.citizen.neighborhood?.name
-                        ? `, ${app.citizen.neighborhood.name} m.`
-                        : ''}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Doimiy Yashash Aniq Manzili:
-                  </span>
-                  <p className="text-foreground text-xs font-medium">
-                    {app.citizen.address || '—'}
-                  </p>
-                </div>
-
-                {(app.citizen.occupation_category ||
-                  app.citizen.occupation ||
-                  app.workplace ||
-                  app.citizen.workplace ||
-                  app.work_position ||
-                  app.citizen.work_position) && (
-                  <div className="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/20 sm:col-span-2 space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-indigo-600 block">
-                      Kasbi va Ish Joyi:
-                    </span>
-                    <div className="text-xs font-semibold text-foreground">
-                      {[
-                        app.citizen.occupation_category?.name,
-                        app.citizen.occupation?.name,
-                        app.work_position || app.citizen.work_position,
-                      ]
-                        .filter(Boolean)
-                        .join(' • ') || '—'}
-                    </div>
-                    {(app.workplace || app.citizen.workplace) && (
-                      <div className="text-[11px] text-muted-foreground">
-                        Ish joyi:{' '}
-                        <b className="text-foreground">
-                          {(app.workplace || app.citizen.workplace)?.name}
-                        </b>
-                        {(app.workplace || app.citizen.workplace)?.district?.name
-                          ? ` (${(app.workplace || app.citizen.workplace)?.district?.name}${
-                              (app.workplace || app.citizen.workplace)?.neighborhood?.name
-                                ? `, ${(app.workplace || app.citizen.workplace)?.neighborhood?.name}`
-                                : ''
-                            })`
-                          : ''}
-                        {(app.workplace || app.citizen.workplace)?.address
-                          ? ` — ${(app.workplace || app.citizen.workplace)?.address}`
-                          : ''}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="p-6 rounded-xl bg-muted/20 border border-border/50 text-center text-xs text-muted-foreground italic space-y-1">
-                <User className="h-8 w-8 mx-auto text-muted-foreground/60" />
-                <p>Ushbu arizaga alohida fuqaro anketasi biriktirilmagan</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* ================================================================= */}
-        {/* KARTA 2: HODISA TAFSILOTLARI VA JINOYAT MALAKALANISHI */}
-        {/* ================================================================= */}
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs flex flex-col min-w-0 overflow-hidden">
-          <CardHeader className="p-4 sm:p-5 border-b border-border/60">
-            <div className="flex items-center gap-2.5 text-primary">
-              <ShieldAlert className="h-5 w-5 shrink-0" />
-              <CardTitle className="text-base font-bold text-foreground">
-                Hodisa Tafsilotlari va Jinoyat Malakalanishi
-              </CardTitle>
-            </div>
-            <CardDescription className="text-xs">
-              Murojaat mazmuni, hodisa joyi va jinoyat kodeksi moddasi
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 flex-1 space-y-3.5 min-w-0">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs min-w-0">
-              <div className="p-3 rounded-xl bg-muted/30 border border-border/50 min-w-0">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                  Jinoyat Kodeksi Moddasi:
-                </span>
-                <p className="font-bold text-sm text-primary break-words inline-flex items-center gap-1.5">
-                  <span>
-                    {app.crime
-                      ? app.crime.title && app.crime.title !== app.crime.article
-                        ? `${app.crime.article || ''} - ${app.crime.title}`
-                        : app.crime.article || app.crime.title
-                      : '—'}
-                  </span>
-                  {app.crime?.description && (
-                    <InfoTooltip
-                      size="xs"
-                      title={app.crime.article || app.crime.title}
-                      text={app.crime.description}
-                    />
-                  )}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-muted/30 border border-border/50 min-w-0">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                  Hodisa Yuz Bergan Hudud:
-                </span>
-                <p className="font-bold text-foreground text-sm flex items-center gap-1.5 break-words">
-                  <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
-                  <span>{app.district?.name || '—'}</span>
-                </p>
-              </div>
-
-              {app.crime_method && (
-                <div className="p-3 rounded-xl bg-muted/30 border border-border/50 sm:col-span-2 min-w-0">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    Jinoyat Sodir Etish Usuli ({app.crime_method.group_name || 'Modus operandi'}):
-                  </span>
-                  <p className="font-semibold text-xs text-foreground break-words inline-flex items-center gap-1.5">
-                    <span>{app.crime_method.name}</span>
-                    {app.crime_method.description && (
+                    {app.crime?.description && (
                       <InfoTooltip
                         size="xs"
-                        title={app.crime_method.name}
-                        text={app.crime_method.description}
+                        title={app.crime.article || app.crime.title}
+                        text={app.crime.description}
                       />
                     )}
+                  </div>
+                </div>
+
+                {/* Hodisa hududi */}
+                <div className="bg-card p-3 space-y-1 min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
+                    Hodisa yuz bergan hudud
+                  </span>
+                  <div className="text-sm font-bold text-foreground flex items-center gap-1.5 break-words">
+                    <MapPin className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span>{app.district?.name || 'Ko‘rsatilmagan'}</span>
+                  </div>
+                </div>
+
+                {/* Sodir etish usuli */}
+                {app.crime_method && (
+                  <div
+                    className={cn(
+                      'bg-card p-3 space-y-1 min-w-0',
+                      !app.awareness_status && !app.awareness_note && 'sm:col-span-2',
+                    )}
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
+                      Sodir etish usuli
+                      {app.crime_method.group_name ? ` (${app.crime_method.group_name})` : ''}
+                    </span>
+                    <div className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5 break-words">
+                      <span>{app.crime_method.name}</span>
+                      {app.crime_method.description && (
+                        <InfoTooltip
+                          size="xs"
+                          title={app.crime_method.name}
+                          text={app.crime_method.description}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Targ'ibot va xabardorlik holati (FAQAT SHU YERDA — to'liq va kesilmasdan!) */}
+                {(app.awareness_status || app.awareness_note) && (
+                  <div
+                    className={cn(
+                      'bg-card p-3 space-y-1.5 min-w-0',
+                      !app.crime_method && 'sm:col-span-2',
+                    )}
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+                      <Megaphone className="h-3 w-3 text-muted-foreground" />
+                      <span>Targ‘ibot qilinganligi</span>
+                    </span>
+                    {app.awareness_status && (
+                      <div className="flex items-start gap-2">
+                        <span
+                          className={cn(
+                            'mt-1.5 h-2 w-2 rounded-full shrink-0',
+                            app.awareness_status.is_informed ? 'bg-emerald-500' : 'bg-amber-500',
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            'text-xs font-semibold leading-snug break-words',
+                            app.awareness_status.is_informed
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-amber-700 dark:text-amber-400',
+                          )}
+                        >
+                          {app.awareness_status.name}
+                        </span>
+                      </div>
+                    )}
+                    {app.awareness_note && (
+                      <p className="text-xs text-muted-foreground pl-4 break-words">
+                        Izoh: <span className="text-foreground">{app.awareness_note}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Fuqaroning murojaat bayoni */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground block">
+                  Fuqaroning murojaat bayoni (Fabula)
+                </span>
+                <div className="p-3.5 rounded-lg bg-muted/25 border border-border/60 text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
+                  {app.description || (
+                    <span className="text-muted-foreground italic">Tafsilotlar kiritilmagan</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Mas'ul xodim qaydi (FAQAT SHU YERDA — sarlavhada takrorlanmaydi!) */}
+              {app.officer_notes && (
+                <div className="border-l-3 border-blue-500 bg-blue-500/[0.05] px-3.5 py-2.5 space-y-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400 block">
+                    Mas‘ul xodim / tergovchi qaydi
+                  </span>
+                  <p className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
+                    {app.officer_notes}
                   </p>
+                </div>
+              )}
+
+              {/* Qaror / Rad etish ma'lumotlari (agar mavjud bo'lsa) */}
+              {hasDecisionInfo && (
+                <div className="border border-border/70 bg-muted/20 p-3.5 space-y-2 text-xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground block">
+                    Qabul qilingan qaror ma‘lumotlari
+                  </span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {app.decision_number && (
+                      <span>
+                        Qaror №:{' '}
+                        <strong className="font-mono text-foreground">{app.decision_number}</strong>
+                      </span>
+                    )}
+                    {app.decision_date && (
+                      <span>
+                        Sana:{' '}
+                        <strong className="font-mono text-foreground">
+                          {formatDate(app.decision_date)}
+                        </strong>
+                      </span>
+                    )}
+                    {app.rejection_reason?.name && (
+                      <span>
+                        Asos:{' '}
+                        <strong className="text-foreground">{app.rejection_reason.name}</strong>
+                      </span>
+                    )}
+                  </div>
+                  {app.decision_note && (
+                    <p className="text-foreground/90 whitespace-pre-wrap break-words">
+                      {app.decision_note}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Firibgar / Gumonlanuvchi Daraxti */}
+              {app.suspect_tree && app.suspect_tree.length > 0 && (
+                <div className="pt-3 border-t border-border/60">
+                  <SuspectTreeBuilder value={app.suspect_tree} readOnly excludeAppId={app.id} />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ----------------------------------------------------------------- */}
+          {/* BO'LIM 2: MOLIYAVIY ZARAR VA PUL O'TKAZMALARI (YAXLIT) */}
+          {/* ----------------------------------------------------------------- */}
+          <Card
+            id="section-finance"
+            className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden scroll-mt-4"
+          >
+            <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <CreditCard className="h-4.5 w-4.5 text-amber-600 shrink-0" />
+                <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
+                  Pul O‘tkazmalari va Moddiy Zararlar
+                </h2>
+                {financialCount > 0 && (
+                  <Badge variant="secondary" className="text-[11px] font-mono">
+                    {allTransfersList.length > 0 && `${allTransfersList.length} o‘tkazma`}
+                    {allTransfersList.length > 0 && app.damages && app.damages.length > 0 && ' + '}
+                    {app.damages && app.damages.length > 0 && `${app.damages.length} kartasiz`}
+                  </Badge>
+                )}
+              </div>
+
+              {totalCalculatedLoss > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  Jami zarar:{' '}
+                  <strong className="font-mono text-sm text-red-600 dark:text-red-400">
+                    {formatCurrency(totalCalculatedLoss)}
+                  </strong>
                 </div>
               )}
             </div>
 
-            {/* Murojaat mazmuni va bayoni */}
-            <div className="p-3.5 rounded-xl bg-muted/20 border border-border/60 space-y-1.5 min-w-0">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                Fuqaroning Murojaat Bayoni (Tavsifi):
-              </span>
-              <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap break-words font-normal">
-                {app.description || 'Tafsilotlar kiritilmagan'}
-              </p>
-            </div>
-
-            {/* Xodim qaydlari */}
-            {app.officer_notes && (
-              <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs space-y-1 min-w-0">
-                <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">
-                  Xodim / Tergovchi Qaydlari:
-                </span>
-                <p className="text-foreground text-xs italic break-words">{app.officer_notes}</p>
-              </div>
-            )}
-
-            {/* Firibgar / Gumonlanuvchi Daraxti */}
-            {app.suspect_tree && app.suspect_tree.length > 0 && (
-              <div className="pt-2 border-t border-border/40">
-                <SuspectTreeBuilder value={app.suspect_tree} readOnly excludeAppId={app.id} />
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ===================================================================== */}
-      {/* KARTA 3: PLASTIK KARTALAR VA PUL O'TKAZMALARI SXEMASI */}
-      {/* ===================================================================== */}
-      <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 border-b border-border/60">
-          <div className="flex items-center gap-2.5 text-primary">
-            <CreditCard className="h-5 w-5" />
-            <CardTitle className="text-base font-bold text-foreground">
-              Aniqlangan Plastik Kartalar va Pul O‘tkazmalari
-            </CardTitle>
-          </div>
-          <CardDescription className="text-xs">
-            Jabrlanuvchi, vositachi va firibgar hisob raqamlari bo‘yicha tranzaksiyalar zanjiri
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          {allTransfersList.length > 0 ? (
-            <div className="space-y-4">
-              {allTransfersList.map((tf, idx) => (
-                <div
-                  key={idx}
-                  className={`p-4 rounded-xl border space-y-3 ${
-                    tf.isTransit
-                      ? 'ml-3 sm:ml-6 border-amber-500/40 bg-amber-500/[0.04]'
-                      : 'border-border/80 bg-muted/10'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2">
-                    <span className="text-xs font-bold text-primary flex items-center gap-1.5">
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                          tf.isTransit
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : 'bg-primary/10 text-primary'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      {tf.title}
-                      {tf.isTransit && (
-                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px]">
-                          Tranzit (Keyingi bosqich)
-                        </Badge>
+            <CardContent className="p-4 sm:p-5 space-y-4">
+              {allTransfersList.length > 0 ? (
+                <div className="space-y-3">
+                  {allTransfersList.map((tf, idx) => (
+                    <div
+                      key={idx}
+                      className={cn(
+                        'p-3.5 rounded-lg border space-y-3',
+                        tf.isTransit
+                          ? 'ml-3 sm:ml-6 border-amber-500/40 bg-amber-500/[0.04]'
+                          : 'border-border/80 bg-muted/15',
                       )}
-                    </span>
-                    {tf.providerName && (
-                      <Badge variant="outline" className="text-xs font-medium">
-                        {tf.providerName}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-stretch text-xs min-w-0">
-                    {/* Jo'natuvchi karta */}
-                    <div className="p-3 rounded-lg bg-card border border-border/60 space-y-1 min-w-0 overflow-hidden">
-                      <span
-                        className={`text-[10px] uppercase font-bold block break-words ${
-                          tf.isTransit
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-blue-600 dark:text-blue-400'
-                        }`}
-                      >
-                        {tf.isTransit
-                          ? 'Jo‘natuvchi Karta (Firibgar / Tranzit):'
-                          : 'Jo‘natuvchi Karta (Jabrlanuvchi):'}
-                      </span>
-                      <p className="font-mono font-bold text-sm text-foreground break-all">
-                        {formatCardNumber(tf.senderCardNumber)}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground break-words">
-                        {tf.senderBankName || 'Bank ko‘rsatilmagan'}{' '}
-                        {tf.senderFullName ? `• ${tf.senderFullName}` : ''}
-                      </p>
-                    </div>
-
-                    {/* O'tkazma yo'nalishi va summasi */}
-                    <div className="flex flex-col items-center justify-center text-center p-2.5 rounded-lg bg-muted/40 border border-border/40 min-w-0 overflow-hidden">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground">
-                        O‘tkazilgan Summa:
-                      </span>
-                      <span
-                        className={`font-mono font-black text-sm sm:text-base my-0.5 break-words ${
-                          tf.isTransit
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-red-600 dark:text-red-400'
-                        }`}
-                      >
-                        {formatCurrency(tf.amount, tf.currency)}
-                      </span>
-                      <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
-                        <ArrowRight className="h-3 w-3 text-primary shrink-0" />
-                        <span>
-                          {formatDate(tf.transferDate)} {tf.transferTime || ''}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Qabul qiluvchi karta / chiqish kanali */}
-                    <div className="p-3 rounded-lg bg-card border border-red-500/30 space-y-1 min-w-0 overflow-hidden">
-                      <span className="text-[10px] uppercase font-bold text-red-600 dark:text-red-400 flex flex-wrap items-center justify-between gap-1">
-                        <span>
-                          {tf.isTransit
-                            ? 'Keyingi Qabul Qiluvchi (Tranzit):'
-                            : 'Qabul Qiluvchi Karta (Firibgar):'}
-                        </span>
-                        <Badge
-                          className={`text-[9px] py-0 px-1.5 shrink-0 ${
-                            tf.isTransit
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
-                              : 'bg-red-500/10 text-red-500 border-red-500/20'
-                          }`}
-                        >
-                          {tf.isTransit ? 'Tranzit' : 'Dropper'}
-                        </Badge>
-                      </span>
-                      {tf.destinationType && tf.destinationType !== 'CARD' ? (
-                        <>
-                          <p className="font-mono font-bold text-sm text-foreground break-all">
-                            {tf.destinationLabel || tf.destinationType}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground break-words">
-                            Chiqish kanali: {tf.destinationType}
-                          </p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="font-mono font-bold text-sm text-foreground break-all">
-                            {formatCardNumber(tf.receiverCardNumber)}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground break-words">
-                            {tf.receiverBankName || 'Bank ko‘rsatilmagan'}{' '}
-                            {tf.receiverFullName ? `• ${tf.receiverFullName}` : ''}
-                          </p>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-6 rounded-xl bg-muted/20 border border-border/50 text-center text-xs text-muted-foreground italic space-y-1">
-              <CreditCard className="h-8 w-8 mx-auto text-muted-foreground/60" />
-              <p>Mazkur arizaga plastik karta va pul o‘tkazmasi shakli biriktirilmagan</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* ===================================================================== */}
-      {/* KARTA 3.5: KARTASIZ MODDIY ZARARLAR (ONLAYN KREDIT / NASIYA / MULK) */}
-      {/* ===================================================================== */}
-      {app.damages && app.damages.length > 0 && (
-        <Card className="py-0 gap-0 border-amber-500/30 shadow-2xs overflow-hidden">
-          <CardHeader className="p-4 sm:p-5 border-b border-amber-500/20 bg-amber-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-amber-700 dark:text-amber-300">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500/15 border border-amber-500/25 shrink-0">
-                <Landmark className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
-                  <span>Kartasiz Moddiy Zararlar (Onlayn Kredit / Nasiya / Mulk)</span>
-                  <Badge
-                    variant="outline"
-                    className="text-xs font-mono border-amber-500/40 text-amber-700 dark:text-amber-300"
-                  >
-                    {app.damages.length} ta band
-                  </Badge>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Fuqaro nomiga kredit, nasiya (Uzum, Alif, Open) yoki pasport/telefon orqali
-                  rasmiylashtirilgan zararlar
-                </CardDescription>
-              </div>
-            </div>
-
-            <div className="text-right self-start sm:self-auto">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                Jami kartasiz zarar:
-              </span>
-              <span className="font-mono text-sm font-extrabold text-amber-700 dark:text-amber-300">
-                {formatCurrency(
-                  app.damages.reduce((acc, item) => acc + Number(item.amount || 0), 0),
-                )}
-              </span>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5 space-y-3">
-            {app.damages.map((dmg, idx) => (
-              <div
-                key={dmg.id || idx}
-                className="p-4 rounded-xl border border-amber-500/25 bg-card flex flex-col gap-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant="secondary"
-                      className="text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25"
                     >
-                      #{idx + 1}{' '}
-                      {APPLICATION_DAMAGE_TYPE_LABELS[dmg.damage_type] || dmg.damage_type}
-                    </Badge>
-                    {(dmg.organization_name || dmg.bank?.name || dmg.payment_provider?.name) && (
-                      <span className="text-xs font-bold text-foreground">
-                        {dmg.organization_name || dmg.bank?.name || dmg.payment_provider?.name}
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-sm font-extrabold text-red-600 dark:text-red-400">
-                    {formatCurrency(dmg.amount, dmg.currency || 'UZS')}
-                  </span>
-                </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
+                        <span className="text-xs font-bold text-foreground flex items-center gap-2">
+                          <span
+                            className={cn(
+                              'flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold',
+                              tf.isTransit
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                : 'bg-primary/10 text-primary',
+                            )}
+                          >
+                            {idx + 1}
+                          </span>
+                          <span>{tf.title}</span>
+                          {tf.isTransit && (
+                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px]">
+                              Tranzit
+                            </Badge>
+                          )}
+                        </span>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                  <div className="p-2.5 rounded-lg bg-muted/30 border border-border/50">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Shartnoma / Buyurtma №
-                    </span>
-                    <span className="font-mono font-semibold text-foreground">
-                      {dmg.contract_number || '—'}
-                    </span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-muted/30 border border-border/50">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Rasmiylashtirilgan sana
-                    </span>
-                    <span className="font-semibold text-foreground">
-                      {dmg.damage_date ? formatDate(dmg.damage_date) : '—'}
-                    </span>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-muted/30 border border-border/50">
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground block">
-                      Bog‘langan tashkilot (Baza)
-                    </span>
-                    <span className="font-semibold text-foreground">
-                      {dmg.bank?.name || dmg.payment_provider?.name || dmg.organization_name || '—'}
-                    </span>
-                  </div>
-                </div>
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          {tf.providerName && (
+                            <Badge variant="outline" className="text-[11px] font-medium">
+                              {tf.providerName}
+                            </Badge>
+                          )}
+                          {(tf.transferDate || tf.transferTime) && (
+                            <span className="font-mono">
+                              {formatDate(tf.transferDate)} {tf.transferTime || ''}
+                            </span>
+                          )}
+                        </div>
+                      </div>
 
-                {dmg.description && (
-                  <p className="text-xs text-muted-foreground leading-relaxed bg-muted/20 p-2.5 rounded-lg border border-border/40">
-                    {dmg.description}
-                  </p>
-                )}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+                      <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-2.5 items-stretch text-xs min-w-0">
+                        {/* Jo'natuvchi karta */}
+                        <div className="p-3 rounded-lg bg-card border border-border/60 space-y-1 min-w-0">
+                          <span
+                            className={cn(
+                              'text-[10px] uppercase font-bold block',
+                              tf.isTransit
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-blue-600 dark:text-blue-400',
+                            )}
+                          >
+                            {tf.isTransit ? 'Jo‘natuvchi (Tranzit)' : 'Jo‘natuvchi (Jabrlanuvchi)'}
+                          </span>
+                          {tf.senderCardId ? (
+                            <button
+                              type="button"
+                              data-nav-to={`/cards/${tf.senderCardId}`}
+                              onClick={() => navigateWithTrail(`/cards/${tf.senderCardId}`)}
+                              className="font-mono font-bold text-sm text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 text-left break-all cursor-pointer"
+                            >
+                              <span>{formatCardNumber(tf.senderCardNumber)}</span>
+                              <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
+                            </button>
+                          ) : (
+                            <p className="font-mono font-bold text-sm text-foreground break-all">
+                              {formatCardNumber(tf.senderCardNumber)}
+                            </p>
+                          )}
+                          <p className="text-[11px] text-muted-foreground break-words">
+                            {tf.senderBankName || 'Bank ko‘rsatilmagan'}
+                            {tf.senderFullName ? ` • ${tf.senderFullName}` : ''}
+                          </p>
+                        </div>
 
-      {/* ===================================================================== */}
-      {/* KARTA 4: RASMIY WORD HUJJATLARI (.DOCX / ONLYOFFICE) */}
-      {/* ===================================================================== */}
-      <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 border border-blue-500/20">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-bold flex items-center gap-2">
-                <span>Rasmiy Word Hujjatlari (.docx)</span>
-                <Badge variant="outline" className="text-xs font-mono font-normal">
-                  {appDocuments.length} ta hujjat
-                </Badge>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Arizaga biriktirilgan rasmiy Word hujjatlari. Kompyuterdan yuklash yoki tizimda
-                ONLYOFFICE orqali tahrirlash mumkin.
-              </CardDescription>
-            </div>
-          </div>
+                        {/* O'tkazma summasi */}
+                        <div className="flex flex-col items-center justify-center text-center px-3 py-2 rounded-lg bg-muted/40 border border-border/40 min-w-[130px]">
+                          <span
+                            className={cn(
+                              'font-mono font-black text-sm sm:text-base whitespace-nowrap',
+                              tf.isTransit
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-red-600 dark:text-red-400',
+                            )}
+                          >
+                            {formatCurrency(tf.amount, tf.currency)}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground mt-1 hidden md:block" />
+                        </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            {/* Yashirin fayl tanlash inputi (kompyuterdan .docx yuklash uchun) */}
-            <input
-              ref={wordFileInputRef}
-              type="file"
-              accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  setWordDialogState({
-                    isOpen: true,
-                    mode: 'upload',
-                    file,
-                  });
-                  e.target.value = '';
-                }
-              }}
-            />
-
-            {canWrite && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() =>
-                    setTemplateModalState({
-                      isOpen: true,
-                    })
-                  }
-                  className="h-8 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs"
-                  title="Rasmiy tergov shablonlari (Tushuntirish xati, Bayonnoma, Sanksiya) asosida avtomatik to‘ldirib yaratish"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>Shablondan yaratish</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => wordFileInputRef.current?.click()}
-                  disabled={uploadWordMutation.isPending}
-                  className="h-8 text-xs gap-1.5 border-border font-medium cursor-pointer"
-                  title="Kompyuterdan Word (.docx / .doc) faylini yuklash"
-                >
-                  {uploadWordMutation.isPending ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <UploadCloud className="h-3.5 w-3.5 text-blue-600" />
-                  )}
-                  <span>Kompyuterdan yuklash</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() =>
-                    setTemplateModalState({
-                      isOpen: true,
-                      initialTemplateId: 'blank',
-                    })
-                  }
-                  className="h-8 text-xs gap-1.5 font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-2xs"
-                  title="Yangi Word blank yaratish va ONLYOFFICE da tahrirlash"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Yangi Word</span>
-                </Button>
-              </>
-            )}
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-4 sm:p-5">
-          {appDocuments.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {appDocuments.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center justify-between p-3.5 rounded-xl border border-border/80 bg-card hover:border-blue-400/80 dark:hover:border-blue-700 transition-all shadow-2xs group"
-                >
-                  <div className="flex items-center gap-3 overflow-hidden">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#185abd] text-white font-serif font-black text-sm shadow-2xs">
-                      W
-                    </div>
-                    <div className="overflow-hidden space-y-0.5">
-                      <p
-                        className="text-xs sm:text-sm font-bold text-foreground truncate"
-                        title={doc.title || doc.file_name}
-                      >
-                        {doc.title || doc.file_name}
-                      </p>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
-                        <span>{(doc.size / 1024).toFixed(1)} KB</span>
-                        <span>&bull;</span>
-                        <Badge variant="outline" className="text-[10px] h-4 px-1 py-0 font-normal">
-                          v{doc.version || 1}
-                        </Badge>
-                        <span>&bull;</span>
-                        <span>{formatDate(doc.updated_at || doc.created_at)}</span>
+                        {/* Qabul qiluvchi karta / chiqish kanali */}
+                        <div className="p-3 rounded-lg bg-card border border-red-500/30 space-y-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] uppercase font-bold text-red-600 dark:text-red-400">
+                              {tf.isTransit
+                                ? 'Keyingi qabul qiluvchi'
+                                : 'Qabul qiluvchi (Firibgar)'}
+                            </span>
+                            <Badge
+                              className={cn(
+                                'text-[9px] py-0 px-1.5 shrink-0',
+                                tf.isTransit
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                  : 'bg-red-500/10 text-red-500 border-red-500/20',
+                              )}
+                            >
+                              {tf.isTransit ? 'Tranzit' : 'Dropper'}
+                            </Badge>
+                          </div>
+                          {tf.destinationType && tf.destinationType !== 'CARD' ? (
+                            <>
+                              <p className="font-mono font-bold text-sm text-foreground break-all">
+                                {tf.destinationLabel || tf.destinationType}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground break-words">
+                                Chiqish kanali: {tf.destinationType}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              {tf.receiverCardId ? (
+                                <button
+                                  type="button"
+                                  data-nav-to={`/cards/${tf.receiverCardId}`}
+                                  onClick={() => navigateWithTrail(`/cards/${tf.receiverCardId}`)}
+                                  className="font-mono font-bold text-sm text-foreground hover:text-primary hover:underline inline-flex items-center gap-1 text-left break-all cursor-pointer"
+                                >
+                                  <span>{formatCardNumber(tf.receiverCardNumber)}</span>
+                                  <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
+                                </button>
+                              ) : (
+                                <p className="font-mono font-bold text-sm text-foreground break-all">
+                                  {formatCardNumber(tf.receiverCardNumber)}
+                                </p>
+                              )}
+                              <p className="text-[11px] text-muted-foreground break-words">
+                                {tf.receiverBankName || 'Bank ko‘rsatilmagan'}
+                                {tf.receiverFullName ? ` • ${tf.receiverFullName}` : ''}
+                              </p>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
+                  ))}
+                </div>
+              ) : (
+                !(app.damages && app.damages.length > 0) && (
+                  <p className="text-xs text-muted-foreground italic py-1">
+                    Plastik karta o‘tkazmasi yoki moddiy zarar kiritilmagan.
+                  </p>
+                )
+              )}
+
+              {/* Kartasiz Moddiy Zararlar (Onlayn Kredit / Nasiya / Mulk) */}
+              {app.damages && app.damages.length > 0 && (
+                <div
+                  className={cn(
+                    'space-y-2.5',
+                    allTransfersList.length > 0 && 'pt-4 border-t border-border/60',
+                  )}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                      <Landmark className="h-4 w-4 shrink-0" />
+                      <span>Kartasiz moddiy zararlar (Kredit / Nasiya / Mulk)</span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
+                      Jami: {formatCurrency(damagesSubtotal)}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                    {canWrite && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => setActiveEditingDocId(doc.id)}
-                        className="h-7 px-2.5 text-xs font-semibold bg-[#185abd] hover:bg-[#12448f] text-white gap-1 cursor-pointer shadow-2xs"
-                        title="ONLYOFFICE da ochish, tahrirlash va saqlash"
+                  <div className="space-y-2.5">
+                    {app.damages.map((dmg, idx) => (
+                      <div
+                        key={dmg.id || idx}
+                        className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/[0.03] space-y-2.5"
                       >
-                        <Edit2 className="h-3 w-3" />
-                        <span>Tahrirlash</span>
-                      </Button>
-                    )}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge
+                              variant="secondary"
+                              className="text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25"
+                            >
+                              #{idx + 1}{' '}
+                              {APPLICATION_DAMAGE_TYPE_LABELS[dmg.damage_type] || dmg.damage_type}
+                            </Badge>
+                            {(dmg.organization_name ||
+                              dmg.bank?.name ||
+                              dmg.payment_provider?.name) && (
+                              <span className="text-xs font-bold text-foreground">
+                                {dmg.organization_name ||
+                                  dmg.bank?.name ||
+                                  dmg.payment_provider?.name}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-sm font-extrabold text-red-600 dark:text-red-400">
+                            {formatCurrency(dmg.amount, dmg.currency || 'UZS')}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                          {dmg.contract_number && (
+                            <span>
+                              Shartnoma №:{' '}
+                              <strong className="font-mono text-foreground">
+                                {dmg.contract_number}
+                              </strong>
+                            </span>
+                          )}
+                          {dmg.damage_date && (
+                            <span>
+                              Sana:{' '}
+                              <strong className="font-mono text-foreground">
+                                {formatDate(dmg.damage_date)}
+                              </strong>
+                            </span>
+                          )}
+                          {(dmg.bank?.name || dmg.payment_provider?.name) && (
+                            <span>
+                              Tashkilot:{' '}
+                              <strong className="text-foreground">
+                                {dmg.bank?.name || dmg.payment_provider?.name}
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+
+                        {dmg.description && (
+                          <p className="text-xs text-muted-foreground leading-relaxed bg-card p-2.5 rounded border border-border/50">
+                            {dmg.description}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ----------------------------------------------------------------- */}
+          {/* BO'LIM 3: RASMIY WORD HUJJATLARI (.DOCX / ONLYOFFICE) */}
+          {/* ----------------------------------------------------------------- */}
+          <Card
+            id="section-documents"
+            className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden scroll-mt-4"
+          >
+            <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="h-4.5 w-4.5 text-blue-600 shrink-0" />
+                <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
+                  Rasmiy Word Hujjatlari
+                </h2>
+                <Badge variant="secondary" className="text-[11px] font-mono">
+                  {appDocuments.length}
+                </Badge>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                <input
+                  ref={wordFileInputRef}
+                  type="file"
+                  accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setWordDialogState({
+                        isOpen: true,
+                        mode: 'upload',
+                        file,
+                      });
+                      e.target.value = '';
+                    }
+                  }}
+                />
+
+                {canWrite && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setTemplateModalState({ isOpen: true })}
+                      className="h-7 px-2.5 text-xs gap-1 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      title="Rasmiy tergov shablonlari asosida avtomatik to‘ldirib yaratish"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Shablondan</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => wordFileInputRef.current?.click()}
+                      disabled={uploadWordMutation.isPending}
+                      className="h-7 px-2.5 text-xs gap-1 border-border font-medium cursor-pointer"
+                      title="Kompyuterdan Word (.docx / .doc) faylini yuklash"
+                    >
+                      {uploadWordMutation.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <UploadCloud className="h-3.5 w-3.5 text-blue-600" />
+                      )}
+                      <span>Yuklash</span>
+                    </Button>
 
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        window.open(
-                          documentsApi.getFileUrl(doc.id),
-                          '_blank',
-                          'noopener,noreferrer',
-                        );
-                      }}
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                      title="Faylni yuklab olish"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                    </Button>
-
-                    {canWrite && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setDocToDelete({ id: doc.id, title: doc.title || doc.file_name })
-                        }
-                        className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
-                        title="O‘chirish"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center p-8 border border-dashed rounded-xl text-center space-y-2 bg-muted/10">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
-                <FileText className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-foreground">
-                Hozircha Word hujjati biriktirilmagan
-              </p>
-              <p className="text-xs text-muted-foreground max-w-md">
-                Ushbu arizaga yangi rasmiy Word blank yaratishingiz yoki kompyuteringizdagi mavjud
-                .docx faylni yuklab, tizim ichida tahrirlashingiz mumkin.
-              </p>
-              {canWrite && (
-                <div className="flex items-center gap-2 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => wordFileInputRef.current?.click()}
-                    className="text-xs gap-1.5 cursor-pointer"
-                  >
-                    <UploadCloud className="h-3.5 w-3.5 text-blue-600" />
-                    <span>Kompyuterdan yuklash</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() =>
-                      setWordDialogState({
-                        isOpen: true,
-                        mode: 'create',
-                        file: null,
-                      })
-                    }
-                    className="text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Yangi Word yaratish</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* ===================================================================== */}
-      {/* KARTA 5: TERGOV DALILLARI VA BIRIKTIRILGAN FAYLLAR (ATTACHMENTS) */}
-      {/* ===================================================================== */}
-      <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 border-b border-border/60">
-          <div className="flex items-center gap-2.5 text-primary">
-            <Paperclip className="h-5 w-5" />
-            <CardTitle className="text-base font-bold text-foreground">
-              Tergov Dalillari va Biriktirilgan Fayllar
-            </CardTitle>
-          </div>
-          <CardDescription className="text-xs">
-            Skrinshotlar, chek kvitansiyalari, audio/video yozuvlar va ekspertiza dalillari
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          {evidenceFiles.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              {evidenceFiles.map((file, idx) => {
-                const previewUrl = getFileViewUrl(file);
-                const downloadUrl = getFileDownloadUrl(file);
-                const isImg =
-                  file.mimetype?.startsWith('image/') ||
-                  file.url?.match(/\.(jpg|jpeg|png|webp|gif)$/i) ||
-                  file.original_name?.match(/\.(jpg|jpeg|png|webp|gif)$/i) ||
-                  file.key?.match(/\.(jpg|jpeg|png|webp|gif)$/i);
-
-                return (
-                  <div
-                    key={idx}
-                    className="group relative rounded-xl border border-border/80 bg-card overflow-hidden shadow-2xs hover:border-primary/50 transition-all flex flex-col"
-                  >
-                    <div
                       onClick={() =>
-                        isImg
-                          ? setPreviewImage(previewUrl)
-                          : window.open(previewUrl, '_blank', 'noopener,noreferrer')
+                        setTemplateModalState({
+                          isOpen: true,
+                          initialTemplateId: 'blank',
+                        })
                       }
-                      className="aspect-square w-full bg-muted/40 flex items-center justify-center overflow-hidden cursor-pointer relative"
+                      className="h-7 px-2.5 text-xs gap-1 font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                      title="Yangi Word blank yaratish va ONLYOFFICE da tahrirlash"
                     >
-                      {isImg ? (
-                        <img
-                          src={previewUrl}
-                          alt={file.original_name || 'Dalil'}
-                          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                      ) : (
-                        <FileText className="h-10 w-10 text-muted-foreground/80 group-hover:text-primary transition-colors" />
-                      )}
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white">
-                        <Eye className="h-4 w-4" />
-                        <span className="text-[10px] font-semibold">Ko‘rish</span>
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Yangi Word</span>
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <CardContent className="p-4 sm:p-5">
+              {appDocuments.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {appDocuments.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between p-3 rounded-lg border border-border/80 bg-card hover:border-blue-400/80 dark:hover:border-blue-700 transition-all"
+                    >
+                      <div className="flex items-center gap-2.5 overflow-hidden min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#185abd] text-white font-serif font-black text-xs">
+                          W
+                        </div>
+                        <div className="overflow-hidden min-w-0 space-y-0.5">
+                          <p
+                            className="text-xs font-bold text-foreground truncate"
+                            title={doc.title || doc.file_name}
+                          >
+                            {doc.title || doc.file_name}
+                          </p>
+                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-mono">
+                            <span>{(doc.size / 1024).toFixed(1)} KB</span>
+                            <span>&bull;</span>
+                            <span>v{doc.version || 1}</span>
+                            <span>&bull;</span>
+                            <span>{formatDate(doc.updated_at || doc.created_at)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 ml-2 print:hidden">
+                        {canWrite && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => setActiveEditingDocId(doc.id)}
+                            className="h-7 px-2 text-[11px] font-semibold bg-[#185abd] hover:bg-[#12448f] text-white gap-1 cursor-pointer"
+                            title="ONLYOFFICE da ochish va tahrirlash"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                            <span>Ochish</span>
+                          </Button>
+                        )}
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            window.open(
+                              documentsApi.getFileUrl(doc.id),
+                              '_blank',
+                              'noopener,noreferrer',
+                            );
+                          }}
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                          title="Faylni yuklab olish"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </Button>
+
+                        {canWrite && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setDocToDelete({ id: doc.id, title: doc.title || doc.file_name })
+                            }
+                            className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
+                            title="O‘chirish"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </div>
-
-                    <div className="p-2 bg-card border-t border-border/50 flex items-center justify-between gap-1">
-                      <span
-                        className="text-[11px] font-medium text-foreground truncate block flex-1"
-                        title={file.original_name || file.filename}
-                      >
-                        {file.original_name || file.filename}
-                      </span>
-                      <a
-                        href={downloadUrl}
-                        download
-                        target="_blank"
-                        rel="noreferrer"
-                        className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted"
-                        title="Yuklab olish"
-                      >
-                        <Download className="h-3 w-3" />
-                      </a>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="p-6 rounded-xl bg-muted/20 border border-border/50 text-center text-xs text-muted-foreground italic space-y-1">
-              <ShieldAlert className="h-8 w-8 mx-auto text-muted-foreground/60" />
-              <p>Mazkur arizaga biriktirilgan dalillar yoki ilovalar mavjud emas</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* ===================================================================== */}
-      {/* KARTA 6: QO'SHIMCHA MAYDONLAR (AGAR MAVJUD BO'LSA) */}
-      {/* ===================================================================== */}
-      {otherCustomFields.length > 0 && (
-        <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
-          <CardHeader className="p-4 sm:p-5 border-b border-border/60">
-            <CardTitle className="text-base font-bold text-foreground">
-              Qo‘shimcha Qaydlar va Maydonlar
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {otherCustomFields.map((cf) => (
-                <div
-                  key={cf.id}
-                  className="p-3 rounded-xl bg-muted/30 border border-border/50 text-xs"
-                >
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-0.5">
-                    {cf.label}:
-                  </span>
-                  <p className="font-semibold text-foreground">
-                    {Array.isArray(cf.value) ? cf.value.join(', ') : String(cf.value || '—')}
-                  </p>
+                  ))}
                 </div>
-              ))}
+              ) : (
+                <p className="text-xs text-muted-foreground italic py-1">
+                  Hozircha rasmiy Word (.docx) hujjati biriktirilmagan.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ----------------------------------------------------------------- */}
+          {/* BO'LIM 4: TERGOV DALILLARI VA BIRIKTIRILGAN FAYLLAR */}
+          {/* ----------------------------------------------------------------- */}
+          <Card
+            id="section-evidence"
+            className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden scroll-mt-4"
+          >
+            <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Paperclip className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
+                <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
+                  Tergov Dalillari va Ilovalar
+                </h2>
+                <Badge variant="secondary" className="text-[11px] font-mono">
+                  {evidenceFiles.length}
+                </Badge>
+              </div>
             </div>
-          </CardContent>
-        </Card>
-      )}
+
+            <CardContent className="p-4 sm:p-5">
+              {evidenceFiles.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {evidenceFiles.map((file, idx) => {
+                    const previewUrl = getFileViewUrl(file);
+                    const downloadUrl = getFileDownloadUrl(file);
+                    const isImg =
+                      file.mimetype?.startsWith('image/') ||
+                      file.url?.match(/\.(jpg|jpeg|png|webp|gif)$/i) ||
+                      file.original_name?.match(/\.(jpg|jpeg|png|webp|gif)$/i) ||
+                      file.key?.match(/\.(jpg|jpeg|png|webp|gif)$/i);
+
+                    return (
+                      <div
+                        key={idx}
+                        className="group relative rounded-lg border border-border/80 bg-card overflow-hidden hover:border-primary/50 transition-all flex flex-col"
+                      >
+                        <div
+                          onClick={() =>
+                            isImg
+                              ? setPreviewImage(previewUrl)
+                              : window.open(previewUrl, '_blank', 'noopener,noreferrer')
+                          }
+                          className="aspect-square w-full bg-muted/40 flex items-center justify-center overflow-hidden cursor-pointer relative"
+                        >
+                          {isImg ? (
+                            <img
+                              src={previewUrl}
+                              alt={file.original_name || 'Dalil'}
+                              loading="lazy"
+                              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <FileText className="h-9 w-9 text-muted-foreground/80 group-hover:text-primary transition-colors" />
+                          )}
+                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white">
+                            <Eye className="h-4 w-4" />
+                            <span className="text-[10px] font-semibold">Ko‘rish</span>
+                          </div>
+                        </div>
+
+                        <div className="p-2 bg-card border-t border-border/50 flex items-center justify-between gap-1">
+                          <span
+                            className="text-[11px] font-medium text-foreground truncate block flex-1"
+                            title={file.original_name || file.filename}
+                          >
+                            {file.original_name || file.filename}
+                          </span>
+                          <a
+                            href={downloadUrl}
+                            download
+                            target="_blank"
+                            rel="noreferrer"
+                            className="h-6 w-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
+                            title="Yuklab olish"
+                          >
+                            <Download className="h-3 w-3" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground italic py-1">
+                  Biriktirilgan skrinshot, chek yoki boshqa dalillar mavjud emas.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ----------------------------------------------------------------- */}
+          {/* BO'LIM 5: QO'SHIMCHA MAYDONLAR (FAQAT MAVJUD BO'LSA) */}
+          {/* ----------------------------------------------------------------- */}
+          {otherCustomFields.length > 0 && (
+            <Card
+              id="section-extra"
+              className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden scroll-mt-4"
+            >
+              <div className="px-4 sm:px-5 py-3.5 border-b border-border/60">
+                <h2 className="text-sm sm:text-base font-bold text-foreground">
+                  Qo‘shimcha Qaydlar va Maydonlar
+                </h2>
+              </div>
+              <CardContent className="p-4 sm:p-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-px bg-border/60 border border-border/60">
+                  {otherCustomFields.map((cf) => (
+                    <div key={cf.id} className="bg-card p-3 text-xs space-y-0.5 min-w-0">
+                      <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                        {cf.label}
+                      </span>
+                      <p className="font-semibold text-foreground break-words">
+                        {Array.isArray(cf.value) ? cf.value.join(', ') : String(cf.value || '—')}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* =================================================================== */}
+        {/* O'NG USTUN — ARIZACHI VA OPERATIV NAZORAT PANELI */}
+        {/* =================================================================== */}
+        <aside className="xl:col-span-4 space-y-4 min-w-0">
+          {/* ----------------------------------------------------------------- */}
+          {/* O'NG KARTA 1: ARIZACHI (FUQARO) SHAXSIY MA'LUMOTLARI */}
+          {/* ----------------------------------------------------------------- */}
+          <Card className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <User className="h-4 w-4 text-primary shrink-0" />
+                <span className="text-xs font-bold text-foreground truncate">
+                  Arizachi (Fuqaro)
+                </span>
+              </div>
+              {app.citizen && (
+                <button
+                  type="button"
+                  data-nav-to={`/citizens/${app.citizen.id}`}
+                  onClick={() => navigateWithTrail(`/citizens/${app.citizen!.id}`)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer shrink-0 print:hidden"
+                >
+                  <span>360° Dosye</span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            <CardContent className="p-4">
+              {app.citizen ? (
+                <div className="space-y-3">
+                  {/* F.I.SH va Jinsi */}
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      data-nav-to={`/citizens/${app.citizen.id}`}
+                      onClick={() => navigateWithTrail(`/citizens/${app.citizen!.id}`)}
+                      className="text-left text-sm sm:text-base font-bold text-foreground hover:text-primary hover:underline break-words cursor-pointer leading-snug"
+                    >
+                      {app.citizen.full_name?.trim() || '—'}
+                    </button>
+                    {app.citizen.gender === 'male' ? (
+                      <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px] py-0 px-1.5 font-semibold gap-1 shrink-0">
+                        <MaleIcon className="h-3 w-3" /> Erkak
+                      </Badge>
+                    ) : app.citizen.gender === 'female' ? (
+                      <Badge className="bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/30 text-[10px] py-0 px-1.5 font-semibold gap-1 shrink-0">
+                        <FemaleIcon className="h-3 w-3" /> Ayol
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  {/* Tartibli rekvizitlar ro'yxati */}
+                  <dl className="divide-y divide-border/50 border-t border-border/50 text-xs">
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground shrink-0">Telefon</dt>
+                      <dd className="font-mono font-semibold text-foreground inline-flex items-center gap-1 text-right">
+                        <Phone className="h-3 w-3 text-primary shrink-0" />
+                        <span>{app.citizen.phone_number || '—'}</span>
+                      </dd>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground shrink-0">Pasport</dt>
+                      <dd className="font-mono font-bold text-foreground text-right">
+                        {app.citizen.passport || '—'}
+                      </dd>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground shrink-0">JSHSHIR</dt>
+                      <dd className="font-mono font-semibold text-foreground text-right">
+                        {app.citizen.pinfl || '—'}
+                      </dd>
+                    </div>
+
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <dt className="text-muted-foreground shrink-0">Tug‘ilgan sana</dt>
+                      <dd className="font-mono font-medium text-foreground text-right">
+                        {formatDate(app.citizen.birth_date)}
+                      </dd>
+                    </div>
+
+                    <div className="py-2 space-y-1">
+                      <dt className="text-muted-foreground">Yashash manzili</dt>
+                      <dd className="font-medium text-foreground leading-snug break-words">
+                        {[
+                          app.citizen.district?.name,
+                          app.citizen.neighborhood?.name
+                            ? `${app.citizen.neighborhood.name} m.`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(', ') || '—'}
+                        {app.citizen.address && (
+                          <span className="block text-[11px] text-muted-foreground mt-0.5">
+                            {app.citizen.address}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+
+                    {hasOccupationBlock && (
+                      <div className="py-2 space-y-1">
+                        <dt className="text-muted-foreground inline-flex items-center gap-1">
+                          <Briefcase className="h-3 w-3 text-indigo-500" />
+                          <span>Kasbi va ish joyi</span>
+                        </dt>
+                        <dd className="font-medium text-foreground leading-snug break-words">
+                          {[
+                            app.citizen.occupation_category?.name,
+                            app.citizen.occupation?.name,
+                            workPosition,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ') || '—'}
+                          {workplace && (
+                            <span className="block text-[11px] text-muted-foreground mt-0.5">
+                              <strong className="text-foreground">{workplace.name}</strong>
+                              {workplace.district?.name
+                                ? ` (${workplace.district.name}${
+                                    workplace.neighborhood?.name
+                                      ? `, ${workplace.neighborhood.name}`
+                                      : ''
+                                  })`
+                                : ''}
+                              {workplace.address ? ` — ${workplace.address}` : ''}
+                            </span>
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">
+                  Ushbu arizaga fuqaro anketasi biriktirilmagan.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ----------------------------------------------------------------- */}
+          {/* O'NG KARTA 2: PROTSESSUAL MUDDAT (JPK 329-MODDA SLA) */}
+          {/* ----------------------------------------------------------------- */}
+          <SlaProgressCard app={app} canEdit={canWrite} />
+
+          {/* ----------------------------------------------------------------- */}
+          {/* O'NG KARTA 3: TASHQI TIZIMLARGA KIRITILGANLIK HOLATI */}
+          {/* ----------------------------------------------------------------- */}
+          {activeExternalSystems.length > 0 && (
+            <Card className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Server className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span className="text-xs font-bold text-foreground truncate">
+                    Tashqi tizimlar
+                  </span>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-mono border-indigo-500/35 text-indigo-700 dark:text-indigo-300 shrink-0"
+                >
+                  {enteredExternalSystemsCount} / {activeExternalSystems.length}
+                </Badge>
+              </div>
+
+              <CardContent className="p-3 space-y-2">
+                {activeExternalSystems.map((sys) => {
+                  const isEntered = Boolean(
+                    app.external_systems?.some((es) => es.external_system_id === sys.id),
+                  );
+                  return (
+                    <div
+                      key={sys.id}
+                      className={cn(
+                        'rounded-md border px-2.5 py-2 flex items-center justify-between gap-2 transition-colors',
+                        isEntered
+                          ? 'bg-emerald-500/[0.08] border-emerald-500/35'
+                          : 'bg-muted/20 border-border/70',
+                      )}
+                      title={sys.description || sys.name}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: sys.color || '#2563EB' }}
+                        />
+                        <span className="text-xs font-semibold text-foreground truncate">
+                          {sys.name}
+                        </span>
+                      </div>
+
+                      {canWrite ? (
+                        <div className="flex items-center rounded border border-input bg-muted/40 p-0.5 shrink-0 print:hidden">
+                          <button
+                            type="button"
+                            disabled={toggleExternalSystemMutation.isPending}
+                            onClick={() => {
+                              if (!isEntered) {
+                                toggleExternalSystemMutation.mutate({
+                                  externalSystemId: sys.id,
+                                  systemName: sys.name,
+                                  entered: true,
+                                });
+                              }
+                            }}
+                            className={cn(
+                              'px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer',
+                              isEntered
+                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            Ha
+                          </button>
+                          <button
+                            type="button"
+                            disabled={toggleExternalSystemMutation.isPending}
+                            onClick={() => {
+                              if (isEntered) {
+                                toggleExternalSystemMutation.mutate({
+                                  externalSystemId: sys.id,
+                                  systemName: sys.name,
+                                  entered: false,
+                                });
+                              }
+                            }}
+                            className={cn(
+                              'px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer',
+                              !isEntered
+                                ? 'bg-background text-foreground shadow-2xs border border-border/60'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                          >
+                            Yo‘q
+                          </button>
+                        </div>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px] shrink-0',
+                            isEntered
+                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'text-muted-foreground',
+                          )}
+                        >
+                          {isEntered ? 'Ha' : 'Yo‘q'}
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ----------------------------------------------------------------- */}
+          {/* O'NG KARTA 4: MUROJAAT ZANJIRI */}
+          {/* ----------------------------------------------------------------- */}
+          <ApplicationChainCard applicationId={app.id} />
+
+          {/* ----------------------------------------------------------------- */}
+          {/* O'NG KARTA 5: HOLAT VA MUDDAT TARIXI */}
+          {/* ----------------------------------------------------------------- */}
+          <StatusTimelineCard history={app.status_history} />
+        </aside>
+      </div>
 
       {/* ===================================================================== */}
       {/* MODALLAR */}
@@ -1993,9 +2097,6 @@ export function ApplicationDetailPage() {
         isLoading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate()}
       />
-
-      {/* Status va Muddat o'zgarishlari tarixi (Timeline) */}
-      <StatusTimelineCard history={app.status_history} />
 
       {/* Rasm Preview (Lightbox) modal */}
       <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
