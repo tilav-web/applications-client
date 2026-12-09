@@ -6,7 +6,9 @@ import {
   ExternalLink,
   HardDrive,
   Loader2,
+  Mic,
   RefreshCw,
+  Save,
   Trash2,
   WifiOff,
 } from 'lucide-react';
@@ -37,9 +39,11 @@ import {
   useAuthStore,
   useExtensionsStore,
 } from '@/store';
+import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const EMPTY_DEVICES: AudioDeviceInfo[] = [];
 const EMPTY_MODELS: VoiceBridgeModelInfo[] = [];
+const WAKE_WORD_PRESETS = ['Agent', 'Kiber', 'Jarvis', 'Alisa', 'Yordamchi'] as const;
 
 export interface ExtensionExtraWidgetProps {
   extension: MyExtensionItem;
@@ -195,6 +199,16 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
         </Badge>
       )}
 
+      {health && !isProtected && health.wake_word_enabled && health.wake_word && (
+        <Badge
+          variant="outline"
+          className="gap-1 border-primary/35 bg-primary/10 text-primary text-[11px]"
+        >
+          <Mic className="h-3 w-3" />“{health.wake_word.split(',')[0]?.trim() || health.wake_word}”
+          faol
+        </Badge>
+      )}
+
       {modelsMissing && (
         <Badge
           variant="outline"
@@ -242,6 +256,9 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
   const [devices, setDevices] = useState<AudioDeviceInfo[]>(EMPTY_DEVICES);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [serverUrlDraft, setServerUrlDraft] = useState('');
+  const [wakeWordDraft, setWakeWordDraft] = useState('Agent');
+  const [wakeEnabledDraft, setWakeEnabledDraft] = useState(false);
+  const [savingWake, setSavingWake] = useState(false);
 
   const handleCheckConnection = useCallback(
     async (silent = false) => {
@@ -266,6 +283,10 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
         setDownloadProgress(res.model_download ?? null);
         if (res.update_server_url) {
           setServerUrlDraft(res.update_server_url);
+        }
+        if (res.state !== 'protected') {
+          if (res.wake_word) setWakeWordDraft(res.wake_word);
+          setWakeEnabledDraft(Boolean(res.wake_word_enabled));
         }
         const devs = await getVoiceBridgeDevices(effectivePort, activeToken).catch(
           () => EMPTY_DEVICES,
@@ -315,6 +336,10 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
         setDownloadProgress(res.model_download ?? null);
         if (res.update_server_url) {
           setServerUrlDraft(res.update_server_url);
+        }
+        if (res.state !== 'protected') {
+          if (res.wake_word) setWakeWordDraft(res.wake_word);
+          setWakeEnabledDraft(Boolean(res.wake_word_enabled));
         }
         setCheckError(null);
         const devs = await getVoiceBridgeDevices(effectivePort, activeToken).catch(
@@ -386,6 +411,50 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       toast.success(`Mikrofon tanlandi: ${nextDevice || 'Standart'}`);
     } catch {
       toast.error('Mikrofon sozlamasini saqlab bo‘lmadi');
+    }
+  };
+
+  const handleSaveWakeSettings = async (
+    nextEnabled: boolean = wakeEnabledDraft,
+    nextWord: string = wakeWordDraft,
+  ) => {
+    const cleaned = nextWord.trim();
+    if (!cleaned) {
+      toast.error('AI Agent ismini kiriting (masalan: Agent, Kiber, Jarvis)');
+      return;
+    }
+    setSavingWake(true);
+    try {
+      await updateVoiceBridgeConfig(
+        effectivePort,
+        {
+          wake_word: cleaned,
+          wake_word_enabled: nextEnabled,
+        },
+        authToken,
+      );
+      setWakeWordDraft(cleaned);
+      setWakeEnabledDraft(nextEnabled);
+      setHealth((prev) =>
+        prev
+          ? {
+              ...prev,
+              wake_word: cleaned,
+              wake_word_enabled: nextEnabled,
+              wake_listening: nextEnabled,
+            }
+          : prev,
+      );
+      useAgentHudStore.getState().setConnected(true, cleaned);
+      toast.success(
+        nextEnabled
+          ? `Ovozli uyg'otish yoqildi — endi “${cleaned.split(',')[0]?.trim()}” deb chaqirishingiz mumkin`
+          : `AI Agent ismi saqlandi (“${cleaned}”), fon tinglash o'chirildi`,
+      );
+    } catch {
+      toast.error("Agent ismi va ovozli uyg'otish sozlamasini saqlab bo'lmadi");
+    } finally {
+      setSavingWake(false);
     }
   };
 
@@ -660,6 +729,100 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* AI Agent Name & Hands-Free Wake Word Settings */}
+      {health && !isProtected && (
+        <div className="space-y-3 border border-primary/25 bg-primary/5 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <Mic className="h-4 w-4 text-primary" />
+                <span className="text-xs font-semibold text-foreground">
+                  AI Agent ismi va ovozli uyg&apos;otish
+                </span>
+                <Badge
+                  variant="outline"
+                  className={
+                    wakeEnabledDraft
+                      ? 'text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      : 'text-[10px]'
+                  }
+                >
+                  {wakeEnabledDraft ? 'Faol — eshitmoqda' : "O'chiq"}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Yoqilganda agent ismini aytishingiz bilan (masalan, “
+                {wakeWordDraft.split(',')[0]?.trim() || 'Agent'}”) avtomatik yonib eshitadi.
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={wakeEnabledDraft ? 'default' : 'outline'}
+              disabled={savingWake}
+              onClick={() => void handleSaveWakeSettings(!wakeEnabledDraft, wakeWordDraft)}
+              className="h-7 px-3 text-xs cursor-pointer"
+            >
+              {savingWake && <Loader2 className="h-3 w-3 mr-1 animate-spin" />}
+              {wakeEnabledDraft ? "O'chirish" : 'Yoqish'}
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Input
+                id="vb-wake-word"
+                data-voice-ignore="true"
+                value={wakeWordDraft}
+                onChange={(e) => setWakeWordDraft(e.target.value)}
+                maxLength={80}
+                placeholder="Masalan: Kiber yoki Agent, Jarvis"
+                className="h-8 text-xs bg-background"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={savingWake || !wakeWordDraft.trim()}
+                onClick={() => void handleSaveWakeSettings(wakeEnabledDraft, wakeWordDraft)}
+                className="h-8 gap-1.5 text-xs shrink-0 cursor-pointer"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Saqlash
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground mr-1">Tezkor tanlash:</span>
+              {WAKE_WORD_PRESETS.map((preset) => {
+                const isSelected = wakeWordDraft
+                  .split(',')
+                  .some((part) => part.trim().toLowerCase() === preset.toLowerCase());
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={savingWake}
+                    onClick={() => {
+                      setWakeWordDraft(preset);
+                      void handleSaveWakeSettings(true, preset);
+                    }}
+                    className={`px-2 py-0.5 text-[11px] border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'border-primary bg-primary text-primary-foreground font-medium'
+                        : 'border-border bg-background text-foreground hover:border-primary/50 hover:bg-primary/10'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

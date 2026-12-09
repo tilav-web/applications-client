@@ -80,6 +80,8 @@ export interface VoiceBridgeConfigPatch {
   use_paragraphs?: boolean;
   update_server_url?: string;
   auto_check_updates?: boolean;
+  wake_word?: string;
+  wake_word_enabled?: boolean;
 }
 
 export type VoiceBridgeWsEvent =

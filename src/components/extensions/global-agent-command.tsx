@@ -14,6 +14,7 @@ import { type FormEvent, memo, useCallback, useEffect, useRef, useState } from '
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { VoiceWaveCanvas, type VoiceWaveMode } from '@/components/extensions/voice-wave-canvas';
 import { openGlobalSearchModal } from '@/components/intelligence/global-search-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,15 +53,14 @@ import {
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const EMPTY_CANDIDATES: CommandCandidate[] = [];
-const VOICE_WAVE_BARS = [
-  { height: 14, delay: '0ms', duration: '620ms' },
-  { height: 26, delay: '90ms', duration: '540ms' },
-  { height: 34, delay: '180ms', duration: '680ms' },
-  { height: 22, delay: '260ms', duration: '500ms' },
-  { height: 32, delay: '120ms', duration: '640ms' },
-  { height: 24, delay: '220ms', duration: '560ms' },
-  { height: 14, delay: '60ms', duration: '600ms' },
-] as const;
+
+function getPrimaryWakeName(rawWakeWord: string | undefined | null): string {
+  const first = (rawWakeWord || 'Agent')
+    .split(/[,;|]/)
+    .map((s) => s.trim())
+    .find(Boolean);
+  return first || 'Agent';
+}
 
 /**
  * Lazy-mounted Client-side Local UI Agent Command Bar (Alt + K).
@@ -79,6 +79,8 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
 
   const entry = useExtensionsStore((s) => s.entries.local_voice_bridge ?? EMPTY_EXTENSION_ENTRY);
   const setExtensionSecret = useExtensionsStore((s) => s.setExtensionSecret);
+  const wakeWord = useAgentHudStore((s) => s.wakeWord);
+  const primaryWakeName = getPrimaryWakeName(wakeWord);
   const port =
     typeof entry.config.port === 'number' ? entry.config.port : DEFAULT_VOICE_BRIDGE_PORT;
   const lang = typeof entry.config.lang === 'string' ? entry.config.lang : 'uz-Latn';
@@ -90,6 +92,9 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   const [running, setRunning] = useState(false);
   const [listening, setListening] = useState(false);
   const [connectingVoice, setConnectingVoice] = useState(false);
+  const [wakeMode, setWakeMode] = useState(false);
+  const [wakeEnabledOnAgent, setWakeEnabledOnAgent] = useState(false);
+  const [speechPulse, setSpeechPulse] = useState(0);
   const [lastReply, setLastReply] = useState<string | null>(null);
   const [lastMode, setLastMode] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -98,6 +103,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   const manifestSyncedRef = useRef(false);
   const wsRef = useRef<WebSocket | null>(null);
   const voiceSeqRef = useRef(0);
+  const wakeActiveRef = useRef(false);
   const finalVoicePartsRef = useRef<string[]>([]);
   const autoRunTimerRef = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -326,8 +332,11 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             useAgentHudStore.getState().setConnected(true);
             void checkVoiceBridgeHealth(port, resolvedToken)
               .then((h) => {
-                if (!closed && h.wake_word) {
-                  useAgentHudStore.getState().setConnected(true, h.wake_word);
+                if (!closed) {
+                  if (h.wake_word) {
+                    useAgentHudStore.getState().setConnected(true, h.wake_word);
+                  }
+                  setWakeEnabledOnAgent(Boolean(h.wake_word_enabled));
                 }
               })
               .catch(() => undefined);
@@ -349,6 +358,20 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
                 hud.setConnected(true, msg.wake_word);
                 hud.setStatus('armed');
                 hud.setHeardText(null);
+                setWakeEnabledOnAgent(true);
+                if (!document.hidden) {
+                  wakeActiveRef.current = true;
+                  setWakeMode(true);
+                  setCommandText('');
+                  setLastError(null);
+                  setLastReply(null);
+                  setCandidates(EMPTY_CANDIDATES);
+                  setRunning(false);
+                  setConnectingVoice(false);
+                  setListening(true);
+                  setSpeechPulse((p) => p + 1);
+                  setOpen(true);
+                }
                 if (wakeArmedTimer) window.clearTimeout(wakeArmedTimer);
                 wakeArmedTimer = window.setTimeout(() => {
                   wakeArmedTimer = null;
@@ -356,12 +379,43 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
                   if (cur.status === 'armed') {
                     cur.setStatus(cur.connected ? 'ready' : 'offline');
                   }
+                  if (wakeActiveRef.current) {
+                    wakeActiveRef.current = false;
+                    setWakeMode(false);
+                    setListening(false);
+                    setOpen(false);
+                  }
                 }, 8200);
               } else if (msg.type === 'wake_heard') {
+                if (wakeArmedTimer) {
+                  window.clearTimeout(wakeArmedTimer);
+                  wakeArmedTimer = null;
+                }
                 const hud = useAgentHudStore.getState();
-                hud.setHeardText(msg.text);
-                if (hud.status === 'armed') {
-                  hud.setStatus('ready');
+                if (msg.stage === 'error') {
+                  wakeActiveRef.current = false;
+                  setWakeMode(false);
+                  setRunning(false);
+                  setListening(false);
+                  setLastError(msg.text);
+                  if (hud.status === 'armed') {
+                    hud.setStatus(hud.connected ? 'ready' : 'offline');
+                  }
+                } else {
+                  hud.setHeardText(msg.text);
+                  if (hud.status === 'armed') {
+                    hud.setStatus('ready');
+                  }
+                  if (!document.hidden) {
+                    wakeActiveRef.current = true;
+                    setWakeMode(true);
+                    setCommandText(msg.text);
+                    setLastError(null);
+                    setListening(false);
+                    setRunning(true);
+                    setSpeechPulse((p) => p + 1);
+                    setOpen(true);
+                  }
                 }
               } else if (msg.type === 'agent_step') {
                 if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
@@ -385,6 +439,14 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
                 if (!msg.target_tab_id && document.hidden) {
                   return;
                 }
+                if (wakeArmedTimer) {
+                  window.clearTimeout(wakeArmedTimer);
+                  wakeArmedTimer = null;
+                }
+                wakeActiveRef.current = false;
+                setWakeMode(false);
+                setRunning(false);
+                setListening(false);
                 applyResponseRef.current(msg.command);
               }
             } catch {
@@ -553,12 +615,16 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
           } else if (msg.type === 'partial') {
             clearAutoRunTimer();
             const joined = [...finalVoicePartsRef.current, msg.text || ''].join(' ').trim();
-            if (joined) setCommandText(joined);
+            if (joined) {
+              setCommandText(joined);
+              setSpeechPulse((p) => p + 1);
+            }
           } else if (msg.type === 'final') {
             if (msg.text?.trim()) {
               finalVoicePartsRef.current.push(msg.text.trim());
               const full = finalVoicePartsRef.current.join(' ').trim();
               setCommandText(full);
+              setSpeechPulse((p) => p + 1);
               clearAutoRunTimer();
               // Hands-free auto-execute shortly after user finishes speaking
               autoRunTimerRef.current = window.setTimeout(() => {
@@ -569,6 +635,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
           } else if (msg.type === 'replace') {
             finalVoicePartsRef.current = msg.text?.trim() ? [msg.text.trim()] : [];
             setCommandText(msg.text?.trim() || '');
+            setSpeechPulse((p) => p + 1);
           } else if (msg.type === 'error') {
             setLastError(msg.message);
             stopVoice();
@@ -677,16 +744,22 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
 
   useEffect(() => {
     if (!open) {
+      wakeActiveRef.current = false;
+      setWakeMode(false);
       stopVoice();
       return;
     }
-    setCommandText('');
     if (!manifestSyncedRef.current) {
       manifestSyncedRef.current = true;
       void syncAgentManifest(port, token).catch(() => {
         manifestSyncedRef.current = false;
       });
     }
+    // When triggered by wake word ("Agent" / custom name), desktop agent is already listening!
+    if (wakeActiveRef.current) {
+      return;
+    }
+    setCommandText('');
     // Auto-start listening immediately when Alt+K opens so user can speak right away
     startVoice();
     const t = window.setTimeout(() => inputRef.current?.focus(), 40);
@@ -699,6 +772,12 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   };
 
   const toggleVoiceInput = () => {
+    if (wakeMode) {
+      wakeActiveRef.current = false;
+      setWakeMode(false);
+      setListening(false);
+      return;
+    }
     if (listening || connectingVoice) {
       stopVoice();
       return;
@@ -744,120 +823,101 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   }
 
   const isAuthError = Boolean(lastError && /autentifikatsiya|token|401|403/i.test(lastError));
+  const waveMode: VoiceWaveMode = running
+    ? 'processing'
+    : listening
+      ? 'listening'
+      : connectingVoice
+        ? 'connecting'
+        : 'idle';
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-md p-6 gap-4 overflow-hidden">
+      <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden border-primary/30">
         {/* Top bar */}
-        <div className="flex items-center justify-between gap-2 pr-6">
-          <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 text-primary" />
-            <DialogTitle className="text-sm font-semibold">Ovozli AI Agent</DialogTitle>
-            {lastMode && !listening && !connectingVoice && !running && (
+        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 pr-11 border-b border-border/60 bg-background">
+          <div className="flex items-center gap-2 min-w-0">
+            <Bot className="h-4 w-4 text-primary shrink-0" />
+            <DialogTitle className="text-sm font-semibold truncate">
+              {primaryWakeName} — Ovozli AI
+            </DialogTitle>
+            {wakeMode && (
+              <Badge className="text-[10px] bg-primary/15 text-primary border-primary/30">
+                Ismi bilan chaqirildi
+              </Badge>
+            )}
+            {lastMode && !listening && !connectingVoice && !running && !wakeMode && (
               <Badge variant="outline" className="text-[10px] font-normal">
                 {lastMode === 'llm' ? 'Lokal AI' : 'Tezkor'}
               </Badge>
             )}
           </div>
-          <DialogDescription className="text-[11px]">
-            <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">Alt</kbd> +{' '}
-            <kbd className="rounded border px-1 py-0.5 font-mono text-[10px]">K</kbd>
+          <DialogDescription className="text-[11px] shrink-0">
+            <kbd className="border px-1 py-0.5 font-mono text-[10px]">Alt</kbd> +{' '}
+            <kbd className="border px-1 py-0.5 font-mono text-[10px]">K</kbd>
           </DialogDescription>
         </div>
 
-        {/* Centerpiece Voice-Listening Orb & Live Waveform */}
-        <div className="flex flex-col items-center justify-center py-3 text-center gap-3.5">
-          <div className="relative flex items-center justify-center h-28 w-28">
-            {listening && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-1 rounded-full bg-primary/20 animate-ping"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full border-2 border-primary/40 animate-pulse"
-                />
-              </>
-            )}
-            {connectingVoice && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-2 rounded-full border-2 border-primary/30 border-t-primary animate-spin"
-              />
-            )}
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              disabled={running}
-              title={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
-              aria-label={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
-              className={cn(
-                'relative z-10 h-20 w-20 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer border-2',
-                listening
-                  ? 'bg-primary text-primary-foreground border-primary/60 shadow-primary/40 scale-105'
-                  : running
-                    ? 'bg-primary/15 text-primary border-primary/40'
-                    : 'bg-muted/60 text-foreground border-border hover:border-primary/50 hover:bg-primary/10',
-              )}
-            >
-              {running || connectingVoice ? (
-                <Loader2 className="h-8 w-8 animate-spin" />
+        {/* Full-bleed glowing fluid silk ribbon soundstage (E-Cyber Cobalt/Cyan/Indigo) */}
+        <div className="relative bg-[#050918]">
+          <VoiceWaveCanvas mode={waveMode} speechPulse={speechPulse} className="h-40 border-0" />
+
+          {/* Status pill overlaid subtly at top-center of soundstage */}
+          <div className="pointer-events-none absolute inset-x-0 top-2.5 flex justify-center">
+            <span className="inline-flex items-center gap-1.5 border border-sky-400/25 bg-[#070d24]/80 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-sky-200">
+              {running ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin text-sky-300" />
+                  Buyruq bajarilmoqda...
+                </>
+              ) : connectingVoice ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin text-sky-300" />
+                  Mikrofon ulanmoqda...
+                </>
               ) : listening ? (
-                <Mic className="h-8 w-8" />
+                <>
+                  <span className="h-1.5 w-1.5 bg-sky-400 animate-pulse" />
+                  Eshitilmoqda — gapiring...
+                </>
               ) : (
-                <MicOff className="h-7 w-7 text-muted-foreground" />
+                'Mikrofon pauzada'
               )}
-            </button>
+            </span>
           </div>
 
-          {/* 7-bar animated voice waveform equalizer */}
-          <div aria-hidden="true" className="flex items-center justify-center gap-1.5 h-9">
-            {VOICE_WAVE_BARS.map((bar, idx) => (
-              <span
-                key={idx}
-                className={cn(
-                  'w-1.5 rounded-full transition-colors duration-200',
-                  listening
-                    ? 'bg-primary'
-                    : connectingVoice || running
-                      ? 'bg-primary/45'
-                      : 'bg-muted-foreground/25',
-                )}
-                style={{
-                  height: `${bar.height}px`,
-                  transform: listening ? undefined : 'scaleY(0.32)',
-                  animation: listening
-                    ? `voice-wave-bar ${bar.duration} ease-in-out ${bar.delay} infinite`
-                    : undefined,
-                }}
-              />
-            ))}
+          {/* Compact mic toggle trigger docked at bottom-right of soundstage */}
+          <button
+            type="button"
+            onClick={toggleVoiceInput}
+            disabled={running}
+            title={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
+            aria-label={listening ? "Mikrofonni to'xtatish" : 'Ovoz bilan aytish'}
+            className={cn(
+              'absolute bottom-2.5 right-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium border transition-colors cursor-pointer',
+              listening
+                ? 'bg-primary/90 text-primary-foreground border-sky-400/50 hover:bg-primary'
+                : 'bg-[#0a122e]/90 text-sky-200 border-sky-400/25 hover:border-sky-400/60 hover:text-white',
+            )}
+          >
+            {listening ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}
+            {listening ? "To'xtatish" : 'Gapirish'}
+          </button>
+        </div>
+
+        {/* Live transcript & actions body */}
+        <div className="p-5 space-y-3.5 bg-background">
+          <div className="text-center min-h-[2.75rem] flex items-center justify-center px-1">
+            {commandText ? (
+              <p className="text-sm font-medium text-foreground break-words">“{commandText}”</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Masalan: “Yangi ariza och”, “Eng xavfli firibgarlar”, “8600... kartani tekshir”
+              </p>
+            )}
           </div>
 
-          {/* Live status & recognized speech preview */}
-          <div className="space-y-1 max-w-full px-2">
-            <div className="text-xs font-semibold tracking-wide text-primary">
-              {running
-                ? 'Buyruq bajarilmoqda...'
-                : connectingVoice
-                  ? 'Mikrofon ulanmoqda...'
-                  : listening
-                    ? 'Eshitilmoqda — gapiring...'
-                    : 'Mikrofon pauzada'}
-            </div>
-            <p className="text-sm font-medium text-foreground min-h-[2.5rem] flex items-center justify-center break-words">
-              {commandText ? (
-                <span>“{commandText}”</span>
-              ) : (
-                <span className="text-xs font-normal text-muted-foreground">
-                  Masalan: “Yangi ariza och”, “Eng xavfli firibgarlar”, “8600... kartani tekshir”
-                </span>
-              )}
-            </p>
-          </div>
-
-          {/* Optional send button when user stopped mic with text */}
+          {/* Optional send button when user paused mic with text */}
           {!listening && !running && commandText.trim() && (
             <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
               <Input
@@ -873,73 +933,75 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
               </Button>
             </form>
           )}
-        </div>
 
-        {lastError && (
-          <div className="space-y-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
-            <div className="flex items-start gap-2">
-              <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>{lastError}</span>
+          {lastError && (
+            <div className="space-y-2.5 border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+              <div className="flex items-start gap-2">
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{lastError}</span>
+              </div>
+              {isAuthError && (
+                <form onSubmit={handleSaveQuickToken} className="flex items-center gap-2 pt-1">
+                  <Input
+                    data-voice-ignore="true"
+                    type="password"
+                    value={tokenDraft}
+                    onChange={(e) => setTokenDraft(e.target.value)}
+                    placeholder="Desktop Agent Auth Tokenini kiriting..."
+                    className="h-8 text-xs bg-background text-foreground"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={!tokenDraft.trim()}
+                    className="h-8 gap-1 text-xs shrink-0 cursor-pointer"
+                  >
+                    <KeyRound className="h-3 w-3" />
+                    Ulash
+                  </Button>
+                </form>
+              )}
             </div>
-            {isAuthError && (
-              <form onSubmit={handleSaveQuickToken} className="flex items-center gap-2 pt-1">
-                <Input
-                  data-voice-ignore="true"
-                  type="password"
-                  value={tokenDraft}
-                  onChange={(e) => setTokenDraft(e.target.value)}
-                  placeholder="Desktop Agent Auth Tokenini kiriting..."
-                  className="h-8 text-xs bg-background text-foreground"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!tokenDraft.trim()}
-                  className="h-8 gap-1 text-xs shrink-0 cursor-pointer"
+          )}
+
+          {lastReply && !lastError && (
+            <div className="border border-border/60 bg-muted/30 px-3 py-2 text-xs text-foreground text-center">
+              {lastReply}
+            </div>
+          )}
+
+          {candidates.length > 0 && (
+            <div className="space-y-1.5">
+              {candidates.map((cand) => (
+                <button
+                  key={cand.tool_id}
+                  type="button"
+                  onClick={() => handleCandidateClick(cand)}
+                  className="flex w-full items-center justify-between border border-border/60 bg-background px-3 py-2 text-left text-xs hover:bg-muted/50 cursor-pointer transition-colors"
                 >
-                  <KeyRound className="h-3 w-3" />
-                  Ulash
-                </Button>
-              </form>
-            )}
-          </div>
-        )}
+                  <span className="font-medium text-foreground">{cand.title}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </button>
+              ))}
+            </div>
+          )}
 
-        {lastReply && !lastError && (
-          <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-foreground text-center">
-            {lastReply}
+          {/* Footer: wake-word hint + switch to bottom-right Robot Chat */}
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-border/60 text-[11px] text-muted-foreground">
+            <span>
+              {wakeEnabledOnAgent ? `“${primaryWakeName}” deb chaqiring yoki Esc` : 'Yopish: Esc'}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleOpenTextChat}
+              className="h-7 gap-1.5 px-2 text-xs text-primary hover:text-primary cursor-pointer"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Yozib berish (Chat)
+            </Button>
           </div>
-        )}
-
-        {candidates.length > 0 && (
-          <div className="space-y-1.5">
-            {candidates.map((cand) => (
-              <button
-                key={cand.tool_id}
-                type="button"
-                onClick={() => handleCandidateClick(cand)}
-                className="flex w-full items-center justify-between rounded-lg border border-border/60 bg-background px-3 py-2 text-left text-xs hover:bg-muted/50 cursor-pointer transition-colors"
-              >
-                <span className="font-medium text-foreground">{cand.title}</span>
-                <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Footer: switch to bottom-right Robot Chat for typed tasks */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
-          <span>Yopish: Esc</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleOpenTextChat}
-            className="h-7 gap-1.5 px-2 text-xs text-primary hover:text-primary cursor-pointer"
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            Yozib berish (Chat)
-          </Button>
         </div>
       </DialogContent>
     </Dialog>
