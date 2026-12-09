@@ -637,38 +637,25 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           )}
         >
           {/* Chat Header */}
-          <div className="px-4 py-3 border-b border-border/80 bg-muted/20 flex items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-3 border-b border-border/80 bg-muted/15 flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
+              <div className="h-8 w-8 bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                 <Bot className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-foreground truncate">E-Cyber AI Agent</div>
-                <div className="text-[10px] text-muted-foreground flex items-center gap-1.5">
-                  <span
-                    className={cn(
-                      'h-1.5 w-1.5 rounded-full',
-                      status === 'armed'
-                        ? 'bg-destructive animate-pulse'
-                        : status === 'analyzing'
-                          ? 'bg-amber-500 animate-pulse'
-                          : connected
-                            ? 'bg-emerald-500'
-                            : 'bg-muted-foreground/50',
-                    )}
-                  />
-                  <span>
-                    {status === 'armed'
-                      ? `"${wakeWord}" eshitmoqda...`
-                      : status === 'analyzing'
-                        ? activeStep
-                          ? `Qadam ${activeStep.step}/${activeStep.maxSteps}: ${activeStep.label}`
-                          : 'Ma‘lumotlar tahlil qilinmoqda...'
-                        : connected
-                          ? `Desktop agent faol · "${wakeWord}"`
-                          : 'Brauzer rejimi (matnli so‘rov faol)'}
-                  </span>
+                <div className="text-sm font-semibold text-foreground truncate">
+                  E-Cyber AI Agent
                 </div>
+                {status === 'analyzing' && (
+                  <div className="text-[11px] text-primary flex items-center gap-1.5 truncate">
+                    <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+                    <span className="truncate">
+                      {activeStep
+                        ? `Qadam ${activeStep.step}/${activeStep.maxSteps}: ${activeStep.label}`
+                        : 'Tahlil qilinmoqda...'}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -713,24 +700,17 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           </div>
 
           {/* Chat Message Stream */}
-          <div className="flex-1 overflow-y-auto px-4 py-3.5">
-            <div className={cn('space-y-4', expanded && 'max-w-3xl mx-auto w-full')}>
-              {entries.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border p-6 text-center space-y-2.5 mt-6">
-                  <div className="h-11 w-11 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                    <Bot className="h-6 w-6" />
-                  </div>
-                  <div className="text-sm font-semibold text-foreground">
-                    E-Cyber AI yordamchisi bilan suhbat
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed max-w-md mx-auto">
-                    Savol yoki topshirig‘ingizni yozing yoki ovozda ayting. Masalan: “Qarshi
-                    shahrida 168-modda 50 mln dan ko‘p arizalar”, “8600... kartani tahlil qil” yoki
-                    “Muddati o‘tgan arizalar nechta?”.
-                  </p>
+          <div className="flex-1 overflow-y-auto px-4 py-3.5 flex flex-col">
+            {entries.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-10 gap-3">
+                <div className="h-12 w-12 bg-primary/10 text-primary flex items-center justify-center">
+                  <Bot className="h-6 w-6" />
                 </div>
-              ) : (
-                entries.map((entry, idx) => (
+                <p className="text-base font-medium text-foreground">Qanday yordam bera olaman?</p>
+              </div>
+            ) : (
+              <div className={cn('space-y-4', expanded && 'max-w-3xl mx-auto w-full')}>
+                {entries.map((entry, idx) => (
                   <ChatTurn
                     key={entry.id}
                     entry={entry}
@@ -739,10 +719,10 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                     onNavigate={handleNavigate}
                     onPaginate={handlePaginate}
                   />
-                ))
-              )}
-              <div ref={scrollEndRef} />
-            </div>
+                ))}
+                <div ref={scrollEndRef} />
+              </div>
+            )}
           </div>
 
           {/* Bottom Composer (Text + Voice) */}
