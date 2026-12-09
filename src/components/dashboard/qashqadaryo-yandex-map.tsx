@@ -192,6 +192,7 @@ export interface MapNeighborhoodRecordItem {
   number: string | null;
   title: string;
   subtitle?: string | null;
+  fabula?: string | null;
   crimeArticle?: string | null;
   amount?: number | null;
   date?: string | null;
@@ -287,29 +288,13 @@ const formatShortDate = (dateStr?: string | null) => {
   }
 };
 
-const NAMED_STATUS_COLORS: Record<string, string> = {
-  blue: '#3b82f6',
-  amber: '#f59e0b',
-  yellow: '#eab308',
-  emerald: '#10b981',
-  green: '#22c55e',
-  red: '#ef4444',
-  rose: '#f43f5e',
-  purple: '#a855f7',
-  violet: '#8b5cf6',
-  orange: '#f97316',
-  cyan: '#06b6d4',
-  slate: '#64748b',
-  gray: '#6b7280',
-};
-
-const resolveStatusDotColor = (color?: string | null) => {
-  if (!color) return '#3b82f6';
-  const trimmed = color.trim();
-  if (trimmed.startsWith('#') || trimmed.startsWith('rgb') || trimmed.startsWith('hsl')) {
-    return trimmed;
+const resolveCrimeDotColor = (article?: string | null) => {
+  const s = (article || '').toLowerCase();
+  if (s.includes('firib') || s.includes('fribgar') || s.includes('168')) return '#2563eb';
+  if (s.includes('o‘g‘r') || s.includes("o'g'r") || s.includes('ogir') || s.includes('169')) {
+    return '#e11d48';
   }
-  return NAMED_STATUS_COLORS[trimmed.toLowerCase()] || '#3b82f6';
+  return '#10b981';
 };
 
 const PROCEDURAL_STAGE_LABELS: Record<string, string> = {
@@ -1041,6 +1026,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           id: c.id,
           number: c.case_number,
           title: c.victim_full_name || c.fabula || 'Jinoyat ishi',
+          fabula: c.fabula || null,
           crimeArticle: c.crime_article,
           amount: c.amount,
           date: c.date,
@@ -1061,6 +1047,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           number: d.case_number,
           title: d.title || d.suspect_name || 'Aniqlangan jinoyat',
           subtitle: d.title && d.suspect_name ? d.suspect_name : null,
+          fabula: d.title || null,
           crimeArticle: d.crime_article,
           amount: d.amount,
           date: d.date,
@@ -1075,6 +1062,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         number: a.application_number,
         title: a.citizen_name || a.description || 'Ariza tafsiloti',
         subtitle: a.citizen_name && a.description ? a.description : null,
+        fabula: a.description || null,
         crimeArticle: a.crime_article,
         amount: a.amount,
         date: a.date,
@@ -2216,26 +2204,43 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                               <div className="space-y-1 max-h-[220px] overflow-y-auto pr-0.5">
                                                 {mahallaRecords.map((record) => {
                                                   const shortDate = formatShortDate(record.date);
+                                                  const hoverTitle =
+                                                    record.fabula?.trim() ||
+                                                    record.subtitle?.trim() ||
+                                                    `${record.number || ''} ${record.title}`.trim();
                                                   return (
-                                                    <a
+                                                    <div
                                                       key={record.id}
-                                                      href={record.href}
+                                                      role="button"
+                                                      tabIndex={0}
                                                       data-nav-to={record.href}
-                                                      onClick={(e) => {
-                                                        if (
-                                                          onNavigateItem &&
-                                                          !e.metaKey &&
-                                                          !e.ctrlKey &&
-                                                          !e.shiftKey &&
-                                                          !e.altKey &&
-                                                          e.button === 0
-                                                        ) {
-                                                          e.preventDefault();
+                                                      onDoubleClick={(e) => {
+                                                        if (e.metaKey || e.ctrlKey) {
+                                                          window.open(
+                                                            record.href,
+                                                            '_blank',
+                                                            'noopener,noreferrer',
+                                                          );
+                                                          return;
+                                                        }
+                                                        if (onNavigateItem) {
                                                           onNavigateItem(record.href);
+                                                        } else {
+                                                          window.location.assign(record.href);
                                                         }
                                                       }}
-                                                      className="group block rounded-md border border-border/50 bg-card hover:border-primary/50 hover:bg-primary/[0.06] px-2 py-1.5 transition-colors cursor-pointer"
-                                                      title={`${record.number || ''} ${record.title}`.trim()}
+                                                      onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') {
+                                                          e.preventDefault();
+                                                          if (onNavigateItem) {
+                                                            onNavigateItem(record.href);
+                                                          } else {
+                                                            window.location.assign(record.href);
+                                                          }
+                                                        }
+                                                      }}
+                                                      className="group block rounded-md border border-border/50 bg-card hover:border-primary/50 hover:bg-primary/[0.06] px-2 py-1.5 transition-colors cursor-pointer select-none"
+                                                      title={hoverTitle}
                                                     >
                                                       <div className="flex items-center justify-between gap-1.5">
                                                         <span className="inline-flex items-center gap-1 min-w-0 font-mono text-[10px] font-bold text-primary truncate">
@@ -2255,31 +2260,26 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                                       </div>
 
                                                       {(record.crimeArticle ||
-                                                        (record.amount && record.amount > 0) ||
-                                                        record.statusName) && (
+                                                        (record.amount !== undefined &&
+                                                          record.amount !== null &&
+                                                          record.amount > 0)) && (
                                                         <div className="mt-1 flex items-center justify-between gap-1.5 text-[9.5px] text-muted-foreground">
                                                           <span className="inline-flex items-center gap-1 min-w-0 truncate">
-                                                            {record.statusName && (
+                                                            {record.crimeArticle && (
                                                               <>
                                                                 <span
                                                                   className="h-1.5 w-1.5 rounded-full shrink-0"
                                                                   style={{
                                                                     backgroundColor:
-                                                                      resolveStatusDotColor(
-                                                                        record.statusColor,
+                                                                      resolveCrimeDotColor(
+                                                                        record.crimeArticle,
                                                                       ),
                                                                   }}
                                                                 />
-                                                                <span className="truncate">
-                                                                  {record.statusName}
+                                                                <span className="font-mono text-primary/85 truncate">
+                                                                  {record.crimeArticle}
                                                                 </span>
                                                               </>
-                                                            )}
-                                                            {record.crimeArticle && (
-                                                              <span className="font-mono text-primary/85 shrink-0">
-                                                                {record.statusName ? '· ' : ''}
-                                                                {record.crimeArticle}
-                                                              </span>
                                                             )}
                                                           </span>
                                                           {record.amount !== undefined &&
@@ -2291,7 +2291,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                                             )}
                                                         </div>
                                                       )}
-                                                    </a>
+                                                    </div>
                                                   );
                                                 })}
                                               </div>

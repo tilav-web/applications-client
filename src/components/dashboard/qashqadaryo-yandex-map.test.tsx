@@ -204,7 +204,7 @@ describe('QashqadaryoYandexMap', () => {
     });
   });
 
-  it('expands selected district as accordion showing mahallas, expands mahalla to load applications, and navigates on click', async () => {
+  it('expands selected district as accordion showing mahallas, shows fabula in title, hides status, and navigates only on double click', async () => {
     const user = userEvent.setup();
     const onNavigateItem = vi.fn();
     const loadNeighborhoodItems = vi.fn().mockResolvedValue([
@@ -212,10 +212,11 @@ describe('QashqadaryoYandexMap', () => {
         id: 'app-1',
         number: 'AR-2026-001',
         title: 'Alimov Sardor',
-        crimeArticle: '168-modda',
+        fabula: 'Telegram orqali soxta havola yuborib 5 mln so‘m yechib olingan',
+        crimeArticle: 'Firibgarlik',
         amount: 5_000_000,
         date: '2026-12-08T10:00:00.000Z',
-        statusName: 'Yangi',
+        statusName: 'Yangi (Qabul qilindi)',
         statusColor: 'blue',
         href: '/applications/app-1',
       },
@@ -304,8 +305,21 @@ describe('QashqadaryoYandexMap', () => {
       expect(screen.getByText('Alimov Sardor')).toBeInTheDocument();
     });
 
-    // Click application link -> navigates to detail page
-    await user.click(screen.getByText('AR-2026-001').closest('a')!);
+    // Hover title shows fabula, status is hidden, crime category is visible
+    const appCard = screen.getByText('AR-2026-001').closest('[data-nav-to]')!;
+    expect(appCard).toHaveAttribute(
+      'title',
+      'Telegram orqali soxta havola yuborib 5 mln so‘m yechib olingan',
+    );
+    expect(screen.queryByText('Yangi (Qabul qilindi)')).not.toBeInTheDocument();
+    expect(appCard).toHaveTextContent('Firibgarlik');
+
+    // Single click must NOT navigate (prevents accidental clicks)
+    await user.click(appCard);
+    expect(onNavigateItem).not.toHaveBeenCalled();
+
+    // Double click navigates to detail page
+    await user.dblClick(appCard);
     expect(onNavigateItem).toHaveBeenCalledWith('/applications/app-1');
   });
 
