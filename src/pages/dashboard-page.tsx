@@ -12,7 +12,6 @@ import {
   MapPin,
   Megaphone,
   Radar,
-  RefreshCw,
   Scale,
   ShieldAlert,
   Table as TableIcon,
@@ -269,7 +268,7 @@ export function DashboardPage() {
     staleTime: 45_000,
   });
 
-  const { isLiveConnected, lastUpdatedAt } = useDashboardRealtime();
+  useDashboardRealtime();
 
   const statsPanelSummary = useMemo(
     () =>
@@ -449,56 +448,6 @@ export function DashboardPage() {
               handlePeriodChange('year');
             }}
           />
-
-          <span
-            className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-md border text-[11px] font-medium select-none shrink-0 ${
-              isLiveConnected
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-            }`}
-            title={
-              isLiveConnected
-                ? lastUpdatedAt
-                  ? `Jonli sinxronizatsiya faol • Oxirgi yangilanish: ${formatDate(lastUpdatedAt)}`
-                  : 'Jonli sinxronizatsiya faol — ma’lumotlar o‘zgarganda avtomatik yangilanadi'
-                : 'Jonli ulanish tiklanmoqda...'
-            }
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isLiveConnected ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
-              }`}
-            />
-            <span className="hidden sm:inline">{isLiveConnected ? 'Jonli' : 'Ulanmoqda'}</span>
-          </span>
-
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleRefreshAll}
-            disabled={
-              isFetching ||
-              isCcMapFetching ||
-              isDcMapFetching ||
-              isAppReportFetching ||
-              isCcReportFetching
-            }
-            className="h-9 w-9 p-0 shadow-sm shrink-0"
-            title="Ma‘lumotlarni yangilash"
-            aria-label="Ma‘lumotlarni yangilash"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${
-                isFetching ||
-                isCcMapFetching ||
-                isDcMapFetching ||
-                isAppReportFetching ||
-                isCcReportFetching
-                  ? 'animate-spin text-primary'
-                  : ''
-              }`}
-            />
-          </Button>
         </div>
       </div>
 
