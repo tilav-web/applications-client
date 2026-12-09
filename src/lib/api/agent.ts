@@ -30,6 +30,44 @@ export interface AgentSearchApiResponse {
   }>;
 }
 
+export interface AgentFeedbackPayload {
+  query: string;
+  routed_tool_id: string;
+  routing_mode?: string;
+  confidence?: number;
+  latency_ms?: number;
+  rating: 'up' | 'down';
+  corrected_tool_id?: string;
+  user_note?: string;
+}
+
+export interface AgentFeedbackQueueItem {
+  id: string;
+  masked_query: string;
+  routed_tool_id: string;
+  routing_mode: string;
+  latency_ms: number | null;
+  rating: 'up' | 'down';
+  corrected_tool_id: string | null;
+  masked_user_note: string | null;
+  review_status: 'auto_gold' | 'pending' | 'approved' | 'rejected';
+  user_role: string;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface AgentFeedbackStatsResponse {
+  total: number;
+  up_count: number;
+  down_count: number;
+  positive_rate_pct: number;
+  pending_review_count: number;
+  approved_prototypes_count: number;
+  fast_path_rate_pct: number;
+  avg_latency_ms: number;
+  top_misfired_tools: Array<{ tool_id: string; count: number }>;
+}
+
 export const agentApi = {
   createToken: async (): Promise<AgentTokenResponse> => {
     const res = await apiClient.post<AgentTokenResponse>('/auth/agent-token');
@@ -103,6 +141,69 @@ export const agentApi = {
 
   getAuditSummary: async (): Promise<AgentFactsApiResponse> => {
     const res = await apiClient.get<AgentFactsApiResponse>('/agent/audit-summary');
+    return res.data;
+  },
+
+  getBreakdown: async (kind: string, period = 'all'): Promise<AgentFactsApiResponse> => {
+    const res = await apiClient.get<AgentFactsApiResponse>('/agent/analytics/breakdowns', {
+      params: { kind, period },
+    });
+    return res.data;
+  },
+
+  getSystemHealth: async (): Promise<AgentFactsApiResponse> => {
+    const res = await apiClient.get<AgentFactsApiResponse>('/agent/system-health');
+    return res.data;
+  },
+
+  submitFeedback: async (
+    payload: AgentFeedbackPayload,
+  ): Promise<{ id: string; review_status: string; masked_query: string }> => {
+    const res = await apiClient.post<{ id: string; review_status: string; masked_query: string }>(
+      '/agent/feedback',
+      payload,
+    );
+    return res.data;
+  },
+
+  getFeedbackQueue: async (
+    status: 'pending' | 'approved' | 'rejected' | 'auto_gold' | 'all' = 'pending',
+    limit = 30,
+  ): Promise<{ total: number; items: AgentFeedbackQueueItem[] }> => {
+    const res = await apiClient.get<{ total: number; items: AgentFeedbackQueueItem[] }>(
+      '/agent/feedback/queue',
+      { params: { status, limit } },
+    );
+    return res.data;
+  },
+
+  getFeedbackStats: async (): Promise<AgentFeedbackStatsResponse> => {
+    const res = await apiClient.get<AgentFeedbackStatsResponse>('/agent/feedback/stats');
+    return res.data;
+  },
+
+  getFeedbackTools: async (): Promise<Array<{ tool_id: string; title: string }>> => {
+    const res =
+      await apiClient.get<Array<{ tool_id: string; title: string }>>('/agent/feedback/tools');
+    return res.data;
+  },
+
+  reviewFeedback: async (
+    id: string,
+    payload: { review_status: 'approved' | 'rejected'; corrected_tool_id?: string },
+  ): Promise<{ id: string; review_status: string; corrected_tool_id: string | null }> => {
+    const res = await apiClient.patch<{
+      id: string;
+      review_status: string;
+      corrected_tool_id: string | null;
+    }>(`/agent/feedback/${encodeURIComponent(id)}/review`, payload);
+    return res.data;
+  },
+
+  exportFeedbackJsonl: async (): Promise<Blob> => {
+    const res = await apiClient.get<Blob>('/agent/feedback/export', {
+      responseType: 'blob',
+    });
     return res.data;
   },
 };

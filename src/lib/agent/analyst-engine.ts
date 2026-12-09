@@ -78,6 +78,12 @@ async function fetchViaBrowserFallback(
   if (toolId === 'audit.security_summary') {
     return agentApi.getAuditSummary();
   }
+  if (toolId === 'admin.system_health') {
+    return agentApi.getSystemHealth();
+  }
+  if (toolId === 'analytics.breakdown') {
+    return agentApi.getBreakdown(params.kind || 'crime_methods', params.period || 'all');
+  }
   return agentApi.getOverview(params.period || 'month');
 }
 
@@ -130,12 +136,22 @@ export async function runAnalystQuery(
 
   store.setStatus('analyzing');
   store.setActiveStep(null);
+  const mappedCandidates = (response.candidates ?? []).slice(0, 3).map((c) => ({
+    tool_id: c.tool_id,
+    title: c.title,
+    route: c.route,
+  }));
+
   if (deps.existingEntryId) {
     store.updateEntry(entryId, {
       topic: response.reply || 'Tahlil qilinmoqda...',
       loading: true,
       loadingText: 'Tizim ma‘lumotlari yig‘ilmoqda...',
       aiLoading: false,
+      toolId: response.tool_id ?? toolId,
+      routingMode: response.mode ?? null,
+      latencyMs: response.latency_ms ?? null,
+      candidates: mappedCandidates,
       error: undefined,
     });
   } else {
@@ -148,6 +164,10 @@ export async function runAnalystQuery(
       loadingText: 'Tizim ma‘lumotlari yig‘ilmoqda...',
       aiLoading: false,
       mode: 'facts',
+      toolId: response.tool_id ?? toolId,
+      routingMode: response.mode ?? null,
+      latencyMs: response.latency_ms ?? null,
+      candidates: mappedCandidates,
       kpis: [],
       summary: '',
       highlights: [],
@@ -157,8 +177,11 @@ export async function runAnalystQuery(
   }
 
   try {
-    if (toolId === 'audit.security_summary' && deps.userRole !== 'SUPER_ADMIN') {
-      throw new Error('Audit va xavfsizlik tahlili faqat SUPER_ADMIN roli uchun ruxsat etilgan.');
+    if (
+      (toolId === 'audit.security_summary' || toolId === 'admin.system_health') &&
+      deps.userRole !== 'SUPER_ADMIN'
+    ) {
+      throw new Error('Audit va tizim holati tahlili faqat SUPER_ADMIN roli uchun ruxsat etilgan.');
     }
 
     const queryPayload = {

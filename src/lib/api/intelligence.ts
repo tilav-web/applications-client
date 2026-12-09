@@ -206,4 +206,8 @@ export const intelligenceApi = {
     );
     return res.data;
   },
+  syncAll: async () => {
+    const res = await apiClient.post<{ synced?: number; message?: string }>('/intelligence/sync');
+    return res.data;
+  },
 };

@@ -5,11 +5,14 @@ import { getActiveAgentPageController } from '@/lib/agent/page-registry';
 import type { ActionProposal } from '@/lib/agent/site-manifest';
 import {
   applicationsApi,
+  applicationStatusesApi,
   auditApi,
   cardsApi,
   citizensApi,
   criminalCasesApi,
   detectedCrimesApi,
+  intelligenceApi,
+  notificationsApi,
   transfersApi,
   usersApi,
 } from '@/lib/api';
@@ -61,11 +64,24 @@ export function canUserExecuteProposal(
       };
     }
   }
-  if (proposal.entity_type === 'ip_block' || proposal.entity_type === 'audit') {
+  if (
+    proposal.entity_type === 'ip_block' ||
+    proposal.entity_type === 'audit' ||
+    proposal.entity_type === 'admin_ops'
+  ) {
     if (userRole !== 'SUPER_ADMIN') {
       return {
         allowed: false,
-        reason: 'Audit va IP bloklash amallari faqat Super Admin uchun ruxsat etilgan.',
+        reason:
+          'Audit, tizim boshqaruvi va IP bloklash amallari faqat Super Admin uchun ruxsat etilgan.',
+      };
+    }
+  }
+  if (proposal.entity_type === 'reference') {
+    if (userRole !== 'SUPER_ADMIN' && userRole !== 'ADMIN') {
+      return {
+        allowed: false,
+        reason: "Ma'lumotnomalarni o'zgartirish faqat Admin yoki Super Admin uchun ruxsat etilgan.",
       };
     }
   }
@@ -119,6 +135,22 @@ export async function executeConfirmedAgentProposal(
         if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
         return { ok: true, message: "Ariza muvaffaqiyatli o'chirildi." };
       }
+      if (
+        payload.op === 'extend_deadline' ||
+        proposal.api_action?.endpoint?.endsWith('/extend-deadline')
+      ) {
+        const extendDays =
+          typeof payload.extend_days === 'number' && payload.extend_days > 0
+            ? payload.extend_days
+            : 10;
+        const reason =
+          typeof payload.reason === 'string' && payload.reason.trim()
+            ? payload.reason.trim()
+            : proposal.summary || 'Muddat uzaytirildi';
+        await applicationsApi.extendDeadline(id, { extend_days: extendDays, reason });
+        if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
+        return { ok: true, message: `Ariza muddati +${extendDays} kunga uzaytirildi.` };
+      }
       await applicationsApi.update(id, payload);
       if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
       return { ok: true, message: 'Ariza muvaffaqiyatli yangilandi.' };
@@ -157,6 +189,15 @@ export async function executeConfirmedAgentProposal(
         await cardsApi.delete(id);
         if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
         return { ok: true, message: "Karta muvaffaqiyatli o'chirildi." };
+      }
+      if (payload.op === 'attach_phone' || proposal.api_action?.endpoint?.endsWith('/phones')) {
+        const phone = typeof payload.phone_number === 'string' ? payload.phone_number.trim() : '';
+        if (!phone) {
+          return { ok: false, message: "Biriktiriladigan telefon raqami ko'rsatilmagan." };
+        }
+        await cardsApi.attachPhone(id, { phone_number: phone });
+        if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
+        return { ok: true, message: `${phone} raqami kartaga muvaffaqiyatli biriktirildi.` };
       }
       await cardsApi.update(id, payload as Parameters<typeof cardsApi.update>[1]);
       if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
@@ -218,6 +259,54 @@ export async function executeConfirmedAgentProposal(
       });
       if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
       return { ok: true, message: `${ip} muvaffaqiyatli bloklandi.` };
+    }
+
+    case 'reference': {
+      const refKind =
+        typeof payload.reference_kind === 'string' ? payload.reference_kind : 'application_status';
+      const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+      if (!name) {
+        if (deps.navigate) deps.navigate('/references');
+        return { ok: false, message: "Yangi ma'lumotnoma nomi ko'rsatilmagan." };
+      }
+      if (refKind === 'application_status') {
+        const existing = await applicationStatusesApi.getAll({ search: name, limit: 10 });
+        const duplicate = existing.items?.find(
+          (item) => item.name.trim().toLowerCase() === name.toLowerCase(),
+        );
+        if (duplicate) {
+          return {
+            ok: true,
+            message: `"${duplicate.name}" statusi bazada allaqachon mavjud (dublikat yaratilmadi).`,
+          };
+        }
+        await applicationStatusesApi.create({ name });
+        if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
+        return { ok: true, message: `"${name}" ariza statusi muvaffaqiyatli qo'shildi.` };
+      }
+      return { ok: false, message: `"${refKind}" ma'lumotnoma turi qo'llab-quvvatlanmaydi.` };
+    }
+
+    case 'admin_ops': {
+      const op = typeof payload.op === 'string' ? payload.op : '';
+      if (op === 'telegram_digest') {
+        const res = await notificationsApi.sendDigestNow();
+        return {
+          ok: true,
+          message: `Telegram kunlik dayjest yuborildi (${res?.sentCount ?? 0} ta manzilga).`,
+        };
+      }
+      if (op === 'intelligence_sync') {
+        await intelligenceApi.syncAll();
+        if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
+        return { ok: true, message: 'Razvedka bazasi muvaffaqiyatli sinxronlandi.' };
+      }
+      if (op === 'reanalyze_cases') {
+        await criminalCasesApi.reanalyzeAll();
+        if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
+        return { ok: true, message: 'Jinoyat ishlari qayta tahlil qilindi.' };
+      }
+      return { ok: false, message: `"${op}" tizim amali qo'llab-quvvatlanmaydi.` };
     }
 
     default:

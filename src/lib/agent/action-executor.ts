@@ -14,7 +14,7 @@ import {
   SITE_AGENT_MANIFEST,
   type SiteToolDef,
 } from '@/lib/agent/site-manifest';
-import { applicationsApi, cardsApi, citizensApi, transfersApi } from '@/lib/api';
+import { applicationsApi, cardsApi, citizensApi, reportsApi, transfersApi } from '@/lib/api';
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
 
 const TOOL_BY_ID = new Map<string, SiteToolDef>(SITE_AGENT_MANIFEST.tools.map((t) => [t.id, t]));
@@ -337,7 +337,15 @@ export function executeAgentAction(
     if (tid === 'ui.export_excel') {
       const resource = (params.resource ?? '').trim();
       const apiFilterParams: Record<string, string> = {};
-      for (const key of ['crime_method_id', 'crime_id', 'district_id', 'search', 'status_id']) {
+      for (const key of [
+        'crime_method_id',
+        'crime_id',
+        'district_id',
+        'search',
+        'status_id',
+        'date_from',
+        'date_to',
+      ]) {
         const val = params[key]?.trim();
         if (val) apiFilterParams[key] = val;
       }
@@ -379,6 +387,72 @@ export function executeAgentAction(
         executed: false,
         reason: 'none',
         message: 'Ushbu sahifada Excel eksport tugmasi mavjud emas.',
+      };
+    }
+
+    if (tid === 'ui.export_report') {
+      const reportKind = (params.report_kind ?? '').trim();
+      const dateTag = new Date().toISOString().slice(0, 10);
+      if (reportKind === 'operational_matrix') {
+        void reportsApi
+          .exportOperationalMatrixExcel()
+          .then((blob) => {
+            triggerBlobDownload(blob, `operational_matrix_${dateTag}.xlsx`);
+            toast.success('Operativ matritsa Excel fayli yuklab olindi');
+          })
+          .catch(() => {
+            toast.error('Operativ matritsa eksportida xatolik yuz berdi');
+          });
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Operativ matritsa eksport qilinmoqda...',
+        };
+      }
+      if (reportKind === 'registry') {
+        void reportsApi
+          .exportRegistryExcel()
+          .then((blob) => {
+            triggerBlobDownload(blob, `cybercrime_registry_${dateTag}.xlsx`);
+            toast.success('Kiberjinoyat reyestri Excel fayli yuklab olindi');
+          })
+          .catch(() => {
+            toast.error('Reyestr eksportida xatolik yuz berdi');
+          });
+        return {
+          executed: true,
+          reason: 'ok',
+          message: response.reply || 'Kiberjinoyat reyestri yuklab olinmoqda...',
+        };
+      }
+      if (reportKind === 'cybercontrol') {
+        deps.navigate('/applications');
+        return {
+          executed: true,
+          reason: 'ok',
+          message:
+            response.reply ||
+            "Cybercontrol shablonida eksport uchun arizalar ro'yxati ochildi — kerakli arizalarni belgilang.",
+          targetUrl: '/applications',
+        };
+      }
+      deps.navigate('/citizens');
+      return {
+        executed: true,
+        reason: 'ok',
+        message: response.reply || "Dosye eksporti uchun fuqarolar bo'limi ochildi.",
+        targetUrl: '/citizens',
+      };
+    }
+
+    if (tid === 'documents.generate') {
+      const targetUrl = params.mode === 'bulk' ? '/applications' : '/templates';
+      deps.navigate(targetUrl);
+      return {
+        executed: true,
+        reason: 'ok',
+        message: response.reply || 'Hujjat generatsiyasi sahifasi ochildi.',
+        targetUrl,
       };
     }
 

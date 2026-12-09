@@ -7,18 +7,32 @@ import type { ActionProposal } from './site-manifest';
 const mocks = vi.hoisted(() => ({
   appUpdate: vi.fn(),
   appDelete: vi.fn(),
+  appExtendDeadline: vi.fn(),
   cardUpdate: vi.fn(),
+  cardAttachPhone: vi.fn(),
   userDelete: vi.fn(),
   blockIp: vi.fn(),
   unblockIp: vi.fn(),
+  statusGetAll: vi.fn(),
+  statusCreate: vi.fn(),
+  sendDigestNow: vi.fn(),
+  intelSyncAll: vi.fn(),
+  reanalyzeAll: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({
-  applicationsApi: { update: mocks.appUpdate, delete: mocks.appDelete },
-  cardsApi: { update: mocks.cardUpdate, delete: vi.fn() },
+  applicationsApi: {
+    update: mocks.appUpdate,
+    delete: mocks.appDelete,
+    extendDeadline: mocks.appExtendDeadline,
+  },
+  applicationStatusesApi: { getAll: mocks.statusGetAll, create: mocks.statusCreate },
+  cardsApi: { update: mocks.cardUpdate, delete: vi.fn(), attachPhone: mocks.cardAttachPhone },
   citizensApi: { update: vi.fn(), delete: vi.fn() },
-  criminalCasesApi: { update: vi.fn(), delete: vi.fn() },
+  criminalCasesApi: { update: vi.fn(), delete: vi.fn(), reanalyzeAll: mocks.reanalyzeAll },
   detectedCrimesApi: { update: vi.fn(), delete: vi.fn() },
+  intelligenceApi: { syncAll: mocks.intelSyncAll },
+  notificationsApi: { sendDigestNow: mocks.sendDigestNow },
   transfersApi: { update: vi.fn(), delete: vi.fn() },
   usersApi: { update: vi.fn(), delete: mocks.userDelete },
   auditApi: { blockIp: mocks.blockIp, unblockIp: mocks.unblockIp },
@@ -169,5 +183,112 @@ describe('mutation-executor', () => {
     } finally {
       unregister();
     }
+  });
+
+  it('executes extend_deadline, card phone attach, deduplicated status creation, and Super Admin ops', async () => {
+    mocks.appExtendDeadline.mockResolvedValue({});
+    mocks.cardAttachPhone.mockResolvedValue({});
+    mocks.statusGetAll.mockResolvedValue({ items: [{ id: 'st-1', name: 'Yangi' }] });
+    mocks.statusCreate.mockResolvedValue({ id: 'st-2', name: 'Ekspertizada' });
+    mocks.sendDigestNow.mockResolvedValue({ sentCount: 4 });
+    mocks.intelSyncAll.mockResolvedValue({ synced: 12 });
+    mocks.reanalyzeAll.mockResolvedValue({});
+
+    const ext = await executeConfirmedAgentProposal(
+      makeProposal({
+        api_action: {
+          method: 'POST',
+          endpoint: `/applications/${VALID_UUID}/extend-deadline`,
+          payload: { op: 'extend_deadline', extend_days: 15, reason: 'Qo‘shimcha tekshiruv' },
+        },
+      }),
+      { isAuthenticated: true, userRole: 'SUPER_ADMIN', isRoot: true },
+    );
+    expect(ext.ok).toBe(true);
+    expect(mocks.appExtendDeadline).toHaveBeenCalledWith(VALID_UUID, {
+      extend_days: 15,
+      reason: 'Qo‘shimcha tekshiruv',
+    });
+
+    const ph = await executeConfirmedAgentProposal(
+      makeProposal({
+        entity_type: 'card',
+        api_action: {
+          method: 'POST',
+          endpoint: `/cards/${VALID_UUID}/phones`,
+          payload: { op: 'attach_phone', phone_number: '+998901234567' },
+        },
+      }),
+      { isAuthenticated: true, userRole: 'STAFF' },
+    );
+    expect(ph.ok).toBe(true);
+    expect(mocks.cardAttachPhone).toHaveBeenCalledWith(VALID_UUID, {
+      phone_number: '+998901234567',
+    });
+
+    // Deduplication check: existing status must NOT call create()
+    const dup = await executeConfirmedAgentProposal(
+      makeProposal({
+        entity_type: 'reference',
+        entity_id: null,
+        mutation_kind: 'create',
+        api_action: {
+          method: 'POST',
+          endpoint: '/application-statuses',
+          payload: { reference_kind: 'application_status', name: 'yangi' },
+        },
+      }),
+      { isAuthenticated: true, userRole: 'SUPER_ADMIN', isRoot: true },
+    );
+    expect(dup.ok).toBe(true);
+    expect(mocks.statusCreate).not.toHaveBeenCalled();
+
+    const created = await executeConfirmedAgentProposal(
+      makeProposal({
+        entity_type: 'reference',
+        entity_id: null,
+        mutation_kind: 'create',
+        api_action: {
+          method: 'POST',
+          endpoint: '/application-statuses',
+          payload: { reference_kind: 'application_status', name: 'Ekspertizada' },
+        },
+      }),
+      { isAuthenticated: true, userRole: 'SUPER_ADMIN', isRoot: true },
+    );
+    expect(created.ok).toBe(true);
+    expect(mocks.statusCreate).toHaveBeenCalledWith({ name: 'Ekspertizada' });
+
+    // admin_ops blocked for STAFF, allowed for SUPER_ADMIN
+    const staffOp = await executeConfirmedAgentProposal(
+      makeProposal({
+        entity_type: 'admin_ops',
+        entity_id: null,
+        mutation_kind: 'admin_action',
+        api_action: {
+          method: 'POST',
+          endpoint: '/notifications/admin/digest/send-now',
+          payload: { op: 'telegram_digest' },
+        },
+      }),
+      { isAuthenticated: true, userRole: 'STAFF' },
+    );
+    expect(staffOp.ok).toBe(false);
+
+    const tg = await executeConfirmedAgentProposal(
+      makeProposal({
+        entity_type: 'admin_ops',
+        entity_id: null,
+        mutation_kind: 'admin_action',
+        api_action: {
+          method: 'POST',
+          endpoint: '/notifications/admin/digest/send-now',
+          payload: { op: 'telegram_digest' },
+        },
+      }),
+      { isAuthenticated: true, userRole: 'SUPER_ADMIN', isRoot: true },
+    );
+    expect(tg.ok).toBe(true);
+    expect(mocks.sendDigestNow).toHaveBeenCalledTimes(1);
   });
 });

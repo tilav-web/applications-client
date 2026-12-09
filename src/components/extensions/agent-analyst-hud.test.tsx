@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { registerAgentPageController } from '@/lib/agent/page-registry';
 import * as siteManifest from '@/lib/agent/site-manifest';
+import { agentApi } from '@/lib/api/agent';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
@@ -190,5 +191,87 @@ describe('AgentAnalystHud', () => {
     } finally {
       unregister();
     }
+  });
+
+  it('shows human-readable Uzbek alternatives under thumbs-down without raw tool_ids and re-runs on 1 click', async () => {
+    const user = userEvent.setup();
+    const fbSpy = vi.spyOn(agentApi, 'submitFeedback').mockResolvedValue({
+      id: 'fb-1',
+      review_status: 'pending',
+      masked_query: 'Firibgarlarni ko‘rsat',
+    });
+    const sendSpy = vi.spyOn(siteManifest, 'sendAgentCommand').mockResolvedValue({
+      ok: true,
+      domain_id: 'analyst',
+      tool_id: 'analytics.fraudsters',
+      action: 'chat',
+      route: null,
+      query: {},
+      search_text: null,
+      prefill: {},
+      confidence: 1,
+      mode: 'forced',
+      reply: 'Firibgarlar reytingi ochildi.',
+      candidates: [],
+      latency_ms: 145,
+    });
+
+    useAgentHudStore.setState({
+      entries: [
+        {
+          id: 'turn-fb',
+          question: 'Firibgarlarni ko‘rsat',
+          topic: 'Kartalar ro‘yxati',
+          summary: 'Kartalar sahifasi ochildi.',
+          kpis: [],
+          highlights: [],
+          links: [],
+          mode: 'facts',
+          toolId: 'intelligence.cards',
+          routingMode: 'fast_path',
+          latencyMs: 120,
+          candidates: [
+            {
+              tool_id: 'analytics.fraudsters',
+              title: 'Firibgarlar va dropperlar reytingi',
+              route: null,
+            },
+            { tool_id: 'analytics.clusters', title: 'Uyushgan firibgar guruhlari', route: null },
+          ],
+          loading: false,
+          createdAt: Date.now(),
+        },
+      ],
+    });
+
+    renderHud();
+
+    // Open thumbs-down correction UI
+    await user.click(screen.getByLabelText('Noto‘g‘ri tushundi'));
+    expect(screen.getByText('Qaysi birini nazarda tutgan edingiz?')).toBeInTheDocument();
+    expect(screen.getByText('Firibgarlar va dropperlar reytingi')).toBeInTheDocument();
+    // Raw technical tool_id must NEVER be visible to employees
+    expect(screen.queryByText('analytics.fraudsters')).not.toBeInTheDocument();
+
+    // Clicking human-readable alternative submits feedback AND immediately re-runs with forceToolId
+    await user.click(screen.getByText('Firibgarlar va dropperlar reytingi'));
+
+    await waitFor(() => {
+      expect(fbSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: 'Firibgarlarni ko‘rsat',
+          routed_tool_id: 'intelligence.cards',
+          rating: 'down',
+          corrected_tool_id: 'analytics.fraudsters',
+        }),
+      );
+      expect(sendSpy).toHaveBeenCalledWith(
+        expect.any(Number),
+        'Firibgarlarni ko‘rsat',
+        expect.any(Object),
+        expect.any(String),
+        'analytics.fraudsters',
+      );
+    });
   });
 });

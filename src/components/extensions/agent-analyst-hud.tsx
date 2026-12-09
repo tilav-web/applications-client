@@ -13,6 +13,8 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,6 +31,7 @@ import { runAnalystQuery } from '@/lib/agent/analyst-engine';
 import { buildAgentClientContext, refreshActiveAgentQueries } from '@/lib/agent/context-builder';
 import { resolveOfflineBrowserIntent } from '@/lib/agent/offline-fallback';
 import { sendAgentCommand } from '@/lib/agent/site-manifest';
+import { agentApi } from '@/lib/api/agent';
 import { cn } from '@/lib/utils';
 import {
   DEFAULT_VOICE_BRIDGE_PORT,
@@ -76,14 +79,23 @@ const ChatTurn = memo(function ChatTurn({
   activeStep,
   onNavigate,
   onPaginate,
+  onFeedback,
 }: {
   entry: AnalystCardEntry;
   expanded: boolean;
   activeStep?: AgentActiveStep | null;
   onNavigate: (route: string) => void;
   onPaginate?: (page: number, limit: number) => void;
+  onFeedback?: (
+    entry: AnalystCardEntry,
+    rating: 'up' | 'down',
+    options?: { correctedToolId?: string; userNote?: string; rerunAlternative?: boolean },
+  ) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [showCorrection, setShowCorrection] = useState(false);
+  const [showNoteInput, setShowNoteInput] = useState(false);
+  const [noteText, setNoteText] = useState('');
 
   const handleCopy = () => {
     const lines = [
@@ -287,6 +299,126 @@ const ChatTurn = memo(function ChatTurn({
                   </Button>
                 </div>
               )}
+
+              {!entry.loading && onFeedback && (
+                <div className="pt-1.5 mt-1 border-t border-border/40 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      {entry.feedbackState === 'up' ? (
+                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                          Rahmat! Fikringiz saqlandi.
+                        </span>
+                      ) : entry.feedbackState === 'down' && !showCorrection ? (
+                        <span className="text-[10px] font-medium text-muted-foreground">
+                          Tuzatish yuborildi — rahmat!
+                        </span>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowCorrection(false);
+                              onFeedback(entry, 'up');
+                            }}
+                            title="To‘g‘ri bajarildi"
+                            aria-label="To‘g‘ri bajarildi"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                          >
+                            <ThumbsUp className="h-3 w-3" />
+                            <span>To‘g‘ri</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowCorrection((v) => !v)}
+                            title="Noto‘g‘ri tushundi — tuzatish"
+                            aria-label="Noto‘g‘ri tushundi"
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] transition-colors cursor-pointer',
+                              showCorrection
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                                : 'text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10',
+                            )}
+                          >
+                            <ThumbsDown className="h-3 w-3" />
+                            <span>Noto‘g‘ri</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    {typeof entry.latencyMs === 'number' && entry.latencyMs > 0 && (
+                      <span className="text-[9px] text-muted-foreground/70">
+                        {entry.routingMode === 'fast_path' ? '⚡ ' : ''}
+                        {entry.latencyMs} ms
+                      </span>
+                    )}
+                  </div>
+
+                  {showCorrection && (
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 space-y-2">
+                      <div className="text-[11px] font-medium text-foreground">
+                        Qaysi birini nazarda tutgan edingiz?
+                      </div>
+                      {entry.candidates && entry.candidates.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {entry.candidates.slice(0, 3).map((alt) => (
+                            <button
+                              key={alt.tool_id}
+                              type="button"
+                              onClick={() => {
+                                setShowCorrection(false);
+                                setShowNoteInput(false);
+                                onFeedback(entry, 'down', {
+                                  correctedToolId: alt.tool_id,
+                                  rerunAlternative: true,
+                                });
+                              }}
+                              className="rounded-md border border-primary/30 bg-background hover:bg-primary/10 px-2 py-1 text-[11px] font-medium text-foreground transition-colors cursor-pointer"
+                            >
+                              {alt.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {!showNoteInput ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowNoteInput(true)}
+                          className="text-[10px] text-primary hover:underline cursor-pointer"
+                        >
+                          Boshqa narsa (qisqa yozing)
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            value={noteText}
+                            onChange={(e) => setNoteText(e.target.value)}
+                            placeholder="Nimani ko‘rmoqchi edingiz? (qisqa yozing)"
+                            className="h-7 text-[11px]"
+                            maxLength={240}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={!noteText.trim()}
+                            onClick={() => {
+                              const cleaned = noteText.trim();
+                              if (!cleaned) return;
+                              setNoteText('');
+                              setShowNoteInput(false);
+                              setShowCorrection(false);
+                              onFeedback(entry, 'down', { userNote: cleaned });
+                            }}
+                            className="h-7 px-2.5 text-[11px] cursor-pointer shrink-0"
+                          >
+                            Yuborish
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -400,7 +532,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
     cur.setStatus(cur.connected ? 'ready' : 'offline');
   };
 
-  const askQuestion = (rawText: string) => {
+  const askQuestion = (rawText: string, forceToolId?: string) => {
     const q = rawText.trim();
     if (!q) return;
     const entryId = `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -412,7 +544,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
       topic: '',
       createdAt: Date.now(),
       loading: true,
-      loadingText: 'O‘ylamoqda...',
+      loadingText: forceToolId ? 'Tanlangan bo‘lim ochilmoqda...' : 'O‘ylamoqda...',
       mode: 'llm',
       kpis: [],
       summary: '',
@@ -431,6 +563,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
         queryClient,
       }),
       token,
+      forceToolId,
     )
       .then((res) => {
         if (res.action === 'analyze') {
@@ -486,6 +619,14 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           loading: false,
           loadingText: undefined,
           mode: isSuccess ? (res.mode === 'llm' ? 'llm' : 'facts') : 'error',
+          toolId: res.tool_id ?? null,
+          routingMode: res.mode ?? null,
+          latencyMs: res.latency_ms ?? null,
+          candidates: (res.candidates ?? []).slice(0, 3).map((c) => ({
+            tool_id: c.tool_id,
+            title: c.title,
+            route: c.route,
+          })),
           kpis: [],
           summary: isSuccess ? replyText : '',
           highlights: [],
@@ -552,6 +693,31 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
   const handleStopBanner = () => {
     setHeardText(null);
     setStatus(connected ? 'ready' : 'offline');
+  };
+
+  const handleFeedback = (
+    entry: AnalystCardEntry,
+    rating: 'up' | 'down',
+    options?: { correctedToolId?: string; userNote?: string; rerunAlternative?: boolean },
+  ) => {
+    updateEntry(entry.id, { feedbackState: rating });
+    void agentApi
+      .submitFeedback({
+        query: entry.question,
+        routed_tool_id: entry.toolId || 'none',
+        routing_mode: entry.routingMode || entry.mode,
+        latency_ms: entry.latencyMs ?? undefined,
+        rating,
+        corrected_tool_id: options?.correctedToolId,
+        user_note: options?.userNote,
+      })
+      .catch(() => {
+        // Non-blocking telemetry: never interrupt employee workflow
+      });
+
+    if (options?.rerunAlternative && options.correctedToolId) {
+      askQuestion(entry.question, options.correctedToolId);
+    }
   };
 
   const handlePaginate = (page: number, limit: number) => {
@@ -732,6 +898,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
                     activeStep={entry.loading && idx === entries.length - 1 ? activeStep : null}
                     onNavigate={handleNavigate}
                     onPaginate={handlePaginate}
+                    onFeedback={handleFeedback}
                   />
                 ))}
                 <div ref={scrollEndRef} />

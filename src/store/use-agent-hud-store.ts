@@ -29,6 +29,12 @@ export interface AnalystPaginationMeta {
   resource: string;
 }
 
+export interface AnalystAlternativeOption {
+  tool_id: string;
+  title: string;
+  route?: string | null;
+}
+
 export interface AnalystCardEntry {
   id: string;
   question: string;
@@ -38,6 +44,11 @@ export interface AnalystCardEntry {
   loadingText?: string;
   aiLoading?: boolean;
   mode: 'facts' | 'llm' | 'error';
+  toolId?: string | null;
+  routingMode?: string | null;
+  latencyMs?: number | null;
+  candidates?: AnalystAlternativeOption[];
+  feedbackState?: 'up' | 'down' | null;
   kpis: AnalystKpiItem[];
   summary: string;
   highlights: string[];

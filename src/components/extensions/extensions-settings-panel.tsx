@@ -14,8 +14,14 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { type FormEvent, memo, useCallback, useMemo, useState } from 'react';
+import { type FormEvent, lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+
+const AgentLearningQueueCard = lazy(() =>
+  import('@/components/extensions/agent-learning-queue-card').then((m) => ({
+    default: m.AgentLearningQueueCard,
+  })),
+);
 
 import {
   VoiceBridgeCardBadge,
@@ -723,6 +729,13 @@ export function ExtensionsSettingsPanel() {
           )}
         </CardContent>
       </Card>
+
+      {/* 2b. Super Admin AI O'rgatish Navbati (lazy-loaded ONLY for SUPER_ADMIN) */}
+      {isSuperAdmin && (
+        <Suspense fallback={null}>
+          <AgentLearningQueueCard />
+        </Suspense>
+      )}
 
       {/* 3. Settings & Admin Modal */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>

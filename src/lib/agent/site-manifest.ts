@@ -136,6 +136,7 @@ export interface AgentCommandResponse {
   reply: string;
   candidates: CommandCandidate[];
   proposal?: ActionProposal | null;
+  latency_ms?: number | null;
 }
 
 /**
@@ -529,6 +530,48 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       allowed_query_params: ['tab'],
     },
     {
+      id: 'analytics.overview',
+      domain_id: 'reports_templates',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Umumiy oylik/haftalik/yillik statistika',
+      description: "Tizim bo'yicha umumiy oylik, haftalik yoki yillik statistika va ko'rsatkichlar",
+      keywords: [
+        'oylik statistika',
+        'umumiy statistika',
+        'haftalik statistika',
+        'yillik statistika',
+      ],
+    },
+    {
+      id: 'audit.security_summary',
+      domain_id: 'admin_settings',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Audit va xavfsizlik tahlili',
+      description: 'Bugungi audit loglari, shubhali trafik va bloklangan IP manzillar tahlili',
+      keywords: ['bugungi audit loglari', 'shubhali trafik', 'shubhali iplar', 'audit holati'],
+      allowed_roles: ['SUPER_ADMIN'],
+    },
+    {
+      id: 'intel.application_relations',
+      domain_id: 'applications',
+      action_kind: 'analyze',
+      route: null,
+      title: "Ariza bog'lanishlar zanjiri",
+      description: "Aniq ariza bo'yicha bog'liq arizalar va obyektlar zanjiri",
+      keywords: ['boglanishlar zanjiri', 'ariza boglanishlari', 'ariza zanjiri'],
+    },
+    {
+      id: 'analytics.criminal_cases',
+      domain_id: 'criminal_cases',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Jinoyat ishlari umumiy tahlili',
+      description: "Qo'zg'atilgan va fosh etilgan jinoyat ishlari statistikasi",
+      keywords: ['jinoyat ishlari tahlili', 'fosh etilgan jinoyatlar statistikasi'],
+    },
+    {
       id: 'analytics.fraudsters',
       domain_id: 'intelligence',
       action_kind: 'analyze',
@@ -676,6 +719,77 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       keywords: ['ip blokla', 'ip manzilni blokla'],
       allowed_roles: ['SUPER_ADMIN'],
     },
+    {
+      id: 'analytics.breakdown',
+      domain_id: 'reports_templates',
+      action_kind: 'analyze',
+      route: null,
+      title: "Kesimlar bo'yicha reyting va statistika",
+      description:
+        'Jinoyat usullari, muammoli mahallalar, banklar, provayderlar, takroriy fuqarolar, xodimlar va tergovchilar kesimi',
+      keywords: [
+        'jinoyat usullari',
+        'muammoli mahallalar',
+        'banklar kesimida',
+        'provayderlar ulushi',
+      ],
+    },
+    {
+      id: 'admin.system_health',
+      domain_id: 'admin_settings',
+      action_kind: 'analyze',
+      route: null,
+      title: "Tizim sog'ligi va import holati",
+      description: 'PostgreSQL, xotira, uptime va fon import jarayonlari holati (Super Admin)',
+      keywords: ['tizim holati', 'import jarayonlari'],
+      allowed_roles: ['SUPER_ADMIN'],
+    },
+    {
+      id: 'ui.export_report',
+      domain_id: 'reports_templates',
+      action_kind: 'ui_action',
+      route: '/reports',
+      title: 'Maxsus hisobot / reyestr / dosye eksporti',
+      description: 'Operativ matritsa, reyestr, Cybercontrol va dosye eksporti',
+      keywords: ['operativ matritsa', 'reyestrini yukla', 'cybercontrol', 'dosye pdf'],
+    },
+    {
+      id: 'documents.generate',
+      domain_id: 'reports_templates',
+      action_kind: 'ui_action',
+      route: '/templates',
+      title: 'Hujjat va ommaviy hujjat yaratish',
+      description: 'Shablon asosida ariza hujjati yoki ommaviy hujjat yaratish',
+      keywords: ['hujjat yarat', 'ommaviy hujjat', 'qaror yarat'],
+      allowed_roles: ['SUPER_ADMIN', 'ADMIN', 'INSPECTOR', 'STAFF', 'DISTRICT_OFFICER'],
+    },
+    {
+      id: 'admin.propose_operation',
+      domain_id: 'admin_settings',
+      action_kind: 'confirm_action',
+      route: null,
+      title: 'Super Admin tizim amali (tasdiqlash)',
+      description:
+        'Telegram dayjest yuborish, razvedka sinxronlash, qayta tahlillash yoki ariza statusi qo‘shish',
+      keywords: ['telegram dayjest', 'razvedka sinxronla', 'qayta tahlilla', 'ariza statusi'],
+      allowed_roles: ['SUPER_ADMIN', 'ADMIN'],
+    },
+    {
+      id: 'knowledge.legal_help',
+      domain_id: 'reports_templates',
+      action_kind: 'analyze',
+      route: null,
+      title: 'Qonunchilik va SLA yo‘riqnomasi',
+      description:
+        'Jinoyat kodeksi 168/169/278 moddalari, ariza ko‘rib chiqish SLA muddatlari va bank so‘rov tartiblari',
+      keywords: [
+        '168-modda qismi',
+        '169-modda',
+        '278-modda',
+        'necha kun muddat',
+        'bank so‘rov tartibi',
+      ],
+    },
   ],
 };
 
@@ -707,11 +821,16 @@ export async function sendAgentCommand(
   text: string,
   context: ClientContextSnapshot,
   token?: string,
+  forceToolId?: string,
 ): Promise<AgentCommandResponse> {
+  const payload: Record<string, unknown> = { text, context };
+  if (forceToolId?.trim()) {
+    payload.force_tool_id = forceToolId.trim();
+  }
   const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/agent/command`, {
     method: 'POST',
     headers: buildHeaders(token),
-    body: JSON.stringify({ text, context }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
