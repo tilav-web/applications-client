@@ -87,9 +87,15 @@ interface YMapsOptionsManager {
   set: (keyOrOptions: string | Record<string, unknown>, value?: unknown) => void;
 }
 
+interface YMapsPropertiesManager {
+  set: (keyOrProperties: string | Record<string, unknown>, value?: unknown) => void;
+  get?: (key: string) => unknown;
+}
+
 interface YMapsGeoObject {
   events: YMapsEventsManager;
   options: YMapsOptionsManager;
+  properties?: YMapsPropertiesManager;
   geometry: {
     getCoordinates: () => [number, number];
   };
@@ -312,6 +318,23 @@ const resolveCrimeDotColor = (article?: string | null) => {
   return '#10b981';
 };
 
+function buildRecordHintContent(
+  record: MapNeighborhoodRecordItem,
+  entityLabel: string,
+  fallbackIndex = 1,
+): string {
+  const safeNum = escapeHtml(record.number || `#${fallbackIndex}`);
+  const safeTitle = escapeHtml(record.title || entityLabel);
+  const safeFabula = record.fabula
+    ? escapeHtml(record.fabula.length > 140 ? `${record.fabula.slice(0, 140)}…` : record.fabula)
+    : '';
+  const safeAmount =
+    record.amount && record.amount > 0
+      ? `<br/>Zarar: <b>${escapeHtml(formatUZS(record.amount))}</b>`
+      : '';
+  return `<div style="width:max-content;max-width:260px;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.35;"><b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<div style="margin-top:2px;font-size:11px;opacity:.92">${safeFabula}</div>` : ''}<div style="margin-top:3px;font-size:10px;opacity:.75"><i>2 marta bosib ochish</i></div></div>`;
+}
+
 const PROCEDURAL_STAGE_LABELS: Record<string, string> = {
   SENT_TO_COURT: 'Sudga yuborilgan',
   TERMINATED: 'Tugatilgan',
@@ -408,6 +431,10 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const mahallaPolygonsRef = useRef<YMapsGeoObject[]>([]);
   const splitRecordObjectsRef = useRef<YMapsGeoObject[]>([]);
   const mahallaResolvedCoordsRef = useRef<Map<string, LatLon>>(new Map());
+  const activeSingleGeoObjectsRef = useRef<
+    Map<string, Array<{ geoObject: YMapsGeoObject; defaultHint: string }>>
+  >(new Map());
+  const singleHoverContextKeyRef = useRef<string>('');
   const prevZoomedMahallaIdRef = useRef<string | null>(null);
 
   const [isYmapsReady, setIsYmapsReady] = useState(false);
@@ -418,9 +445,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const selectedDistrictName = isControlledSelection ? selectedDistrict : internalSelectedDistrict;
   const selectedDistrictNameRef = useRef<string | null>(null);
   const onDistrictSelectRef = useRef(onDistrictSelect);
+  const onNavigateItemRef = useRef(onNavigateItem);
   useEffect(() => {
     onDistrictSelectRef.current = onDistrictSelect;
   }, [onDistrictSelect]);
+  useEffect(() => {
+    onNavigateItemRef.current = onNavigateItem;
+  }, [onNavigateItem]);
   useEffect(() => {
     selectedDistrictNameRef.current = selectedDistrictName;
   }, [selectedDistrictName]);
@@ -1048,32 +1079,26 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     [queryParams?.period, queryParams?.startDate, queryParams?.endDate, crimeFilter],
   );
 
-  const mahallaItemsQueryKey = useMemo(() => {
-    if (mapLayer === 'criminal_cases') {
-      return queryKeys.criminalCases.byNeighborhood(activeMahallaId, mahallaQueryParams);
-    }
-    if (mapLayer === 'detected_crimes') {
-      return queryKeys.detectedCrimes.byNeighborhood(activeMahallaId, mahallaQueryParams);
-    }
-    return queryKeys.applications.byNeighborhood(activeMahallaId, mahallaQueryParams);
-  }, [mapLayer, activeMahallaId, mahallaQueryParams]);
+  const getMahallaItemsQueryKey = useCallback(
+    (mahallaId: string | null) => {
+      if (mapLayer === 'criminal_cases') {
+        return queryKeys.criminalCases.byNeighborhood(mahallaId, mahallaQueryParams);
+      }
+      if (mapLayer === 'detected_crimes') {
+        return queryKeys.detectedCrimes.byNeighborhood(mahallaId, mahallaQueryParams);
+      }
+      return queryKeys.applications.byNeighborhood(mahallaId, mahallaQueryParams);
+    },
+    [mapLayer, mahallaQueryParams],
+  );
 
-  const {
-    data: mahallaRecordsData,
-    isLoading: isMahallaRecordsLoading,
-    isError: isMahallaRecordsError,
-    refetch: refetchMahallaRecords,
-  } = useQuery<MapNeighborhoodRecordItem[]>({
-    queryKey: mahallaItemsQueryKey,
-    enabled: Boolean(activeMahallaId),
-    staleTime: 45_000,
-    queryFn: async () => {
-      if (!activeMahallaId) return EMPTY_MAHALLA_RECORDS;
+  const fetchMahallaRecords = useCallback(
+    async (mahallaId: string): Promise<MapNeighborhoodRecordItem[]> => {
       if (loadNeighborhoodItems) {
-        return loadNeighborhoodItems(activeMahallaId, crimeFilter);
+        return loadNeighborhoodItems(mahallaId, crimeFilter);
       }
       if (mapLayer === 'criminal_cases') {
-        const items = await criminalCasesApi.getByNeighborhood(activeMahallaId, mahallaQueryParams);
+        const items = await criminalCasesApi.getByNeighborhood(mahallaId, mahallaQueryParams);
         return items.map((c) => ({
           id: c.id,
           number: c.case_number,
@@ -1090,10 +1115,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         }));
       }
       if (mapLayer === 'detected_crimes') {
-        const items = await detectedCrimesApi.getByNeighborhood(
-          activeMahallaId,
-          mahallaQueryParams,
-        );
+        const items = await detectedCrimesApi.getByNeighborhood(mahallaId, mahallaQueryParams);
         return items.map((d) => ({
           id: d.id,
           number: d.case_number,
@@ -1108,7 +1130,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           href: `/detected-crimes/${d.id}`,
         }));
       }
-      const items = await applicationsApi.getByNeighborhood(activeMahallaId, mahallaQueryParams);
+      const items = await applicationsApi.getByNeighborhood(mahallaId, mahallaQueryParams);
       return items.map((a) => ({
         id: a.id,
         number: a.application_number,
@@ -1122,6 +1144,27 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         statusColor: a.status_color,
         href: `/applications/${a.id}`,
       }));
+    },
+    [loadNeighborhoodItems, crimeFilter, mapLayer, mahallaQueryParams],
+  );
+
+  const mahallaItemsQueryKey = useMemo(
+    () => getMahallaItemsQueryKey(activeMahallaId),
+    [getMahallaItemsQueryKey, activeMahallaId],
+  );
+
+  const {
+    data: mahallaRecordsData,
+    isLoading: isMahallaRecordsLoading,
+    isError: isMahallaRecordsError,
+    refetch: refetchMahallaRecords,
+  } = useQuery<MapNeighborhoodRecordItem[]>({
+    queryKey: mahallaItemsQueryKey,
+    enabled: Boolean(activeMahallaId),
+    staleTime: 45_000,
+    queryFn: async () => {
+      if (!activeMahallaId) return EMPTY_MAHALLA_RECORDS;
+      return fetchMahallaRecords(activeMahallaId);
     },
   });
 
@@ -1720,8 +1763,123 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     mahallaPolygonsRef.current.forEach((pg) => map.geoObjects.remove(pg));
     mahallaPolygonsRef.current = [];
     mahallaResolvedCoordsRef.current.clear();
+    activeSingleGeoObjectsRef.current.clear();
 
-    if (!selectedDistrictName) return;
+    if (!selectedDistrictName) {
+      singleHoverContextKeyRef.current = '';
+      return;
+    }
+
+    let isCancelled = false;
+    const hoverContextKey = JSON.stringify([
+      selectedDistrictName,
+      mapLayer,
+      mahallaQueryParams.period ?? null,
+      mahallaQueryParams.startDate ?? null,
+      mahallaQueryParams.endDate ?? null,
+      mahallaQueryParams.crime_category ?? null,
+    ]);
+    singleHoverContextKeyRef.current = hoverContextKey;
+    const singleRecordByMahallaId = new Map<string, MapNeighborhoodRecordItem>();
+    const singleInFlightByMahallaId = new Map<string, Promise<MapNeighborhoodRecordItem | null>>();
+    const pendingClickTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+    const registerSingleGeoObject = (
+      mahallaId: string,
+      geoObject: YMapsGeoObject,
+      defaultHint: string,
+    ) => {
+      const list = activeSingleGeoObjectsRef.current.get(mahallaId) ?? [];
+      list.push({ geoObject, defaultHint });
+      activeSingleGeoObjectsRef.current.set(mahallaId, list);
+    };
+
+    const getCachedSingleRecord = (mahallaId: string): MapNeighborhoodRecordItem | null => {
+      const local = singleRecordByMahallaId.get(mahallaId);
+      if (local) return local;
+      const cached = queryClient.getQueryData<MapNeighborhoodRecordItem[]>(
+        getMahallaItemsQueryKey(mahallaId),
+      );
+      if (cached && cached.length === 1) {
+        singleRecordByMahallaId.set(mahallaId, cached[0]);
+        return cached[0];
+      }
+      return null;
+    };
+
+    const navigateToRecord = (record: MapNeighborhoodRecordItem) => {
+      if (!record.href) return;
+      if (onNavigateItemRef.current) {
+        onNavigateItemRef.current(record.href);
+      } else {
+        window.location.assign(record.href);
+      }
+    };
+
+    const loadSingleRecordForHover = (
+      mahallaId: string,
+      loadingHint: string,
+    ): Promise<MapNeighborhoodRecordItem | null> => {
+      if (singleHoverContextKeyRef.current !== hoverContextKey) {
+        return Promise.resolve(null);
+      }
+      const cached = getCachedSingleRecord(mahallaId);
+      if (cached) {
+        const recordHint = buildRecordHintContent(cached, entityLabel, 1);
+        activeSingleGeoObjectsRef.current.get(mahallaId)?.forEach(({ geoObject }) => {
+          geoObject.properties?.set('hintContent', recordHint);
+        });
+        return Promise.resolve(cached);
+      }
+
+      const inFlight = singleInFlightByMahallaId.get(mahallaId);
+      if (inFlight) return inFlight;
+
+      activeSingleGeoObjectsRef.current.get(mahallaId)?.forEach(({ geoObject }) => {
+        geoObject.properties?.set('hintContent', loadingHint);
+      });
+
+      const promise = queryClient
+        .fetchQuery<MapNeighborhoodRecordItem[]>({
+          queryKey: getMahallaItemsQueryKey(mahallaId),
+          queryFn: () => fetchMahallaRecords(mahallaId),
+          staleTime: 45_000,
+        })
+        .then((items) => {
+          if (singleHoverContextKeyRef.current !== hoverContextKey) return null;
+          if (items.length === 1) {
+            const record = items[0];
+            singleRecordByMahallaId.set(mahallaId, record);
+            const recordHint = buildRecordHintContent(record, entityLabel, 1);
+            activeSingleGeoObjectsRef.current.get(mahallaId)?.forEach(({ geoObject }) => {
+              geoObject.properties?.set('hintContent', recordHint);
+            });
+            return record;
+          }
+          activeSingleGeoObjectsRef.current
+            .get(mahallaId)
+            ?.forEach(({ geoObject, defaultHint }) => {
+              geoObject.properties?.set('hintContent', defaultHint);
+            });
+          return null;
+        })
+        .catch(() => {
+          if (singleHoverContextKeyRef.current === hoverContextKey) {
+            activeSingleGeoObjectsRef.current
+              .get(mahallaId)
+              ?.forEach(({ geoObject, defaultHint }) => {
+                geoObject.properties?.set('hintContent', defaultHint);
+              });
+          }
+          return null;
+        })
+        .finally(() => {
+          singleInFlightByMahallaId.delete(mahallaId);
+        });
+
+      singleInFlightByMahallaId.set(mahallaId, promise);
+      return promise;
+    };
 
     // 6.1. Chizilgan mahalla poligonlarini tuman ichida ko'rsatish
     const mahallaStatsById = new Map<string, NeighborhoodStat>();
@@ -1765,6 +1923,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           strokeColor,
           strokeWidth: isActive ? 3 : cnt > 0 ? 2 : 1.25,
           cursor: 'pointer',
+          hintFitPane: true,
         };
         const hoverPolyOpts = {
           fillColor: isActive ? '#2563eb4d' : cnt > 0 ? '#ef444459' : '#3b82f626',
@@ -1772,19 +1931,34 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           strokeWidth: 3,
         };
 
+        const defaultPolyHint = `<b>${escapeHtml(b.name)}</b><br/>${escapeHtml(entityLabel)}: ${cnt} ta${
+          stat?.totalLoss ? `<br/>Zarar: ${escapeHtml(formatUZS(stat.totalLoss))}` : ''
+        }${b.boundary_area_km2 ? `<br/>Yuza: ${b.boundary_area_km2.toFixed(2)} km²` : ''}`;
+        const cachedPolySingle = cnt === 1 && !isMoveMode ? getCachedSingleRecord(b.id) : null;
+        const polyLoadingHint = `<div style="width:max-content;max-width:260px;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.35;">${defaultPolyHint}<div style="margin-top:3px;font-size:10px;opacity:.75"><i>Fabula yuklanmoqda...</i></div></div>`;
+
         const poly = new ymaps.Polygon(
           [[...ring, ring[0]]],
           {
-            hintContent: `<b>${escapeHtml(b.name)}</b><br/>${escapeHtml(entityLabel)}: ${cnt} ta${
-              stat?.totalLoss ? `<br/>Zarar: ${escapeHtml(formatUZS(stat.totalLoss))}` : ''
-            }${b.boundary_area_km2 ? `<br/>Yuza: ${b.boundary_area_km2.toFixed(2)} km²` : ''}`,
+            hintContent: cachedPolySingle
+              ? buildRecordHintContent(cachedPolySingle, entityLabel, 1)
+              : defaultPolyHint,
           },
           defaultPolyOpts,
         );
 
+        if (cnt === 1 && stat) {
+          registerSingleGeoObject(b.id, poly, defaultPolyHint);
+        }
+
         poly.events.add('mouseenter', () => {
           poly.options.set(hoverPolyOpts);
-          if (stat) setHoveredNeighborhoodId(b.id);
+          if (stat) {
+            setHoveredNeighborhoodId(b.id);
+            if (cnt === 1 && !isMoveMode) {
+              void loadSingleRecordForHover(b.id, polyLoadingHint);
+            }
+          }
         });
         poly.events.add('mouseleave', () => {
           poly.options.set(defaultPolyOpts);
@@ -1792,8 +1966,37 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         });
         poly.events.add('click', () => {
           if (isMoveMode) return;
-          if (stat && cnt > 0) {
-            handleOpenMahallaFromMapRef.current(b.id);
+          if (!stat || cnt <= 0) return;
+          if (cnt === 1) {
+            const existing = pendingClickTimers.get(b.id);
+            if (existing) clearTimeout(existing);
+            const timer = setTimeout(() => {
+              pendingClickTimers.delete(b.id);
+              if (!isCancelled) {
+                handleOpenMahallaFromMapRef.current(b.id);
+              }
+            }, 220);
+            pendingClickTimers.set(b.id, timer);
+            return;
+          }
+          handleOpenMahallaFromMapRef.current(b.id);
+        });
+        poly.events.add('dblclick', (e) => {
+          if (isMoveMode || !stat || cnt !== 1) return;
+          e.preventDefault();
+          e.stopPropagation?.();
+          const existing = pendingClickTimers.get(b.id);
+          if (existing) {
+            clearTimeout(existing);
+            pendingClickTimers.delete(b.id);
+          }
+          const cached = getCachedSingleRecord(b.id);
+          if (cached) {
+            navigateToRecord(cached);
+          } else {
+            void loadSingleRecordForHover(b.id, polyLoadingHint).then((rec) => {
+              if (!isCancelled && rec) navigateToRecord(rec);
+            });
           }
         });
 
@@ -1904,7 +2107,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           align-items: center;
           user-select: none;
           pointer-events: auto;
-        " title="${safeMahallaName}: ${safeCount} ta">
+        ">
           <svg width="30" height="30" viewBox="0 0 30 30" style="overflow: visible; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.5));">
             <circle
               cx="15"
@@ -1939,23 +2142,39 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         </div>
       `);
 
+      const defaultBadgeHint = `<b>${safeMahallaName}</b><br/>${safeEntityLabel}: ${safeCount} ta<br/>Zarar: ${escapeHtml(formatUZS(mahalla.totalLoss))}${isApproxCoord ? '<br/><i>Koordinata kiritilmagan</i>' : ''}`;
+      const cachedSingleRecord =
+        safeCount === 1 && !isMoveMode ? getCachedSingleRecord(mahalla.id) : null;
+      const badgeLoadingHint = `<div style="width:max-content;max-width:260px;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.35;">${defaultBadgeHint}<div style="margin-top:3px;font-size:10px;opacity:.75"><i>Fabula yuklanmoqda...</i></div></div>`;
+
       const placemark = new ymaps.Placemark(
         currentCoords,
         {
-          hintContent: `<b>${safeMahallaName}</b><br/>${safeEntityLabel}: ${safeCount} ta<br/>Zarar: ${escapeHtml(formatUZS(mahalla.totalLoss))}${isApproxCoord ? '<br/><i>Koordinata kiritilmagan</i>' : ''}`,
+          hintContent: cachedSingleRecord
+            ? buildRecordHintContent(cachedSingleRecord, entityLabel, 1)
+            : defaultBadgeHint,
         },
         {
           iconLayout: MahallaBadgeLayout,
           iconPane: 'overlaps',
           hasBalloon: false,
+          hintFitPane: true,
           draggable: isMoveMode,
           cursor: isMoveMode ? 'grab' : 'pointer',
         },
       );
 
+      if (safeCount === 1) {
+        registerSingleGeoObject(mahalla.id, placemark, defaultBadgeHint);
+      }
+
       // Mahalla pin ustiga sichqoncha kelganda yuqori kartochkadagi zarar va sonni yangilash
+      // Agar mahallada faqat 1 ta ariza/jinoyat bo'lsa, bosmasdan turib hover da fabulasini ko'rsatamiz
       placemark.events.add('mouseenter', () => {
         setHoveredNeighborhoodId(mahalla.id);
+        if (safeCount === 1 && !isMoveMode) {
+          void loadSingleRecordForHover(mahalla.id, badgeLoadingHint);
+        }
       });
       placemark.events.add('mouseleave', () => {
         setHoveredNeighborhoodId((prev) => (prev === mahalla.id ? null : prev));
@@ -1972,18 +2191,52 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       });
 
       // Bosilganda chap panelda shu mahallaning arizalarini ochish (surish faqat yuqoridagi "Surish" tugmasi orqali yoqiladi)
+      // 1 ta yozuvli mahallada 2 marta bosish to'g'ridan-to'g'ri tafsilotni ochishi uchun 1-bosishni qisqa kechiktiramiz
       placemark.events.add('click', () => {
         if (isMoveMode) return;
+        if (safeCount === 1) {
+          const existing = pendingClickTimers.get(mahalla.id);
+          if (existing) clearTimeout(existing);
+          const timer = setTimeout(() => {
+            pendingClickTimers.delete(mahalla.id);
+            if (!isCancelled) {
+              handleOpenMahallaFromMapRef.current(mahalla.id);
+            }
+          }, 220);
+          pendingClickTimers.set(mahalla.id, timer);
+          return;
+        }
         handleOpenMahallaFromMapRef.current(mahalla.id);
       });
 
       placemark.events.add('dblclick', (e) => {
         e.preventDefault();
+        if (isMoveMode || safeCount !== 1) return;
+        e.stopPropagation?.();
+        const existing = pendingClickTimers.get(mahalla.id);
+        if (existing) {
+          clearTimeout(existing);
+          pendingClickTimers.delete(mahalla.id);
+        }
+        const cached = getCachedSingleRecord(mahalla.id);
+        if (cached) {
+          navigateToRecord(cached);
+        } else {
+          void loadSingleRecordForHover(mahalla.id, badgeLoadingHint).then((rec) => {
+            if (!isCancelled && rec) navigateToRecord(rec);
+          });
+        }
       });
 
       map.geoObjects.add(placemark);
       mahallaPlacemarksRef.current.push(placemark);
     });
+
+    return () => {
+      isCancelled = true;
+      pendingClickTimers.forEach((timer) => clearTimeout(timer));
+      pendingClickTimers.clear();
+    };
   }, [
     isYmapsReady,
     selectedDistrictName,
@@ -2001,6 +2254,11 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     activeMahallaId,
     mahallaRecords.length,
     isDark,
+    queryClient,
+    mapLayer,
+    mahallaQueryParams,
+    getMahallaItemsQueryKey,
+    fetchMahallaRecords,
   ]);
 
   // 7. MAHALLA TANLANGANDA ZOOM + ARIZALARNI (1 TA BO'LSA HAM) ALOHIDA PINLARGA AJRATISH
@@ -2071,15 +2329,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const pinColor = record.crimeArticle
         ? resolveCrimeDotColor(record.crimeArticle)
         : record.statusColor || '#2563eb';
-      const safeNum = escapeHtml(record.number || `#${idx + 1}`);
-      const safeTitle = escapeHtml(record.title || entityLabel);
-      const safeFabula = record.fabula
-        ? escapeHtml(record.fabula.length > 140 ? `${record.fabula.slice(0, 140)}…` : record.fabula)
-        : '';
-      const safeAmount =
-        record.amount && record.amount > 0
-          ? `<br/>Zarar: <b>${escapeHtml(formatUZS(record.amount))}</b>`
-          : '';
+      const recordHintContent = buildRecordHintContent(record, entityLabel, idx + 1);
 
       const RecordPinLayout = ymaps.templateLayoutFactory.createClass(`
         <div style="
@@ -2111,7 +2361,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const pin = new ymaps.Placemark(
         pos,
         {
-          hintContent: `<div style="width:max-content;max-width:260px;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.35;"><b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<div style="margin-top:2px;font-size:11px;opacity:.92">${safeFabula}</div>` : ''}<div style="margin-top:3px;font-size:10px;opacity:.75"><i>2 marta bosib ochish</i></div></div>`,
+          hintContent: recordHintContent,
         },
         {
           iconLayout: RecordPinLayout,

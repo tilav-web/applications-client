@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,6 +61,7 @@ describe('QashqadaryoYandexMap', () => {
     coords: [number, number];
     properties: Record<string, unknown>;
     options: Record<string, unknown>;
+    removed: boolean;
     handlers: Record<
       string,
       Array<(e: { preventDefault: () => void; stopPropagation?: () => void }) => void>
@@ -76,6 +77,8 @@ describe('QashqadaryoYandexMap', () => {
         string,
         Array<(e: { preventDefault: () => void; stopPropagation?: () => void }) => void>
       > = {};
+      propsData: Record<string, unknown> = {};
+      trackedEntry?: { removed: boolean };
       events = {
         add: vi.fn(
           (
@@ -86,6 +89,16 @@ describe('QashqadaryoYandexMap', () => {
             this.handlers[event].push(cb);
           },
         ),
+      };
+      properties = {
+        get: vi.fn((key: string) => this.propsData[key]),
+        set: vi.fn((keyOrProps: string | Record<string, unknown>, value?: unknown) => {
+          if (typeof keyOrProps === 'string') {
+            this.propsData[keyOrProps] = value;
+          } else {
+            Object.assign(this.propsData, keyOrProps);
+          }
+        }),
       };
       options = { set: vi.fn() };
       geometry = { getCoordinates: () => [38.86, 65.79] as [number, number] };
@@ -98,7 +111,16 @@ describe('QashqadaryoYandexMap', () => {
         options: Record<string, unknown> = {},
       ) {
         super();
-        createdPlacemarks.push({ coords, properties, options, handlers: this.handlers });
+        this.propsData = properties;
+        const entry = {
+          coords,
+          properties,
+          options,
+          removed: false,
+          handlers: this.handlers,
+        };
+        this.trackedEntry = entry;
+        createdPlacemarks.push(entry);
       }
     }
 
@@ -110,7 +132,14 @@ describe('QashqadaryoYandexMap', () => {
       setType = vi.fn();
       behaviors = { enable: vi.fn() };
       events = { add: vi.fn() };
-      geoObjects = { add: vi.fn(), remove: vi.fn() };
+      geoObjects = {
+        add: vi.fn(),
+        remove: vi.fn((obj: MockGeoObject) => {
+          if (obj?.trackedEntry) {
+            obj.trackedEntry.removed = true;
+          }
+        }),
+      };
       container = { fitToViewport: vi.fn() };
       destroy = destroySpy;
     }
@@ -476,5 +505,180 @@ describe('QashqadaryoYandexMap', () => {
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(stopPropagation).toHaveBeenCalledTimes(1);
     expect(onNavigateItem).toHaveBeenCalledWith('/criminal-cases/case-single-1');
+  });
+
+  it('shows fabula on hover without clicking when mahalla has 1 record, but requires clicking when mahalla has 2+ records', async () => {
+    const user = userEvent.setup();
+    const onNavigateItem = vi.fn();
+    const loadNeighborhoodItems = vi.fn().mockImplementation(async (neighborhoodId: string) => {
+      if (neighborhoodId === 'mahalla-one') {
+        return [
+          {
+            id: 'app-single-1',
+            number: 'M0110233/2026-6435',
+            title: 'Ibragimov Akmal Raxmonberdiyevich',
+            fabula: "agro bank plastik kartasidan pul yo'qolib qolgani xxb",
+            crimeArticle: '168-modda',
+            amount: 4_600_000,
+            date: '2026-12-08T10:00:00.000Z',
+            statusName: 'Yangi',
+            statusColor: '#2563eb',
+            href: '/applications/app-single-1',
+          },
+        ];
+      }
+      return [
+        {
+          id: 'app-multi-1',
+          number: 'M0110233/2026-7001',
+          title: 'Karimov Bobur',
+          fabula: 'Birinchi ariza fabulasi',
+          crimeArticle: '168-modda',
+          amount: 1_000_000,
+          date: '2026-12-08T10:00:00.000Z',
+          statusName: 'Yangi',
+          statusColor: '#2563eb',
+          href: '/applications/app-multi-1',
+        },
+        {
+          id: 'app-multi-2',
+          number: 'M0110233/2026-7002',
+          title: 'Toshmatov Alisher',
+          fabula: 'Ikkinchi ariza fabulasi',
+          crimeArticle: '169-modda',
+          amount: 2_000_000,
+          date: '2026-12-09T10:00:00.000Z',
+          statusName: 'Jarayonda',
+          statusColor: '#f59e0b',
+          href: '/applications/app-multi-2',
+        },
+      ];
+    });
+
+    const neighborhoodsData = [
+      {
+        id: 'mahalla-one',
+        name: 'Chandir MFY',
+        district_id: 'dist-qarshi',
+        district_name: 'Qarshi sh.',
+        latitude: 38.86,
+        longitude: 65.79,
+        count: 1,
+        totalLoss: 4_600_000,
+        crimeBreakdown: { fraud: 1, theft: 0, other: 0 },
+        crimeLoss: { fraud: 4_600_000, theft: 0, other: 0 },
+      },
+      {
+        id: 'mahalla-two',
+        name: 'Jeynov MFY',
+        district_id: 'dist-qarshi',
+        district_name: 'Qarshi sh.',
+        latitude: 38.87,
+        longitude: 65.8,
+        count: 2,
+        totalLoss: 3_000_000,
+        crimeBreakdown: { fraud: 1, theft: 1, other: 0 },
+        crimeLoss: { fraud: 1_000_000, theft: 2_000_000, other: 0 },
+      },
+    ];
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QashqadaryoYandexMap
+          districtsData={districtsData}
+          neighborhoodsData={neighborhoodsData}
+          entityLabel="Arizalar"
+          mapLayer="applications"
+          onNavigateItem={onNavigateItem}
+          loadNeighborhoodItems={loadNeighborhoodItems}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Qarshi sh.')).toBeInTheDocument();
+    });
+
+    // Select Qarshi sh. -> mahalla badges are rendered without clicking any mahalla
+    await user.click(screen.getByText('Qarshi sh.').closest('button')!);
+    await screen.findByText('Chandir MFY');
+    expect(loadNeighborhoodItems).not.toHaveBeenCalled();
+
+    const getActivePlacemark = (substr: string) =>
+      [...createdPlacemarks]
+        .reverse()
+        .find((pm) => !pm.removed && String(pm.properties.hintContent ?? '').includes(substr));
+
+    const chandirPin = getActivePlacemark('Chandir MFY')!;
+    const jeynovPin = getActivePlacemark('Jeynov MFY')!;
+    expect(chandirPin).toBeDefined();
+    expect(jeynovPin).toBeDefined();
+    expect(chandirPin.options.hintFitPane).toBe(true);
+
+    // 1) Hover on 2-record mahalla (Jeynov MFY): must NOT fetch fabula; keeps summary hint
+    act(() => {
+      jeynovPin.handlers.mouseenter?.forEach((cb) => cb({ preventDefault: vi.fn() }));
+    });
+    expect(loadNeighborhoodItems).not.toHaveBeenCalled();
+    expect(String(jeynovPin.properties.hintContent)).toContain('Jeynov MFY');
+    expect(String(jeynovPin.properties.hintContent)).toContain('2 ta');
+    expect(String(jeynovPin.properties.hintContent)).not.toContain('Birinchi ariza fabulasi');
+
+    // 2) Hover on 1-record mahalla (Chandir MFY) WITHOUT clicking: loads & shows fabula in hint
+    act(() => {
+      chandirPin.handlers.mouseenter?.forEach((cb) => cb({ preventDefault: vi.fn() }));
+    });
+    await waitFor(() => {
+      const latestChandirPin = createdPlacemarks
+        .filter((pm) => !pm.removed)
+        .find((pm) => String(pm.properties.hintContent ?? '').includes('M0110233/2026-6435'));
+      expect(latestChandirPin).toBeDefined();
+      const hintHtml = String(latestChandirPin?.properties.hintContent ?? '');
+      expect(hintHtml).toContain('M0110233/2026-6435');
+      expect(hintHtml).toContain('Ibragimov Akmal Raxmonberdiyevich');
+      expect(hintHtml).toContain('4.6 mln UZS');
+      expect(hintHtml).toContain('agro bank plastik kartasidan');
+      expect(hintHtml).toContain('2 marta bosib ochish');
+    });
+    expect(loadNeighborhoodItems).toHaveBeenCalledTimes(1);
+    expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-one', 'all');
+
+    const activeChandirPin = createdPlacemarks
+      .filter((pm) => !pm.removed)
+      .find((pm) => String(pm.properties.hintContent ?? '').includes('M0110233/2026-6435'))!;
+
+    // Re-hovering Chandir MFY uses cache (no duplicate API call)
+    act(() => {
+      activeChandirPin.handlers.mouseleave?.forEach((cb) => cb({ preventDefault: vi.fn() }));
+      activeChandirPin.handlers.mouseenter?.forEach((cb) => cb({ preventDefault: vi.fn() }));
+    });
+    expect(loadNeighborhoodItems).toHaveBeenCalledTimes(1);
+
+    // Double-clicking unclicked 1-record mahalla opens detail directly
+    const preventDefault = vi.fn();
+    const stopPropagation = vi.fn();
+    act(() => {
+      activeChandirPin.handlers.dblclick?.forEach((cb) => cb({ preventDefault, stopPropagation }));
+    });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    expect(onNavigateItem).toHaveBeenCalledWith('/applications/app-single-1');
+
+    // 3) Clicking 2-record mahalla (Jeynov MFY) opens it and splits into individual record pins
+    const activeJeynovPin = getActivePlacemark('Jeynov MFY')!;
+    act(() => {
+      activeJeynovPin.handlers.click?.forEach((cb) => cb({ preventDefault: vi.fn() }));
+    });
+    await waitFor(() => {
+      expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-two', 'all');
+      const splitPin1 = getActivePlacemark('M0110233/2026-7001');
+      const splitPin2 = getActivePlacemark('M0110233/2026-7002');
+      expect(splitPin1).toBeDefined();
+      expect(splitPin2).toBeDefined();
+    });
   });
 });
