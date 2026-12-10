@@ -1803,8 +1803,19 @@ export function ApplicationCreatePage() {
       };
 
       if (hasFinancialLoss && financialTransfers.length > 0) {
+        const seenTxIds = new Map<string, number>();
         for (let idx = 0; idx < financialTransfers.length; idx++) {
           const item = financialTransfers[idx];
+          const txId = item.transactionId?.trim();
+          if (txId) {
+            const prevIdx = seenTxIds.get(txId);
+            if (prevIdx !== undefined) {
+              throw new Error(
+                `«${txId}» tranzaksiya ID ${prevIdx + 1}- va ${idx + 1}-o‘tkazmalarda takrorlangan. Har bir o‘tkazma uchun unikal tranzaksiya ID kiriting yoki bo‘sh qoldiring.`,
+              );
+            }
+            seenTxIds.set(txId, idx);
+          }
           const itemDestType = item.destinationType || 'CARD';
           if (itemDestType === 'CARD') {
             const sDigits = item.victimCardNumber.replace(/\D/g, '');
@@ -2303,6 +2314,22 @@ export function ApplicationCreatePage() {
           description: `"${mf.label}" maydonini to‘ldirish majburiy!`,
         });
         return false;
+      }
+    }
+
+    if (hasFinancialLoss && financialTransfers.length > 1) {
+      const seenTxIds = new Map<string, number>();
+      for (let idx = 0; idx < financialTransfers.length; idx++) {
+        const txId = financialTransfers[idx].transactionId?.trim();
+        if (!txId) continue;
+        const prevIdx = seenTxIds.get(txId);
+        if (prevIdx !== undefined) {
+          toast.error('Arizani saqlashda xatolik yuz berdi', {
+            description: `«${txId}» tranzaksiya ID ${prevIdx + 1}- va ${idx + 1}-o‘tkazmalarda takrorlangan. Har bir o‘tkazma uchun unikal tranzaksiya ID kiriting yoki bo‘sh qoldiring.`,
+          });
+          return false;
+        }
+        seenTxIds.set(txId, idx);
       }
     }
 
