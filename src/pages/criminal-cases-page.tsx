@@ -14,7 +14,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -43,6 +43,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  type ColumnFilterControl,
+  type ColumnFilterOption,
+  type ColumnSortState,
+  type NumberRangePreset,
+  TableColumnFilter,
+} from '@/components/ui/table-column-filter';
 import {
   type TableColumnDef,
   TableColumnsManager,
@@ -104,6 +111,56 @@ const CRIMINAL_CASE_COLUMNS: readonly TableColumnDef[] = [
   { id: 'fabula', label: 'Жиноят матни (qisqa)', defaultVisible: false },
 ];
 
+const DAMAGE_AMOUNT_PRESETS: NumberRangePreset[] = [
+  { label: '1 mln+', min: '1000000' },
+  { label: '5 mln+', min: '5000000' },
+  { label: '10 mln+', min: '10000000' },
+  { label: '50 mln+', min: '50000000' },
+  { label: '100 mln+', min: '100000000' },
+];
+
+const PROCEDURAL_STAGE_OPTIONS: ColumnFilterOption[] = [
+  { value: 'SENT_TO_COURT', label: 'Sudga yuborildi' },
+  { value: 'TERMINATED', label: 'Tugatilgan / Yarashuv' },
+  { value: 'WANTED', label: 'Qidiruvda' },
+  { value: 'IN_INVESTIGATION', label: 'Faol tergovda' },
+  { value: 'SUSPENDED_UNKNOWN', label: 'To‘xtatilgan (noma’lum)' },
+];
+
+const PLATFORM_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'TELEGRAM', label: 'Telegram' },
+  { value: 'BANK_APP', label: 'Bank / To‘lov' },
+  { value: 'INSTAGRAM', label: 'Instagram' },
+  { value: 'SMS_CALL', label: 'SMS / Qo‘ng‘iroq' },
+  { value: 'GAME', label: 'O‘yin (PUBG)' },
+  { value: 'OLX', label: 'OLX / Savdo' },
+  { value: 'WEBSITE', label: 'Veb / Havola' },
+];
+
+const LINK_STATE_OPTIONS: ColumnFilterOption[] = [
+  { value: 'linked', label: 'Ariza biriktirilgan' },
+  { value: 'unlinked', label: 'Biriktirilmagan' },
+];
+
+const SOLVED_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'true', label: 'Fosh etilgan (Ҳа)' },
+  { value: 'false', label: 'Fosh etilmagan (Йўқ)' },
+];
+
+const DQ_WARNING_OPTIONS: ColumnFilterOption[] = [
+  { value: 'true', label: 'Ogohlantirishli (Copy-paste tekshiruvi)' },
+  { value: 'false', label: 'Ogohlantirishsiz' },
+];
+
+function splitCsvValues(raw: string): string[] {
+  return raw
+    ? raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
 const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
   { id: 'search', label: 'Umumiy qidiruv', defaultVisible: true },
   { id: 'district', label: 'Tuman / Shahar', defaultVisible: true },
@@ -159,6 +216,7 @@ export function CriminalCasesPage() {
   const debouncedMaxAmount = useDebounce(maxAmount, 350);
   const parsedMinAmount = parseFilterAmountInput(debouncedMinAmount);
   const parsedMaxAmount = parseFilterAmountInput(debouncedMaxAmount);
+  const [sortState, setSortState] = useState<ColumnSortState | null>(null);
 
   const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -176,6 +234,54 @@ export function CriminalCasesPage() {
 
   const { data: crimeMethodsRes } = useQuery(crimeMethodsActiveQueryOptions(null));
   const crimeMethods = crimeMethodsRes || [];
+
+  const districtColumnOptions = useMemo<ColumnFilterOption[]>(() => {
+    const list = districtsRes?.items ?? [];
+    const qashqadaryo = list.filter((d) => d.region?.code?.toUpperCase() === 'QASHQADARYO');
+    const source = qashqadaryo.length > 0 ? qashqadaryo : list;
+    return source.map((d) => ({ value: d.id, label: d.name || '—' }));
+  }, [districtsRes?.items]);
+
+  const crimeColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (crimesRes?.items ?? []).map((c) => ({
+        value: c.id,
+        label:
+          `${c.article || ''}${c.title && c.title !== c.article ? ` — ${c.title}` : ''}`.trim() ||
+          '—',
+        hint: c.description || undefined,
+      })),
+    [crimesRes?.items],
+  );
+
+  const crimeColumnPresets = useMemo<FilterMultiSelectPreset[]>(() => {
+    const list = crimesRes?.items ?? [];
+    const art168 = list.find((c) => (c.article || '').toLowerCase().startsWith('168'));
+    const art169 = list.find((c) => (c.article || '').toLowerCase().startsWith('169'));
+    return art168 && art169
+      ? [
+          {
+            label: '168 + 169-modda (Firibgarlik + O‘g‘rilik)',
+            values: [art168.id, art169.id],
+          },
+        ]
+      : [];
+  }, [crimesRes?.items]);
+
+  const crimeMethodColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (crimeMethodsRes ?? []).map((m) => ({
+        value: m.id,
+        label: m.name,
+        hint: m.description || undefined,
+      })),
+    [crimeMethodsRes],
+  );
+
+  const handleSortChange = (next: ColumnSortState | null) => {
+    setSortState(next);
+    setPage(1);
+  };
 
   const currentFilters = {
     search: debouncedSearch || undefined,
@@ -219,6 +325,8 @@ export function CriminalCasesPage() {
       dateTo,
       parsedMinAmount,
       parsedMaxAmount,
+      sortState?.by || '',
+      sortState?.order || '',
     ],
     page,
     limit,
@@ -239,6 +347,8 @@ export function CriminalCasesPage() {
         date_to: dateTo || undefined,
         min_amount: parsedMinAmount,
         max_amount: parsedMaxAmount,
+        sort_by: sortState?.by || undefined,
+        sort_order: sortState?.order || undefined,
       });
       return { data: res.items || [], meta: res.meta };
     },
@@ -330,6 +440,7 @@ export function CriminalCasesPage() {
     setDateTo('');
     setMinAmount('');
     setMaxAmount('');
+    setSortState(null);
     setPage(1);
     if (typeof window !== 'undefined' && window.location.search) {
       navigate('/criminal-cases', { replace: true });
@@ -431,7 +542,23 @@ export function CriminalCasesPage() {
             icon={<Search className="h-3.5 w-3.5" />}
           />
         );
-      case 'district':
+      case 'district': {
+        const selectedDistrictIds = splitCsvValues(districtId);
+        if (selectedDistrictIds.length > 1) {
+          return (
+            <FilterMultiSelect
+              key={filterId}
+              label="Tuman / Shahar"
+              placeholder="Barcha tumanlar"
+              options={districtColumnOptions}
+              selectedValues={selectedDistrictIds}
+              onChange={(nextIds) => {
+                setDistrictId(nextIds.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         return (
           <FilterSelect
             key={filterId}
@@ -450,6 +577,7 @@ export function CriminalCasesPage() {
             ))}
           </FilterSelect>
         );
+      }
       case 'crime': {
         const selectedCrimeIds = crimeId
           ? crimeId
@@ -511,7 +639,23 @@ export function CriminalCasesPage() {
           />
         );
       }
-      case 'procedural_stage':
+      case 'procedural_stage': {
+        const selectedStages = splitCsvValues(proceduralStage);
+        if (selectedStages.length > 1) {
+          return (
+            <FilterMultiSelect
+              key={filterId}
+              label="Protsessual holat"
+              placeholder="Barcha holatlar"
+              options={PROCEDURAL_STAGE_OPTIONS}
+              selectedValues={selectedStages}
+              onChange={(next) => {
+                setProceduralStage(next.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         return (
           <FilterSelect
             key={filterId}
@@ -530,7 +674,24 @@ export function CriminalCasesPage() {
             <option value="SUSPENDED_UNKNOWN">To‘xtatilgan (noma’lum)</option>
           </FilterSelect>
         );
+      }
       case 'crime_method': {
+        const selectedMethods = splitCsvValues(crimeMethodId);
+        if (selectedMethods.length > 1) {
+          return (
+            <FilterMultiSelect
+              key={filterId}
+              label="Kiber-jinoyat usuli"
+              placeholder="Barcha usullar"
+              options={crimeMethodColumnOptions}
+              selectedValues={selectedMethods}
+              onChange={(next) => {
+                setCrimeMethodId(next.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         const selectedMethod = crimeMethodId
           ? crimeMethods.find((m) => m.id === crimeMethodId)
           : null;
@@ -569,7 +730,23 @@ export function CriminalCasesPage() {
           </FilterSelect>
         );
       }
-      case 'platform':
+      case 'platform': {
+        const selectedPlatforms = splitCsvValues(platform);
+        if (selectedPlatforms.length > 1) {
+          return (
+            <FilterMultiSelect
+              key={filterId}
+              label="Platforma"
+              placeholder="Barcha platformalar"
+              options={PLATFORM_COLUMN_OPTIONS}
+              selectedValues={selectedPlatforms}
+              onChange={(next) => {
+                setPlatform(next.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         return (
           <FilterSelect
             key={filterId}
@@ -590,6 +767,7 @@ export function CriminalCasesPage() {
             <option value="WEBSITE">Veb / Havola</option>
           </FilterSelect>
         );
+      }
       case 'dq_warning':
         return (
           <FilterSelect
@@ -1266,11 +1444,245 @@ export function CriminalCasesPage() {
                   />
                 </div>
               </TableHead>
-              {tableColumns.visibleColumns.map((col) => (
-                <TableHead key={col.id} className="h-10 px-3 text-[11px] whitespace-nowrap">
-                  {col.label}
-                </TableHead>
-              ))}
+              {tableColumns.visibleColumns.map((col) => {
+                const renderColHeader = () => {
+                  switch (col.id) {
+                    case 'case_number': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'text',
+                          id: 'search',
+                          label: 'ЖИ raqami / Hisob ID',
+                          value: search,
+                          placeholder: 'ЖИ raqami, eski ID...',
+                          mono: true,
+                          onChange: (v) => {
+                            setSearch(v);
+                            setPage(1);
+                          },
+                        },
+                        {
+                          kind: 'select',
+                          id: 'dq_warning',
+                          label: 'Ma’lumot sifati',
+                          value: dqWarning,
+                          options: DQ_WARNING_OPTIONS,
+                          allLabel: 'Barchasi',
+                          onChange: (v) => {
+                            setDqWarning(v as '' | 'true' | 'false');
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return <TableColumnFilter label={col.label} controls={controls} />;
+                    }
+                    case 'crime': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'multi-select',
+                          id: 'crime',
+                          label: 'JK Moddasi',
+                          values: splitCsvValues(crimeId),
+                          options: crimeColumnOptions,
+                          presets: crimeColumnPresets,
+                          searchPlaceholder: 'Moddani qidirish...',
+                          onChange: (vals) => {
+                            setCrimeId(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return <TableColumnFilter label={col.label} controls={controls} />;
+                    }
+                    case 'damage': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'number-range',
+                          id: 'damage',
+                          label: 'Zarar summasi',
+                          min: minAmount,
+                          max: maxAmount,
+                          unit: 'UZS',
+                          presets: DAMAGE_AMOUNT_PRESETS,
+                          onMinChange: (v) => {
+                            setMinAmount(v);
+                            setPage(1);
+                          },
+                          onMaxChange: (v) => {
+                            setMaxAmount(v);
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return (
+                        <TableColumnFilter
+                          label={col.label}
+                          controls={controls}
+                          sort={{
+                            field: 'damage',
+                            kind: 'number',
+                            current: sortState,
+                            onChange: handleSortChange,
+                          }}
+                        />
+                      );
+                    }
+                    case 'method_platform': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'multi-select',
+                          id: 'crime_method',
+                          label: 'Usul',
+                          values: splitCsvValues(crimeMethodId),
+                          options: crimeMethodColumnOptions,
+                          searchPlaceholder: 'Usulni qidirish...',
+                          onChange: (vals) => {
+                            setCrimeMethodId(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                        {
+                          kind: 'multi-select',
+                          id: 'platform',
+                          label: 'Platforma',
+                          values: splitCsvValues(platform),
+                          options: PLATFORM_COLUMN_OPTIONS,
+                          onChange: (vals) => {
+                            setPlatform(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return <TableColumnFilter label={col.label} controls={controls} />;
+                    }
+                    case 'location':
+                    case 'cyber_district': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'multi-select',
+                          id: 'district',
+                          label: 'Tuman / Shahar',
+                          values: splitCsvValues(districtId),
+                          options: districtColumnOptions,
+                          searchPlaceholder: 'Tumanni qidirish...',
+                          onChange: (vals) => {
+                            setDistrictId(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return <TableColumnFilter label={col.label} controls={controls} />;
+                    }
+                    case 'initiated_at': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'date-range',
+                          id: 'initiated_at',
+                          label: 'Qo‘zg‘atilgan sana',
+                          from: dateFrom,
+                          to: dateTo,
+                          onFromChange: (v) => {
+                            setDateFrom(v);
+                            setPage(1);
+                          },
+                          onToChange: (v) => {
+                            setDateTo(v);
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return (
+                        <TableColumnFilter
+                          label={col.label}
+                          controls={controls}
+                          sort={{
+                            field: 'initiated_at',
+                            kind: 'date',
+                            current: sortState,
+                            onChange: handleSortChange,
+                          }}
+                        />
+                      );
+                    }
+                    case 'investigator':
+                    case 'victim':
+                    case 'cards':
+                    case 'fabula': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'text',
+                          id: 'search',
+                          label: col.label,
+                          value: search,
+                          placeholder: 'Qidirish...',
+                          mono: col.id === 'cards',
+                          onChange: (v) => {
+                            setSearch(v);
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return <TableColumnFilter label={col.label} controls={controls} />;
+                    }
+                    case 'applications': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'select',
+                          id: 'link_state',
+                          label: 'Ariza bog‘lanishi',
+                          value: linkState === 'all' ? '' : linkState,
+                          options: LINK_STATE_OPTIONS,
+                          allLabel: 'Barchasi',
+                          onChange: (v) => {
+                            setLinkState((v || 'all') as 'all' | 'linked' | 'unlinked');
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return (
+                        <TableColumnFilter label={col.label} controls={controls} align="end" />
+                      );
+                    }
+                    case 'status': {
+                      const controls: ColumnFilterControl[] = [
+                        {
+                          kind: 'multi-select',
+                          id: 'procedural_stage',
+                          label: 'Protsessual holat',
+                          values: splitCsvValues(proceduralStage),
+                          options: PROCEDURAL_STAGE_OPTIONS,
+                          onChange: (vals) => {
+                            setProceduralStage(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                        {
+                          kind: 'select',
+                          id: 'is_solved',
+                          label: 'Fosh etilganlik',
+                          value: isSolved,
+                          options: SOLVED_COLUMN_OPTIONS,
+                          allLabel: 'Barchasi',
+                          onChange: (v) => {
+                            setIsSolved(v as '' | 'true' | 'false');
+                            setPage(1);
+                          },
+                        },
+                      ];
+                      return (
+                        <TableColumnFilter label={col.label} controls={controls} align="end" />
+                      );
+                    }
+                    default:
+                      return col.label;
+                  }
+                };
+                return (
+                  <TableHead key={col.id} className="h-10 px-3 text-[11px] whitespace-nowrap">
+                    {renderColHeader()}
+                  </TableHead>
+                );
+              })}
             </TableRow>
           </TableHeader>
 

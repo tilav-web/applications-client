@@ -125,6 +125,8 @@ export interface CriminalCaseListParams {
   date_to?: string;
   min_amount?: number;
   max_amount?: number;
+  sort_by?: string;
+  sort_order?: 'asc' | 'desc';
 }
 
 export interface SaveCriminalCasePayload {

@@ -222,6 +222,10 @@ export const detectedCrimesApi = {
     investigator_id?: string;
     investigating_organ_id?: string;
     crime_gravity?: string;
+    date_from?: string;
+    date_to?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
   }) => {
     const res = await apiClient.get<PaginatedResponse<DetectedCrime>>('/detected-crimes', {
       params,

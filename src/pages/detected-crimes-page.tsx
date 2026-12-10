@@ -19,7 +19,7 @@ import {
   ShieldOff,
   Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
@@ -48,6 +48,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  type ColumnFilterOption,
+  type ColumnSortState,
+  TableColumnFilter,
+} from '@/components/ui/table-column-filter';
 import {
   type BulkSelectionPayload,
   TableActionSelect,
@@ -93,6 +98,26 @@ const QUAL_LABELS: Record<DetectedCrimeQualification, { label: string; cls: stri
   },
 };
 
+const QUAL_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'PRE_INVESTIGATION', label: 'Tekshiruvda' },
+  { value: 'CRIMINAL', label: 'Jinoyat (JK)' },
+  { value: 'ADMINISTRATIVE', label: 'Ma’muriy (MJTK)' },
+];
+
+const SOLVED_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'true', label: 'Fosh etilgan (Ha)' },
+  { value: 'false', label: 'Fosh etilmagan (Yo‘q)' },
+];
+
+function splitCsvValues(raw: string): string[] {
+  return raw
+    ? raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
 function formatCrimeFullArticle(item: DetectedCrime): string {
   if (item.crime?.article) {
     const parts = [
@@ -122,6 +147,9 @@ export function DetectedCrimesPage() {
   const [qualType, setQualType] = useState('');
   const [isSolvedFilter, setIsSolvedFilter] = useState('');
   const [investigatorId, setInvestigatorId] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortState, setSortState] = useState<ColumnSortState | null>(null);
   const [exporting, setExporting] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -139,6 +167,10 @@ export function DetectedCrimesPage() {
     qualification_type: qualType || undefined,
     is_solved: isSolvedFilter || undefined,
     investigator_id: investigatorId || undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+    sort_by: sortState?.by || undefined,
+    sort_order: sortState?.order || undefined,
   };
 
   const { items, meta, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, sentinelRef } =
@@ -153,6 +185,10 @@ export function DetectedCrimesPage() {
           qualType,
           isSolvedFilter,
           investigatorId,
+          dateFrom,
+          dateTo,
+          sortBy: sortState?.by || '',
+          sortOrder: sortState?.order || '',
         },
       ],
       page,
@@ -209,7 +245,39 @@ export function DetectedCrimesPage() {
     sublabel: [inv.position, inv.district?.name].filter(Boolean).join(' • ') || null,
   }));
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${isSolvedFilter}|${investigatorId}`;
+  const districtColumnOptions = useMemo<ColumnFilterOption[]>(() => {
+    const list = districtsRes?.items ?? [];
+    const qashqadaryo = list.filter((d) => d.region?.code?.toUpperCase() === 'QASHQADARYO');
+    const source = qashqadaryo.length > 0 ? qashqadaryo : list;
+    return source.map((d) => ({ value: d.id, label: d.name || '—' }));
+  }, [districtsRes?.items]);
+
+  const investigatorColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (investigators ?? []).map((inv) => ({
+        value: inv.id,
+        label: inv.full_name,
+        hint: [inv.position, inv.district?.name].filter(Boolean).join(' • ') || undefined,
+      })),
+    [investigators],
+  );
+
+  const sourceColumnOptions = useMemo<ColumnFilterOption[]>(
+    () => (sources ?? []).map((s) => ({ value: s.id, label: s.name })),
+    [sources],
+  );
+
+  const crimeStatusColumnOptions = useMemo<ColumnFilterOption[]>(
+    () => (crimeStatuses ?? []).map((st) => ({ value: st.id, label: st.name })),
+    [crimeStatuses],
+  );
+
+  const handleSortChange = (next: ColumnSortState | null) => {
+    setSortState(next);
+    setPage(1);
+  };
+
+  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${isSolvedFilter}|${investigatorId}|${dateFrom}|${dateTo}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -264,6 +332,10 @@ export function DetectedCrimesPage() {
         qualification_type: qualType || undefined,
         is_solved: isSolvedFilter || undefined,
         investigator_id: investigatorId || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+        sort_by: sortState?.by || undefined,
+        sort_order: sortState?.order || undefined,
       });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -332,6 +404,9 @@ export function DetectedCrimesPage() {
         setQualType('');
         setIsSolvedFilter('');
         setInvestigatorId('');
+        setDateFrom('');
+        setDateTo('');
+        setSortState(null);
         setPage(1);
         return true;
       },
@@ -752,12 +827,166 @@ export function DetectedCrimesPage() {
                   />
                 </div>
               </TableHead>
-              <TableHead className="text-[11px]">Kod / JI raqami</TableHead>
-              <TableHead className="text-[11px]">Sarlavha & Sanalar</TableHead>
-              <TableHead className="text-[11px]">Malaka & Modda</TableHead>
-              <TableHead className="text-[11px]">Hudud & Tergovchi</TableHead>
-              <TableHead className="text-[11px]">Fosh etilganlik / Shaxslar</TableHead>
-              <TableHead className="text-[11px]">Holat & Kartochka</TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">
+                <TableColumnFilter
+                  label="Kod / JI raqami"
+                  controls={[
+                    {
+                      kind: 'text',
+                      id: 'search',
+                      label: 'JI raqami / Kod / Fabula',
+                      value: search,
+                      placeholder: 'JI №, avvalgi ID...',
+                      mono: true,
+                      onChange: (v) => {
+                        setSearch(v);
+                        setPage(1);
+                      },
+                    },
+                  ]}
+                />
+              </TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">
+                <TableColumnFilter
+                  label="Sarlavha & Sanalar"
+                  sort={{
+                    field: 'detected_at',
+                    kind: 'date',
+                    current: sortState,
+                    onChange: handleSortChange,
+                  }}
+                  controls={[
+                    {
+                      kind: 'date-range',
+                      id: 'detected_at',
+                      label: 'Qayd sanasi',
+                      from: dateFrom,
+                      to: dateTo,
+                      onFromChange: (v) => {
+                        setDateFrom(v);
+                        setPage(1);
+                      },
+                      onToChange: (v) => {
+                        setDateTo(v);
+                        setPage(1);
+                      },
+                    },
+                    {
+                      kind: 'text',
+                      id: 'search_title',
+                      label: 'Sarlavha / matn',
+                      value: search,
+                      placeholder: 'Sarlavha, fabula...',
+                      onChange: (v) => {
+                        setSearch(v);
+                        setPage(1);
+                      },
+                    },
+                  ]}
+                />
+              </TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">
+                <TableColumnFilter
+                  label="Malaka & Modda"
+                  controls={[
+                    {
+                      kind: 'multi-select',
+                      id: 'qualification_type',
+                      label: 'Malaka (JK / MJTK)',
+                      values: splitCsvValues(qualType),
+                      options: QUAL_COLUMN_OPTIONS,
+                      onChange: (vals) => {
+                        setQualType(vals.join(','));
+                        setPage(1);
+                      },
+                    },
+                  ]}
+                />
+              </TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">
+                <TableColumnFilter
+                  label="Hudud & Tergovchi"
+                  controls={[
+                    {
+                      kind: 'multi-select',
+                      id: 'district',
+                      label: 'Hudud',
+                      values: splitCsvValues(districtId),
+                      options: districtColumnOptions,
+                      searchPlaceholder: 'Tumanni qidirish...',
+                      onChange: (vals) => {
+                        setDistrictId(vals.join(','));
+                        setPage(1);
+                      },
+                    },
+                    {
+                      kind: 'select',
+                      id: 'investigator',
+                      label: 'Tergovchi',
+                      value: investigatorId,
+                      options: investigatorColumnOptions,
+                      allLabel: 'Barcha tergovchilar',
+                      searchable: true,
+                      onChange: (v) => {
+                        setInvestigatorId(v);
+                        setPage(1);
+                      },
+                    },
+                    {
+                      kind: 'multi-select',
+                      id: 'detection_source',
+                      label: 'Manba',
+                      values: splitCsvValues(sourceId),
+                      options: sourceColumnOptions,
+                      searchPlaceholder: 'Manbani qidirish...',
+                      onChange: (vals) => {
+                        setSourceId(vals.join(','));
+                        setPage(1);
+                      },
+                    },
+                  ]}
+                />
+              </TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">
+                <TableColumnFilter
+                  label="Fosh etilganlik / Shaxslar"
+                  align="end"
+                  controls={[
+                    {
+                      kind: 'select',
+                      id: 'is_solved',
+                      label: 'Fosh etilganlik',
+                      value: isSolvedFilter,
+                      options: SOLVED_COLUMN_OPTIONS,
+                      allLabel: 'Barchasi',
+                      onChange: (v) => {
+                        setIsSolvedFilter(v);
+                        setPage(1);
+                      },
+                    },
+                  ]}
+                />
+              </TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">
+                <TableColumnFilter
+                  label="Holat & Kartochka"
+                  align="end"
+                  controls={[
+                    {
+                      kind: 'multi-select',
+                      id: 'crime_status',
+                      label: 'Holati',
+                      values: splitCsvValues(crimeStatusId),
+                      options: crimeStatusColumnOptions,
+                      searchPlaceholder: 'Holatni qidirish...',
+                      onChange: (vals) => {
+                        setCrimeStatusId(vals.join(','));
+                        setPage(1);
+                      },
+                    },
+                  ]}
+                />
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
