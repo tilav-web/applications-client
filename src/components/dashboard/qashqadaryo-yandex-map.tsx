@@ -76,6 +76,7 @@ interface GeoJsonProvinceBoundary {
 interface YMapsEvent {
   get: (key: string) => unknown;
   preventDefault: () => void;
+  stopPropagation?: () => void;
 }
 
 interface YMapsEventsManager {
@@ -1150,6 +1151,18 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     selectedDistrictItemRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [selectedDistrictName, isDistrictPanelOpen]);
 
+  // Xaritadan mahalla tanlanganda chap ro'yxatdagi mos mahalla qatorini ko'rinish maydoniga olib kelish
+  useEffect(() => {
+    if (!activeMahallaId || !isDistrictPanelOpen || !outerWrapperRef.current) return;
+    const buttons = outerWrapperRef.current.querySelectorAll<HTMLElement>('[data-mahalla-id]');
+    for (const btn of buttons) {
+      if (btn.dataset.mahallaId === activeMahallaId) {
+        btn.scrollIntoView?.({ block: 'nearest' });
+        break;
+      }
+    }
+  }, [activeMahallaId, isDistrictPanelOpen]);
+
   // 1. Fullscreen hodisasini kuzatish
   useEffect(() => {
     let fsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1415,6 +1428,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         },
         {
           suppressMapOpenBlock: true,
+          hintFitPane: true,
           minZoom: 7,
           maxZoom: 14,
         },
@@ -1865,9 +1879,9 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
       mahallaResolvedCoordsRef.current.set(mahalla.id, currentCoords);
 
-      // Agar bu mahalla bosilib ochilgan va 1 tadan ko'p arizasi alohida pinlarga ajralgan bo'lsa,
-      // umumiy raqamli doirani yashiramiz (alohida pinlar 7-effektda chiziladi)
-      if (mahalla.id === activeMahallaId && mahallaRecords.length > 1 && !isMoveMode) {
+      // Agar bu mahalla bosilib ochilgan va kamida 1 ta arizasi alohida pin sifatida chizilayotgan bo'lsa,
+      // umumiy raqamli doirani yashiramiz (alohida pin(lar) 7-effektda chiziladi)
+      if (mahalla.id === activeMahallaId && mahallaRecords.length > 0 && !isMoveMode) {
         return;
       }
 
@@ -1989,7 +2003,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     isDark,
   ]);
 
-  // 7. MAHALLA TANLANGANDA ZOOM + 1 TADAN KO'P ARIZALARNI ALOHIDA PINLARGA AJRATISH
+  // 7. MAHALLA TANLANGANDA ZOOM + ARIZALARNI (1 TA BO'LSA HAM) ALOHIDA PINLARGA AJRATISH
   useEffect(() => {
     const map = mapInstanceRef.current;
     const ymaps = window.ymaps;
@@ -2021,8 +2035,9 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       }
     }
 
-    // Faqat 1 tadan ko'p ariza/yozuv bo'lganda alohida pinlarga ajratamiz
-    if (isMoveMode || !activeCenter || mahallaRecords.length <= 1) {
+    // Tanlangan mahallada kamida 1 ta ariza/yozuv bo'lsa alohida pin ko'rsatamiz
+    // (shunda 1 ta ariza bo'lganda ham hover da fabula ko'rinadi va 2 marta bosib ochiladi)
+    if (isMoveMode || !activeCenter || mahallaRecords.length === 0) {
       return;
     }
 
@@ -2037,8 +2052,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const pos = positions[idx];
       if (!pos) return;
 
-      // Poligonsiz mahallada markazdan chiroyli spiderfy chiziqcha chizamiz
-      if (!activeRing && ymaps.Polyline) {
+      // Poligonsiz mahallada 1 tadan ko'p pin bo'lganda markazdan chiroyli spiderfy chiziqcha chizamiz
+      if (!activeRing && visibleRecords.length > 1 && ymaps.Polyline) {
         const spoke = new ymaps.Polyline(
           [activeCenter, pos],
           {},
@@ -2096,12 +2111,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const pin = new ymaps.Placemark(
         pos,
         {
-          hintContent: `<b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<br/><span style="font-size:11px;opacity:.9">${safeFabula}</span>` : ''}<br/><i style="font-size:10px">2 marta bosib ochish</i>`,
+          hintContent: `<div style="max-width:260px;white-space:normal;word-break:break-word;overflow-wrap:anywhere;line-height:1.35;"><b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<br/><span style="display:inline-block;margin-top:2px;font-size:11px;opacity:.92">${safeFabula}</span>` : ''}<br/><i style="display:inline-block;margin-top:3px;font-size:10px;opacity:.75">2 marta bosib ochish</i></div>`,
         },
         {
           iconLayout: RecordPinLayout,
           iconPane: 'overlaps',
           hasBalloon: false,
+          hintFitPane: true,
           cursor: 'pointer',
         },
       );
@@ -2120,6 +2136,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       });
       pin.events.add('dblclick', (e) => {
         e.preventDefault();
+        e.stopPropagation?.();
         if (record.href) {
           if (onNavigateItem) {
             onNavigateItem(record.href);

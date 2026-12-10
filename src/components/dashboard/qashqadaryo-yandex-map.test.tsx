@@ -57,18 +57,54 @@ const SAMPLE_PROVINCE_GEO = {
 
 describe('QashqadaryoYandexMap', () => {
   let destroySpy: ReturnType<typeof vi.fn>;
+  let createdPlacemarks: Array<{
+    coords: [number, number];
+    properties: Record<string, unknown>;
+    options: Record<string, unknown>;
+    handlers: Record<
+      string,
+      Array<(e: { preventDefault: () => void; stopPropagation?: () => void }) => void>
+    >;
+  }>;
 
   beforeEach(() => {
     destroySpy = vi.fn();
+    createdPlacemarks = [];
 
     class MockGeoObject {
-      events = { add: vi.fn() };
+      handlers: Record<
+        string,
+        Array<(e: { preventDefault: () => void; stopPropagation?: () => void }) => void>
+      > = {};
+      events = {
+        add: vi.fn(
+          (
+            event: string,
+            cb: (e: { preventDefault: () => void; stopPropagation?: () => void }) => void,
+          ) => {
+            if (!this.handlers[event]) this.handlers[event] = [];
+            this.handlers[event].push(cb);
+          },
+        ),
+      };
       options = { set: vi.fn() };
       geometry = { getCoordinates: () => [38.86, 65.79] as [number, number] };
     }
 
+    class MockPlacemark extends MockGeoObject {
+      constructor(
+        coords: [number, number],
+        properties: Record<string, unknown> = {},
+        options: Record<string, unknown> = {},
+      ) {
+        super();
+        createdPlacemarks.push({ coords, properties, options, handlers: this.handlers });
+      }
+    }
+
     class MockMap {
       setBounds = vi.fn();
+      setCenter = vi.fn();
       getZoom = vi.fn(() => 8);
       setZoom = vi.fn();
       setType = vi.fn();
@@ -83,7 +119,7 @@ describe('QashqadaryoYandexMap', () => {
       ready: (cb: () => void) => cb(),
       Map: MockMap as never,
       Polygon: MockGeoObject as never,
-      Placemark: MockGeoObject as never,
+      Placemark: MockPlacemark as never,
       templateLayoutFactory: { createClass: vi.fn(() => ({})) },
     };
 
@@ -353,5 +389,90 @@ describe('QashqadaryoYandexMap', () => {
     // Toggle exit fullscreen -> filter hides again
     await user.click(screen.getByTitle('Kichraytirish'));
     expect(screen.queryByText('FS_PERIOD_FILTER')).not.toBeInTheDocument();
+  });
+
+  it('renders a record pin with wrapped fabula hint and opens on double click even when mahalla has only 1 record', async () => {
+    const user = userEvent.setup();
+    const onNavigateItem = vi.fn();
+    const longFabula =
+      'Noma’lum shaxs o‘zganing mulkini aldash yo‘li bilan qo‘lga kiritish maqsadida telegram ijtimoiy tarmog‘i orqali soxta havola yuborib mablag‘ni yechib olgan';
+    const loadNeighborhoodItems = vi.fn().mockResolvedValue([
+      {
+        id: 'case-single-1',
+        number: 'ID1153748',
+        title: 'Nuraliyev Azamat',
+        fabula: longFabula,
+        crimeArticle: 'Firibgarlik',
+        amount: 5_000_000,
+        date: '2026-12-08T10:00:00.000Z',
+        statusName: 'Tergovda',
+        statusColor: '#f59e0b',
+        href: '/criminal-cases/case-single-1',
+      },
+    ]);
+
+    const neighborhoodsData = [
+      {
+        id: 'mahalla-single',
+        name: 'Gulshan MFY',
+        district_id: 'dist-qarshi',
+        district_name: 'Qarshi sh.',
+        latitude: 38.86,
+        longitude: 65.79,
+        count: 1,
+        totalLoss: 5_000_000,
+        crimeBreakdown: { fraud: 1, theft: 0, other: 0 },
+        crimeLoss: { fraud: 5_000_000, theft: 0, other: 0 },
+      },
+    ];
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <QashqadaryoYandexMap
+          districtsData={districtsData}
+          neighborhoodsData={neighborhoodsData}
+          entityLabel="Qo‘zg‘atilgan jinoyatlar"
+          mapLayer="criminal_cases"
+          onNavigateItem={onNavigateItem}
+          loadNeighborhoodItems={loadNeighborhoodItems}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Qarshi sh.')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('Qarshi sh.').closest('button')!);
+    const gulshanBtn = await screen.findByText('Gulshan MFY');
+    await user.click(gulshanBtn.closest('button')!);
+
+    await waitFor(() => {
+      const recordPin = createdPlacemarks.find((pm) =>
+        String(pm.properties.hintContent ?? '').includes('ID1153748'),
+      );
+      expect(recordPin).toBeDefined();
+      const hintHtml = String(recordPin?.properties.hintContent ?? '');
+      expect(hintHtml).toContain('max-width:260px');
+      expect(hintHtml).toContain('white-space:normal');
+      expect(hintHtml).toContain('Noma’lum shaxs');
+      expect(hintHtml).toContain('2 marta bosib ochish');
+      expect(recordPin?.options.hintFitPane).toBe(true);
+    });
+
+    const recordPin = createdPlacemarks.find((pm) =>
+      String(pm.properties.hintContent ?? '').includes('ID1153748'),
+    )!;
+    const preventDefault = vi.fn();
+    const stopPropagation = vi.fn();
+    recordPin.handlers.dblclick?.forEach((cb) => cb({ preventDefault, stopPropagation }));
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(stopPropagation).toHaveBeenCalledTimes(1);
+    expect(onNavigateItem).toHaveBeenCalledWith('/criminal-cases/case-single-1');
   });
 });

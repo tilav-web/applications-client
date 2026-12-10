@@ -348,3 +348,12 @@ main [class*='backdrop-blur'] {
   filter: invert(90%) hue-rotate(180deg);
   opacity: 0.65;
 }
+
+/* Yandex Maps 2.1 hint (tooltip) uzun matnlarda xarita chegarasidan chiqib ketmasligi uchun */
+[class*='ymaps-'][class*='-hint__text'] {
+  white-space: normal !important;
+  max-width: 280px !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  box-sizing: border-box !important;
+}
