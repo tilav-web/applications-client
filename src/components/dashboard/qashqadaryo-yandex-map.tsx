@@ -2111,7 +2111,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const pin = new ymaps.Placemark(
         pos,
         {
-          hintContent: `<div style="max-width:260px;white-space:normal;word-break:break-word;overflow-wrap:anywhere;line-height:1.35;"><b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<br/><span style="display:inline-block;margin-top:2px;font-size:11px;opacity:.92">${safeFabula}</span>` : ''}<br/><i style="display:inline-block;margin-top:3px;font-size:10px;opacity:.75">2 marta bosib ochish</i></div>`,
+          hintContent: `<div style="width:max-content;max-width:260px;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.35;"><b>${safeNum}</b><br/>${safeTitle}${safeAmount}${safeFabula ? `<div style="margin-top:2px;font-size:11px;opacity:.92">${safeFabula}</div>` : ''}<div style="margin-top:3px;font-size:10px;opacity:.75"><i>2 marta bosib ochish</i></div></div>`,
         },
         {
           iconLayout: RecordPinLayout,

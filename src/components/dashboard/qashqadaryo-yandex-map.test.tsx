@@ -457,8 +457,10 @@ describe('QashqadaryoYandexMap', () => {
       );
       expect(recordPin).toBeDefined();
       const hintHtml = String(recordPin?.properties.hintContent ?? '');
+      expect(hintHtml).toContain('width:max-content');
       expect(hintHtml).toContain('max-width:260px');
       expect(hintHtml).toContain('white-space:normal');
+      expect(hintHtml).not.toContain('overflow-wrap:anywhere');
       expect(hintHtml).toContain('Noma’lum shaxs');
       expect(hintHtml).toContain('2 marta bosib ochish');
       expect(recordPin?.options.hintFitPane).toBe(true);
