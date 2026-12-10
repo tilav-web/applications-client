@@ -52,6 +52,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  type ColumnFilterControl,
+  type ColumnFilterOption,
+  type ColumnSortOption,
+  type ColumnSortState,
+  type NumberRangePreset,
+  TableColumnFilter,
+} from '@/components/ui/table-column-filter';
+import {
   type TableColumnDef,
   TableColumnsManager,
   type TableFilterDef,
@@ -189,6 +197,69 @@ const APPLICATION_TABLE_FILTERS: readonly TableFilterDef[] = [
   { id: 'informed', label: 'Targ‘ibot holati', defaultVisible: false },
 ] as const;
 
+const LOSS_AMOUNT_PRESETS: NumberRangePreset[] = [
+  { label: '1 mln+', min: '1000000' },
+  { label: '5 mln+', min: '5000000' },
+  { label: '10 mln+', min: '10000000' },
+  { label: '50 mln+', min: '50000000' },
+  { label: '100 mln+', min: '100000000' },
+];
+
+const RELATIONS_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'with_relations', label: 'Firibgar bog‘liqligi borlar' },
+  { value: 'fraud_card', label: 'Dropper / Firibgar kartasi takrorlangan' },
+  { value: 'fraud_clue', label: 'Telefon / Telegram / Kripto izi takrorlangan' },
+  { value: 'cross_role', label: 'Rol to‘qnashuvi (Jabrlanuvchi ↔ Firibgar)' },
+];
+
+const REPEAT_TYPE_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'PRIMARY', label: 'Birlamchi' },
+  { value: 'REPEAT', label: 'Takroriy' },
+  { value: 'DUPLICATE', label: 'Dublikat' },
+  { value: 'SUPPLEMENTAL', label: 'Qo‘shimcha' },
+];
+
+const SLA_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'overdue', label: 'Muddati o‘tganlar' },
+  { value: 'due_24h', label: '24 soat qolganlar' },
+  { value: 'due_72h', label: '3 kun qolganlar' },
+  { value: 'active', label: 'Tekshiruvda (10 kun)' },
+  { value: 'extended', label: 'Uzaytirilgan (1 oy)' },
+];
+
+const INFORMED_COLUMN_OPTIONS: ColumnFilterOption[] = [
+  { value: 'true', label: 'Targ‘ibot qilingan' },
+  { value: 'false', label: 'Targ‘ibot qilinmagan' },
+];
+
+const EXTERNAL_SYSTEM_STATUS_OPTIONS: ColumnFilterOption[] = [
+  { value: 'not_entered', label: 'Kiritilmagan' },
+  { value: 'entered', label: 'Kiritilgan' },
+];
+
+const DISTRICT_CRIME_SORT_OPTIONS: ColumnSortOption[] = [
+  { field: 'district', label: 'Hudud', kind: 'text' },
+  { field: 'crime', label: 'Jinoyat turi', kind: 'text' },
+];
+
+const APP_NUMBER_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'application_number', kind: 'text' }];
+const LOSS_AMOUNT_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'loss_amount', kind: 'number' }];
+const STATUS_SORT_OPTIONS: ColumnSortOption[] = [
+  { field: 'status', label: 'Holati', kind: 'text' },
+  { field: 'deadline', label: 'SLA muddati', kind: 'date' },
+];
+const CITIZEN_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'citizen', kind: 'text' }];
+const DATE_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'date', kind: 'date' }];
+
+function splitCsvFilter(raw: string): string[] {
+  return raw
+    ? raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
 const APPLICATION_FILTER_LEGACY_ID_MAP: Record<string, string> = {
   date_from: 'date_range',
   date_to: 'date_range',
@@ -317,6 +388,7 @@ export function ApplicationsPage() {
     () => searchParams.get('max_amount') || '',
   );
   const debouncedMaxAmount = useDebounce(maxAmountFilter, 350);
+  const [sortState, setSortState] = useState<ColumnSortState | null>(null);
 
   const parseAmountParam = (val: string): number | undefined => {
     const clean = val.replace(/\D/g, '');
@@ -419,6 +491,8 @@ export function ApplicationsPage() {
         date_to: dateToFilter || undefined,
         min_amount: parseAmountParam(debouncedMinAmount),
         max_amount: parseAmountParam(debouncedMaxAmount),
+        sort_by: sortState?.by || undefined,
+        sort_order: sortState?.order || undefined,
       });
 
       const url = window.URL.createObjectURL(
@@ -538,6 +612,487 @@ export function ApplicationsPage() {
     [rowColorsData],
   );
 
+  const districtColumnOptions = useMemo<ColumnFilterOption[]>(() => {
+    const items = districtsData?.items ?? [];
+    const qashqadaryo = items.filter((d) => d.region?.code?.toUpperCase() === 'QASHQADARYO');
+    const source = qashqadaryo.length > 0 ? qashqadaryo : items;
+    return source.map((d) => ({ value: d.id, label: d.name || '—' }));
+  }, [districtsData?.items]);
+
+  const crimeColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (crimesData?.items ?? []).map((c) => ({
+        value: c.id,
+        label: c.article || c.title || '—',
+        hint: c.description || undefined,
+      })),
+    [crimesData?.items],
+  );
+
+  const statusColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (statusesData?.items ?? []).map((st) => ({
+        value: st.id,
+        label: st.name,
+      })),
+    [statusesData?.items],
+  );
+
+  const crimeMethodColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (crimeMethodsData ?? []).map((m) => ({
+        value: m.id,
+        label: m.group_name ? `${m.name} (${m.group_name})` : m.name,
+        hint: m.description || undefined,
+      })),
+    [crimeMethodsData],
+  );
+
+  const awarenessColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (awarenessStatusesData ?? []).map((st) => ({
+        value: st.id,
+        label: st.name,
+      })),
+    [awarenessStatusesData],
+  );
+
+  const externalSystemColumnOptions = useMemo<ColumnFilterOption[]>(
+    () =>
+      (externalSystemsData ?? []).map((sys) => ({
+        value: sys.id,
+        label: sys.name,
+      })),
+    [externalSystemsData],
+  );
+
+  const rowColorColumnOptions = useMemo<ColumnFilterOption[]>(
+    () => [
+      { value: 'any', label: 'Ranglanganlar (barcha ranglar)' },
+      { value: 'none', label: 'Ranglanmaganlar (oddiy)' },
+      ...activeRowColorOptions.map((c) => ({
+        value: c.key,
+        label: c.meaning ? `${c.label} — ${c.meaning}` : c.label,
+        dotColor: c.hexColor,
+      })),
+    ],
+    [activeRowColorOptions],
+  );
+
+  const handleSortChange = (next: ColumnSortState | null) => {
+    setSortState(next);
+    setPage(1);
+  };
+
+  const renderColumnHeader = (col: TableColumnDef) => {
+    const selectedDistrictIds = splitCsvFilter(districtFilter);
+    const selectedCrimeIds = splitCsvFilter(crimeFilter);
+    const selectedStatusIds = splitCsvFilter(statusFilter);
+    const selectedMethodIds = splitCsvFilter(crimeMethodFilter);
+    const selectedAwarenessIds = splitCsvFilter(awarenessStatusFilter);
+
+    switch (col.id) {
+      case 'district_crime': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'multi-select',
+            id: 'district',
+            label: 'Hudud',
+            values: selectedDistrictIds,
+            options: districtColumnOptions,
+            searchPlaceholder: 'Tumanni qidirish...',
+            onChange: (vals) => {
+              setDistrictFilter(vals.join(','));
+              setPage(1);
+            },
+          },
+          {
+            kind: 'multi-select',
+            id: 'crime',
+            label: 'Jinoyat turi',
+            values: selectedCrimeIds,
+            options: crimeColumnOptions,
+            presets: crimePresets,
+            searchPlaceholder: 'Jinoyat turini qidirish...',
+            onChange: (vals) => {
+              setCrimeFilterOverride(vals.join(','));
+              setCrimeMethodFilter('');
+              setPage(1);
+            },
+          },
+        ];
+        return (
+          <TableColumnFilter
+            label={col.label}
+            controls={controls}
+            sort={{
+              options: DISTRICT_CRIME_SORT_OPTIONS,
+              current: sortState,
+              onChange: handleSortChange,
+            }}
+          />
+        );
+      }
+
+      case 'application_number': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'text',
+            id: 'application_number',
+            label: 'Ariza raqami',
+            value: appNumberFilter,
+            placeholder: 'Masalan: M0110...',
+            mono: true,
+            onChange: (v) => {
+              setAppNumberFilter(v);
+              setPage(1);
+            },
+          },
+          {
+            kind: 'select',
+            id: 'repeat_type',
+            label: 'Takroriylik',
+            value: repeatTypeFilter,
+            options: REPEAT_TYPE_COLUMN_OPTIONS,
+            allLabel: 'Barchasi',
+            onChange: (v) => {
+              setRepeatTypeFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return (
+          <TableColumnFilter
+            label={col.label}
+            controls={controls}
+            sort={{
+              options: APP_NUMBER_SORT_OPTIONS,
+              current: sortState,
+              onChange: handleSortChange,
+            }}
+          />
+        );
+      }
+
+      case 'loss_amount': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'number-range',
+            id: 'amount_range',
+            label: 'Zarar summasi',
+            min: minAmountFilter,
+            max: maxAmountFilter,
+            unit: 'UZS',
+            presets: LOSS_AMOUNT_PRESETS,
+            onMinChange: (v) => {
+              setMinAmountFilter(v);
+              setPage(1);
+            },
+            onMaxChange: (v) => {
+              setMaxAmountFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return (
+          <TableColumnFilter
+            label={col.label}
+            controls={controls}
+            sort={{
+              options: LOSS_AMOUNT_SORT_OPTIONS,
+              current: sortState,
+              onChange: handleSortChange,
+            }}
+          />
+        );
+      }
+
+      case 'status': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'multi-select',
+            id: 'status',
+            label: 'Holati',
+            values: selectedStatusIds,
+            options: statusColumnOptions,
+            searchPlaceholder: 'Holatni qidirish...',
+            onChange: (vals) => {
+              setStatusFilter(vals.join(','));
+              setPage(1);
+            },
+          },
+          {
+            kind: 'select',
+            id: 'sla',
+            label: 'SLA muddat',
+            value: slaFilter,
+            options: SLA_COLUMN_OPTIONS,
+            allLabel: 'Barchasi',
+            onChange: (v) => {
+              setSlaFilter(v);
+              setPage(1);
+              const next = new URLSearchParams(searchParams);
+              if (v) next.set('sla_filter', v);
+              else next.delete('sla_filter');
+              setSearchParams(next, { replace: true });
+            },
+          },
+          ...(externalSystemColumnOptions.length > 0
+            ? ([
+                {
+                  kind: 'select',
+                  id: 'external_system',
+                  label: 'Tashqi tizim',
+                  value: externalSystemFilter,
+                  options: externalSystemColumnOptions,
+                  allLabel: 'Barcha tizimlar',
+                  onChange: (v: string) => {
+                    setExternalSystemFilter(v);
+                    setPage(1);
+                  },
+                },
+                ...(externalSystemFilter
+                  ? ([
+                      {
+                        kind: 'select',
+                        id: 'external_system_status',
+                        label: 'Kiritilganligi',
+                        value: externalSystemStatusFilter,
+                        options: EXTERNAL_SYSTEM_STATUS_OPTIONS,
+                        allLabel: 'Kiritilmagan',
+                        onChange: (v: string) => {
+                          setExternalSystemStatusFilter(
+                            v === 'entered' ? 'entered' : 'not_entered',
+                          );
+                          setPage(1);
+                        },
+                      },
+                    ] satisfies ColumnFilterControl[])
+                  : []),
+              ] satisfies ColumnFilterControl[])
+            : []),
+          {
+            kind: 'select',
+            id: 'row_color',
+            label: 'Rang',
+            value: rowColorFilter,
+            options: rowColorColumnOptions,
+            allLabel: 'Barchasi',
+            onChange: (v) => {
+              setRowColorFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return (
+          <TableColumnFilter
+            label={col.label}
+            controls={controls}
+            sort={{
+              options: STATUS_SORT_OPTIONS,
+              current: sortState,
+              onChange: handleSortChange,
+            }}
+          />
+        );
+      }
+
+      case 'citizen': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'text',
+            id: 'citizen_name',
+            label: 'Arizachi F.I.SH',
+            value: citizenNameFilter,
+            placeholder: 'F.I.SH bo‘yicha qidirish...',
+            onChange: (v) => {
+              setCitizenNameFilter(v);
+              setPage(1);
+            },
+          },
+          {
+            kind: 'text',
+            id: 'phone_number',
+            label: 'Telefon',
+            value: phoneNumberFilter,
+            placeholder: '90 123 45 67...',
+            mono: true,
+            onChange: (v) => {
+              setPhoneNumberFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return (
+          <TableColumnFilter
+            label={col.label}
+            controls={controls}
+            sort={{
+              options: CITIZEN_SORT_OPTIONS,
+              current: sortState,
+              onChange: handleSortChange,
+            }}
+          />
+        );
+      }
+
+      case 'relations': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'select',
+            id: 'relations',
+            label: 'Bog‘liqliklar',
+            value: relationsFilter,
+            options: RELATIONS_COLUMN_OPTIONS,
+            allLabel: 'Barchasi',
+            onChange: (v) => {
+              setRelationsFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return <TableColumnFilter label={col.label} controls={controls} align="end" />;
+      }
+
+      case 'date': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'date-range',
+            id: 'date_range',
+            label: 'Sana oralig‘i',
+            from: dateFromFilter,
+            to: dateToFilter,
+            onFromChange: (v) => {
+              setDateFromFilter(v);
+              setPage(1);
+            },
+            onToChange: (v) => {
+              setDateToFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return (
+          <TableColumnFilter
+            label={col.label}
+            controls={controls}
+            align="end"
+            sort={{
+              options: DATE_SORT_OPTIONS,
+              current: sortState,
+              onChange: handleSortChange,
+            }}
+          />
+        );
+      }
+
+      case 'description':
+      case 'officer_notes': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'text',
+            id: 'description',
+            label: 'Tafsilot / Xodim qaydi',
+            value: descFilter,
+            placeholder: 'Matn bo‘yicha qidirish...',
+            onChange: (v) => {
+              setDescFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return <TableColumnFilter label={col.label} controls={controls} />;
+      }
+
+      case 'citizen_phone': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'text',
+            id: 'phone_number',
+            label: 'Telefon raqami',
+            value: phoneNumberFilter,
+            placeholder: '90 123 45 67...',
+            mono: true,
+            onChange: (v) => {
+              setPhoneNumberFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return <TableColumnFilter label={col.label} controls={controls} />;
+      }
+
+      case 'cards': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'text',
+            id: 'card_number',
+            label: 'Karta raqami',
+            value: cardNumberFilter,
+            placeholder: '8600 / 9860 / oxirgi 4...',
+            mono: true,
+            onChange: (v) => {
+              setCardNumberFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return <TableColumnFilter label={col.label} controls={controls} />;
+      }
+
+      case 'crime_method': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'multi-select',
+            id: 'crime_method',
+            label: 'Jinoyat usuli',
+            values: selectedMethodIds,
+            options: crimeMethodColumnOptions,
+            searchPlaceholder: 'Usulni qidirish...',
+            onChange: (vals) => {
+              setCrimeMethodFilter(vals.join(','));
+              setPage(1);
+            },
+          },
+        ];
+        return <TableColumnFilter label={col.label} controls={controls} />;
+      }
+
+      case 'awareness': {
+        const controls: ColumnFilterControl[] = [
+          {
+            kind: 'multi-select',
+            id: 'awareness_status',
+            label: 'Targ‘ibot turi',
+            values: selectedAwarenessIds,
+            options: awarenessColumnOptions,
+            searchPlaceholder: 'Qidirish...',
+            onChange: (vals) => {
+              setAwarenessStatusFilter(vals.join(','));
+              setPage(1);
+            },
+          },
+          {
+            kind: 'select',
+            id: 'informed',
+            label: 'Umumiy holat',
+            value: informedFilter,
+            options: INFORMED_COLUMN_OPTIONS,
+            allLabel: 'Barchasi',
+            onChange: (v) => {
+              setInformedFilter(v);
+              setPage(1);
+            },
+          },
+        ];
+        return <TableColumnFilter label={col.label} controls={controls} />;
+      }
+
+      default:
+        return col.label;
+    }
+  };
+
   // Faol filtrlar soni va mavjudligi
   const activeFiltersCount = [
     Boolean(districtFilter),
@@ -586,6 +1141,7 @@ export function ApplicationsPage() {
     setDateToFilter('');
     setMinAmountFilter('');
     setMaxAmountFilter('');
+    setSortState(null);
     const urlKeysToClear = [
       'sla_filter',
       'crime_id',
@@ -784,7 +1340,23 @@ export function ApplicationsPage() {
             icon={<FileText className="h-3.5 w-3.5" />}
           />
         );
-      case 'district':
+      case 'district': {
+        const selectedDistrictIds = splitCsvFilter(districtFilter);
+        if (selectedDistrictIds.length > 1) {
+          return (
+            <FilterMultiSelect
+              key="district"
+              label="Hudud (Tuman)"
+              placeholder="Barcha tumanlar"
+              options={districtColumnOptions}
+              selectedValues={selectedDistrictIds}
+              onChange={(nextIds) => {
+                setDistrictFilter(nextIds.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         return (
           <div key="district" className="space-y-1">
             <label className="text-[11px] font-medium text-muted-foreground block">
@@ -803,6 +1375,7 @@ export function ApplicationsPage() {
             />
           </div>
         );
+      }
       case 'crime': {
         const selectedCrimeIds = crimeFilter
           ? crimeFilter
@@ -852,6 +1425,22 @@ export function ApplicationsPage() {
         );
       }
       case 'crime_method': {
+        const selectedMethodIds = splitCsvFilter(crimeMethodFilter);
+        if (selectedMethodIds.length > 1) {
+          return (
+            <FilterMultiSelect
+              key="crime_method"
+              label="Jinoyat usuli"
+              placeholder="Barcha jinoyat usullari"
+              options={crimeMethodColumnOptions}
+              selectedValues={selectedMethodIds}
+              onChange={(nextIds) => {
+                setCrimeMethodFilter(nextIds.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         const selectedMethod = crimeMethodFilter
           ? allCrimeMethods.find((m) => m.id === crimeMethodFilter)
           : null;
@@ -890,7 +1479,23 @@ export function ApplicationsPage() {
           </FilterSelect>
         );
       }
-      case 'status':
+      case 'status': {
+        const selectedStatusIds = splitCsvFilter(statusFilter);
+        if (selectedStatusIds.length > 1 && statusColumnOptions.length > 0) {
+          return (
+            <FilterMultiSelect
+              key="status"
+              label="Holati (Status)"
+              placeholder="Barcha holatlar"
+              options={statusColumnOptions}
+              selectedValues={selectedStatusIds}
+              onChange={(nextIds) => {
+                setStatusFilter(nextIds.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         return (
           <FilterSelect
             key="status"
@@ -931,6 +1536,7 @@ export function ApplicationsPage() {
             )}
           </FilterSelect>
         );
+      }
       case 'relations':
         return (
           <FilterSelect
@@ -967,7 +1573,23 @@ export function ApplicationsPage() {
             <option value="SUPPLEMENTAL">Qo‘shimcha</option>
           </FilterSelect>
         );
-      case 'awareness_status':
+      case 'awareness_status': {
+        const selectedAwIds = splitCsvFilter(awarenessStatusFilter);
+        if (selectedAwIds.length > 1) {
+          return (
+            <FilterMultiSelect
+              key="awareness_status"
+              label="Targ‘ibot holati"
+              placeholder="Barchasi"
+              options={awarenessColumnOptions}
+              selectedValues={selectedAwIds}
+              onChange={(nextIds) => {
+                setAwarenessStatusFilter(nextIds.join(','));
+                setPage(1);
+              }}
+            />
+          );
+        }
         return (
           <FilterSelect
             key="awareness_status"
@@ -986,6 +1608,7 @@ export function ApplicationsPage() {
             ))}
           </FilterSelect>
         );
+      }
       case 'informed':
         return (
           <FilterSelect
@@ -1159,6 +1782,9 @@ export function ApplicationsPage() {
     external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
     row_color: rowColorFilter || undefined,
     has_criminal_case: hasCriminalCaseFilter || undefined,
+    informed: informedFilter || undefined,
+    sort_by: sortState?.by || undefined,
+    sort_order: sortState?.order || undefined,
   };
 
   // 1. Fetch Applications Query (Pagination + Infinite Scroll 100 tadan)
@@ -1197,6 +1823,9 @@ export function ApplicationsPage() {
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : '',
         row_color: rowColorFilter,
         has_criminal_case: hasCriminalCaseFilter,
+        informed: informedFilter,
+        sort_by: sortState?.by || '',
+        sort_order: sortState?.order || '',
       },
     ],
     page,
@@ -1999,7 +2628,7 @@ export function ApplicationsPage() {
                     key={col.id}
                     className={cn('h-10 px-3 text-[11px] whitespace-nowrap', headWidthCls)}
                   >
-                    {col.label}
+                    {renderColumnHeader(col)}
                   </TableHead>
                 );
               })}

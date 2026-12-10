@@ -46,6 +46,8 @@ export const applicationsApi = {
     row_color?: string;
     has_criminal_case?: string;
     informed?: string;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
   }) => {
     const res = await apiClient.get<PaginatedResponse<Application>>('/applications', { params });
     return res.data;
