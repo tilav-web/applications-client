@@ -1,10 +1,7 @@
 import {
   ArrowDown,
-  ArrowDownAZ,
-  ArrowDownNarrowWide,
   ArrowUp,
-  ArrowUpAZ,
-  ArrowUpNarrowWide,
+  ArrowUpDown,
   Calendar,
   Check,
   ChevronDown,
@@ -28,10 +25,11 @@ export interface ColumnSortState {
   order: ColumnSortDirection;
 }
 
-export interface ColumnSortOption {
+export interface ColumnSortConfig {
   field: string;
-  label?: string;
-  kind: 'text' | 'number' | 'date';
+  kind: 'number' | 'date';
+  current: ColumnSortState | null;
+  onChange: (next: ColumnSortState | null) => void;
 }
 
 export interface ColumnFilterOption {
@@ -106,11 +104,7 @@ export type ColumnFilterControl =
 export interface TableColumnFilterProps {
   label: string;
   controls?: ColumnFilterControl[];
-  sort?: {
-    options: ColumnSortOption[];
-    current: ColumnSortState | null;
-    onChange: (next: ColumnSortState | null) => void;
-  };
+  sort?: ColumnSortConfig;
   align?: 'start' | 'center' | 'end';
   className?: string;
 }
@@ -186,28 +180,6 @@ function getDatePresets(): Array<{ label: string; from: string; to: string }> {
     { label: 'O‘tgan oy', from: prevMonthStart, to: prevMonthEnd },
     { label: 'Shu yil', from: yearStart, to: today },
   ];
-}
-
-function getSortLabels(kind: ColumnSortOption['kind']): {
-  asc: string;
-  desc: string;
-} {
-  if (kind === 'number') {
-    return {
-      asc: 'Eng kichikdan → kattaga',
-      desc: 'Eng kattadan → kichikka',
-    };
-  }
-  if (kind === 'date') {
-    return {
-      asc: 'Eng eskidan → yangiga',
-      desc: 'Eng yangidan → eskiga',
-    };
-  }
-  return {
-    asc: 'A → Z bo‘yicha saralash',
-    desc: 'Z → A bo‘yicha saralash',
-  };
 }
 
 const MultiSelectControlView: React.FC<{
@@ -569,9 +541,8 @@ const NumberRangeControlView: React.FC<{
 const ColumnFilterPopoverBody: React.FC<{
   label: string;
   controls: ColumnFilterControl[];
-  sort?: TableColumnFilterProps['sort'];
   onClose: () => void;
-}> = ({ label, controls, sort, onClose }) => {
+}> = ({ label, controls, onClose }) => {
   const [activeTabId, setActiveTabId] = useState<string>(() => {
     const firstActive = controls.find(isControlActive);
     return firstActive?.id ?? controls[0]?.id ?? '';
@@ -579,25 +550,16 @@ const ColumnFilterPopoverBody: React.FC<{
 
   const activeControl = controls.find((c) => c.id === activeTabId) ?? controls[0];
   const activeFilterCount = controls.filter(isControlActive).length;
-  const activeSortOption = sort?.current
-    ? sort.options.find((opt) => opt.field === sort.current?.by)
-    : undefined;
-
-  const hasAnyActive = activeFilterCount > 0 || Boolean(activeSortOption);
 
   const handleClearColumn = () => {
     for (const c of controls) clearControl(c);
-    if (activeSortOption && sort) {
-      sort.onChange(null);
-    }
   };
 
   return (
     <div className="flex flex-col text-foreground normal-case tracking-normal font-normal">
-      {/* Header */}
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border/70 bg-muted/35">
         <span className="text-xs font-semibold truncate">{label}</span>
-        {hasAnyActive && (
+        {activeFilterCount > 0 && (
           <button
             type="button"
             onClick={handleClearColumn}
@@ -609,70 +571,6 @@ const ColumnFilterPopoverBody: React.FC<{
         )}
       </div>
 
-      {/* Sort Section */}
-      {sort && sort.options.length > 0 && (
-        <div className="p-2 border-b border-border/70 space-y-1 bg-muted/15">
-          {sort.options.map((opt) => {
-            const labels = getSortLabels(opt.kind);
-            const isAsc = sort.current?.by === opt.field && sort.current?.order === 'asc';
-            const isDesc = sort.current?.by === opt.field && sort.current?.order === 'desc';
-            const prefix = opt.label ? `${opt.label}: ` : '';
-            const AscIcon = opt.kind === 'text' ? ArrowUpAZ : ArrowUpNarrowWide;
-            const DescIcon = opt.kind === 'text' ? ArrowDownAZ : ArrowDownNarrowWide;
-
-            return (
-              <div key={opt.field} className="space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sort.onChange(isAsc ? null : { by: opt.field, order: 'asc' });
-                    onClose();
-                  }}
-                  className={cn(
-                    'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer',
-                    isAsc
-                      ? 'bg-primary/12 text-primary font-semibold'
-                      : 'text-foreground/90 hover:bg-muted/70',
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2 truncate">
-                    <AscIcon className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                    <span className="truncate">
-                      {prefix}
-                      {labels.asc}
-                    </span>
-                  </span>
-                  {isAsc && <Check className="h-3.5 w-3.5 shrink-0" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sort.onChange(isDesc ? null : { by: opt.field, order: 'desc' });
-                    onClose();
-                  }}
-                  className={cn(
-                    'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-xs transition-colors cursor-pointer',
-                    isDesc
-                      ? 'bg-primary/12 text-primary font-semibold'
-                      : 'text-foreground/90 hover:bg-muted/70',
-                  )}
-                >
-                  <span className="inline-flex items-center gap-2 truncate">
-                    <DescIcon className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                    <span className="truncate">
-                      {prefix}
-                      {labels.desc}
-                    </span>
-                  </span>
-                  {isDesc && <Check className="h-3.5 w-3.5 shrink-0" />}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Filter Controls Section */}
       {controls.length > 0 && activeControl && (
         <div className="p-2.5 space-y-2.5">
           {controls.length > 1 && (
@@ -755,7 +653,6 @@ const ColumnFilterPopoverBody: React.FC<{
         </div>
       )}
 
-      {/* Footer */}
       <div className="flex items-center justify-end gap-1.5 px-2.5 py-2 border-t border-border/70 bg-muted/20">
         <Button
           type="button"
@@ -776,100 +673,119 @@ export const TableColumnFilter = memo<TableColumnFilterProps>(
     const [open, setOpen] = useState(false);
 
     const activeFilterCount = controls.reduce((acc, c) => acc + (isControlActive(c) ? 1 : 0), 0);
-    const activeSort =
-      sort?.current && sort.options.some((o) => o.field === sort.current?.by) ? sort.current : null;
-    const isInteractive = controls.length > 0 || Boolean(sort && sort.options.length > 0);
+    const activeSort = sort && sort.current?.by === sort.field ? sort.current : null;
+    const hasFilters = controls.length > 0;
+    const hasSort = Boolean(sort);
 
-    if (!isInteractive) {
+    if (!hasFilters && !hasSort) {
       return <span className={className}>{label}</span>;
     }
 
-    const singleSortOption = sort && sort.options.length === 1 ? sort.options[0] : null;
-
-    const handleQuickSortClick = () => {
-      if (!singleSortOption || !sort) {
-        setOpen((prev) => !prev);
-        return;
-      }
+    const handleSortIconClick = () => {
+      if (!sort) return;
       if (!activeSort) {
-        sort.onChange({ by: singleSortOption.field, order: 'desc' });
+        sort.onChange({ by: sort.field, order: 'desc' });
       } else if (activeSort.order === 'desc') {
-        sort.onChange({ by: singleSortOption.field, order: 'asc' });
+        sort.onChange({ by: sort.field, order: 'asc' });
       } else {
         sort.onChange(null);
       }
     };
 
-    return (
-      <div className={cn('inline-flex items-center gap-1 max-w-full', className)}>
-        <button
-          type="button"
-          onClick={handleQuickSortClick}
-          className={cn(
-            'inline-flex items-center gap-1 text-left uppercase tracking-wider font-semibold transition-colors cursor-pointer truncate',
-            activeFilterCount > 0 || activeSort
-              ? 'text-primary'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-          title={
-            singleSortOption
-              ? 'Saralash uchun bosing (↓ / ↑ / bekor qilish)'
-              : 'Filtr menyusini ochish'
-          }
-        >
-          <span className="truncate">{label}</span>
-          {activeSort &&
-            (activeSort.order === 'asc' ? (
-              <ArrowUp className="h-3 w-3 text-primary shrink-0" />
-            ) : (
-              <ArrowDown className="h-3 w-3 text-primary shrink-0" />
-            ))}
-        </button>
+    const sortTooltip =
+      sort?.kind === 'date'
+        ? activeSort?.order === 'desc'
+          ? 'Eng yangidan → eskiga (eskidan yangiga o‘tkazish uchun bosing)'
+          : activeSort?.order === 'asc'
+            ? 'Eng eskidan → yangiga (bekor qilish uchun bosing)'
+            : 'Sana bo‘yicha saralash'
+        : activeSort?.order === 'desc'
+          ? 'Eng kattadan → kichikka (kichikdan kattaga o‘tkazish uchun bosing)'
+          : activeSort?.order === 'asc'
+            ? 'Eng kichikdan → kattaga (bekor qilish uchun bosing)'
+            : 'Raqam bo‘yicha saralash';
 
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={`${label} ustuni filtri`}
-              title={`${label} — filtr va saralash`}
-              className={cn(
-                'inline-flex items-center justify-center h-5 min-w-5 px-1 rounded border transition-colors cursor-pointer shrink-0',
-                activeFilterCount > 0
-                  ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
-                  : open
-                    ? 'bg-muted text-foreground border-border'
-                    : 'border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:border-border hover:bg-background',
-              )}
-            >
-              {activeFilterCount > 0 ? (
-                <>
-                  <Filter className="h-2.5 w-2.5" />
-                  {activeFilterCount > 1 && (
-                    <span className="ml-0.5 text-[9px] font-mono leading-none">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </>
+    return (
+      <div className={cn('inline-flex items-center gap-1.5 max-w-full', className)}>
+        {sort && (
+          <button
+            type="button"
+            onClick={handleSortIconClick}
+            aria-label={`${label} ustunini saralash`}
+            title={sortTooltip}
+            className={cn(
+              'inline-flex items-center justify-center h-5 w-5 rounded border transition-colors cursor-pointer shrink-0',
+              activeSort
+                ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                : 'border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:border-border hover:bg-background',
+            )}
+          >
+            {activeSort ? (
+              activeSort.order === 'asc' ? (
+                <ArrowUp className="h-3 w-3" />
               ) : (
-                <ChevronDown className="h-3 w-3" />
-              )}
-            </button>
-          </PopoverTrigger>
-          {open && (
-            <PopoverContent
-              align={align}
-              sideOffset={6}
-              className="w-[280px] p-0 overflow-hidden shadow-lg border-border/90"
-            >
-              <ColumnFilterPopoverBody
-                label={label}
-                controls={controls}
-                sort={sort}
-                onClose={() => setOpen(false)}
-              />
-            </PopoverContent>
+                <ArrowDown className="h-3 w-3" />
+              )
+            ) : (
+              <ArrowUpDown className="h-3 w-3" />
+            )}
+          </button>
+        )}
+
+        <span
+          className={cn(
+            'uppercase tracking-wider font-semibold truncate select-none',
+            activeFilterCount > 0 || activeSort ? 'text-primary' : 'text-muted-foreground',
           )}
-        </Popover>
+        >
+          {label}
+        </span>
+
+        {hasFilters && (
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={`${label} ustuni filtri`}
+                title={`${label} — filtr`}
+                className={cn(
+                  'inline-flex items-center justify-center h-5 min-w-5 px-1 rounded border transition-colors cursor-pointer shrink-0',
+                  activeFilterCount > 0
+                    ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                    : open
+                      ? 'bg-muted text-foreground border-border'
+                      : 'border-border/60 bg-background/70 text-muted-foreground hover:text-foreground hover:border-border hover:bg-background',
+                )}
+              >
+                {activeFilterCount > 0 ? (
+                  <>
+                    <Filter className="h-2.5 w-2.5" />
+                    {activeFilterCount > 1 && (
+                      <span className="ml-0.5 text-[9px] font-mono leading-none">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+            </PopoverTrigger>
+            {open && (
+              <PopoverContent
+                align={align}
+                sideOffset={6}
+                className="w-[280px] p-0 overflow-hidden shadow-lg border-border/90"
+              >
+                <ColumnFilterPopoverBody
+                  label={label}
+                  controls={controls}
+                  onClose={() => setOpen(false)}
+                />
+              </PopoverContent>
+            )}
+          </Popover>
+        )}
       </div>
     );
   },

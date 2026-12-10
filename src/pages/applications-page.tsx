@@ -54,7 +54,6 @@ import {
 import {
   type ColumnFilterControl,
   type ColumnFilterOption,
-  type ColumnSortOption,
   type ColumnSortState,
   type NumberRangePreset,
   TableColumnFilter,
@@ -236,20 +235,6 @@ const EXTERNAL_SYSTEM_STATUS_OPTIONS: ColumnFilterOption[] = [
   { value: 'not_entered', label: 'Kiritilmagan' },
   { value: 'entered', label: 'Kiritilgan' },
 ];
-
-const DISTRICT_CRIME_SORT_OPTIONS: ColumnSortOption[] = [
-  { field: 'district', label: 'Hudud', kind: 'text' },
-  { field: 'crime', label: 'Jinoyat turi', kind: 'text' },
-];
-
-const APP_NUMBER_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'application_number', kind: 'text' }];
-const LOSS_AMOUNT_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'loss_amount', kind: 'number' }];
-const STATUS_SORT_OPTIONS: ColumnSortOption[] = [
-  { field: 'status', label: 'Holati', kind: 'text' },
-  { field: 'deadline', label: 'SLA muddati', kind: 'date' },
-];
-const CITIZEN_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'citizen', kind: 'text' }];
-const DATE_SORT_OPTIONS: ColumnSortOption[] = [{ field: 'date', kind: 'date' }];
 
 function splitCsvFilter(raw: string): string[] {
   return raw
@@ -721,17 +706,7 @@ export function ApplicationsPage() {
             },
           },
         ];
-        return (
-          <TableColumnFilter
-            label={col.label}
-            controls={controls}
-            sort={{
-              options: DISTRICT_CRIME_SORT_OPTIONS,
-              current: sortState,
-              onChange: handleSortChange,
-            }}
-          />
-        );
+        return <TableColumnFilter label={col.label} controls={controls} />;
       }
 
       case 'application_number': {
@@ -761,17 +736,7 @@ export function ApplicationsPage() {
             },
           },
         ];
-        return (
-          <TableColumnFilter
-            label={col.label}
-            controls={controls}
-            sort={{
-              options: APP_NUMBER_SORT_OPTIONS,
-              current: sortState,
-              onChange: handleSortChange,
-            }}
-          />
-        );
+        return <TableColumnFilter label={col.label} controls={controls} />;
       }
 
       case 'loss_amount': {
@@ -799,7 +764,8 @@ export function ApplicationsPage() {
             label={col.label}
             controls={controls}
             sort={{
-              options: LOSS_AMOUNT_SORT_OPTIONS,
+              field: 'loss_amount',
+              kind: 'number',
               current: sortState,
               onChange: handleSortChange,
             }}
@@ -884,17 +850,7 @@ export function ApplicationsPage() {
             },
           },
         ];
-        return (
-          <TableColumnFilter
-            label={col.label}
-            controls={controls}
-            sort={{
-              options: STATUS_SORT_OPTIONS,
-              current: sortState,
-              onChange: handleSortChange,
-            }}
-          />
-        );
+        return <TableColumnFilter label={col.label} controls={controls} />;
       }
 
       case 'citizen': {
@@ -923,17 +879,7 @@ export function ApplicationsPage() {
             },
           },
         ];
-        return (
-          <TableColumnFilter
-            label={col.label}
-            controls={controls}
-            sort={{
-              options: CITIZEN_SORT_OPTIONS,
-              current: sortState,
-              onChange: handleSortChange,
-            }}
-          />
-        );
+        return <TableColumnFilter label={col.label} controls={controls} />;
       }
 
       case 'relations': {
@@ -978,7 +924,8 @@ export function ApplicationsPage() {
             controls={controls}
             align="end"
             sort={{
-              options: DATE_SORT_OPTIONS,
+              field: 'date',
+              kind: 'date',
               current: sortState,
               onChange: handleSortChange,
             }}

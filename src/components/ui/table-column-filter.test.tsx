@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type ColumnSortState, TableColumnFilter } from './table-column-filter';
 
 describe('TableColumnFilter', () => {
-  it('does not render popover body until opened (lazy DOM)', () => {
+  it('does not render popover body until filter icon is clicked, and clicking label does nothing', () => {
     render(
       <TableColumnFilter
         label="Ariza raqami"
@@ -21,26 +21,41 @@ describe('TableColumnFilter', () => {
       />,
     );
 
+    fireEvent.click(screen.getByText('Ariza raqami'));
     expect(screen.queryByPlaceholderText('Masalan: M0110...')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ariza raqami ustuni filtri' }));
     expect(screen.getByPlaceholderText('Masalan: M0110...')).toBeInTheDocument();
   });
 
-  it('cycles single-field sort on label click (desc -> asc -> null)', () => {
+  it('places sort icon on the LEFT of label and toggles sort ONLY when clicking the sort icon', () => {
     const onSortChange = vi.fn();
-    const { rerender } = render(
+    const { container, rerender } = render(
       <TableColumnFilter
         label="Zarar summasi"
         sort={{
-          options: [{ field: 'loss_amount', kind: 'number' }],
+          field: 'loss_amount',
+          kind: 'number',
           current: null,
           onChange: onSortChange,
         }}
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Zarar summasi' }));
+    const sortBtn = screen.getByRole('button', { name: 'Zarar summasi ustunini saralash' });
+    const labelEl = screen.getByText('Zarar summasi');
+    // Sort button must appear BEFORE label in DOM (left side of th)
+    expect(
+      sortBtn.compareDocumentPosition(labelEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(container.querySelectorAll('button')).toHaveLength(1);
+
+    // Clicking label text must NOT trigger sort
+    fireEvent.click(labelEl);
+    expect(onSortChange).not.toHaveBeenCalled();
+
+    // Clicking sort icon cycles desc -> asc -> null
+    fireEvent.click(sortBtn);
     expect(onSortChange).toHaveBeenLastCalledWith({ by: 'loss_amount', order: 'desc' });
 
     const descState: ColumnSortState = { by: 'loss_amount', order: 'desc' };
@@ -48,13 +63,14 @@ describe('TableColumnFilter', () => {
       <TableColumnFilter
         label="Zarar summasi"
         sort={{
-          options: [{ field: 'loss_amount', kind: 'number' }],
+          field: 'loss_amount',
+          kind: 'number',
           current: descState,
           onChange: onSortChange,
         }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Zarar summasi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zarar summasi ustunini saralash' }));
     expect(onSortChange).toHaveBeenLastCalledWith({ by: 'loss_amount', order: 'asc' });
 
     const ascState: ColumnSortState = { by: 'loss_amount', order: 'asc' };
@@ -62,17 +78,18 @@ describe('TableColumnFilter', () => {
       <TableColumnFilter
         label="Zarar summasi"
         sort={{
-          options: [{ field: 'loss_amount', kind: 'number' }],
+          field: 'loss_amount',
+          kind: 'number',
           current: ascState,
           onChange: onSortChange,
         }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Zarar summasi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zarar summasi ustunini saralash' }));
     expect(onSortChange).toHaveBeenLastCalledWith(null);
   });
 
-  it('supports Excel-style multi-select checkboxes and clears active filters', () => {
+  it('supports Excel-style multi-select checkboxes without sort clutter in popover', () => {
     const onDistrictChange = vi.fn();
     render(
       <TableColumnFilter
@@ -94,6 +111,8 @@ describe('TableColumnFilter', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Hudud ustuni filtri' }));
+    expect(screen.queryByText(/bo‘yicha saralash/i)).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Shahrisabz sh.' }));
     expect(onDistrictChange).toHaveBeenCalledWith(['d1', 'd2']);
 
@@ -101,7 +120,7 @@ describe('TableColumnFilter', () => {
     expect(onDistrictChange).toHaveBeenCalledWith([]);
   });
 
-  it('applies number-range preset and date-range preset cleanly', () => {
+  it('applies number-range preset cleanly', () => {
     const onMin = vi.fn();
     const onMax = vi.fn();
     render(
