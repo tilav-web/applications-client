@@ -59,6 +59,106 @@ export function getYearDateRange(year: number): { startDate: string; endDate: st
   };
 }
 
+export const WEEKDAY_NAMES_UZ = [
+  'Dushanba',
+  'Seshanba',
+  'Chorshanba',
+  'Payshanba',
+  'Juma',
+  'Shanba',
+  'Yakshanba',
+] as const;
+
+export const WEEKDAY_SHORT_UZ = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'] as const;
+
+/**
+ * Hafta filtri: dushanbadan boshlanadigan kalendar hafta va undagi ketma-ket kunlar oralig'i
+ * (0 = dushanba … 6 = yakshanba). Backend sana oralig'ini qabul qilgani uchun kunlar uzluksiz.
+ */
+export interface WeekSelection {
+  weekStart: string;
+  fromDay: number;
+  toDay: number;
+}
+
+function parseLocalISO(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+/** Berilgan sana tushgan haftaning dushanbasi (YYYY-MM-DD). */
+export function getWeekStartISO(date: Date = new Date()): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const offset = (d.getDay() + 6) % 7; // dushanba = 0
+  d.setDate(d.getDate() - offset);
+  return formatLocalDateISO(d);
+}
+
+export function shiftWeekISO(weekStart: string, deltaWeeks: number): string {
+  const d = parseLocalISO(weekStart);
+  d.setDate(d.getDate() + deltaWeeks * 7);
+  return formatLocalDateISO(d);
+}
+
+/** Haftaning 7 kuni sanalari (dushanbadan yakshanbagacha). */
+export function getWeekDayDates(weekStart: string): string[] {
+  const start = parseLocalISO(weekStart);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return formatLocalDateISO(d);
+  });
+}
+
+export function createDefaultWeekSelection(now: Date = new Date()): WeekSelection {
+  return { weekStart: getWeekStartISO(now), fromDay: 0, toDay: 6 };
+}
+
+export function isFullWeekSelection(sel: WeekSelection): boolean {
+  return sel.fromDay === 0 && sel.toDay === 6;
+}
+
+export function getWeekSelectionRange(sel: WeekSelection): { startDate: string; endDate: string } {
+  const days = getWeekDayDates(sel.weekStart);
+  return { startDate: days[sel.fromDay], endDate: days[sel.toDay] };
+}
+
+/**
+ * Kun bosilganda oraliqni yangilaydi:
+ *  - butun hafta tanlangan bo'lsa — faqat shu kun qoladi;
+ *  - oraliqdan tashqaridagi kun — oraliq shu kungacha kengayadi (masalan Du + Se);
+ *  - oraliq chetidagi kun — u olib tashlanadi; o'rtadagi kun — faqat o'zi qoladi;
+ *  - yagona tanlangan kun qayta bosilsa — butun haftaga qaytadi.
+ */
+export function applyWeekDayClick(sel: WeekSelection, day: number): WeekSelection {
+  const { fromDay, toDay } = sel;
+  if (isFullWeekSelection(sel)) return { ...sel, fromDay: day, toDay: day };
+  if (fromDay === toDay && day === fromDay) return { ...sel, fromDay: 0, toDay: 6 };
+  if (day < fromDay) return { ...sel, fromDay: day };
+  if (day > toDay) return { ...sel, toDay: day };
+  if (day === fromDay) return { ...sel, fromDay: fromDay + 1 };
+  if (day === toDay) return { ...sel, toDay: toDay - 1 };
+  return { ...sel, fromDay: day, toDay: day };
+}
+
+/** Tugma uchun qisqa yozuv: "Hafta", "Du–Se", "Ju" yoki boshqa hafta uchun "07.12–13.12". */
+export function formatWeekSelectionLabel(
+  sel: WeekSelection,
+  currentWeekStart: string,
+  fullLabel = 'Hafta',
+): string {
+  const full = isFullWeekSelection(sel);
+  if (sel.weekStart === currentWeekStart) {
+    if (full) return fullLabel;
+    return sel.fromDay === sel.toDay
+      ? WEEKDAY_SHORT_UZ[sel.fromDay]
+      : `${WEEKDAY_SHORT_UZ[sel.fromDay]}–${WEEKDAY_SHORT_UZ[sel.toDay]}`;
+  }
+  const { startDate, endDate } = getWeekSelectionRange(sel);
+  const short = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+  return startDate === endDate ? short(startDate) : `${short(startDate)}–${short(endDate)}`;
+}
+
 export function getSelectableYears(currentYear: number, minYear = 2020): number[] {
   const maxYear = Math.max(currentYear, 2026);
   const years: number[] = [];
@@ -85,8 +185,14 @@ export function resolveCalendarPeriodParams(options: {
   selectedMonth: number;
   customStartDate?: string;
   customEndDate?: string;
+  /** Berilsa, "week" davri oxirgi 7 kun emas, shu kalendar hafta (kunlar oralig'i) bo'ladi. */
+  week?: WeekSelection;
 }): { period: CalendarPeriodKey; startDate?: string; endDate?: string } {
-  const { period, selectedYear, selectedMonth, customStartDate, customEndDate } = options;
+  const { period, selectedYear, selectedMonth, customStartDate, customEndDate, week } = options;
+  if (period === 'week' && week) {
+    const { startDate, endDate } = getWeekSelectionRange(week);
+    return { period: 'custom', startDate, endDate };
+  }
   if (period === 'month') {
     const { startDate, endDate } = getMonthDateRange(selectedYear, selectedMonth);
     return { period: 'custom', startDate, endDate };

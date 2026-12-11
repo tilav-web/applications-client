@@ -1087,6 +1087,17 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     ],
   );
 
+  // Menyudagi usullar soni bo'yicha kamayish tartibida (teng bo'lsa — nomi bo'yicha)
+  const sortedMethodsByCategory = useMemo(() => {
+    const sortFor = (cat: CrimeCategoryOnly) =>
+      [...methodsByCategory[cat]].sort((x, y) => {
+        const diff =
+          (activeMethodCounts[`${cat}:${y.id}`] || 0) - (activeMethodCounts[`${cat}:${x.id}`] || 0);
+        return diff !== 0 ? diff : x.name.localeCompare(y.name, 'uz');
+      });
+    return { fraud: sortFor('fraud'), theft: sortFor('theft'), other: sortFor('other') };
+  }, [methodsByCategory, activeMethodCounts]);
+
   // Chap paneldagi to'liq tumanlar ro'yxati (xarita bilan bir xil rang va tartibda)
   const districtListItems = useMemo(() => {
     const normalizeKey = (s: string) =>
@@ -3449,7 +3460,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             const isActive = crimeFilter === item.key;
             const isMenuOpen = item.key !== 'all' && openMethodMenuKey === item.key;
             const categoryMethods =
-              item.key === 'all' ? EMPTY_CRIME_METHODS : methodsByCategory[item.key];
+              item.key === 'all' ? EMPTY_CRIME_METHODS : sortedMethodsByCategory[item.key];
             const activeMethodLabel =
               isActive && item.key !== 'all' && selectedCrimeMethod
                 ? selectedCrimeMethod.name

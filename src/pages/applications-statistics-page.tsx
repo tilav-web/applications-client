@@ -54,8 +54,10 @@ import {
 } from '@/lib/api';
 import {
   type CalendarPeriodKey,
+  createDefaultWeekSelection,
   formatLocalDateISO,
   resolveCalendarPeriodParams,
+  type WeekSelection,
 } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -103,6 +105,7 @@ export function ApplicationsStatisticsPage() {
     }
     return 'month';
   });
+  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
   const [customStartDate, setCustomStartDate] = useState<string>('');
@@ -257,6 +260,7 @@ export function ApplicationsStatisticsPage() {
       selectedMonth,
       customStartDate,
       customEndDate,
+      week,
     });
     return {
       ...base,
@@ -271,6 +275,7 @@ export function ApplicationsStatisticsPage() {
       informed: informed || undefined,
     };
   }, [
+    week,
     period,
     selectedYear,
     selectedMonth,
@@ -303,6 +308,11 @@ export function ApplicationsStatisticsPage() {
         // ignore storage error
       }
     }
+  };
+
+  const handleSelectWeek = (next: WeekSelection) => {
+    setWeek(next);
+    handlePeriodChange('week');
   };
 
   const toggleExpandRow = (districtId: string) => {
@@ -637,6 +647,8 @@ export function ApplicationsStatisticsPage() {
             displayedStartDate={displayedStartDate}
             displayedEndDate={displayedEndDate}
             onPeriodChange={handlePeriodChange}
+            week={week}
+            onSelectWeek={handleSelectWeek}
             onYearAdjust={setSelectedYear}
             onSelectMonth={(year, monthIndex) => {
               setSelectedYear(year);

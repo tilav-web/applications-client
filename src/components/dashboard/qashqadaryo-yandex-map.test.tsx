@@ -740,7 +740,7 @@ describe('QashqadaryoYandexMap', () => {
     expect(menu).not.toHaveTextContent('POS terminal');
 
     // Usul tanlanganda badge xarita bilan bir xil manbadan: 3 + 1 = 4 (toifa jami 12 emas)
-    await user.click(screen.getByRole('button', { name: 'Telegram havola' }));
+    await user.click(screen.getByRole('button', { name: /^Telegram havola/ }));
     const fraudBtn = screen.getByRole('button', { name: /Firibgarlik · Telegram havola/ });
     expect(fraudBtn).toHaveTextContent('4');
     expect(

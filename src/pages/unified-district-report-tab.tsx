@@ -13,7 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
-import { type CalendarPeriodKey, resolveCalendarPeriodParams } from '@/lib/date';
+import {
+  type CalendarPeriodKey,
+  createDefaultWeekSelection,
+  resolveCalendarPeriodParams,
+  type WeekSelection,
+} from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 const PERIOD_STORAGE_KEY = 'uvd_unified_district_report_period';
@@ -55,6 +60,7 @@ export function UnifiedDistrictReportTab() {
     }
     return 'month';
   });
+  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
   const [customStartDate, setCustomStartDate] = useState<string>('');
@@ -72,13 +78,23 @@ export function UnifiedDistrictReportTab() {
       selectedMonth,
       customStartDate,
       customEndDate,
+      week,
     });
     return {
       ...base,
       min_amount: parseFilterAmountInput(minAmount),
       max_amount: parseFilterAmountInput(maxAmount),
     };
-  }, [period, selectedYear, selectedMonth, customStartDate, customEndDate, minAmount, maxAmount]);
+  }, [
+    week,
+    period,
+    selectedYear,
+    selectedMonth,
+    customStartDate,
+    customEndDate,
+    minAmount,
+    maxAmount,
+  ]);
 
   const dateRange = useMemo(
     () => ({ startDate: queryParams.startDate, endDate: queryParams.endDate }),
@@ -94,6 +110,11 @@ export function UnifiedDistrictReportTab() {
         // ignore storage error
       }
     }
+  };
+
+  const handleSelectWeek = (next: WeekSelection) => {
+    setWeek(next);
+    handlePeriodChange('week');
   };
 
   const handleRefresh = () => {
@@ -134,6 +155,8 @@ export function UnifiedDistrictReportTab() {
             displayedStartDate={dateRange.startDate}
             displayedEndDate={dateRange.endDate}
             onPeriodChange={handlePeriodChange}
+            week={week}
+            onSelectWeek={handleSelectWeek}
             onYearAdjust={setSelectedYear}
             onSelectMonth={(year, monthIndex) => {
               setSelectedYear(year);

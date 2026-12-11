@@ -51,9 +51,11 @@ import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
 import {
   type CalendarPeriodKey,
+  createDefaultWeekSelection,
   formatLocalDateISO,
   MONTH_NAMES_UZ,
   resolveCalendarPeriodParams,
+  type WeekSelection,
 } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -113,6 +115,7 @@ export function DashboardPage() {
 
   // Filter state
   const [period, setPeriod] = useState<CalendarPeriodKey>('month');
+  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
   const [showCustomRange, setShowCustomRange] = useState(false);
@@ -131,8 +134,9 @@ export function DashboardPage() {
         selectedMonth,
         customStartDate: startDate,
         customEndDate: endDate,
+        week,
       }),
-    [period, selectedYear, selectedMonth, startDate, endDate],
+    [week, period, selectedYear, selectedMonth, startDate, endDate],
   );
 
   const displayedDateRange = useMemo(() => {
@@ -363,6 +367,11 @@ export function DashboardPage() {
     }
   };
 
+  const handleSelectWeek = (next: WeekSelection) => {
+    setWeek(next);
+    handlePeriodChange('week');
+  };
+
   const summary = data?.summary || {
     totalApplications: 0,
     newApplications: 0,
@@ -470,6 +479,8 @@ export function DashboardPage() {
             displayedStartDate={displayedDateRange.startDate}
             displayedEndDate={displayedDateRange.endDate}
             onPeriodChange={handlePeriodChange}
+            week={week}
+            onSelectWeek={handleSelectWeek}
             onYearAdjust={setSelectedYear}
             onSelectMonth={(year, monthIndex) => {
               setSelectedYear(year);
@@ -597,7 +608,7 @@ export function DashboardPage() {
                 period === 'today'
                   ? 'Bugun'
                   : period === 'week'
-                    ? 'Hafta'
+                    ? `Hafta: ${displayedDateRange.startDate} — ${displayedDateRange.endDate}`
                     : period === 'month'
                       ? `${MONTH_NAMES_UZ[selectedMonth]} ${selectedYear}`
                       : period === 'year'
@@ -619,6 +630,8 @@ export function DashboardPage() {
                       showDateBadge={false}
                       portalContainer={portalContainer}
                       onPeriodChange={handlePeriodChange}
+                      week={week}
+                      onSelectWeek={handleSelectWeek}
                       onYearAdjust={setSelectedYear}
                       onSelectMonth={(year, monthIndex) => {
                         setSelectedYear(year);

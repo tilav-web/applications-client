@@ -37,8 +37,10 @@ import { useAgentPageController } from '@/lib/agent/page-registry';
 import { crimeMethodsApi, crimesApi, districtsApi, reportsApi } from '@/lib/api';
 import {
   type CalendarPeriodKey,
+  createDefaultWeekSelection,
   formatLocalDateISO,
   resolveCalendarPeriodParams,
+  type WeekSelection,
 } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -102,6 +104,7 @@ export function ReportsPage() {
     }
     return 'month';
   });
+  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
   const [customStartDate, setCustomStartDate] = useState<string>(() => validUrlDate || '');
@@ -120,6 +123,11 @@ export function ReportsPage() {
     }
   };
 
+  const handleSelectWeek = (next: WeekSelection) => {
+    setWeek(next);
+    handlePeriodChange('week');
+  };
+
   const resolvedPeriodParams = useMemo(
     () =>
       resolveCalendarPeriodParams({
@@ -128,8 +136,9 @@ export function ReportsPage() {
         selectedMonth,
         customStartDate,
         customEndDate,
+        week,
       }),
-    [period, selectedYear, selectedMonth, customStartDate, customEndDate],
+    [week, period, selectedYear, selectedMonth, customStartDate, customEndDate],
   );
 
   const displayedStartDate = resolvedPeriodParams.startDate;
@@ -666,6 +675,8 @@ export function ReportsPage() {
               displayedStartDate={displayedStartDate}
               displayedEndDate={displayedEndDate}
               onPeriodChange={handlePeriodChange}
+              week={week}
+              onSelectWeek={handleSelectWeek}
               onYearAdjust={setSelectedYear}
               onSelectMonth={(year, monthIndex) => {
                 setSelectedYear(year);
