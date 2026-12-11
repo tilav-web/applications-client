@@ -3,6 +3,8 @@ import {
   ArrowLeftRight,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardPaste,
   Clock,
   Copy,
@@ -229,6 +231,27 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
     leadIndex: number;
     text: string;
   } | null>(null);
+  const [collapsedRowIds, setCollapsedRowIds] = useState<Set<string>>(() => new Set());
+
+  const toggleRowCollapsed = (clientId: string) => {
+    setCollapsedRowIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(clientId)) next.delete(clientId);
+      else next.add(clientId);
+      return next;
+    });
+  };
+
+  const setGroupRowsCollapsed = (clientIds: string[], collapse: boolean) => {
+    setCollapsedRowIds((prev) => {
+      const next = new Set(prev);
+      for (const cid of clientIds) {
+        if (collapse) next.add(cid);
+        else next.delete(cid);
+      }
+      return next;
+    });
+  };
 
   const handleSetViewMode = (mode: 'excel' | 'classic') => {
     setViewMode(mode);
@@ -1253,6 +1276,32 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                               ? `${formatAmountInput(String(groupTotalAmount))} ${groupCurrency}`
                               : `0 ${groupCurrency}`}
                           </Badge>
+                          {group.rows.length > 1 &&
+                            (() => {
+                              const rowIds = group.rows.map((r) => r.entry.clientId);
+                              const allCollapsed = rowIds.every((cid) => collapsedRowIds.has(cid));
+                              return (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setGroupRowsCollapsed(rowIds, !allCollapsed)}
+                                  className="h-7 text-[11px] font-semibold gap-1 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
+                                >
+                                  {allCollapsed ? (
+                                    <>
+                                      <ChevronDown className="h-3.5 w-3.5" />
+                                      Hammasini ochish
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ChevronRight className="h-3.5 w-3.5" />
+                                      Hammasini yig‘ish
+                                    </>
+                                  )}
+                                </Button>
+                              );
+                            })()}
                           {onPasteExcelRowsToGroup && (
                             <Button
                               type="button"
@@ -1351,7 +1400,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                           })}
                         </div>
 
-                        <div className="xl:col-span-8 space-y-3">
+                        <div className="xl:col-span-8 space-y-2.5">
                           {group.rows.map((row, rowPos) => {
                             const { entry, index } = row;
                             const activeDestType: TransferDestinationType =
@@ -1363,77 +1412,116 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                               senderDigits.length >= 8 &&
                               senderDigits === receiverDigits;
                             const canDeleteRow = index > 0 || group.isTransit;
+                            const isCollapsed = collapsedRowIds.has(entry.clientId);
+                            const receiverSummary =
+                              activeDestType === 'CARD'
+                                ? entry.receiverCardNumber
+                                  ? formatCardNumberDisplay(entry.receiverCardNumber)
+                                  : ''
+                                : entry.destinationValue || entry.destinationPlatform || '';
+                            const amountSummary = entry.amount
+                              ? `${formatAmountInput(entry.amount)} ${entry.currency || 'UZS'}`
+                              : '';
 
                             return (
                               <div
                                 key={entry.clientId}
-                                className="rounded-xl border border-border/80 bg-background/70 p-3 space-y-3 shadow-2xs"
+                                className="rounded-xl border border-border/80 bg-background/70 shadow-2xs overflow-hidden"
                               >
-                                {/* Qator sarlavhasi va tezkor ko'chirish / oqim tugmalari */}
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2">
-                                  <div className="flex items-center gap-2">
-                                    <span className="inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-md bg-primary/10 text-primary text-[11px] font-mono font-bold">
+                                {/* Accordion sarlavhasi (ixcham 1-qatorli ko'rinish) */}
+                                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/20 hover:bg-muted/35 transition-colors">
+                                  <button
+                                    type="button"
+                                    aria-expanded={!isCollapsed}
+                                    onClick={() => toggleRowCollapsed(entry.clientId)}
+                                    className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+                                  >
+                                    {isCollapsed ? (
+                                      <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                                    ) : (
+                                      <ChevronDown className="h-4 w-4 text-primary shrink-0" />
+                                    )}
+                                    <span className="inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-md bg-primary/10 text-primary text-[11px] font-mono font-bold shrink-0">
                                       {groupIdx + 1}.{rowPos + 1}
                                     </span>
-                                    <span className="text-[11px] font-semibold text-muted-foreground">
-                                      {row.stepLabel}-o‘tkazma
+                                    <span className="text-xs font-semibold text-foreground truncate">
+                                      {amountSummary || 'Summa kiritilmagan'}
                                     </span>
-                                  </div>
+                                    {receiverSummary && (
+                                      <span className="text-[11px] font-mono text-muted-foreground truncate hidden sm:inline">
+                                        → {receiverSummary}
+                                      </span>
+                                    )}
+                                    {entry.transferDate && (
+                                      <span className="text-[10.5px] font-mono text-muted-foreground/80 shrink-0 hidden md:inline">
+                                        • {entry.transferDate}
+                                        {entry.transferTime ? ` ${entry.transferTime}` : ''}
+                                      </span>
+                                    )}
+                                  </button>
 
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {onAddTransferWithSender && (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => onAddTransferWithSender(index, true)}
-                                        title="Xuddi shu jo‘natuvchi va qabul qiluvchi karta bilan pastga yangi qator qo‘shish"
-                                        className="h-7 text-[11px] font-semibold gap-1 px-2 border-primary/35 text-primary bg-primary/5 hover:bg-primary/15 cursor-pointer"
-                                      >
-                                        <Copy className="h-3 w-3" />
-                                        Shu kartaga yana
-                                      </Button>
-                                    )}
-                                    {activeDestType === 'CARD' && (
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => onAddTransitStep(entry.clientId)}
-                                        title="Pul ushbu qabul qiluvchi kartadan keyingi kartaga o‘tgan bo‘lsa"
-                                        className="h-7 text-[11px] font-semibold gap-1 px-2 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
-                                      >
-                                        <CornerDownRight className="h-3 w-3" />
-                                        Oqim davomi
-                                      </Button>
-                                    )}
-                                    {canDeleteRow && (
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => onRemoveTransferEntry(index)}
-                                        className="h-7 text-[11px] text-red-400 hover:text-red-300 hover:bg-red-500/10 gap-1 px-2 cursor-pointer"
-                                      >
-                                        <Trash2 className="h-3 w-3" />
-                                      </Button>
-                                    )}
-                                  </div>
+                                  {canDeleteRow && (
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => onRemoveTransferEntry(index)}
+                                      title="O‘tkazmani o‘chirish"
+                                      className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 shrink-0 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  )}
                                 </div>
 
-                                {isSameCardError && (
-                                  <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
-                                    <AlertCircle className="h-4 w-4 shrink-0" />
-                                    <span>
-                                      Jo‘natuvchi va qabul qiluvchi karta raqami bir xil bo‘lishi
-                                      mumkin emas.
-                                    </span>
+                                {/* Accordion tanasi (faqat ochiq bo'lganda render qilinadi) */}
+                                {!isCollapsed && (
+                                  <div className="p-3 space-y-3 border-t border-border/40">
+                                    {isSameCardError && (
+                                      <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
+                                        <AlertCircle className="h-4 w-4 shrink-0" />
+                                        <span>
+                                          Jo‘natuvchi va qabul qiluvchi karta raqami bir xil
+                                          bo‘lishi mumkin emas.
+                                        </span>
+                                      </div>
+                                    )}
+
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                      {renderTransferAndReceiverColumns(entry, index)}
+                                    </div>
+
+                                    {/* Qator pastidagi amallar */}
+                                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/40">
+                                      {onAddTransferWithSender && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => onAddTransferWithSender(index, true)}
+                                          title="Xuddi shu jo‘natuvchi va qabul qiluvchi karta bilan pastga yangi qator qo‘shish"
+                                          className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-primary/35 text-primary bg-primary/5 hover:bg-primary/15 cursor-pointer"
+                                        >
+                                          <Copy className="h-3 w-3" />
+                                          Shu kartaga yana
+                                        </Button>
+                                      )}
+                                      {activeDestType === 'CARD' && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => onAddTransitStep(entry.clientId)}
+                                          title="Pul ushbu qabul qiluvchi kartadan keyingi kartaga o‘tgan bo‘lsa"
+                                          className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
+                                        >
+                                          <CornerDownRight className="h-3 w-3" />
+                                          Oqim davomi
+                                        </Button>
+                                      )}
+                                    </div>
                                   </div>
                                 )}
-
-                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                                  {renderTransferAndReceiverColumns(entry, index)}
-                                </div>
                               </div>
                             );
                           })}
@@ -1443,10 +1531,10 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                               type="button"
                               variant="outline"
                               onClick={() => onAddTransferWithSender(group.leadIndex, false)}
-                              className="w-full border-dashed py-3 text-xs font-semibold gap-1.5 border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+                              className="w-full border-dashed py-2.5 text-xs font-semibold gap-1.5 border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
                             >
                               <Plus className="h-3.5 w-3.5" />
-                              Shu jo‘natuvchidan yangi o‘tkazma qo‘shish (boshqa karta/kriptoga)
+                              Shu jo‘natuvchidan yangi o‘tkazma qo‘shish
                             </Button>
                           )}
                         </div>
@@ -1587,16 +1675,31 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                 );
               })}
 
-          {/* + TUGMASI: JABRLANUVCHI TOMONIDAN YANA ALOHIDA O'TKAZMA QO'SHISH */}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onAddTransferEntry}
-            className="w-full border-dashed py-5 text-xs font-semibold gap-2 border-primary/40 hover:border-primary text-primary hover:bg-primary/5 transition-all shadow-sm cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Jabrlanuvchi nomidan yana alohida o‘tkazma qo‘shish
-          </Button>
+          {/* + TUGMASI: YANGI JO'NATUVCHI KARTA QO'SHISH */}
+          {viewMode === 'excel' ? (
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onAddTransferEntry}
+                className="h-8 text-xs font-semibold gap-1.5 border-primary/40 text-primary hover:bg-primary/5 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Yangi jo‘natuvchi karta qo‘shish
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onAddTransferEntry}
+              className="w-full border-dashed py-5 text-xs font-semibold gap-2 border-primary/40 hover:border-primary text-primary hover:bg-primary/5 transition-all shadow-sm cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Jabrlanuvchi nomidan yana alohida o‘tkazma qo‘shish
+            </Button>
+          )}
         </div>
       )}
 
