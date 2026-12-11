@@ -1115,10 +1115,10 @@ export function ApplicationsStatisticsPage() {
                                 key={`method-hdr-${crime.id}-${method.id}`}
                                 onClick={() => handleSort(methodSortKey)}
                                 title={method.name}
-                                className="border-r border-border px-4 py-2.5 whitespace-nowrap cursor-pointer hover:bg-indigo-500/15 select-none align-middle"
+                                className="min-w-[145px] max-w-[205px] border-r border-border px-3 py-2 whitespace-normal break-words text-center leading-snug cursor-pointer hover:bg-indigo-500/15 select-none align-middle"
                               >
-                                <span className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
-                                  <span>{method.name}</span>
+                                <span className="inline-flex items-center justify-center gap-1 whitespace-normal">
+                                  <span className="line-clamp-4">{method.name}</span>
                                   {renderSortIcon(methodSortKey)}
                                 </span>
                               </th>
