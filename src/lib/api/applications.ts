@@ -98,6 +98,7 @@ export const applicationsApi = {
       startDate?: string;
       endDate?: string;
       crime_category?: 'all' | 'fraud' | 'theft' | 'other';
+      crime_method_id?: string;
     },
   ) => {
     const res = await apiClient.get<NeighborhoodApplicationItem[]>(
@@ -182,7 +183,12 @@ export const applicationsApi = {
     );
     return res.data;
   },
-  getStatistics: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+  getStatistics: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    crime_method_id?: string;
+  }) => {
     const res = await apiClient.get<DashboardStatistics>('/applications/statistics', { params });
     return res.data;
   },

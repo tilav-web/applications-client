@@ -203,7 +203,12 @@ export const criminalCasesApi = {
     return res.data;
   },
 
-  getMapStats: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+  getMapStats: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    crime_method_id?: string;
+  }) => {
     const res = await apiClient.get<CriminalCaseMapStatsResponse>('/criminal-cases/map-stats', {
       params,
     });
@@ -217,6 +222,7 @@ export const criminalCasesApi = {
       startDate?: string;
       endDate?: string;
       crime_category?: 'all' | 'fraud' | 'theft' | 'other';
+      crime_method_id?: string;
     },
   ) => {
     const res = await apiClient.get<NeighborhoodCriminalCaseItem[]>(

@@ -252,7 +252,12 @@ export const detectedCrimesApi = {
     }>('/detected-crimes/stats');
     return res.data;
   },
-  getMapStats: async (params?: { period?: string; startDate?: string; endDate?: string }) => {
+  getMapStats: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    crime_method_id?: string;
+  }) => {
     const res = await apiClient.get<{
       total: number;
       totalDamage: number;
@@ -292,6 +297,7 @@ export const detectedCrimesApi = {
       startDate?: string;
       endDate?: string;
       crime_category?: 'all' | 'fraud' | 'theft' | 'other';
+      crime_method_id?: string;
     },
   ) => {
     const res = await apiClient.get<NeighborhoodDetectedCrimeItem[]>(

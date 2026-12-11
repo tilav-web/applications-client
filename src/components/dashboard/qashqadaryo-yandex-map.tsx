@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Expand,
   FileText,
   List,
@@ -32,6 +33,7 @@ import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
   applicationsApi,
+  type CrimeMethod,
   criminalCasesApi,
   detectedCrimesApi,
   districtsApi,
@@ -46,6 +48,7 @@ import {
   ringBounds,
 } from '@/lib/geo/polygon-geometry.util';
 import { queryKeys } from '@/lib/query-keys';
+import { crimeMethodsActiveQueryOptions } from '@/lib/reference-queries';
 import { useAppStore } from '@/store';
 
 type GeoJsonCoordinates = number[] | GeoJsonCoordinates[];
@@ -253,6 +256,7 @@ export interface NeighborhoodStat {
 
 interface Props {
   districtsData: DistrictStat[];
+  baseDistrictsData?: DistrictStat[];
   neighborhoodsData?: NeighborhoodStat[];
   allowedDistrictNames?: string[];
   selectedDistrict?: string | null;
@@ -261,11 +265,14 @@ interface Props {
   entityLabel?: string;
   mapLayer?: MapLayerType;
   queryParams?: { period?: string; startDate?: string; endDate?: string };
+  crimeMethodId?: string | null;
+  onCrimeMethodChange?: (methodId: string | null) => void;
   onDistrictSelect?: (districtName: string | null) => void;
   onNavigateItem?: (href: string) => void;
   loadNeighborhoodItems?: (
     neighborhoodId: string,
     crimeCategory: MapCrimeFilter,
+    crimeMethodId?: string | null,
   ) => Promise<MapNeighborhoodRecordItem[]>;
   renderFullscreenFilter?: (portalContainer: HTMLElement | null) => React.ReactNode;
 }
@@ -394,9 +401,39 @@ function getDistrictPolygonOptions(
 
 const EMPTY_NEIGHBORHOODS_DATA: NonNullable<Props['neighborhoodsData']> = [];
 const EMPTY_MAHALLA_RECORDS: MapNeighborhoodRecordItem[] = [];
+const EMPTY_CRIME_METHODS: CrimeMethod[] = [];
+
+type CrimeCategoryOnly = Exclude<MapCrimeFilter, 'all'>;
+
+function classifyTextCrimeCategory(
+  article?: string | null,
+  title?: string | null,
+): CrimeCategoryOnly {
+  const combined = `${article || ''} ${title || ''}`.toLowerCase().replace(/['`‘’ʻʼ]/g, "'");
+  if (
+    combined.includes('firibgar') ||
+    combined.includes('фирибгар') ||
+    /(?:^|[^\d])168(?:[^\d]|$)/.test(combined)
+  ) {
+    return 'fraud';
+  }
+  if (
+    combined.includes("o'g'r") ||
+    combined.includes("o'g'ir") ||
+    combined.includes('ogri') ||
+    combined.includes('ogir') ||
+    combined.includes('ўғр') ||
+    combined.includes('ўғир') ||
+    /(?:^|[^\d])169(?:[^\d]|$)/.test(combined)
+  ) {
+    return 'theft';
+  }
+  return 'other';
+}
 
 export const QashqadaryoYandexMap: React.FC<Props> = ({
   districtsData,
+  baseDistrictsData,
   neighborhoodsData = EMPTY_NEIGHBORHOODS_DATA,
   allowedDistrictNames,
   selectedDistrict,
@@ -404,6 +441,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   entityLabel = 'Arizalar',
   mapLayer = 'applications',
   queryParams,
+  crimeMethodId: controlledCrimeMethodId,
+  onCrimeMethodChange,
   onDistrictSelect,
   onNavigateItem,
   loadNeighborhoodItems,
@@ -461,6 +500,78 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const [hoveredNeighborhoodId, setHoveredNeighborhoodId] = useState<string | null>(null);
   const [highlightedRecordId, setHighlightedRecordId] = useState<string | null>(null);
   const [crimeFilter, setCrimeFilter] = useState<MapCrimeFilter>('all');
+  const [internalCrimeMethodId, setInternalCrimeMethodId] = useState<string | null>(null);
+  const activeCrimeMethodId =
+    controlledCrimeMethodId !== undefined ? controlledCrimeMethodId : internalCrimeMethodId;
+  const setActiveCrimeMethodId = useCallback(
+    (nextId: string | null) => {
+      if (controlledCrimeMethodId === undefined) {
+        setInternalCrimeMethodId(nextId);
+      }
+      onCrimeMethodChange?.(nextId);
+    },
+    [controlledCrimeMethodId, onCrimeMethodChange],
+  );
+  const [openMethodMenuKey, setOpenMethodMenuKey] = useState<CrimeCategoryOnly | null>(null);
+  const crimeFilterBarRef = useRef<HTMLDivElement | null>(null);
+
+  const { data: crimeMethodsData } = useQuery(crimeMethodsActiveQueryOptions());
+  const allCrimeMethods = crimeMethodsData ?? EMPTY_CRIME_METHODS;
+
+  const methodsByCategory = useMemo(() => {
+    const grouped: Record<CrimeCategoryOnly, CrimeMethod[]> = {
+      fraud: [],
+      theft: [],
+      other: [],
+    };
+    for (const method of allCrimeMethods) {
+      if (method.crimes && method.crimes.length > 0) {
+        const categories = new Set<CrimeCategoryOnly>();
+        for (const crime of method.crimes) {
+          categories.add(classifyTextCrimeCategory(crime.article, crime.title));
+        }
+        categories.forEach((cat) => grouped[cat].push(method));
+      } else {
+        const groupCat = classifyTextCrimeCategory(method.group_name, method.name);
+        if (groupCat === 'fraud' || groupCat === 'theft') {
+          grouped[groupCat].push(method);
+        } else {
+          grouped.fraud.push(method);
+          grouped.theft.push(method);
+          grouped.other.push(method);
+        }
+      }
+    }
+    return grouped;
+  }, [allCrimeMethods]);
+
+  const selectedCrimeMethod = useMemo(
+    () =>
+      activeCrimeMethodId
+        ? (allCrimeMethods.find((m) => m.id === activeCrimeMethodId) ?? null)
+        : null,
+    [allCrimeMethods, activeCrimeMethodId],
+  );
+
+  useEffect(() => {
+    if (!openMethodMenuKey) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (crimeFilterBarRef.current && !crimeFilterBarRef.current.contains(e.target as Node)) {
+        setOpenMethodMenuKey(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMethodMenuKey(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMethodMenuKey]);
   const [expandedMahallaState, setExpandedMahallaState] = useState<{
     districtKey: string;
     layer: MapLayerType;
@@ -819,13 +930,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   // Filtrlanmagan tuman xaritasi (pastki jinoyat turlari hisoblagichi doim to'liq sonlarni ko'rsatishi uchun)
   const rawDistrictStatsMap = useMemo(() => {
     const map = new Map<string, DistrictStat>();
-    districtsData.forEach((d) => {
+    (baseDistrictsData ?? districtsData).forEach((d) => {
       map.set(d.name, d);
       const clean = d.name.toLowerCase().replace(/['`‘’ʻʼ]/g, '');
       map.set(clean, d);
     });
     return map;
-  }, [districtsData]);
+  }, [baseDistrictsData, districtsData]);
 
   // Tuman nomlari xaritasi (faol jinoyat turi filtri bo'yicha)
   const districtStatsMap = useMemo(() => {
@@ -1075,8 +1186,15 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       startDate: queryParams?.startDate,
       endDate: queryParams?.endDate,
       crime_category: crimeFilter === 'all' ? undefined : crimeFilter,
+      crime_method_id: activeCrimeMethodId || undefined,
     }),
-    [queryParams?.period, queryParams?.startDate, queryParams?.endDate, crimeFilter],
+    [
+      queryParams?.period,
+      queryParams?.startDate,
+      queryParams?.endDate,
+      crimeFilter,
+      activeCrimeMethodId,
+    ],
   );
 
   const getMahallaItemsQueryKey = useCallback(
@@ -1095,7 +1213,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   const fetchMahallaRecords = useCallback(
     async (mahallaId: string): Promise<MapNeighborhoodRecordItem[]> => {
       if (loadNeighborhoodItems) {
-        return loadNeighborhoodItems(mahallaId, crimeFilter);
+        return loadNeighborhoodItems(mahallaId, crimeFilter, activeCrimeMethodId);
       }
       if (mapLayer === 'criminal_cases') {
         const items = await criminalCasesApi.getByNeighborhood(mahallaId, mahallaQueryParams);
@@ -1145,7 +1263,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         href: `/applications/${a.id}`,
       }));
     },
-    [loadNeighborhoodItems, crimeFilter, mapLayer, mahallaQueryParams],
+    [loadNeighborhoodItems, crimeFilter, activeCrimeMethodId, mapLayer, mahallaQueryParams],
   );
 
   const mahallaItemsQueryKey = useMemo(
@@ -3208,6 +3326,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       {/* 5. PASTKI JINOYAT TURLARI PANELI (Firibgarlik, O'g'rilik, Boshqa) */}
       {!isMoveMode && (
         <div
+          ref={crimeFilterBarRef}
           className={`absolute bottom-3 z-30 flex flex-wrap items-center gap-1 bg-card/95 border border-border p-1 rounded-xl shadow-xl pointer-events-auto transition-all ${
             isDistrictPanelOpen
               ? 'left-[288px] sm:left-[300px] max-w-[calc(100%-460px)]'
@@ -3251,33 +3370,137 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             ] as const
           ).map((item) => {
             const isActive = crimeFilter === item.key;
+            const isMenuOpen = item.key !== 'all' && openMethodMenuKey === item.key;
+            const categoryMethods =
+              item.key === 'all' ? EMPTY_CRIME_METHODS : methodsByCategory[item.key];
+            const activeMethodLabel =
+              isActive && item.key !== 'all' && selectedCrimeMethod
+                ? selectedCrimeMethod.name
+                : null;
+
             return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() =>
-                  setCrimeFilter((prev) =>
-                    prev === item.key && item.key !== 'all' ? 'all' : item.key,
-                  )
-                }
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-                  isActive
-                    ? item.activeCls
-                    : 'text-foreground/90 hover:bg-muted/80 hover:text-foreground'
-                }`}
-              >
-                <span
-                  className={`h-2 w-2 rounded-full shrink-0 ${isActive ? 'bg-current opacity-85' : item.dotCls}`}
-                />
-                <span>{item.label}</span>
-                <span
-                  className={`px-1.5 py-0 rounded-full text-[10px] font-bold font-mono ${
-                    isActive ? item.badgeActiveCls : 'bg-muted text-foreground'
+              <div key={item.key} className="relative">
+                {isMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={`${item.label} usullari`}
+                    className="absolute bottom-full left-0 mb-2 w-64 sm:w-72 rounded-xl border border-border bg-card/98 p-1.5 shadow-2xl backdrop-blur-md z-50"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-2 py-1 border-b border-border/60 mb-1">
+                      <span className="text-[11px] font-bold text-foreground truncate">
+                        {item.label} — Jinoyat usullari
+                      </span>
+                      {activeCrimeMethodId && isActive && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCrimeMethodId(null);
+                            setOpenMethodMenuKey(null);
+                          }}
+                          className="text-[10px] font-semibold text-primary hover:underline cursor-pointer shrink-0"
+                        >
+                          Tozalash
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-60 overflow-y-auto space-y-0.5 pr-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCrimeFilter(item.key);
+                          setActiveCrimeMethodId(null);
+                          setOpenMethodMenuKey(null);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold transition-colors cursor-pointer ${
+                          isActive && !activeCrimeMethodId
+                            ? 'bg-primary/15 text-primary'
+                            : 'text-foreground hover:bg-muted/80'
+                        }`}
+                      >
+                        <span>Barcha {item.label.toLowerCase()} usullari</span>
+                        {isActive && !activeCrimeMethodId && (
+                          <Check className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                      </button>
+
+                      {categoryMethods.length === 0 ? (
+                        <div className="px-2 py-2 text-[11px] text-muted-foreground">
+                          Usullar topilmadi
+                        </div>
+                      ) : (
+                        categoryMethods.map((method) => {
+                          const isMethodSelected = isActive && activeCrimeMethodId === method.id;
+                          return (
+                            <button
+                              key={method.id}
+                              type="button"
+                              onClick={() => {
+                                setCrimeFilter(item.key);
+                                setActiveCrimeMethodId(method.id);
+                                setOpenMethodMenuKey(null);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition-colors cursor-pointer ${
+                                isMethodSelected
+                                  ? 'bg-primary/15 text-primary font-semibold'
+                                  : 'text-foreground/90 hover:bg-muted/80'
+                              }`}
+                            >
+                              <span className="truncate">{method.name}</span>
+                              {isMethodSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  aria-expanded={item.key !== 'all' ? isMenuOpen : undefined}
+                  onClick={() => {
+                    if (item.key === 'all') {
+                      setCrimeFilter('all');
+                      setActiveCrimeMethodId(null);
+                      setOpenMethodMenuKey(null);
+                      return;
+                    }
+                    if (crimeFilter !== item.key) {
+                      setCrimeFilter(item.key);
+                      setActiveCrimeMethodId(null);
+                      setOpenMethodMenuKey(item.key);
+                    } else {
+                      setOpenMethodMenuKey((prev) => (prev === item.key ? null : item.key));
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                    isActive
+                      ? item.activeCls
+                      : 'text-foreground/90 hover:bg-muted/80 hover:text-foreground'
                   }`}
                 >
-                  {item.count}
-                </span>
-              </button>
+                  <span
+                    className={`h-2 w-2 rounded-full shrink-0 ${isActive ? 'bg-current opacity-85' : item.dotCls}`}
+                  />
+                  <span className="max-w-[140px] truncate">
+                    {activeMethodLabel ? `${item.label} · ${activeMethodLabel}` : item.label}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0 rounded-full text-[10px] font-bold font-mono ${
+                      isActive ? item.badgeActiveCls : 'bg-muted text-foreground'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                  {item.key !== 'all' && (
+                    <ChevronUp
+                      className={`h-3 w-3 shrink-0 opacity-80 transition-transform ${
+                        isMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  )}
+                </button>
+              </div>
             );
           })}
         </div>

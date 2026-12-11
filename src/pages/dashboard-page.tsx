@@ -211,6 +211,15 @@ export function DashboardPage() {
   const [districtView, setDistrictView] = useState<'list' | 'table'>('list');
   const [crimeView, setCrimeView] = useState<'list' | 'table'>('list');
   const [providerView, setProviderView] = useState<'list' | 'table'>('list');
+  const [selectedCrimeMethodId, setSelectedCrimeMethodId] = useState<string | null>(null);
+
+  const mapQueryParams = useMemo(
+    () =>
+      selectedCrimeMethodId
+        ? { ...queryParams, crime_method_id: selectedCrimeMethodId }
+        : queryParams,
+    [queryParams, selectedCrimeMethodId],
+  );
 
   // Query stats
   const { data, isLoading, isFetching, refetch } = useQuery({
@@ -240,6 +249,30 @@ export function DashboardPage() {
   } = useQuery({
     queryKey: [...queryKeys.detectedCrimes.mapStats, queryParams],
     queryFn: () => detectedCrimesApi.getMapStats(queryParams),
+    placeholderData: keepPreviousData,
+    staleTime: 45_000,
+  });
+
+  const { data: filteredAppMapStats } = useQuery({
+    queryKey: ['dashboard-statistics', mapQueryParams],
+    queryFn: () => applicationsApi.getStatistics(mapQueryParams),
+    enabled: Boolean(selectedCrimeMethodId) && mapTab === 'applications',
+    placeholderData: keepPreviousData,
+    staleTime: 45_000,
+  });
+
+  const { data: filteredCcMapStats } = useQuery({
+    queryKey: [...queryKeys.criminalCases.mapStats, mapQueryParams],
+    queryFn: () => criminalCasesApi.getMapStats(mapQueryParams),
+    enabled: Boolean(selectedCrimeMethodId) && mapTab === 'criminal_cases',
+    placeholderData: keepPreviousData,
+    staleTime: 45_000,
+  });
+
+  const { data: filteredDcMapStats } = useQuery({
+    queryKey: [...queryKeys.detectedCrimes.mapStats, mapQueryParams],
+    queryFn: () => detectedCrimesApi.getMapStats(mapQueryParams),
+    enabled: Boolean(selectedCrimeMethodId) && mapTab === 'detected_crimes',
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
@@ -506,6 +539,19 @@ export function DashboardPage() {
           <div className="relative flex-1 min-w-0">
             <QashqadaryoYandexMap
               districtsData={
+                selectedCrimeMethodId
+                  ? mapTab === 'applications'
+                    ? (filteredAppMapStats?.byDistrict ?? EMPTY_DISTRICTS)
+                    : mapTab === 'criminal_cases'
+                      ? (filteredCcMapStats?.byDistrict ?? EMPTY_DISTRICTS)
+                      : (filteredDcMapStats?.byDistrict ?? EMPTY_DISTRICTS)
+                  : mapTab === 'applications'
+                    ? districtData
+                    : mapTab === 'criminal_cases'
+                      ? (ccMapStats?.byDistrict ?? EMPTY_DISTRICTS)
+                      : (dcMapStats?.byDistrict ?? EMPTY_DISTRICTS)
+              }
+              baseDistrictsData={
                 mapTab === 'applications'
                   ? districtData
                   : mapTab === 'criminal_cases'
@@ -513,17 +559,25 @@ export function DashboardPage() {
                     : (dcMapStats?.byDistrict ?? EMPTY_DISTRICTS)
               }
               neighborhoodsData={
-                mapTab === 'applications'
-                  ? mahallaData
-                  : mapTab === 'criminal_cases'
-                    ? (ccMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
-                    : (dcMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
+                selectedCrimeMethodId
+                  ? mapTab === 'applications'
+                    ? (filteredAppMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
+                    : mapTab === 'criminal_cases'
+                      ? (filteredCcMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
+                      : (filteredDcMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
+                  : mapTab === 'applications'
+                    ? mahallaData
+                    : mapTab === 'criminal_cases'
+                      ? (ccMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
+                      : (dcMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
               }
               allowedDistrictNames={data?.scopedDistrictNames ?? undefined}
               selectedDistrict={selectedDistrictName}
               onDistrictSelect={setSelectedDistrictName}
               mapLayer={mapTab}
               queryParams={queryParams}
+              crimeMethodId={selectedCrimeMethodId}
+              onCrimeMethodChange={setSelectedCrimeMethodId}
               onNavigateItem={handleNavigateMapItem}
               isLoading={
                 mapTab === 'applications'
