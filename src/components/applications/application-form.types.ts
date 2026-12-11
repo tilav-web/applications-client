@@ -65,8 +65,8 @@ export interface AppCustomFieldState {
     amount: string | number;
     currency: string;
     transaction_id?: string;
-    terminal_id?: string;
-    merchant_id?: string;
+    terminal_code?: string;
+    merchant_code?: string;
     payment_provider_id?: string;
     payment_provider_name?: string;
     sender_card_id?: string;

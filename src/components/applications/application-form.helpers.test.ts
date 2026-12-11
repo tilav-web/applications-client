@@ -5,7 +5,7 @@ import {
   cloneTransferWithSameSender,
   createDefaultTransferEntry,
   groupTransfersIntoSenderGroups,
-  parseExcelTransferRows,
+  sumTransferAmountsByCurrency,
 } from './application-form.helpers';
 
 describe('application-form.helpers (Excel-style transfer grouping & cloning)', () => {
@@ -94,25 +94,70 @@ describe('application-form.helpers (Excel-style transfer grouping & cloning)', (
     expect(groups[1].parentStepLabel).toBe('2');
   });
 
-  it('parses tab-separated Excel transfer rows accurately', () => {
-    const sample = [
-      '2 758 000,00\t2026-11-08 15:54:53\t92902927\t90510021914\tALIF UZ U2U 075\t5614681888986696',
-      '6 955 200,00\t2026-11-08 22:18:07\t92902926\t90510021915\tALIF UZ U2H 075\t9860606757090331',
-    ].join('\n');
+  it('keeps the same group and stable key while the sender card is being typed', () => {
+    const meta = new Map<
+      string,
+      { stepLabel: string; depth: number; parentStepLabel: string | null }
+    >();
+    const lead = createDefaultTransferEntry({ clientId: 'lead', victimCardNumber: '' });
+    const clone = cloneTransferWithSameSender(lead);
+    clone.clientId = 'clone';
 
-    const parsed = parseExcelTransferRows(sample);
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0]).toEqual({
-      senderCardNumber: undefined,
-      receiverCardNumber: '5614 6818 8898 6696',
-      amount: '2758000',
-      transferDate: '2026-11-08',
-      transferTime: '15:54',
-      transactionId: '',
-      terminalId: '92902927',
-      merchantId: '90510021914',
+    const typedValues = ['8', '8600', '8600 12', '8600 1234 5678', '8600 1234 5678 901'];
+    const seenKeys = new Set<string>();
+    for (const value of typedValues) {
+      // patchSender guruhdagi barcha qatorlarga bir xil qiymat yozadi
+      const rows = [
+        { ...lead, victimCardNumber: value },
+        { ...clone, victimCardNumber: value },
+      ];
+      const groups = groupTransfersIntoSenderGroups(rows, meta);
+      expect(groups).toHaveLength(1);
+      expect(groups[0].rows).toHaveLength(2);
+      seenKeys.add(groups[0].stableKey);
+      seenKeys.add(groups[0].groupId);
+    }
+    // Yozish davomida guruh kaliti ham, React kaliti ham o'zgarmaydi
+    expect(seenKeys).toEqual(new Set(['lead', 'root:group:lead']));
+  });
+
+  it('does not merge a new group into another one on a partial card prefix', () => {
+    const meta = new Map<
+      string,
+      { stepLabel: string; depth: number; parentStepLabel: string | null }
+    >();
+    const a = createDefaultTransferEntry({ clientId: 'a', victimCardNumber: '8600 1234' });
+    const b = createDefaultTransferEntry({ clientId: 'b', victimCardNumber: '8600 1234' });
+    expect(groupTransfersIntoSenderGroups([a, b], meta)).toHaveLength(2);
+  });
+
+  it('merges rows with the same complete 16-digit sender card (e.g. loaded from the server)', () => {
+    const meta = new Map<
+      string,
+      { stepLabel: string; depth: number; parentStepLabel: string | null }
+    >();
+    const a = createDefaultTransferEntry({
+      clientId: 'a',
+      victimCardNumber: '8600 1234 5678 9012',
     });
-    expect(parsed[1].receiverCardNumber).toBe('9860 6067 5709 0331');
-    expect(parsed[1].amount).toBe('6955200');
+    const b = createDefaultTransferEntry({ clientId: 'b', victimCardNumber: '8600123456789012' });
+    const groups = groupTransfersIntoSenderGroups([a, b], meta);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].stableKey).toBe('a');
+  });
+
+  it('sums transfer amounts separately per currency', () => {
+    expect(
+      sumTransferAmountsByCurrency([
+        { amount: '1 000 000', currency: 'UZS' },
+        { amount: '500', currency: 'USD' },
+        { amount: '250000', currency: undefined as unknown as string },
+        { amount: '', currency: 'USD' },
+        { amount: '100', currency: 'usd' },
+      ]),
+    ).toEqual([
+      { currency: 'UZS', total: 1_250_000 },
+      { currency: 'USD', total: 600 },
+    ]);
   });
 });

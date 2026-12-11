@@ -195,6 +195,8 @@ export interface CrimeMethod {
   sort_order?: number;
   is_active?: boolean;
   crimes?: Crime[];
+  /** Server hisoblagan xarita toifalari (statistikadagi hisoblagichlar bilan bir xil qoida) */
+  crime_categories?: Array<'fraud' | 'theft' | 'other'>;
   fields?: CrimeMethodField[];
   created_at?: string;
   updated_at?: string;
@@ -752,8 +754,10 @@ export interface TransferChannel {
 export interface Transfer {
   id: string;
   transaction_id: string | null;
-  terminal_id?: string | null;
-  merchant_id?: string | null;
+  /** POS-terminal kodi (master jadval: payment_terminals) */
+  terminal_code?: string | null;
+  /** Merchant kodi (master jadval: merchants) */
+  merchant_code?: string | null;
   amount: number | null;
   currency: string | null;
   status: TransferStatus | null;
@@ -1657,6 +1661,8 @@ export interface CriminalCaseImportResult {
   detectedCreatedCount?: number;
   detectedUpdatedCount?: number;
   createdDetectedIds?: string[];
+  /** Bir xil stat ID boshqa jadvalda mavjudligi sababli o'tkazib yuborilgan qatorlar */
+  crossTableConflictCount?: number;
   caseNumberChangedCount: number;
   skippedCount: number;
   errorCount: number;

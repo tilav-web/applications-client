@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
   const [preview, setPreview] = useState<CriminalCaseImportPreviewResult | null>(null);
   const [selectedDetectedKeys, setSelectedDetectedKeys] = useState<Set<string>>(() => new Set());
   const [result, setResult] = useState<CriminalCaseImportResult | null>(null);
+  const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
 
   const previewMutation = useMutation({
     mutationFn: (file: File) => criminalCasesApi.previewImportExcel(file),
@@ -138,8 +140,9 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
     mutationFn: (ids: string[]) => detectedCrimesApi.bulkDelete(ids),
     onSuccess: (res) => {
       toast.success(
-        `${res.affected} ta aniqlangan jinoyat orqaga qaytarildi. Endi moddalarni qayta belgilab import qilishingiz mumkin.`,
+        `Import paytida yangi yaratilgan ${res.affected} ta aniqlangan jinoyat o‘chirildi. Endi moddalarni qayta belgilab import qilishingiz mumkin.`,
       );
+      setUndoConfirmOpen(false);
       setResult(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.detectedCrimes.all });
     },
@@ -364,7 +367,8 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                     variant="outline"
                     size="sm"
                     disabled={undoDetectedMutation.isPending}
-                    onClick={() => undoDetectedMutation.mutate(result.createdDetectedIds!)}
+                    onClick={() => setUndoConfirmOpen(true)}
+                    title="Faqat shu importda yangi yaratilgan aniqlangan jinoyatlar o‘chiriladi"
                     className="h-7 text-[11px] font-semibold gap-1 border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
                   >
                     {undoDetectedMutation.isPending ? (
@@ -372,9 +376,20 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                     ) : (
                       <RotateCcw className="h-3 w-3" />
                     )}
-                    Orqaga qaytarish
+                    {result.createdDetectedIds.length} ta yangisini o‘chirish
                   </Button>
                 )}
+              </div>
+            )}
+
+            {(result.crossTableConflictCount ?? 0) > 0 && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+                <Info className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="font-mono">{result.crossTableConflictCount} ta</strong> qator
+                  boshqa bo‘limda (Qo‘zg‘atilgan ↔ Aniqlangan) allaqachon mavjud bo‘lgani uchun
+                  dublikat yaratmaslik maqsadida o‘tkazib yuborildi. Tafsilotlar quyidagi ro‘yxatda.
+                </span>
               </div>
             )}
 
@@ -450,6 +465,40 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      <ConfirmDialog
+        open={undoConfirmOpen}
+        onOpenChange={setUndoConfirmOpen}
+        variant="destructive"
+        title="Yangi yaratilgan aniqlangan jinoyatlarni o‘chirish"
+        description={
+          <span className="space-y-2 block">
+            <span className="block">
+              Shu importda <strong>yangi yaratilgan</strong>{' '}
+              {result?.createdDetectedIds?.length ?? 0} ta aniqlangan jinoyat o‘chiriladi.
+            </span>
+            {(result?.detectedUpdatedCount ?? 0) > 0 && (
+              <span className="block text-amber-700 dark:text-amber-400">
+                Diqqat: import paytida <strong>yangilangan</strong> {result?.detectedUpdatedCount}{' '}
+                ta aniqlangan jinoyat avvalgi holatiga qaytmaydi.
+              </span>
+            )}
+            {((result?.createdCount ?? 0) > 0 || (result?.updatedCount ?? 0) > 0) && (
+              <span className="block text-muted-foreground">
+                Qo‘zg‘atilgan jinoyatlarga yozilgan qatorlar ({result?.createdCount ?? 0} ta yangi,{' '}
+                {result?.updatedCount ?? 0} ta yangilangan) bu amalga kirmaydi.
+              </span>
+            )}
+          </span>
+        }
+        confirmText="Ha, o‘chirish"
+        isLoading={undoDetectedMutation.isPending}
+        onConfirm={() => {
+          if (result?.createdDetectedIds?.length) {
+            undoDetectedMutation.mutate(result.createdDetectedIds);
+          }
+        }}
+      />
     </Dialog>
   );
 }

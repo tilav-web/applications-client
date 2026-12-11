@@ -243,15 +243,15 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                         </div>
                       </div>
 
-                      {(tr.transaction_id || tr.terminal_id || tr.merchant_id) && (
+                      {(tr.transaction_id || tr.terminal_code || tr.merchant_code) && (
                         <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-mono text-muted-foreground">
                           {tr.transaction_id && (
                             <span className="inline-flex items-center gap-1">
                               <Hash className="h-3 w-3" /> Chek: {tr.transaction_id}
                             </span>
                           )}
-                          {tr.terminal_id && <span>Terminal: {tr.terminal_id}</span>}
-                          {tr.merchant_id && <span>Merchant: {tr.merchant_id}</span>}
+                          {tr.terminal_code && <span>Terminal: {tr.terminal_code}</span>}
+                          {tr.merchant_code && <span>Merchant: {tr.merchant_code}</span>}
                         </div>
                       )}
                     </div>

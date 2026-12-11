@@ -45,9 +45,10 @@ describe('map-risk-scale', () => {
     expect(kokdala.colors.badgeBg).toBe('#eab308');
     expect(kokdala.colors.badgeText).toBe('#1e293b');
 
-    // Koson t.: 0.281 / 0.5761 = 0.488x (< 1.25x, count > 0) -> MEDIUM (Yellow)
-    expect(koson.level).toBe('MEDIUM');
-    expect(koson.colors.badgeBg).toBe('#eab308');
+    // Koson t.: 0.281 / 0.5761 = 0.488x (< 0.75x, count > 0) -> MILD (light yellow, never green)
+    expect(koson.level).toBe('MILD');
+    expect(koson.colors.badgeBg).toBe('#fde047');
+    expect(koson.colors.label).toBe('Kam');
 
     // Tinch t.: count === 0 -> LOW (Green)
     expect(tinch.level).toBe('LOW');
@@ -82,8 +83,8 @@ describe('map-risk-scale', () => {
 
     expect(qarshi.level).toBe('HIGH');
     expect(qarshi.per10k).toBeCloseTo(1.1667, 3);
-    expect(kokdala.level).toBe('MEDIUM'); // 9 / 35 = 25.7% < 60%, count > 0 -> Yellow
-    expect(missingPop.level).toBe('MEDIUM'); // 5 / 35 = 14.3% < 60%, count > 0 -> Yellow
+    expect(kokdala.level).toBe('MEDIUM'); // 9 / 35 = 25.7% (25%..60%) -> Yellow
+    expect(missingPop.level).toBe('MILD'); // 5 / 35 = 14.3% < 25%, count > 0 -> light yellow
     expect(tinch.level).toBe('LOW'); // count === 0 -> Green
     expect(missingPop.per10k).toBeNull();
   });
@@ -101,5 +102,18 @@ describe('map-risk-scale', () => {
     ]);
     expect(zeroPopSummary.canUsePerCapita).toBe(false);
     expect(zeroPopSummary.provincePer10k).toBe(0);
+  });
+
+  it('never colors a district with at least one application green', () => {
+    const districts: MapRiskInputStat[] = [
+      { id: '1', name: 'Katta t.', count: 100, population: 100_000 },
+      { id: '2', name: 'Bitta t.', count: 1, population: 900_000 },
+    ];
+    const summary = computeMapRiskSummary(districts);
+    for (const mode of ['per_capita', 'absolute'] as const) {
+      const one = getDistrictRiskAssessment(districts[1], summary, mode);
+      expect(one.level).toBe('MILD');
+      expect(one.colors.fillColor).not.toBe('#10b981');
+    }
   });
 });

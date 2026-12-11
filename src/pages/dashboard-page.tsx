@@ -254,8 +254,8 @@ export function DashboardPage() {
   });
 
   const { data: filteredAppMapStats } = useQuery({
-    queryKey: ['dashboard-statistics', mapQueryParams],
-    queryFn: () => applicationsApi.getStatistics(mapQueryParams),
+    queryKey: [...queryKeys.applications.mapStats, mapQueryParams],
+    queryFn: () => applicationsApi.getMapStats(mapQueryParams),
     enabled: Boolean(selectedCrimeMethodId) && mapTab === 'applications',
     placeholderData: keepPreviousData,
     staleTime: 45_000,

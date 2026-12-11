@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { crimeMethodsActiveQueryOptions } from '@/lib/reference-queries';
 
 import { QashqadaryoYandexMap } from './qashqadaryo-yandex-map';
 
@@ -229,14 +232,21 @@ describe('QashqadaryoYandexMap', () => {
     };
     expect(getOrder()).toEqual(['Qarshi sh.', "G'uzor t."]);
 
-    // Click O‘g‘rilik -> G'uzor t. (8) overtakes Qarshi sh. (4)!
+    // Click O‘g‘rilik -> G'uzor t. (8) overtakes Qarshi sh. (4), and the methods menu opens
     await user.click(screen.getByRole('button', { name: /O‘g‘rilik/ }));
     expect(getOrder()).toEqual(["G'uzor t.", 'Qarshi sh.']);
+    expect(screen.getByRole('menu', { name: /O‘g‘rilik usullari/ })).toBeInTheDocument();
     expect(screen.getByText("G'uzor t.").closest('button')).toHaveTextContent('8');
     expect(screen.getByText('Qarshi sh.').closest('button')).toHaveTextContent('4');
 
-    // Click O‘g‘rilik again -> toggles back to Barchasi
+    // Faol toifani qayta bosish faqat usullar menyusini yopadi (toifa filtri saqlanadi)
     await user.click(screen.getByRole('button', { name: /O‘g‘rilik/ }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(getOrder()).toEqual(["G'uzor t.", 'Qarshi sh.']);
+
+    // Barchasi -> filtr va menyu yopiladi, tartib tiklanadi
+    await user.click(screen.getByRole('button', { name: /Barchasi/ }));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(getOrder()).toEqual(['Qarshi sh.', "G'uzor t."]);
 
     // Click Qarshi sh. -> notifies parent via onDistrictSelect
@@ -365,7 +375,7 @@ describe('QashqadaryoYandexMap', () => {
     // Click Navo MFY -> opens mahalla accordion and fetches applications lazily
     await user.click(navoBtn);
     await waitFor(() => {
-      expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-1', 'all');
+      expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-1', 'all', null);
       expect(screen.getByText('AR-2026-001')).toBeInTheDocument();
       expect(screen.getByText('Alimov Sardor')).toBeInTheDocument();
     });
@@ -645,7 +655,7 @@ describe('QashqadaryoYandexMap', () => {
       expect(hintHtml).toContain('2 marta bosib ochish');
     });
     expect(loadNeighborhoodItems).toHaveBeenCalledTimes(1);
-    expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-one', 'all');
+    expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-one', 'all', null);
 
     const activeChandirPin = createdPlacemarks
       .filter((pm) => !pm.removed)
@@ -674,11 +684,67 @@ describe('QashqadaryoYandexMap', () => {
       activeJeynovPin.handlers.click?.forEach((cb) => cb({ preventDefault: vi.fn() }));
     });
     await waitFor(() => {
-      expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-two', 'all');
+      expect(loadNeighborhoodItems).toHaveBeenCalledWith('mahalla-two', 'all', null);
       const splitPin1 = getActivePlacemark('M0110233/2026-7001');
       const splitPin2 = getActivePlacemark('M0110233/2026-7002');
       expect(splitPin1).toBeDefined();
       expect(splitPin2).toBeDefined();
     });
+  });
+  it('groups crime methods by server categories and shows the method-filtered count on the active category', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(crimeMethodsActiveQueryOptions().queryKey, [
+      {
+        id: 'm-telegram',
+        name: 'Telegram havola',
+        group_name: 'Internet',
+        crime_categories: ['fraud'],
+      },
+      { id: 'm-pos', name: 'POS terminal', group_name: 'Karta', crime_categories: ['theft'] },
+    ]);
+
+    // Usul bo'yicha filtrlangan statistika (server javobi): Qarshi 3 ta firibgarlik, G'uzor 1 ta
+    const methodFiltered = [
+      { ...districtsData[0], count: 3, crimeBreakdown: { fraud: 3, theft: 0, other: 0 } },
+      { ...districtsData[1], count: 1, crimeBreakdown: { fraud: 1, theft: 0, other: 0 } },
+    ];
+
+    function Harness() {
+      const [methodId, setMethodId] = useState<string | null>(null);
+      return (
+        <QashqadaryoYandexMap
+          districtsData={methodId ? methodFiltered : districtsData}
+          baseDistrictsData={districtsData}
+          crimeMethodId={methodId}
+          onCrimeMethodChange={setMethodId}
+          entityLabel="Arizalar"
+        />
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Qarshi sh.')).toBeInTheDocument();
+    });
+
+    // Firibgarlik menyusida faqat server "fraud" deb belgilagan usul ko'rinadi
+    await user.click(screen.getByRole('button', { name: /Firibgarlik\s*12/ }));
+    const menu = screen.getByRole('menu', { name: /Firibgarlik usullari/ });
+    expect(menu).toHaveTextContent('Telegram havola');
+    expect(menu).not.toHaveTextContent('POS terminal');
+
+    // Usul tanlanganda badge xarita bilan bir xil manbadan: 3 + 1 = 4 (toifa jami 12 emas)
+    await user.click(screen.getByRole('button', { name: 'Telegram havola' }));
+    const fraudBtn = screen.getByRole('button', { name: /Firibgarlik · Telegram havola/ });
+    expect(fraudBtn).toHaveTextContent('4');
+    expect(
+      screen.getByTitle(/Telegram havola: 4 ta \(toifa bo‘yicha jami: 12 ta\)/),
+    ).toBeInTheDocument();
   });
 });

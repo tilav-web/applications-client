@@ -42,8 +42,12 @@ import type {
   TransferDestinationType,
 } from '@/types/models';
 
-import { groupTransfersIntoSenderGroups } from './application-form.helpers';
+import {
+  groupTransfersIntoSenderGroups,
+  sumTransferAmountsByCurrency,
+} from './application-form.helpers';
 import type { FinancialTransferEntry } from './application-form.types';
+import { TerminalMerchantLookupHint } from './terminal-merchant-lookup-hint';
 import {
   getOwnerSummaryLabel,
   isOwnerValueFilled,
@@ -790,6 +794,11 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                     onChange={(e) => onUpdateTransferEntry(index, { terminalId: e.target.value })}
                     className="h-8 text-xs font-mono bg-background"
                   />
+                  <TerminalMerchantLookupHint
+                    kind="terminal"
+                    value={entry.terminalId || ''}
+                    excludeAppId={excludeAppId}
+                  />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10.5px] font-semibold text-muted-foreground">
@@ -800,6 +809,11 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                     value={entry.merchantId || ''}
                     onChange={(e) => onUpdateTransferEntry(index, { merchantId: e.target.value })}
                     className="h-8 text-xs font-mono bg-background"
+                  />
+                  <TerminalMerchantLookupHint
+                    kind="merchant"
+                    value={entry.merchantId || ''}
+                    excludeAppId={excludeAppId}
                   />
                 </div>
               </div>
@@ -1236,11 +1250,13 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                 const parentEntry = group.parentClientId
                   ? hierarchyMeta.byId.get(group.parentClientId)
                   : undefined;
-                const groupTotalAmount = group.rows.reduce((sum, r) => {
-                  const n = Number((r.entry.amount || '').replace(/[^\d.]/g, ''));
-                  return sum + (Number.isFinite(n) ? n : 0);
-                }, 0);
-                const groupCurrency = group.leadEntry.currency || 'UZS';
+                const groupTotals = sumTransferAmountsByCurrency(group.rows.map((r) => r.entry));
+                const groupTotalsLabel =
+                  groupTotals.length > 0
+                    ? groupTotals
+                        .map((t) => `${formatAmountInput(String(t.total))} ${t.currency}`)
+                        .join(' + ')
+                    : `0 ${group.leadEntry.currency || 'UZS'}`;
                 const indentClass =
                   group.depth === 1
                     ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
@@ -1251,7 +1267,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                         : '';
 
                 return (
-                  <div key={group.groupId} className={indentClass}>
+                  <div key={group.stableKey} className={indentClass}>
                     <div
                       className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 ${
                         group.isTransit
@@ -1301,10 +1317,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                             variant="secondary"
                             className="text-[11px] font-mono font-semibold px-2 py-0.5"
                           >
-                            {group.rows.length} ta •{' '}
-                            {groupTotalAmount > 0
-                              ? `${formatAmountInput(String(groupTotalAmount))} ${groupCurrency}`
-                              : `0 ${groupCurrency}`}
+                            {group.rows.length} ta • {groupTotalsLabel}
                           </Badge>
                           {group.rows.length > 1 &&
                             (() => {

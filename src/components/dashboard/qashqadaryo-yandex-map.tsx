@@ -405,30 +405,64 @@ const EMPTY_CRIME_METHODS: CrimeMethod[] = [];
 
 type CrimeCategoryOnly = Exclude<MapCrimeFilter, 'all'>;
 
-function classifyTextCrimeCategory(
-  article?: string | null,
-  title?: string | null,
-): CrimeCategoryOnly {
-  const combined = `${article || ''} ${title || ''}`.toLowerCase().replace(/['`‘’ʻʼ]/g, "'");
-  if (
-    combined.includes('firibgar') ||
-    combined.includes('фирибгар') ||
-    /(?:^|[^\d])168(?:[^\d]|$)/.test(combined)
-  ) {
-    return 'fraud';
+const ALL_CRIME_CATEGORIES: readonly CrimeCategoryOnly[] = ['fraud', 'theft', 'other'];
+
+interface CrimeBreakdownTotals {
+  total: number;
+  fraud: number;
+  theft: number;
+  other: number;
+}
+
+const normalizeDistrictKey = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/['`‘’ʻʼ]/g, '')
+    .trim();
+
+/** Bitta tuman (hover/tanlangan) yoki ko'rinib turgan barcha tumanlar bo'yicha toifa kesimi. */
+function computeCrimeBreakdown({
+  targetName,
+  statsMap,
+  visibleDistrictFeatures,
+  fallbackList,
+}: {
+  targetName: string | null | undefined;
+  statsMap: Map<string, DistrictStat>;
+  visibleDistrictFeatures: ReadonlyArray<{ properties: { name?: string } }>;
+  fallbackList: readonly DistrictStat[];
+}): CrimeBreakdownTotals {
+  if (targetName) {
+    const stat = statsMap.get(targetName) || statsMap.get(normalizeDistrictKey(targetName));
+    const fraud = Number(stat?.crimeBreakdown?.fraud) || 0;
+    const theft = Number(stat?.crimeBreakdown?.theft) || 0;
+    const other = Number(stat?.crimeBreakdown?.other) || 0;
+    return { total: Number(stat?.count) || fraud + theft + other, fraud, theft, other };
   }
-  if (
-    combined.includes("o'g'r") ||
-    combined.includes("o'g'ir") ||
-    combined.includes('ogri') ||
-    combined.includes('ogir') ||
-    combined.includes('ўғр') ||
-    combined.includes('ўғир') ||
-    /(?:^|[^\d])169(?:[^\d]|$)/.test(combined)
-  ) {
-    return 'theft';
+
+  const totals: CrimeBreakdownTotals = { total: 0, fraud: 0, theft: 0, other: 0 };
+  const addStat = (stat?: DistrictStat) => {
+    if (!stat) return;
+    totals.total += Number(stat.count) || 0;
+    totals.fraud += Number(stat.crimeBreakdown?.fraud) || 0;
+    totals.theft += Number(stat.crimeBreakdown?.theft) || 0;
+    totals.other += Number(stat.crimeBreakdown?.other) || 0;
+  };
+
+  if (visibleDistrictFeatures.length > 0) {
+    const seen = new Set<string>();
+    for (const feat of visibleDistrictFeatures) {
+      const name = feat.properties.name;
+      if (!name) continue;
+      const clean = normalizeDistrictKey(name);
+      if (seen.has(clean)) continue;
+      seen.add(clean);
+      addStat(statsMap.get(name) || statsMap.get(clean));
+    }
+  } else {
+    for (const d of fallbackList) addStat(d);
   }
-  return 'other';
+  return totals;
 }
 
 export const QashqadaryoYandexMap: React.FC<Props> = ({
@@ -524,23 +558,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       theft: [],
       other: [],
     };
+    // Toifa serverda statistikadagi hisoblagichlar bilan bir xil qoida bo'yicha aniqlanadi
     for (const method of allCrimeMethods) {
-      if (method.crimes && method.crimes.length > 0) {
-        const categories = new Set<CrimeCategoryOnly>();
-        for (const crime of method.crimes) {
-          categories.add(classifyTextCrimeCategory(crime.article, crime.title));
-        }
-        categories.forEach((cat) => grouped[cat].push(method));
-      } else {
-        const groupCat = classifyTextCrimeCategory(method.group_name, method.name);
-        if (groupCat === 'fraud' || groupCat === 'theft') {
-          grouped[groupCat].push(method);
-        } else {
-          grouped.fraud.push(method);
-          grouped.theft.push(method);
-          grouped.other.push(method);
-        }
-      }
+      const categories =
+        method.crime_categories && method.crime_categories.length > 0
+          ? method.crime_categories
+          : ALL_CRIME_CATEGORIES;
+      for (const cat of categories) grouped[cat].push(method);
     }
     return grouped;
   }, [allCrimeMethods]);
@@ -949,66 +973,56 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     return map;
   }, [effectiveDistrictsData]);
 
+  // Usul filtri bo'yicha (toifaga ajratilmagan) tuman xaritasi — badge sonlari xarita bilan mos bo'lishi uchun
+  const methodFilteredDistrictStatsMap = useMemo(() => {
+    const map = new Map<string, DistrictStat>();
+    districtsData.forEach((d) => {
+      map.set(d.name, d);
+      map.set(d.name.toLowerCase().replace(/['`‘’ʻʼ]/g, ''), d);
+    });
+    return map;
+  }, [districtsData]);
+
   // Faol tuman (hover/tanlangan) yoki viloyat bo'yicha Firibgarlik / O'g'rilik / Boshqa kesimi
-  const activeCrimeBreakdown = useMemo(() => {
-    const targetName = hoveredDistrict || selectedDistrictName;
-    if (targetName) {
-      const targetStat =
-        rawDistrictStatsMap.get(targetName) ||
-        rawDistrictStatsMap.get(targetName.toLowerCase().replace(/['`‘’ʻʼ]/g, ''));
-      const fraud = Number(targetStat?.crimeBreakdown?.fraud) || 0;
-      const theft = Number(targetStat?.crimeBreakdown?.theft) || 0;
-      const other = Number(targetStat?.crimeBreakdown?.other) || 0;
-      return {
-        total: Number(targetStat?.count) || fraud + theft + other,
-        fraud,
-        theft,
-        other,
-      };
-    }
+  const activeCrimeBreakdown = useMemo(
+    () =>
+      computeCrimeBreakdown({
+        targetName: hoveredDistrict || selectedDistrictName,
+        statsMap: rawDistrictStatsMap,
+        visibleDistrictFeatures,
+        fallbackList: baseDistrictsData ?? districtsData,
+      }),
+    [
+      hoveredDistrict,
+      selectedDistrictName,
+      rawDistrictStatsMap,
+      visibleDistrictFeatures,
+      baseDistrictsData,
+      districtsData,
+    ],
+  );
 
-    let total = 0;
-    let fraud = 0;
-    let theft = 0;
-    let other = 0;
-    const seen = new Set<string>();
-    const normalizeKey = (s: string) =>
-      s
-        .toLowerCase()
-        .replace(/['`‘’ʻʼ]/g, '')
-        .trim();
-
-    const addStat = (stat?: DistrictStat) => {
-      if (!stat) return;
-      total += Number(stat.count) || 0;
-      fraud += Number(stat.crimeBreakdown?.fraud) || 0;
-      theft += Number(stat.crimeBreakdown?.theft) || 0;
-      other += Number(stat.crimeBreakdown?.other) || 0;
-    };
-
-    if (visibleDistrictFeatures.length > 0) {
-      for (const feat of visibleDistrictFeatures) {
-        const name = feat.properties.name;
-        if (!name) continue;
-        const clean = normalizeKey(name);
-        if (seen.has(clean)) continue;
-        seen.add(clean);
-        addStat(rawDistrictStatsMap.get(name) || rawDistrictStatsMap.get(clean));
-      }
-    } else {
-      for (const d of districtsData) {
-        addStat(d);
-      }
-    }
-
-    return { total, fraud, theft, other };
-  }, [
-    hoveredDistrict,
-    selectedDistrictName,
-    rawDistrictStatsMap,
-    visibleDistrictFeatures,
-    districtsData,
-  ]);
+  // Jinoyat usuli tanlanganda faol toifa uchun filtrlangan son (xaritadagi rang bilan bir xil manba)
+  const methodCrimeBreakdown = useMemo(
+    () =>
+      activeCrimeMethodId && baseDistrictsData
+        ? computeCrimeBreakdown({
+            targetName: hoveredDistrict || selectedDistrictName,
+            statsMap: methodFilteredDistrictStatsMap,
+            visibleDistrictFeatures,
+            fallbackList: districtsData,
+          })
+        : null,
+    [
+      activeCrimeMethodId,
+      baseDistrictsData,
+      hoveredDistrict,
+      selectedDistrictName,
+      methodFilteredDistrictStatsMap,
+      visibleDistrictFeatures,
+      districtsData,
+    ],
+  );
 
   // Chap paneldagi to'liq tumanlar ro'yxati (xarita bilan bir xil rang va tartibda)
   const districtListItems = useMemo(() => {
@@ -3377,6 +3391,15 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               isActive && item.key !== 'all' && selectedCrimeMethod
                 ? selectedCrimeMethod.name
                 : null;
+            // Usul tanlangan faol toifada son ham usul bo'yicha filtrlangan bo'ladi (xarita bilan mos)
+            const displayCount =
+              activeMethodLabel && methodCrimeBreakdown && item.key !== 'all'
+                ? methodCrimeBreakdown[item.key]
+                : item.count;
+            const countTitle =
+              activeMethodLabel && methodCrimeBreakdown
+                ? `${activeMethodLabel}: ${displayCount} ta (toifa bo‘yicha jami: ${item.count} ta)`
+                : undefined;
 
             return (
               <div key={item.key} className="relative">
@@ -3486,11 +3509,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                     {activeMethodLabel ? `${item.label} · ${activeMethodLabel}` : item.label}
                   </span>
                   <span
+                    title={countTitle}
                     className={`px-1.5 py-0 rounded-full text-[10px] font-bold font-mono ${
                       isActive ? item.badgeActiveCls : 'bg-muted text-foreground'
                     }`}
                   >
-                    {item.count}
+                    {displayCount}
                   </span>
                   {item.key !== 'all' && (
                     <ChevronUp

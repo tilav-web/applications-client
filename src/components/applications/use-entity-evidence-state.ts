@@ -2,12 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  cloneTransferWithSameParties,
-  cloneTransferWithSameSender,
-  collectDescendantClientIds,
   createDefaultNonCardDamageEntry,
   createDefaultTransferEntry,
-  findSubtreeEndIndex,
   hydrateDamagesFromApi,
   hydrateTransfersFromApi,
   serializeDamagesForApi,
@@ -19,8 +15,13 @@ import type {
 } from '@/components/applications/application-form.types';
 import type { ActiveTransferPopover } from '@/components/applications/financial-transfers-section';
 import { sanitizeSuspectTree } from '@/components/applications/suspect-tree.utils';
-import { banksApi, cardsApi, districtsApi, paymentProvidersApi } from '@/lib/api';
-import { queryKeys } from '@/lib/query-keys';
+import { useTransferListHandlers } from '@/components/applications/use-transfer-list-handlers';
+import { cardsApi } from '@/lib/api';
+import {
+  banksSelectQueryOptions,
+  districtsSelectQueryOptions,
+  paymentProvidersSelectQueryOptions,
+} from '@/lib/reference-queries';
 import type {
   ApplicationDamage,
   Bank,
@@ -84,23 +85,9 @@ export function useEntityEvidenceState() {
     staleTime: 30_000,
   });
 
-  const { data: banksRes } = useQuery({
-    queryKey: [...queryKeys.references.banks, 'select'],
-    queryFn: () => banksApi.getAll({ limit: 300 }),
-    staleTime: 5 * 60_000,
-  });
-
-  const { data: providersRes } = useQuery({
-    queryKey: [...queryKeys.references.providers, 'select'],
-    queryFn: () => paymentProvidersApi.getAll({ limit: 300 }),
-    staleTime: 5 * 60_000,
-  });
-
-  const { data: districtsRes } = useQuery({
-    queryKey: queryKeys.references.districts,
-    queryFn: () => districtsApi.getAll({ limit: 500 }),
-    staleTime: 5 * 60_000,
-  });
+  const { data: banksRes } = useQuery(banksSelectQueryOptions());
+  const { data: providersRes } = useQuery(paymentProvidersSelectQueryOptions());
+  const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
 
   const searchedCards = cardSearchRes?.items ?? EMPTY_CARDS;
   const allBanks = banksRes?.items ?? EMPTY_BANKS;
@@ -116,142 +103,15 @@ export function useEntityEvidenceState() {
     [activeTransferPopover?.type, searchedCards],
   );
 
-  const handleUpdateTransferEntry = useCallback(
-    (index: number, patch: Partial<FinancialTransferEntry>) => {
-      setFinancialTransfers((prev) => {
-        const target = prev[index];
-        if (!target) return prev;
-        const updatedTarget: FinancialTransferEntry = { ...target, ...patch };
-        const receiverChanged =
-          'receiverCardId' in patch ||
-          'receiverCardNumber' in patch ||
-          'receiverCardFullName' in patch ||
-          'receiverBankName' in patch ||
-          'receiverCardOwner' in patch ||
-          'receiverCardPhone' in patch ||
-          'receiverCardPhoneLinkType' in patch ||
-          'receiverCardPhoneOwner' in patch;
-
-        return prev.map((item, idx) => {
-          if (idx === index) return updatedTarget;
-          if (
-            receiverChanged &&
-            item.isTransit &&
-            item.parentClientId === updatedTarget.clientId &&
-            !item.senderManuallyEdited
-          ) {
-            return {
-              ...item,
-              victimCardId: updatedTarget.receiverCardId,
-              victimCardNumber: updatedTarget.receiverCardNumber,
-              victimCardFullName: updatedTarget.receiverCardFullName,
-              victimBankName: updatedTarget.receiverBankName,
-              victimCardOwner: updatedTarget.receiverCardOwner ?? null,
-              victimCardPhone: updatedTarget.receiverCardPhone || '',
-              victimCardPhoneLinkType: updatedTarget.receiverCardPhoneLinkType || 'SMS_INFORMING',
-              victimCardPhoneOwner: updatedTarget.receiverCardPhoneOwner ?? null,
-            };
-          }
-          return item;
-        });
-      });
-    },
-    [],
-  );
-
-  const handleUpdateSenderGroup = useCallback(
-    (indices: number[], patch: Partial<FinancialTransferEntry>) => {
-      if (indices.length === 0) return;
-      const indexSet = new Set(indices);
-      setFinancialTransfers((prev) =>
-        prev.map((item, idx) => (indexSet.has(idx) ? { ...item, ...patch } : item)),
-      );
-    },
-    [],
-  );
-
-  const handleAddTransferEntry = useCallback(() => {
-    setFinancialTransfers((prev) => [...prev, createDefaultTransferEntry()]);
-  }, []);
-
-  const handleAddTransferWithSender = useCallback((sourceIndex: number, copyReceiver: boolean) => {
-    setFinancialTransfers((prev) => {
-      const source = prev[sourceIndex];
-      if (!source) return prev;
-      const groupKey = source.senderGroupKey || source.clientId;
-      const cloned = copyReceiver
-        ? cloneTransferWithSameParties(source)
-        : cloneTransferWithSameSender(source);
-      const insertAt = findSubtreeEndIndex(prev, sourceIndex) + 1;
-      const next = prev.map((item, idx) =>
-        idx === sourceIndex && !item.senderGroupKey ? { ...item, senderGroupKey: groupKey } : item,
-      );
-      next.splice(insertAt, 0, cloned);
-      return next;
-    });
-  }, []);
-
-  const handleAddTransitStep = useCallback((parentClientId: string) => {
-    setFinancialTransfers((prev) => {
-      const parentIdx = prev.findIndex((item) => item.clientId === parentClientId);
-      if (parentIdx === -1) return prev;
-      const parent = prev[parentIdx];
-      const newTransit = createDefaultTransferEntry({
-        isTransit: true,
-        parentClientId: parent.clientId,
-        parentTransferId: parent.transferId || null,
-        senderManuallyEdited: false,
-        victimCardId: parent.receiverCardId || null,
-        victimCardNumber: parent.receiverCardNumber || '',
-        victimCardFullName: parent.receiverCardFullName || '',
-        victimBankName: parent.receiverBankName || '',
-        victimCardOwner: parent.receiverCardOwner ?? null,
-        victimCardPhone: parent.receiverCardPhone || '',
-        victimCardPhoneLinkType: parent.receiverCardPhoneLinkType || 'SMS_INFORMING',
-        victimCardPhoneOwner: parent.receiverCardPhoneOwner ?? null,
-        currency: parent.currency || 'UZS',
-      });
-      const insertAt = findSubtreeEndIndex(prev, parentIdx) + 1;
-      const next = [...prev];
-      next.splice(insertAt, 0, newTransit);
-      return next;
-    });
-  }, []);
-
-  const handleSyncTransitSenderFromParent = useCallback((index: number) => {
-    setFinancialTransfers((prev) => {
-      const target = prev[index];
-      if (!target?.parentClientId) return prev;
-      const parent = prev.find((item) => item.clientId === target.parentClientId);
-      if (!parent) return prev;
-      return prev.map((item, idx) =>
-        idx === index
-          ? {
-              ...item,
-              victimCardId: parent.receiverCardId || null,
-              victimCardNumber: parent.receiverCardNumber || '',
-              victimCardFullName: parent.receiverCardFullName || '',
-              victimBankName: parent.receiverBankName || '',
-              victimCardOwner: parent.receiverCardOwner ?? null,
-              victimCardPhone: parent.receiverCardPhone || '',
-              victimCardPhoneLinkType: parent.receiverCardPhoneLinkType || 'SMS_INFORMING',
-              victimCardPhoneOwner: parent.receiverCardPhoneOwner ?? null,
-              senderManuallyEdited: false,
-            }
-          : item,
-      );
-    });
-  }, []);
-
-  const handleRemoveTransferEntry = useCallback((index: number) => {
-    setFinancialTransfers((prev) => {
-      const target = prev[index];
-      if (!target) return prev;
-      const removeIds = collectDescendantClientIds(prev, target.clientId);
-      const next = prev.filter((item) => !removeIds.has(item.clientId));
-      return next.length > 0 ? next : [createDefaultTransferEntry()];
-    });
-  }, []);
+  const {
+    handleUpdateTransferEntry,
+    handleUpdateSenderGroup,
+    handleAddTransferEntry,
+    handleAddTransferWithSender,
+    handleAddTransitStep,
+    handleSyncTransitSenderFromParent,
+    handleRemoveTransferEntry,
+  } = useTransferListHandlers(setFinancialTransfers);
 
   const handleUpdateDamageEntry = useCallback(
     (index: number, patch: Partial<NonCardDamageEntry>) => {

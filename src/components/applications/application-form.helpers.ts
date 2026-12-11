@@ -230,8 +230,8 @@ export function hydrateTransfersFromApi(transfers?: Transfer[] | null): Financia
       victimCardPhoneOwner: scMeta.phoneOwner,
       transferId: t.id || null,
       transactionId: t.transaction_id || '',
-      terminalId: t.terminal_id || '',
-      merchantId: t.merchant_id || '',
+      terminalId: t.terminal_code || '',
+      merchantId: t.merchant_code || '',
       amount: t.amount != null ? String(t.amount) : '',
       currency: t.currency || 'UZS',
       providerId: t.payment_provider?.id || t.payment_provider_id || null,
@@ -316,8 +316,8 @@ export function serializeTransfersForApi(
       amount: cleanAmount || 0,
       currency: entry.currency || 'UZS',
       transaction_id: entry.transactionId?.trim() || undefined,
-      terminal_id: entry.terminalId?.trim() || undefined,
-      merchant_id: entry.merchantId?.trim() || undefined,
+      terminal_code: entry.terminalId?.trim() || undefined,
+      merchant_code: entry.merchantId?.trim() || undefined,
       payment_provider_id: entry.providerId || undefined,
       payment_provider_name: entry.providerName?.trim() || undefined,
       transfer_date: entry.transferDate || undefined,
@@ -489,117 +489,6 @@ export function cloneTransferWithSameParties(
   });
 }
 
-export interface ParsedExcelTransferRow {
-  senderCardNumber?: string;
-  receiverCardNumber: string;
-  amount: string;
-  transferDate: string;
-  transferTime: string;
-  transactionId: string;
-  terminalId?: string;
-  merchantId?: string;
-}
-
-function formatCardDigits16(digits: string): string {
-  return digits.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
-}
-
-export function parseExcelTransferRows(rawText: string): ParsedExcelTransferRow[] {
-  const lines = rawText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const results: ParsedExcelTransferRow[] = [];
-
-  for (const line of lines) {
-    const cells = line.includes('\t')
-      ? line
-          .split('\t')
-          .map((c) => c.trim())
-          .filter(Boolean)
-      : line
-          .split(/\s{2,}/)
-          .map((c) => c.trim())
-          .filter(Boolean);
-
-    if (cells.length === 0) continue;
-
-    const cards: string[] = [];
-    let amount = '';
-    let transferDate = '';
-    let transferTime = '';
-    const extraIds: string[] = [];
-
-    for (const cell of cells) {
-      const digitsOnly = cell.replace(/\D/g, '');
-      // 16-digit card number
-      if (/^\d{16}$/.test(digitsOnly) && !cell.includes(',') && !cell.includes('.')) {
-        cards.push(formatCardDigits16(digitsOnly));
-        continue;
-      }
-
-      // DateTime: YYYY-MM-DD HH:MM(:SS) or DD.MM.YYYY HH:MM(:SS)
-      const isoMatch = cell.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{2}):(\d{2}))?/);
-      if (isoMatch) {
-        transferDate = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
-        if (isoMatch[4] && isoMatch[5]) {
-          transferTime = `${isoMatch[4]}:${isoMatch[5]}`;
-        }
-        continue;
-      }
-      const dotMatch = cell.match(/(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
-      if (dotMatch) {
-        transferDate = `${dotMatch[3]}-${dotMatch[2]}-${dotMatch[1]}`;
-        if (dotMatch[4] && dotMatch[5]) {
-          transferTime = `${dotMatch[4]}:${dotMatch[5]}`;
-        }
-        continue;
-      }
-
-      // Amount: e.g. "2 758 000,00" or "2758000" or "12,237,400.00"
-      if (
-        !amount &&
-        /^[\d\s.,]+$/.test(cell) &&
-        (cell.includes(' ') || cell.includes(',') || cell.includes('.') || digitsOnly.length <= 7)
-      ) {
-        const cleaned = cell
-          .replace(/\s+/g, '')
-          .replace(/,(\d{2})$/, '.$1')
-          .replace(/,/g, '');
-        const num = Number(cleaned);
-        if (Number.isFinite(num) && num > 0) {
-          amount = String(Math.round(num));
-          continue;
-        }
-      }
-
-      // Transaction / Terminal / Merchant IDs (6-16 chars alphanumeric or digits)
-      if (/^[A-Za-z0-9]{6,16}$/.test(cell) && /\d/.test(cell) && !/^\d{16}$/.test(digitsOnly)) {
-        extraIds.push(cell);
-      }
-    }
-
-    const terminalId = extraIds.length >= 2 ? extraIds[0] : '';
-    const merchantId = extraIds.length >= 2 ? extraIds[1] : '';
-    const transactionId = extraIds.length === 1 ? extraIds[0] : extraIds[2] || '';
-
-    if (cards.length > 0 || amount || transferDate || extraIds.length > 0) {
-      results.push({
-        senderCardNumber: cards.length >= 2 ? cards[0] : undefined,
-        receiverCardNumber: cards.length >= 2 ? cards[cards.length - 1] : cards[0] || '',
-        amount,
-        transferDate,
-        transferTime,
-        transactionId,
-        ...(terminalId ? { terminalId } : {}),
-        ...(merchantId ? { merchantId } : {}),
-      });
-    }
-  }
-
-  return results;
-}
-
 export interface TransferRowItem {
   entry: FinancialTransferEntry;
   index: number;
@@ -609,7 +498,10 @@ export interface TransferRowItem {
 }
 
 export interface TransferSenderGroup {
+  /** Guruhlash kaliti (karta raqami yoki senderGroupKey asosida). React `key` uchun ishlatmang. */
   groupId: string;
+  /** React `key` uchun barqaror identifikator: guruh boshidagi qatorning clientId si. */
+  stableKey: string;
   isTransit: boolean;
   parentClientId: string | null;
   depth: number;
@@ -619,6 +511,17 @@ export interface TransferSenderGroup {
   rows: TransferRowItem[];
 }
 
+const FULL_CARD_DIGITS = 16;
+
+/**
+ * O'tkazmalarni jo'natuvchi bo'yicha guruhlaydi.
+ *
+ * Karta raqami faqat to'liq (16 ta raqam) kiritilganda guruhlash kaliti bo'ladi. Aks holda
+ * hodim raqamni yozayotganda har bir harfda kalit o'zgarib, guruh boshqa guruhga qo'shilib
+ * yoki ajralib ketardi. To'liq bo'lmagan karta uchun `senderGroupKey` (yo'q bo'lsa qatorning
+ * o'z clientId si) ishlatiladi: klon qatorlar `senderGroupKey = manba.clientId` oladi, shuning
+ * uchun manba qator bilan bir guruhda qoladi.
+ */
 export function groupTransfersIntoSenderGroups(
   transfers: FinancialTransferEntry[],
   hierarchyMeta: Map<string, { stepLabel: string; depth: number; parentStepLabel: string | null }>,
@@ -635,22 +538,17 @@ export function groupTransfersIntoSenderGroups(
     const isTransit = Boolean(entry.isTransit);
     const parentClientId = isTransit ? entry.parentClientId || null : null;
     const senderDigits = (entry.victimCardNumber || '').replace(/\D/g, '');
-
-    let groupKey: string;
-    if (isTransit && parentClientId) {
-      groupKey = `transit:${parentClientId}:${senderDigits || entry.senderGroupKey || 'default'}`;
-    } else if (senderDigits.length >= 4) {
-      groupKey = `root:card:${senderDigits}`;
-    } else if (entry.senderGroupKey) {
-      groupKey = `root:group:${entry.senderGroupKey}`;
-    } else {
-      groupKey = `root:single:${entry.clientId}`;
-    }
+    const fallbackKey = entry.senderGroupKey || entry.clientId;
+    const identity =
+      senderDigits.length === FULL_CARD_DIGITS ? `card:${senderDigits}` : `group:${fallbackKey}`;
+    const groupKey =
+      isTransit && parentClientId ? `transit:${parentClientId}:${identity}` : `root:${identity}`;
 
     let existing = groupLookup.get(groupKey);
     if (!existing) {
       existing = {
         groupId: groupKey,
+        stableKey: entry.clientId,
         isTransit,
         parentClientId,
         depth: meta.depth,
@@ -673,6 +571,20 @@ export function groupTransfersIntoSenderGroups(
   });
 
   return groups;
+}
+
+/** Summalarni valyuta bo'yicha alohida jamlaydi (UZS va USD aralashib qo'shilmasligi uchun). */
+export function sumTransferAmountsByCurrency(
+  entries: ReadonlyArray<Pick<FinancialTransferEntry, 'amount' | 'currency'>>,
+): Array<{ currency: string; total: number }> {
+  const totals = new Map<string, number>();
+  for (const e of entries) {
+    const n = Number((e.amount || '').replace(/[^\d.]/g, ''));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const cur = (e.currency || 'UZS').toUpperCase();
+    totals.set(cur, (totals.get(cur) ?? 0) + n);
+  }
+  return Array.from(totals.entries()).map(([currency, total]) => ({ currency, total }));
 }
 
 let damageClientIdCounter = 0;

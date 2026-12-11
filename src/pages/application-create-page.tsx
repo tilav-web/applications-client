@@ -27,13 +27,9 @@ import {
 } from '@/components/applications/application-draft.storage';
 import {
   buildCardOwnerAndPhonePayload,
-  cloneTransferWithSameParties,
-  cloneTransferWithSameSender,
-  collectDescendantClientIds,
   createDefaultNonCardDamageEntry,
   createDefaultTransferEntry,
   extractCardHydrationMeta,
-  findSubtreeEndIndex,
   nextDamageClientId,
   orderTransfersInTreeOrder,
   sanitizeRestoredTransfers,
@@ -61,6 +57,7 @@ import {
   sanitizeSuspectTree,
 } from '@/components/applications/suspect-tree.utils';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import { useTransferListHandlers } from '@/components/applications/use-transfer-list-handlers';
 import type { CitizenEditorValue } from '@/components/cards/citizen-inline-editor';
 import { Badge } from '@/components/ui/badge';
 import { BufferedTextarea } from '@/components/ui/buffered-textarea';
@@ -340,142 +337,15 @@ export function ApplicationCreatePage() {
   } | null>(null);
   const transferContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleUpdateTransferEntry = useCallback(
-    (index: number, patch: Partial<FinancialTransferEntry>) => {
-      setFinancialTransfers((prev) => {
-        const target = prev[index];
-        if (!target) return prev;
-        const updatedTarget: FinancialTransferEntry = { ...target, ...patch };
-        const receiverChanged =
-          'receiverCardId' in patch ||
-          'receiverCardNumber' in patch ||
-          'receiverCardFullName' in patch ||
-          'receiverBankName' in patch ||
-          'receiverCardOwner' in patch ||
-          'receiverCardPhone' in patch ||
-          'receiverCardPhoneLinkType' in patch ||
-          'receiverCardPhoneOwner' in patch;
-
-        return prev.map((item, idx) => {
-          if (idx === index) return updatedTarget;
-          if (
-            receiverChanged &&
-            item.isTransit &&
-            item.parentClientId === updatedTarget.clientId &&
-            !item.senderManuallyEdited
-          ) {
-            return {
-              ...item,
-              victimCardId: updatedTarget.receiverCardId,
-              victimCardNumber: updatedTarget.receiverCardNumber,
-              victimCardFullName: updatedTarget.receiverCardFullName,
-              victimBankName: updatedTarget.receiverBankName,
-              victimCardOwner: updatedTarget.receiverCardOwner ?? null,
-              victimCardPhone: updatedTarget.receiverCardPhone || '',
-              victimCardPhoneLinkType: updatedTarget.receiverCardPhoneLinkType || 'SMS_INFORMING',
-              victimCardPhoneOwner: updatedTarget.receiverCardPhoneOwner ?? null,
-            };
-          }
-          return item;
-        });
-      });
-    },
-    [],
-  );
-
-  const handleAddTransferEntry = useCallback(() => {
-    setFinancialTransfers((prev) => [...prev, createDefaultTransferEntry()]);
-  }, []);
-
-  const handleAddTransferWithSender = useCallback((sourceIndex: number, copyReceiver: boolean) => {
-    setFinancialTransfers((prev) => {
-      const source = prev[sourceIndex];
-      if (!source) return prev;
-      const groupKey = source.senderGroupKey || source.clientId;
-      const cloned = copyReceiver
-        ? cloneTransferWithSameParties(source)
-        : cloneTransferWithSameSender(source);
-      const insertAt = findSubtreeEndIndex(prev, sourceIndex) + 1;
-      const next = prev.map((item, idx) =>
-        idx === sourceIndex && !item.senderGroupKey ? { ...item, senderGroupKey: groupKey } : item,
-      );
-      next.splice(insertAt, 0, cloned);
-      return next;
-    });
-  }, []);
-
-  const handleUpdateSenderGroup = useCallback(
-    (indices: number[], patch: Partial<FinancialTransferEntry>) => {
-      if (indices.length === 0) return;
-      const indexSet = new Set(indices);
-      setFinancialTransfers((prev) =>
-        prev.map((item, idx) => (indexSet.has(idx) ? { ...item, ...patch } : item)),
-      );
-    },
-    [],
-  );
-
-  const handleAddTransitStep = useCallback((parentClientId: string) => {
-    setFinancialTransfers((prev) => {
-      const parentIdx = prev.findIndex((item) => item.clientId === parentClientId);
-      if (parentIdx === -1) return prev;
-      const parent = prev[parentIdx];
-      const newTransit = createDefaultTransferEntry({
-        isTransit: true,
-        parentClientId: parent.clientId,
-        parentTransferId: parent.transferId || null,
-        senderManuallyEdited: false,
-        victimCardId: parent.receiverCardId || null,
-        victimCardNumber: parent.receiverCardNumber || '',
-        victimCardFullName: parent.receiverCardFullName || '',
-        victimBankName: parent.receiverBankName || '',
-        victimCardOwner: parent.receiverCardOwner ?? null,
-        victimCardPhone: parent.receiverCardPhone || '',
-        victimCardPhoneLinkType: parent.receiverCardPhoneLinkType || 'SMS_INFORMING',
-        victimCardPhoneOwner: parent.receiverCardPhoneOwner ?? null,
-        currency: parent.currency || 'UZS',
-      });
-      const insertAt = findSubtreeEndIndex(prev, parentIdx) + 1;
-      const next = [...prev];
-      next.splice(insertAt, 0, newTransit);
-      return next;
-    });
-  }, []);
-
-  const handleSyncTransitSenderFromParent = useCallback((index: number) => {
-    setFinancialTransfers((prev) => {
-      const target = prev[index];
-      if (!target?.parentClientId) return prev;
-      const parent = prev.find((item) => item.clientId === target.parentClientId);
-      if (!parent) return prev;
-      return prev.map((item, idx) =>
-        idx === index
-          ? {
-              ...item,
-              victimCardId: parent.receiverCardId || null,
-              victimCardNumber: parent.receiverCardNumber || '',
-              victimCardFullName: parent.receiverCardFullName || '',
-              victimBankName: parent.receiverBankName || '',
-              victimCardOwner: parent.receiverCardOwner ?? null,
-              victimCardPhone: parent.receiverCardPhone || '',
-              victimCardPhoneLinkType: parent.receiverCardPhoneLinkType || 'SMS_INFORMING',
-              victimCardPhoneOwner: parent.receiverCardPhoneOwner ?? null,
-              senderManuallyEdited: false,
-            }
-          : item,
-      );
-    });
-  }, []);
-
-  const handleRemoveTransferEntry = useCallback((index: number) => {
-    setFinancialTransfers((prev) => {
-      const target = prev[index];
-      if (!target) return prev;
-      const removeIds = collectDescendantClientIds(prev, target.clientId);
-      const next = prev.filter((item) => !removeIds.has(item.clientId));
-      return next.length > 0 ? next : [createDefaultTransferEntry()];
-    });
-  }, []);
+  const {
+    handleUpdateTransferEntry,
+    handleAddTransferEntry,
+    handleAddTransferWithSender,
+    handleUpdateSenderGroup,
+    handleAddTransitStep,
+    handleSyncTransitSenderFromParent,
+    handleRemoveTransferEntry,
+  } = useTransferListHandlers(setFinancialTransfers);
 
   const applicantOwnerPreset = useMemo<CitizenEditorValue | null>(() => {
     const hasFields = Boolean(
@@ -1120,8 +990,8 @@ export function ApplicationCreatePage() {
         victimCardPhoneOwner: primarySenderMeta.phoneOwner,
         transferId: initialApp.transfer?.id || initialApp.transfer_id || null,
         transactionId: initialApp.transfer?.transaction_id || '',
-        terminalId: initialApp.transfer?.terminal_id || '',
-        merchantId: initialApp.transfer?.merchant_id || '',
+        terminalId: initialApp.transfer?.terminal_code || '',
+        merchantId: initialApp.transfer?.merchant_code || '',
         amount: formatLoadedAmount(initialApp.transfer?.amount),
         currency: initialApp.transfer?.currency || 'UZS',
         providerId: initialApp.transfer?.payment_provider?.id || null,
@@ -1201,8 +1071,8 @@ export function ApplicationCreatePage() {
             victimCardPhoneOwner: scMeta.phoneOwner,
             transferId: t?.id || cf.transfer_id || null,
             transactionId: t?.transaction_id || '',
-            terminalId: t?.terminal_id || '',
-            merchantId: t?.merchant_id || '',
+            terminalId: t?.terminal_code || '',
+            merchantId: t?.merchant_code || '',
             amount: formatLoadedAmount(t?.amount),
             currency: t?.currency || 'UZS',
             providerId: t?.payment_provider?.id || null,
@@ -1924,8 +1794,8 @@ export function ApplicationCreatePage() {
         ) {
           payload.transfer_data = {
             transaction_id: primary.transactionId?.trim() || undefined,
-            terminal_id: primary.terminalId?.trim() || undefined,
-            merchant_id: primary.merchantId?.trim() || undefined,
+            terminal_code: primary.terminalId?.trim() || undefined,
+            merchant_code: primary.merchantId?.trim() || undefined,
             amount: primaryAmount,
             currency: primary.currency || 'UZS',
             payment_provider_id: primary.providerId || null,
@@ -2100,8 +1970,8 @@ export function ApplicationCreatePage() {
                   }
                 : {}),
               transaction_id: entry.transactionId?.trim() || undefined,
-              terminal_id: entry.terminalId?.trim() || undefined,
-              merchant_id: entry.merchantId?.trim() || undefined,
+              terminal_code: entry.terminalId?.trim() || undefined,
+              merchant_code: entry.merchantId?.trim() || undefined,
               amount: entryAmount ?? '',
               currency: entry.currency || 'UZS',
               payment_provider_id: entry.providerId || undefined,

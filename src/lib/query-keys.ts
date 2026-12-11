@@ -11,6 +11,8 @@ export const queryKeys = {
     draft: (id?: string) => ['application-draft', id] as const,
     documents: (id?: string) => ['application-documents', id] as const,
     dashboardStatistics: ['dashboard-statistics'] as const,
+    // 'dashboard-statistics' prefiksi ostida: mavjud invalidatsiyalar xarita keshini ham yangilaydi
+    mapStats: ['dashboard-statistics', 'map-stats'] as const,
     districtReport: (params: Record<string, string | number | undefined>) =>
       ['applications-district-report', params] as const,
     byNeighborhood: (neighborhoodId: string | null, params: Record<string, string | undefined>) =>

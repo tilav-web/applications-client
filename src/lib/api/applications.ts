@@ -192,6 +192,18 @@ export const applicationsApi = {
     const res = await apiClient.get<DashboardStatistics>('/applications/statistics', { params });
     return res.data;
   },
+  /** Faqat xarita uchun yengil javob (tuman/mahalla kesimi) — to'liq statistikani yuklamaydi */
+  getMapStats: async (params?: {
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+    crime_method_id?: string;
+  }) => {
+    const res = await apiClient.get<
+      Pick<DashboardStatistics, 'byDistrict' | 'byNeighborhood' | 'scopedDistrictNames'>
+    >('/applications/map-stats', { params });
+    return res.data;
+  },
   getDistrictReport: async (params?: {
     period?: string;
     startDate?: string;
@@ -768,6 +780,26 @@ export interface TransferStatsResponse {
 }
 
 export const transfersApi = {
+  /** Terminal/merchant kodi master jadvalda bormi (AGENTS.md 1B — "bazada mavjud" belgisi) */
+  lookupCode: async (params: {
+    kind: 'terminal' | 'merchant';
+    code: string;
+    excludeAppId?: string;
+  }) => {
+    const res = await apiClient.get<{
+      found: boolean;
+      code: string | null;
+      transfersCount: number;
+      applicationsCount: number;
+    }>('/transfers/codes/lookup', {
+      params: {
+        kind: params.kind,
+        code: params.code,
+        exclude_application_id: params.excludeAppId,
+      },
+    });
+    return res.data;
+  },
   getAll: async (params?: {
     page?: number;
     limit?: number;

@@ -1,6 +1,11 @@
 export type MapColorMode = 'per_capita' | 'absolute';
 
-export type RiskLevel = 'HIGH' | 'MEDIUM' | 'LOW' | 'NEUTRAL' | 'NO_POPULATION';
+/**
+ * LOW  — 0 ta murojaat (yashil, "Tinch")
+ * MILD — murojaat bor, lekin o'rtachadan past (och sariq, "Kam")
+ * MEDIUM — o'rtacha (sariq), HIGH — ko'p (qizil)
+ */
+export type RiskLevel = 'HIGH' | 'MEDIUM' | 'MILD' | 'LOW' | 'NEUTRAL' | 'NO_POPULATION';
 
 export interface MapRiskInputStat {
   id?: string;
@@ -57,6 +62,15 @@ const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskCol
     isNeutral: false,
     label: 'O‘rtacha',
   },
+  MILD: {
+    badgeBg: '#fde047',
+    badgeText: '#1e293b',
+    fillColor: '#fde047',
+    strokeLight: '#ca8a04',
+    strokeDark: '#fef08a',
+    isNeutral: false,
+    label: 'Kam',
+  },
   LOW: {
     badgeBg: '#059669',
     badgeText: '#ffffff',
@@ -85,6 +99,8 @@ const NO_POPULATION_COLORS: DistrictRiskColors = {
 export const PER_CAPITA_HIGH_MULTIPLIER = 1.25;
 export const PER_CAPITA_LOW_MULTIPLIER = 0.75;
 export const PER_CAPITA_MIN_HIGH_COUNT = 2;
+export const ABSOLUTE_HIGH_RATIO = 0.6;
+export const ABSOLUTE_MEDIUM_RATIO = 0.25;
 
 export function computeMapRiskSummary(districtsData: readonly MapRiskInputStat[]): MapRiskSummary {
   let maxCount = 1;
@@ -157,18 +173,25 @@ export function getDistrictRiskAssessment(
 
     if (summary.provincePer10k <= 0) {
       return {
-        level: 'MEDIUM',
+        level: 'MILD',
         count,
         population,
         per10k,
         relativeToAverage: 0,
-        colors: RISK_PALETTES.MEDIUM,
+        colors: RISK_PALETTES.MILD,
       };
     }
 
     const ratio = relativeToAverage ?? 0;
-    const level: Exclude<RiskLevel, 'NO_POPULATION'> =
-      ratio >= PER_CAPITA_HIGH_MULTIPLIER && count >= PER_CAPITA_MIN_HIGH_COUNT ? 'HIGH' : 'MEDIUM';
+    let level: Exclude<RiskLevel, 'NO_POPULATION'>;
+    if (ratio >= PER_CAPITA_HIGH_MULTIPLIER) {
+      // 1 ta ariza bilan "qizil" bo'lib qolmaslik uchun minimal son talab qilinadi
+      level = count >= PER_CAPITA_MIN_HIGH_COUNT ? 'HIGH' : 'MEDIUM';
+    } else if (ratio >= PER_CAPITA_LOW_MULTIPLIER) {
+      level = 'MEDIUM';
+    } else {
+      level = 'MILD';
+    }
 
     return {
       level,
@@ -180,9 +203,10 @@ export function getDistrictRiskAssessment(
     };
   }
 
-  // Absolute count mode (aholi soni kiritilmagan holatda ham count > 0 sariq/qizil bo'ladi)
+  // Absolute count mode (count > 0 har doim sariq oilasida yoki qizil bo'ladi, hech qachon yashil emas)
   const ratio = summary.maxCount > 0 ? count / summary.maxCount : 0;
-  const level: Exclude<RiskLevel, 'NO_POPULATION'> = ratio >= 0.6 ? 'HIGH' : 'MEDIUM';
+  const level: Exclude<RiskLevel, 'NO_POPULATION'> =
+    ratio >= ABSOLUTE_HIGH_RATIO ? 'HIGH' : ratio >= ABSOLUTE_MEDIUM_RATIO ? 'MEDIUM' : 'MILD';
 
   return {
     level,
