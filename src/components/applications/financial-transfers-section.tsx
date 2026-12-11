@@ -1444,7 +1444,10 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                                           type="button"
                                           variant="outline"
                                           size="sm"
-                                          onClick={() => onAddTransferWithSender(index, true)}
+                                          onClick={() => {
+                                            setGroupRowsCollapsed([entry.clientId], true);
+                                            onAddTransferWithSender(index, true);
+                                          }}
                                           title="Xuddi shu jo‘natuvchi va qabul qiluvchi karta bilan pastga yangi qator qo‘shish"
                                           className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-primary/35 text-primary bg-primary/5 hover:bg-primary/15 cursor-pointer"
                                         >
@@ -1457,7 +1460,10 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                                           type="button"
                                           variant="outline"
                                           size="sm"
-                                          onClick={() => onAddTransitStep(entry.clientId)}
+                                          onClick={() => {
+                                            setGroupRowsCollapsed([entry.clientId], true);
+                                            onAddTransitStep(entry.clientId);
+                                          }}
                                           title="Pul ushbu qabul qiluvchi kartadan keyingi kartaga o‘tgan bo‘lsa"
                                           className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
                                         >
@@ -1476,7 +1482,13 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                             <Button
                               type="button"
                               variant="outline"
-                              onClick={() => onAddTransferWithSender(group.leadIndex, false)}
+                              onClick={() => {
+                                setGroupRowsCollapsed(
+                                  group.rows.map((r) => r.entry.clientId),
+                                  true,
+                                );
+                                onAddTransferWithSender(group.leadIndex, false);
+                              }}
                               className="w-full border-dashed py-2.5 text-xs font-semibold gap-1.5 border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
                             >
                               <Plus className="h-3.5 w-3.5" />
