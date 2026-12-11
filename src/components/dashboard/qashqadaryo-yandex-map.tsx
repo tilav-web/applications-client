@@ -33,7 +33,6 @@ import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
   applicationsApi,
-  type CrimeMethod,
   criminalCasesApi,
   detectedCrimesApi,
   districtsApi,
@@ -50,6 +49,7 @@ import {
 import { queryKeys } from '@/lib/query-keys';
 import { crimeMethodsActiveQueryOptions } from '@/lib/reference-queries';
 import { useAppStore } from '@/store';
+import { type CrimeMethod } from '@/types/models';
 
 type GeoJsonCoordinates = number[] | GeoJsonCoordinates[];
 type YMapsPolygonCoords = [number, number][][] | [number, number][][][];
