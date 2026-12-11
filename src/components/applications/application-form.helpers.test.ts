@@ -108,7 +108,9 @@ describe('application-form.helpers (Excel-style transfer grouping & cloning)', (
       amount: '2758000',
       transferDate: '2026-11-08',
       transferTime: '15:54',
-      transactionId: '92902927',
+      transactionId: '',
+      terminalId: '92902927',
+      merchantId: '90510021914',
     });
     expect(parsed[1].receiverCardNumber).toBe('9860 6067 5709 0331');
     expect(parsed[1].amount).toBe('6955200');

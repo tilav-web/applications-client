@@ -28,6 +28,8 @@ export const createDefaultTransferEntry = (
   victimCardPhoneOwner: null,
   transferId: null,
   transactionId: '',
+  terminalId: '',
+  merchantId: '',
   amount: '',
   currency: 'UZS',
   providerId: null,
@@ -274,6 +276,8 @@ export interface ParsedExcelTransferRow {
   transferDate: string;
   transferTime: string;
   transactionId: string;
+  terminalId?: string;
+  merchantId?: string;
 }
 
 function formatCardDigits16(digits: string): string {
@@ -304,7 +308,7 @@ export function parseExcelTransferRows(rawText: string): ParsedExcelTransferRow[
     let amount = '';
     let transferDate = '';
     let transferTime = '';
-    let transactionId = '';
+    const extraIds: string[] = [];
 
     for (const cell of cells) {
       const digitsOnly = cell.replace(/\D/g, '');
@@ -349,13 +353,17 @@ export function parseExcelTransferRows(rawText: string): ParsedExcelTransferRow[
         }
       }
 
-      // Transaction / Check ID (7-14 digits)
-      if (!transactionId && /^\d{6,14}$/.test(digitsOnly)) {
-        transactionId = digitsOnly;
+      // Transaction / Terminal / Merchant IDs (6-16 chars alphanumeric or digits)
+      if (/^[A-Za-z0-9]{6,16}$/.test(cell) && /\d/.test(cell) && !/^\d{16}$/.test(digitsOnly)) {
+        extraIds.push(cell);
       }
     }
 
-    if (cards.length > 0 || amount || transferDate || transactionId) {
+    const terminalId = extraIds.length >= 2 ? extraIds[0] : '';
+    const merchantId = extraIds.length >= 2 ? extraIds[1] : '';
+    const transactionId = extraIds.length === 1 ? extraIds[0] : extraIds[2] || '';
+
+    if (cards.length > 0 || amount || transferDate || extraIds.length > 0) {
       results.push({
         senderCardNumber: cards.length >= 2 ? cards[0] : undefined,
         receiverCardNumber: cards.length >= 2 ? cards[cards.length - 1] : cards[0] || '',
@@ -363,6 +371,8 @@ export function parseExcelTransferRows(rawText: string): ParsedExcelTransferRow[
         transferDate,
         transferTime,
         transactionId,
+        ...(terminalId ? { terminalId } : {}),
+        ...(merchantId ? { merchantId } : {}),
       });
     }
   }

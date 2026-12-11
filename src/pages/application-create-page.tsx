@@ -445,6 +445,8 @@ export function ApplicationCreatePage() {
             transferDate: first.transferDate || next[leadIndex].transferDate,
             transferTime: first.transferTime || next[leadIndex].transferTime,
             transactionId: first.transactionId || next[leadIndex].transactionId,
+            terminalId: first.terminalId || next[leadIndex].terminalId,
+            merchantId: first.merchantId || next[leadIndex].merchantId,
             receiverCardNumber: first.receiverCardNumber || next[leadIndex].receiverCardNumber,
           };
           rowsToInsert = parsedRows.slice(1);
@@ -459,6 +461,8 @@ export function ApplicationCreatePage() {
           transferDate: r.transferDate,
           transferTime: r.transferTime,
           transactionId: r.transactionId,
+          terminalId: r.terminalId || '',
+          merchantId: r.merchantId || '',
           receiverCardNumber: r.receiverCardNumber,
         }));
 
@@ -1175,6 +1179,8 @@ export function ApplicationCreatePage() {
         victimCardPhoneOwner: primarySenderMeta.phoneOwner,
         transferId: initialApp.transfer?.id || initialApp.transfer_id || null,
         transactionId: initialApp.transfer?.transaction_id || '',
+        terminalId: initialApp.transfer?.terminal_id || '',
+        merchantId: initialApp.transfer?.merchant_id || '',
         amount: formatLoadedAmount(initialApp.transfer?.amount),
         currency: initialApp.transfer?.currency || 'UZS',
         providerId: initialApp.transfer?.payment_provider?.id || null,
@@ -1254,6 +1260,8 @@ export function ApplicationCreatePage() {
             victimCardPhoneOwner: scMeta.phoneOwner,
             transferId: t?.id || cf.transfer_id || null,
             transactionId: t?.transaction_id || '',
+            terminalId: t?.terminal_id || '',
+            merchantId: t?.merchant_id || '',
             amount: formatLoadedAmount(t?.amount),
             currency: t?.currency || 'UZS',
             providerId: t?.payment_provider?.id || null,
@@ -1975,6 +1983,8 @@ export function ApplicationCreatePage() {
         ) {
           payload.transfer_data = {
             transaction_id: primary.transactionId?.trim() || undefined,
+            terminal_id: primary.terminalId?.trim() || undefined,
+            merchant_id: primary.merchantId?.trim() || undefined,
             amount: primaryAmount,
             currency: primary.currency || 'UZS',
             payment_provider_id: primary.providerId || null,
@@ -2149,6 +2159,8 @@ export function ApplicationCreatePage() {
                   }
                 : {}),
               transaction_id: entry.transactionId?.trim() || undefined,
+              terminal_id: entry.terminalId?.trim() || undefined,
+              merchant_id: entry.merchantId?.trim() || undefined,
               amount: entryAmount ?? '',
               currency: entry.currency || 'UZS',
               payment_provider_id: entry.providerId || undefined,

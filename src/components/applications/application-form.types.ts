@@ -65,6 +65,8 @@ export interface AppCustomFieldState {
     amount: string | number;
     currency: string;
     transaction_id?: string;
+    terminal_id?: string;
+    merchant_id?: string;
     payment_provider_id?: string;
     payment_provider_name?: string;
     sender_card_id?: string;
@@ -118,6 +120,8 @@ export interface FinancialTransferEntry {
   victimCardPhoneOwner?: CitizenEditorValue | null;
   transferId: string | null;
   transactionId?: string;
+  terminalId?: string;
+  merchantId?: string;
   amount: string;
   currency: string;
   providerId: string | null;

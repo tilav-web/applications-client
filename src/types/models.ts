@@ -750,6 +750,8 @@ export interface TransferChannel {
 export interface Transfer {
   id: string;
   transaction_id: string | null;
+  terminal_id?: string | null;
+  merchant_id?: string | null;
   amount: number | null;
   currency: string | null;
   status: TransferStatus | null;

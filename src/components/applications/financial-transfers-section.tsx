@@ -232,6 +232,16 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
     text: string;
   } | null>(null);
   const [collapsedRowIds, setCollapsedRowIds] = useState<Set<string>>(() => new Set());
+  const [expandedTechIds, setExpandedTechIds] = useState<Set<string>>(() => new Set());
+
+  const toggleTechDetails = (clientId: string) => {
+    setExpandedTechIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(clientId)) next.delete(clientId);
+      else next.add(clientId);
+      return next;
+    });
+  };
 
   const toggleRowCollapsed = (clientId: string) => {
     setCollapsedRowIds((prev) => {
@@ -767,12 +777,46 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
             <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <Hash className="h-3 w-3 text-primary" /> Chek / Tranzaksiya ID (ixtiyoriy)
             </label>
-            <Input
-              placeholder="Masalan: 184920194812"
-              value={entry.transactionId || ''}
-              onChange={(e) => onUpdateTransferEntry(index, { transactionId: e.target.value })}
-              className="h-9 text-xs font-mono bg-background"
-            />
+            <div className="flex items-center gap-1.5">
+              <Input
+                placeholder="Masalan: 184920194812"
+                value={entry.transactionId || ''}
+                onChange={(e) => onUpdateTransferEntry(index, { transactionId: e.target.value })}
+                className="h-9 text-xs font-mono bg-background flex-1"
+              />
+              <OwnerTriggerButton
+                filled={Boolean(entry.terminalId?.trim() || entry.merchantId?.trim())}
+                title="Terminal ID va Merchant ID rekvizitlarini kiritish"
+                onClick={() => toggleTechDetails(entry.clientId)}
+              />
+            </div>
+            {(expandedTechIds.has(entry.clientId) ||
+              Boolean(entry.terminalId?.trim() || entry.merchantId?.trim())) && (
+              <div className="grid grid-cols-2 gap-2 pt-1.5">
+                <div className="space-y-1">
+                  <label className="text-[10.5px] font-semibold text-muted-foreground">
+                    Terminal ID
+                  </label>
+                  <Input
+                    placeholder="Masalan: 92902927"
+                    value={entry.terminalId || ''}
+                    onChange={(e) => onUpdateTransferEntry(index, { terminalId: e.target.value })}
+                    className="h-8 text-xs font-mono bg-background"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10.5px] font-semibold text-muted-foreground">
+                    Merchant ID
+                  </label>
+                  <Input
+                    placeholder="Masalan: 90510021914"
+                    value={entry.merchantId || ''}
+                    onChange={(e) => onUpdateTransferEntry(index, { merchantId: e.target.value })}
+                    className="h-8 text-xs font-mono bg-background"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
