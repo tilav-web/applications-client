@@ -36,7 +36,6 @@ import {
   findSubtreeEndIndex,
   nextDamageClientId,
   orderTransfersInTreeOrder,
-  type ParsedExcelTransferRow,
   sanitizeRestoredTransfers,
 } from '@/components/applications/application-form.helpers';
 import type {
@@ -412,64 +411,6 @@ export function ApplicationCreatePage() {
       setFinancialTransfers((prev) =>
         prev.map((item, idx) => (indexSet.has(idx) ? { ...item, ...patch } : item)),
       );
-    },
-    [],
-  );
-
-  const handlePasteExcelRowsToGroup = useCallback(
-    (leadIndex: number, parsedRows: ParsedExcelTransferRow[]) => {
-      if (parsedRows.length === 0) return;
-      setFinancialTransfers((prev) => {
-        const lead = prev[leadIndex];
-        if (!lead) return prev;
-        const groupKey = lead.senderGroupKey || lead.clientId;
-        const isLeadEmpty =
-          !lead.amount.trim() &&
-          !lead.receiverCardNumber.trim() &&
-          !lead.destinationValue?.trim() &&
-          !lead.transactionId?.trim();
-
-        const next = prev.map((item, idx) =>
-          idx === leadIndex && !item.senderGroupKey ? { ...item, senderGroupKey: groupKey } : item,
-        );
-
-        let rowsToInsert = parsedRows;
-        if (isLeadEmpty) {
-          const first = parsedRows[0];
-          next[leadIndex] = {
-            ...next[leadIndex],
-            ...(first.senderCardNumber && !next[leadIndex].victimCardNumber.trim()
-              ? { victimCardNumber: first.senderCardNumber }
-              : {}),
-            amount: first.amount || next[leadIndex].amount,
-            transferDate: first.transferDate || next[leadIndex].transferDate,
-            transferTime: first.transferTime || next[leadIndex].transferTime,
-            transactionId: first.transactionId || next[leadIndex].transactionId,
-            terminalId: first.terminalId || next[leadIndex].terminalId,
-            merchantId: first.merchantId || next[leadIndex].merchantId,
-            receiverCardNumber: first.receiverCardNumber || next[leadIndex].receiverCardNumber,
-          };
-          rowsToInsert = parsedRows.slice(1);
-        }
-
-        if (rowsToInsert.length === 0) return next;
-
-        const baseSender = next[leadIndex];
-        const newEntries = rowsToInsert.map((r) => ({
-          ...cloneTransferWithSameSender(baseSender),
-          amount: r.amount,
-          transferDate: r.transferDate,
-          transferTime: r.transferTime,
-          transactionId: r.transactionId,
-          terminalId: r.terminalId || '',
-          merchantId: r.merchantId || '',
-          receiverCardNumber: r.receiverCardNumber,
-        }));
-
-        const insertAt = findSubtreeEndIndex(next, leadIndex) + 1;
-        next.splice(insertAt, 0, ...newEntries);
-        return next;
-      });
     },
     [],
   );
@@ -3764,7 +3705,6 @@ export function ApplicationCreatePage() {
             onUpdateSenderGroup={handleUpdateSenderGroup}
             onAddTransferEntry={handleAddTransferEntry}
             onAddTransferWithSender={handleAddTransferWithSender}
-            onPasteExcelRowsToGroup={handlePasteExcelRowsToGroup}
             onAddTransitStep={handleAddTransitStep}
             onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
             onRemoveTransferEntry={handleRemoveTransferEntry}

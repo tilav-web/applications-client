@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  ClipboardPaste,
   Clock,
   Copy,
   CornerDownRight,
@@ -34,7 +33,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PhoneInput } from '@/components/ui/phone-input';
-import { toast } from '@/components/ui/sonner';
 import { formatAmountInput, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
 import type {
   Bank,
@@ -44,11 +42,7 @@ import type {
   TransferDestinationType,
 } from '@/types/models';
 
-import {
-  groupTransfersIntoSenderGroups,
-  type ParsedExcelTransferRow,
-  parseExcelTransferRows,
-} from './application-form.helpers';
+import { groupTransfersIntoSenderGroups } from './application-form.helpers';
 import type { FinancialTransferEntry } from './application-form.types';
 import {
   getOwnerSummaryLabel,
@@ -180,7 +174,6 @@ interface FinancialTransfersSectionProps {
   onUpdateSenderGroup?: (indices: number[], patch: Partial<FinancialTransferEntry>) => void;
   onAddTransferEntry: () => void;
   onAddTransferWithSender?: (sourceIndex: number, copyReceiver: boolean) => void;
-  onPasteExcelRowsToGroup?: (leadIndex: number, rows: ParsedExcelTransferRow[]) => void;
   onAddTransitStep: (parentClientId: string) => void;
   onSyncTransitSenderFromParent: (index: number) => void;
   onRemoveTransferEntry: (index: number) => void;
@@ -205,7 +198,6 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
   onUpdateSenderGroup,
   onAddTransferEntry,
   onAddTransferWithSender,
-  onPasteExcelRowsToGroup,
   onAddTransitStep,
   onSyncTransitSenderFromParent,
   onRemoveTransferEntry,
@@ -226,11 +218,6 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
     }
     return 'excel';
   });
-  const [pasteTarget, setPasteTarget] = useState<{
-    groupId: string;
-    leadIndex: number;
-    text: string;
-  } | null>(null);
   const [collapsedRowIds, setCollapsedRowIds] = useState<Set<string>>(() => new Set());
   const [expandedTechIds, setExpandedTechIds] = useState<Set<string>>(() => new Set());
 
@@ -1249,7 +1236,6 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                 const parentEntry = group.parentClientId
                   ? hierarchyMeta.byId.get(group.parentClientId)
                   : undefined;
-                const isPasteOpen = pasteTarget?.groupId === group.groupId;
                 const groupTotalAmount = group.rows.reduce((sum, r) => {
                   const n = Number((r.entry.amount || '').replace(/[^\d.]/g, ''));
                   return sum + (Number.isFinite(n) ? n : 0);
@@ -1346,92 +1332,8 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                                 </Button>
                               );
                             })()}
-                          {onPasteExcelRowsToGroup && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setPasteTarget((prev) =>
-                                  prev?.groupId === group.groupId
-                                    ? null
-                                    : {
-                                        groupId: group.groupId,
-                                        leadIndex: group.leadIndex,
-                                        text: '',
-                                      },
-                                )
-                              }
-                              className="h-7 text-[11px] font-semibold gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 bg-emerald-500/5 hover:bg-emerald-500/15 cursor-pointer"
-                            >
-                              <ClipboardPaste className="h-3.5 w-3.5" />
-                              Exceldan joylash
-                            </Button>
-                          )}
                         </div>
                       </div>
-
-                      {/* Exceldan Ctrl+V paste oynasi */}
-                      {isPasteOpen && onPasteExcelRowsToGroup && (
-                        <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-3 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold text-foreground">
-                              Excel jadvalidan qatorlarni nusxalab (`Ctrl+V`) shu yerga tashlang:
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setPasteTarget(null)}
-                              className="text-muted-foreground hover:text-foreground cursor-pointer"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                          <textarea
-                            rows={3}
-                            placeholder={
-                              '2 758 000,00\t2026-11-08 15:54:53\t92902927\t5614681888986696\n6 955 200,00\t2026-11-08 22:18:07\t92902926\t9860606757090331'
-                            }
-                            value={pasteTarget.text}
-                            onChange={(e) =>
-                              setPasteTarget((prev) =>
-                                prev ? { ...prev, text: e.target.value } : null,
-                              )
-                            }
-                            className="w-full rounded-lg border border-input bg-background p-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary"
-                          />
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setPasteTarget(null)}
-                              className="h-7 text-xs"
-                            >
-                              Bekor qilish
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => {
-                                const parsed = parseExcelTransferRows(pasteTarget.text);
-                                if (parsed.length === 0) {
-                                  toast.error(
-                                    'Qatorlar aniqlanmadi. Summa, sana yoki 16 talik karta borligini tekshiring.',
-                                  );
-                                  return;
-                                }
-                                onPasteExcelRowsToGroup(pasteTarget.leadIndex, parsed);
-                                toast.success(`${parsed.length} ta o‘tkazma qatori qo‘shildi`);
-                                setPasteTarget(null);
-                              }}
-                              className="h-7 text-xs gap-1.5"
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                              Qatorlarga qo‘shish
-                            </Button>
-                          </div>
-                        </div>
-                      )}
 
                       {/* Master-Detail: Chapda 1 ta jo'natuvchi karta, O'ngda o'tkazma qatorlari */}
                       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
