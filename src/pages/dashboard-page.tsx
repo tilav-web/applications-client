@@ -17,7 +17,7 @@ import {
   Table as TableIcon,
   TrendingUp,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Area,
@@ -58,6 +58,9 @@ import {
   type WeekSelection,
 } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
+
+const loadAnalyticalReportDialog = () => import('@/components/dashboard/analytical-report-dialog');
+const AnalyticalReportDialog = lazy(loadAnalyticalReportDialog);
 
 const formatCurrency = (amount?: number | null) => {
   if (amount === undefined || amount === null) return '0 UZS';
@@ -157,6 +160,7 @@ export function DashboardPage() {
   }, [period, queryParams.startDate, queryParams.endDate]);
 
   // Tab view states (list vs table) for breakdown cards & map layer
+  const [isReportOpen, setIsReportOpen] = useState(false);
   const [mapTab, setMapTab] = useState<'applications' | 'criminal_cases' | 'detected_crimes'>(
     'applications',
   );
@@ -492,8 +496,27 @@ export function DashboardPage() {
               handlePeriodChange('year');
             }}
           />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsReportOpen(true)}
+            onMouseEnter={() => void loadAnalyticalReportDialog()}
+            onFocus={() => void loadAnalyticalReportDialog()}
+            title="Tahliliy ma‘lumot (DOCX) tayyorlash"
+            className="h-8 gap-1.5 text-xs font-semibold"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Hisobot
+          </Button>
         </div>
       </div>
+
+      {isReportOpen && (
+        <Suspense fallback={null}>
+          <AnalyticalReportDialog open={isReportOpen} onOpenChange={setIsReportOpen} />
+        </Suspense>
+      )}
 
       {/* CUSTOM DATE RANGE FILTER PANEL */}
       {showCustomRange && (
