@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Gavel, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Gavel, Loader2, RotateCcw, Save, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { FinancialTransfersSection } from '@/components/applications/financial-t
 import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { useEntityEvidenceState } from '@/components/applications/use-entity-evidence-state';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -232,7 +233,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 max-w-5xl mx-auto">
+    <form onSubmit={handleSubmit} className="space-y-6 pb-8">
       <div className="flex items-center justify-between gap-3">
         <Button
           type="button"
@@ -580,8 +581,14 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
         </CardContent>
       </Card>
 
-      {/* RAQAMLI IZLAR (Telegram ID, Username, Havola, Telefon, ...) */}
-      <Card className="border-border/80 bg-card/80">
+      {/* 2. RAQAMLI IZLAR (Telegram ID, Username, Havola, Telefon, ...) */}
+      <Card className="border-border/80 bg-card/80 overflow-hidden">
+        <CardHeader className="p-5 pb-3 border-b border-border/40 bg-rose-500/5">
+          <CardTitle className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-rose-500" />
+            <span>2. Raqamli Izlar va Gumonlanuvchi Identifikatorlari</span>
+          </CardTitle>
+        </CardHeader>
         <CardContent className="p-5 sm:p-6">
           <SuspectTreeBuilder
             value={evidenceState.suspectTree}
@@ -590,7 +597,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
         </CardContent>
       </Card>
 
-      {/* BANK PLASTIK KARTALARI & PUL O'TKAZMALARI */}
+      {/* 3. BANK PLASTIK KARTALARI & PUL O'TKAZMALARI */}
       <Card className="border-border/80 bg-card/80 overflow-hidden">
         <FinancialTransfersSection
           hasFinancialLoss={evidenceState.hasFinancialLoss}
@@ -615,7 +622,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
         />
       </Card>
 
-      {/* KARTASIZ MODDIY ZARAR */}
+      {/* 4. KARTASIZ MODDIY ZARAR */}
       <Card className="border-border/80 bg-card/80 overflow-hidden">
         <NonCardDamagesSection
           hasNonCardDamage={evidenceState.hasNonCardDamage}
@@ -628,6 +635,65 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
           onRemoveDamageEntry={evidenceState.handleRemoveDamageEntry}
         />
       </Card>
+
+      {/* YAKUNIY STICKY SAQLASH VA BEKOR QILISH PANELI */}
+      <div className="sticky bottom-0 z-30 -mx-1 pt-2 bg-gradient-to-t from-background via-background/95 to-transparent">
+        <div className="w-full px-4 py-3.5 sm:px-5 rounded-xl border border-border bg-white/95 dark:bg-card/95 backdrop-blur-xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
+              <Gavel className="h-5 w-5" />
+            </div>
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-sm font-bold text-foreground tracking-tight">
+                  Jinoyat ishi {form.case_number ? `№ ${form.case_number}` : '(Yangi)'}
+                </span>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-mono uppercase px-2 py-0 border-primary/40 text-primary font-bold"
+                >
+                  {form.is_solved ? 'Fosh etilgan' : 'Tergovda'}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Barcha rekvizitlar, raqamli izlar, pul o‘tkazmalari va zararlar saqlanadi
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                navigate(isEdit ? `/criminal-cases/${initialData!.id}` : '/criminal-cases')
+              }
+              disabled={saveMutation.isPending}
+              className="h-10 text-xs font-semibold px-4 gap-2 cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4 text-muted-foreground" />
+              Bekor qilish
+            </Button>
+            <Button
+              type="submit"
+              disabled={saveMutation.isPending}
+              className="h-10 text-xs font-semibold px-5 gap-2 cursor-pointer"
+            >
+              {saveMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Saqlanmoqda...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  <span>{isEdit ? 'O‘zgarishlarni saqlash' : 'Saqlash'}</span>
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
     </form>
   );
 }
