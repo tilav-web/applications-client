@@ -45,13 +45,15 @@ describe('map-risk-scale', () => {
     expect(kokdala.colors.badgeBg).toBe('#eab308');
     expect(kokdala.colors.badgeText).toBe('#1e293b');
 
-    // Koson t.: 0.281 / 0.5761 = 0.488x (< 0.75x) -> LOW (Green)
-    expect(koson.level).toBe('LOW');
-    expect(koson.colors.badgeBg).toBe('#059669');
+    // Koson t.: 0.281 / 0.5761 = 0.488x (< 1.25x, count > 0) -> MEDIUM (Yellow)
+    expect(koson.level).toBe('MEDIUM');
+    expect(koson.colors.badgeBg).toBe('#eab308');
 
-    // Tinch t.: count === 0 -> NEUTRAL (Gray)
-    expect(tinch.level).toBe('NEUTRAL');
-    expect(tinch.colors.isNeutral).toBe(true);
+    // Tinch t.: count === 0 -> LOW (Green)
+    expect(tinch.level).toBe('LOW');
+    expect(tinch.colors.badgeBg).toBe('#059669');
+    expect(tinch.colors.fillColor).toBe('#10b981');
+    expect(tinch.colors.isNeutral).toBe(false);
 
     // Missing population -> NO_POPULATION (Gray, not misclassified as Red/Green)
     expect(missingPop.level).toBe('NO_POPULATION');
@@ -75,12 +77,14 @@ describe('map-risk-scale', () => {
     const summary = computeMapRiskSummary(SAMPLE_DISTRICTS);
     const qarshi = getDistrictRiskAssessment(SAMPLE_DISTRICTS[0], summary, 'absolute');
     const kokdala = getDistrictRiskAssessment(SAMPLE_DISTRICTS[1], summary, 'absolute');
+    const tinch = getDistrictRiskAssessment(SAMPLE_DISTRICTS[3], summary, 'absolute');
     const missingPop = getDistrictRiskAssessment(SAMPLE_DISTRICTS[4], summary, 'absolute');
 
     expect(qarshi.level).toBe('HIGH');
     expect(qarshi.per10k).toBeCloseTo(1.1667, 3);
-    expect(kokdala.level).toBe('MEDIUM'); // 9 / 35 = 25.7% >= 25%
-    expect(missingPop.level).toBe('LOW'); // 5 / 35 = 14.3% < 25%
+    expect(kokdala.level).toBe('MEDIUM'); // 9 / 35 = 25.7% < 60%, count > 0 -> Yellow
+    expect(missingPop.level).toBe('MEDIUM'); // 5 / 35 = 14.3% < 60%, count > 0 -> Yellow
+    expect(tinch.level).toBe('LOW'); // count === 0 -> Green
     expect(missingPop.per10k).toBeNull();
   });
 

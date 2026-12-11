@@ -64,7 +64,7 @@ const RISK_PALETTES: Record<Exclude<RiskLevel, 'NO_POPULATION'>, DistrictRiskCol
     strokeLight: '#047857',
     strokeDark: '#34d399',
     isNeutral: false,
-    label: 'Kam',
+    label: 'Tinch',
   },
   NEUTRAL: {
     badgeBg: '#64748b',
@@ -131,6 +131,18 @@ export function getDistrictRiskAssessment(
   const relativeToAverage =
     per10k !== null && summary.provincePer10k > 0 ? per10k / summary.provincePer10k : null;
 
+  // Ariza tushmagan (0 ta) hudud har doim yashil bo'ladi
+  if (count === 0) {
+    return {
+      level: 'LOW',
+      count,
+      population,
+      per10k,
+      relativeToAverage: 0,
+      colors: RISK_PALETTES.LOW,
+    };
+  }
+
   if (mode === 'per_capita') {
     if (population === null) {
       return {
@@ -143,26 +155,20 @@ export function getDistrictRiskAssessment(
       };
     }
 
-    if (count === 0 || summary.provincePer10k <= 0) {
+    if (summary.provincePer10k <= 0) {
       return {
-        level: 'NEUTRAL',
+        level: 'MEDIUM',
         count,
         population,
         per10k,
         relativeToAverage: 0,
-        colors: RISK_PALETTES.NEUTRAL,
+        colors: RISK_PALETTES.MEDIUM,
       };
     }
 
     const ratio = relativeToAverage ?? 0;
-    let level: Exclude<RiskLevel, 'NO_POPULATION'>;
-    if (ratio >= PER_CAPITA_HIGH_MULTIPLIER) {
-      level = count >= PER_CAPITA_MIN_HIGH_COUNT ? 'HIGH' : 'MEDIUM';
-    } else if (ratio >= PER_CAPITA_LOW_MULTIPLIER) {
-      level = 'MEDIUM';
-    } else {
-      level = 'LOW';
-    }
+    const level: Exclude<RiskLevel, 'NO_POPULATION'> =
+      ratio >= PER_CAPITA_HIGH_MULTIPLIER && count >= PER_CAPITA_MIN_HIGH_COUNT ? 'HIGH' : 'MEDIUM';
 
     return {
       level,
@@ -174,21 +180,9 @@ export function getDistrictRiskAssessment(
     };
   }
 
-  // Absolute count mode
-  if (count === 0) {
-    return {
-      level: 'NEUTRAL',
-      count,
-      population,
-      per10k,
-      relativeToAverage,
-      colors: RISK_PALETTES.NEUTRAL,
-    };
-  }
-
+  // Absolute count mode (aholi soni kiritilmagan holatda ham count > 0 sariq/qizil bo'ladi)
   const ratio = summary.maxCount > 0 ? count / summary.maxCount : 0;
-  const level: Exclude<RiskLevel, 'NO_POPULATION'> =
-    ratio >= 0.6 ? 'HIGH' : ratio >= 0.25 ? 'MEDIUM' : 'LOW';
+  const level: Exclude<RiskLevel, 'NO_POPULATION'> = ratio >= 0.6 ? 'HIGH' : 'MEDIUM';
 
   return {
     level,
