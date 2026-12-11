@@ -165,6 +165,9 @@ export function useTransferListHandlers(
         setFinancialTransfers((prev) => syncTransitSenderFromParent(prev, index)),
       handleRemoveTransferEntry: (index: number) =>
         setFinancialTransfers((prev) => removeTransferWithDescendants(prev, index)),
+      handleMutateTransfers: (
+        updater: (prev: FinancialTransferEntry[]) => FinancialTransferEntry[],
+      ) => setFinancialTransfers(updater),
     }),
     [setFinancialTransfers],
   );

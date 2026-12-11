@@ -111,6 +111,7 @@ export function useEntityEvidenceState() {
     handleAddTransitStep,
     handleSyncTransitSenderFromParent,
     handleRemoveTransferEntry,
+    handleMutateTransfers,
   } = useTransferListHandlers(setFinancialTransfers);
 
   const handleUpdateDamageEntry = useCallback(
@@ -188,6 +189,7 @@ export function useEntityEvidenceState() {
     handleAddTransitStep,
     handleSyncTransitSenderFromParent,
     handleRemoveTransferEntry,
+    handleMutateTransfers,
     hasNonCardDamage,
     setHasNonCardDamage,
     nonCardDamages,

@@ -340,11 +340,9 @@ export function ApplicationCreatePage() {
   const {
     handleUpdateTransferEntry,
     handleAddTransferEntry,
-    handleAddTransferWithSender,
     handleUpdateSenderGroup,
     handleAddTransitStep,
-    handleSyncTransitSenderFromParent,
-    handleRemoveTransferEntry,
+    handleMutateTransfers,
   } = useTransferListHandlers(setFinancialTransfers);
 
   const applicantOwnerPreset = useMemo<CitizenEditorValue | null>(() => {
@@ -393,19 +391,19 @@ export function ApplicationCreatePage() {
   ]);
 
   const handleFillApplicantName = useCallback(
-    (index: number) => {
+    (indices: number[]) => {
       const fullName = citizenForm.full_name.trim();
       if (!fullName) {
         toast.info('Avval 1-bo‘limda arizachining F.I.SH. ma‘lumotlarini kiriting');
         return;
       }
-      handleUpdateTransferEntry(index, {
+      handleUpdateSenderGroup(indices, {
         victimCardFullName: fullName.toUpperCase(),
         ...(applicantOwnerPreset ? { victimCardOwner: applicantOwnerPreset } : {}),
       });
       toast.success('Arizachining ma‘lumotlari kartaga nusxalandi');
     },
-    [applicantOwnerPreset, citizenForm.full_name, handleUpdateTransferEntry],
+    [applicantOwnerPreset, citizenForm.full_name, handleUpdateSenderGroup],
   );
 
   // ==========================================================================
@@ -3572,12 +3570,7 @@ export function ApplicationCreatePage() {
             applicantOwnerPreset={applicantOwnerPreset}
             excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
             onUpdateTransferEntry={handleUpdateTransferEntry}
-            onUpdateSenderGroup={handleUpdateSenderGroup}
-            onAddTransferEntry={handleAddTransferEntry}
-            onAddTransferWithSender={handleAddTransferWithSender}
-            onAddTransitStep={handleAddTransitStep}
-            onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
-            onRemoveTransferEntry={handleRemoveTransferEntry}
+            onMutateTransfers={handleMutateTransfers}
             onFillApplicantName={handleFillApplicantName}
           />
         </div>

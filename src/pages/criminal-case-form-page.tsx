@@ -612,12 +612,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
           allProviders={evidenceState.allProviders}
           allDistricts={evidenceState.allDistricts}
           onUpdateTransferEntry={evidenceState.handleUpdateTransferEntry}
-          onUpdateSenderGroup={evidenceState.handleUpdateSenderGroup}
-          onAddTransferEntry={evidenceState.handleAddTransferEntry}
-          onAddTransferWithSender={evidenceState.handleAddTransferWithSender}
-          onAddTransitStep={evidenceState.handleAddTransitStep}
-          onSyncTransitSenderFromParent={evidenceState.handleSyncTransitSenderFromParent}
-          onRemoveTransferEntry={evidenceState.handleRemoveTransferEntry}
+          onMutateTransfers={evidenceState.handleMutateTransfers}
           onFillApplicantName={() => {}}
         />
       </Card>

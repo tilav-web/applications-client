@@ -145,6 +145,8 @@ export interface FinancialTransferEntry {
   parentTransferId?: string | null;
   senderManuallyEdited?: boolean;
   senderGroupKey?: string;
+  /** Qabul qiluvchi tomonini (to'liq bo'lmagan karta/qiymat uchun) qatorlar orasida bog'lash kaliti. */
+  receiverGroupKey?: string;
 }
 
 export interface NonCardDamageEntry {
