@@ -273,6 +273,7 @@ export const detectedCrimesApi = {
         percent: number;
         crimeBreakdown?: { fraud: number; theft: number; other: number };
         crimeLoss?: { fraud: number; theft: number; other: number };
+        methodCounts?: Record<string, number>;
       }>;
       byNeighborhood: Array<{
         id: string;
@@ -286,6 +287,7 @@ export const detectedCrimesApi = {
         percent: number;
         crimeBreakdown?: { fraud: number; theft: number; other: number };
         crimeLoss?: { fraud: number; theft: number; other: number };
+        methodCounts?: Record<string, number>;
       }>;
     }>('/detected-crimes/map-stats', { params });
     return res.data;

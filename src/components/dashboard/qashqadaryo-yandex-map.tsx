@@ -237,6 +237,7 @@ export interface DistrictStat {
   percent?: number;
   crimeBreakdown?: CrimeCategoryBreakdown;
   crimeLoss?: CrimeCategoryBreakdown;
+  methodCounts?: Record<string, number>;
 }
 
 export interface NeighborhoodStat {
@@ -252,6 +253,7 @@ export interface NeighborhoodStat {
   percent?: number;
   crimeBreakdown?: CrimeCategoryBreakdown;
   crimeLoss?: CrimeCategoryBreakdown;
+  methodCounts?: Record<string, number>;
 }
 
 interface Props {
@@ -447,6 +449,48 @@ function computeCrimeBreakdown({
     totals.fraud += Number(stat.crimeBreakdown?.fraud) || 0;
     totals.theft += Number(stat.crimeBreakdown?.theft) || 0;
     totals.other += Number(stat.crimeBreakdown?.other) || 0;
+  };
+
+  if (visibleDistrictFeatures.length > 0) {
+    const seen = new Set<string>();
+    for (const feat of visibleDistrictFeatures) {
+      const name = feat.properties.name;
+      if (!name) continue;
+      const clean = normalizeDistrictKey(name);
+      if (seen.has(clean)) continue;
+      seen.add(clean);
+      addStat(statsMap.get(name) || statsMap.get(clean));
+    }
+  } else {
+    for (const d of fallbackList) addStat(d);
+  }
+  return totals;
+}
+
+/** Bitta tuman (hover/tanlangan) yoki ko'rinib turgan barcha tumanlar bo'yicha jinoyat usullari soni (`category:methodId -> count`). */
+function computeMethodCounts({
+  targetName,
+  statsMap,
+  visibleDistrictFeatures,
+  fallbackList,
+}: {
+  targetName: string | null | undefined;
+  statsMap: Map<string, DistrictStat>;
+  visibleDistrictFeatures: ReadonlyArray<{ properties: { name?: string } }>;
+  fallbackList: readonly DistrictStat[];
+}): Record<string, number> {
+  if (targetName) {
+    const stat = statsMap.get(targetName) || statsMap.get(normalizeDistrictKey(targetName));
+    return stat?.methodCounts ?? {};
+  }
+
+  const totals: Record<string, number> = {};
+  const addStat = (stat?: DistrictStat) => {
+    if (!stat?.methodCounts) return;
+    for (const [key, val] of Object.entries(stat.methodCounts)) {
+      const n = Number(val) || 0;
+      if (n > 0) totals[key] = (totals[key] || 0) + n;
+    }
   };
 
   if (visibleDistrictFeatures.length > 0) {
@@ -1020,6 +1064,25 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       selectedDistrictName,
       methodFilteredDistrictStatsMap,
       visibleDistrictFeatures,
+      districtsData,
+    ],
+  );
+
+  // Faol tuman (hover/tanlangan) yoki viloyat bo'yicha har bir jinoyat usuli soni (`category:methodId`)
+  const activeMethodCounts = useMemo(
+    () =>
+      computeMethodCounts({
+        targetName: hoveredDistrict || selectedDistrictName,
+        statsMap: rawDistrictStatsMap,
+        visibleDistrictFeatures,
+        fallbackList: baseDistrictsData ?? districtsData,
+      }),
+    [
+      hoveredDistrict,
+      selectedDistrictName,
+      rawDistrictStatsMap,
+      visibleDistrictFeatures,
+      baseDistrictsData,
       districtsData,
     ],
   );
@@ -3441,9 +3504,20 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                         }`}
                       >
                         <span>Barcha {item.label.toLowerCase()} usullari</span>
-                        {isActive && !activeCrimeMethodId && (
-                          <Check className="h-3.5 w-3.5 shrink-0" />
-                        )}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isActive && !activeCrimeMethodId && (
+                            <Check className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span
+                            className={`px-1.5 py-0 rounded-full text-[10px] font-bold font-mono tabular-nums ${
+                              item.count > 0
+                                ? 'bg-primary/15 text-primary'
+                                : 'bg-muted text-muted-foreground'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        </div>
                       </button>
 
                       {categoryMethods.length === 0 ? (
@@ -3453,6 +3527,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                       ) : (
                         categoryMethods.map((method) => {
                           const isMethodSelected = isActive && activeCrimeMethodId === method.id;
+                          const methodCount = activeMethodCounts[`${item.key}:${method.id}`] || 0;
                           return (
                             <button
                               key={method.id}
@@ -3469,7 +3544,18 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                               }`}
                             >
                               <span className="truncate">{method.name}</span>
-                              {isMethodSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {isMethodSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                                <span
+                                  className={`px-1.5 py-0 rounded-full text-[10px] font-bold font-mono tabular-nums ${
+                                    methodCount > 0
+                                      ? 'bg-muted text-foreground'
+                                      : 'bg-muted/60 text-muted-foreground/70'
+                                  }`}
+                                >
+                                  {methodCount}
+                                </span>
+                              </div>
                             </button>
                           );
                         })

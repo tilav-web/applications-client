@@ -84,6 +84,7 @@ export interface CriminalCaseMapStatsResponse {
     percent: number;
     crimeBreakdown?: { fraud: number; theft: number; other: number };
     crimeLoss?: { fraud: number; theft: number; other: number };
+    methodCounts?: Record<string, number>;
   }>;
   byNeighborhood: Array<{
     id: string;
@@ -98,6 +99,7 @@ export interface CriminalCaseMapStatsResponse {
     percent: number;
     crimeBreakdown?: { fraud: number; theft: number; other: number };
     crimeLoss?: { fraud: number; theft: number; other: number };
+    methodCounts?: Record<string, number>;
   }>;
 }
 

@@ -473,6 +473,7 @@ export interface DashboardStatistics {
     totalLoss: number;
     crimeBreakdown?: { fraud: number; theft: number; other: number };
     crimeLoss?: { fraud: number; theft: number; other: number };
+    methodCounts?: Record<string, number>;
   }>;
   byNeighborhood?: Array<{
     id: string;
@@ -486,6 +487,7 @@ export interface DashboardStatistics {
     percent: number;
     crimeBreakdown?: { fraud: number; theft: number; other: number };
     crimeLoss?: { fraud: number; theft: number; other: number };
+    methodCounts?: Record<string, number>;
   }>;
   byCrime: Array<{
     id: string;
