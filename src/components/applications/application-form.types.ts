@@ -140,6 +140,7 @@ export interface FinancialTransferEntry {
   parentClientId?: string | null;
   parentTransferId?: string | null;
   senderManuallyEdited?: boolean;
+  senderGroupKey?: string;
 }
 
 export interface NonCardDamageEntry {

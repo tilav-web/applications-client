@@ -27,6 +27,8 @@ import {
 } from '@/components/applications/application-draft.storage';
 import {
   buildCardOwnerAndPhonePayload,
+  cloneTransferWithSameParties,
+  cloneTransferWithSameSender,
   collectDescendantClientIds,
   createDefaultNonCardDamageEntry,
   createDefaultTransferEntry,
@@ -34,6 +36,7 @@ import {
   findSubtreeEndIndex,
   nextDamageClientId,
   orderTransfersInTreeOrder,
+  type ParsedExcelTransferRow,
   sanitizeRestoredTransfers,
 } from '@/components/applications/application-form.helpers';
 import type {
@@ -384,6 +387,88 @@ export function ApplicationCreatePage() {
   const handleAddTransferEntry = useCallback(() => {
     setFinancialTransfers((prev) => [...prev, createDefaultTransferEntry()]);
   }, []);
+
+  const handleAddTransferWithSender = useCallback((sourceIndex: number, copyReceiver: boolean) => {
+    setFinancialTransfers((prev) => {
+      const source = prev[sourceIndex];
+      if (!source) return prev;
+      const groupKey = source.senderGroupKey || source.clientId;
+      const cloned = copyReceiver
+        ? cloneTransferWithSameParties(source)
+        : cloneTransferWithSameSender(source);
+      const insertAt = findSubtreeEndIndex(prev, sourceIndex) + 1;
+      const next = prev.map((item, idx) =>
+        idx === sourceIndex && !item.senderGroupKey ? { ...item, senderGroupKey: groupKey } : item,
+      );
+      next.splice(insertAt, 0, cloned);
+      return next;
+    });
+  }, []);
+
+  const handleUpdateSenderGroup = useCallback(
+    (indices: number[], patch: Partial<FinancialTransferEntry>) => {
+      if (indices.length === 0) return;
+      const indexSet = new Set(indices);
+      setFinancialTransfers((prev) =>
+        prev.map((item, idx) => (indexSet.has(idx) ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
+
+  const handlePasteExcelRowsToGroup = useCallback(
+    (leadIndex: number, parsedRows: ParsedExcelTransferRow[]) => {
+      if (parsedRows.length === 0) return;
+      setFinancialTransfers((prev) => {
+        const lead = prev[leadIndex];
+        if (!lead) return prev;
+        const groupKey = lead.senderGroupKey || lead.clientId;
+        const isLeadEmpty =
+          !lead.amount.trim() &&
+          !lead.receiverCardNumber.trim() &&
+          !lead.destinationValue?.trim() &&
+          !lead.transactionId?.trim();
+
+        const next = prev.map((item, idx) =>
+          idx === leadIndex && !item.senderGroupKey ? { ...item, senderGroupKey: groupKey } : item,
+        );
+
+        let rowsToInsert = parsedRows;
+        if (isLeadEmpty) {
+          const first = parsedRows[0];
+          next[leadIndex] = {
+            ...next[leadIndex],
+            ...(first.senderCardNumber && !next[leadIndex].victimCardNumber.trim()
+              ? { victimCardNumber: first.senderCardNumber }
+              : {}),
+            amount: first.amount || next[leadIndex].amount,
+            transferDate: first.transferDate || next[leadIndex].transferDate,
+            transferTime: first.transferTime || next[leadIndex].transferTime,
+            transactionId: first.transactionId || next[leadIndex].transactionId,
+            receiverCardNumber: first.receiverCardNumber || next[leadIndex].receiverCardNumber,
+          };
+          rowsToInsert = parsedRows.slice(1);
+        }
+
+        if (rowsToInsert.length === 0) return next;
+
+        const baseSender = next[leadIndex];
+        const newEntries = rowsToInsert.map((r) => ({
+          ...cloneTransferWithSameSender(baseSender),
+          amount: r.amount,
+          transferDate: r.transferDate,
+          transferTime: r.transferTime,
+          transactionId: r.transactionId,
+          receiverCardNumber: r.receiverCardNumber,
+        }));
+
+        const insertAt = findSubtreeEndIndex(next, leadIndex) + 1;
+        next.splice(insertAt, 0, ...newEntries);
+        return next;
+      });
+    },
+    [],
+  );
 
   const handleAddTransitStep = useCallback((parentClientId: string) => {
     setFinancialTransfers((prev) => {
@@ -3664,7 +3749,10 @@ export function ApplicationCreatePage() {
             applicantOwnerPreset={applicantOwnerPreset}
             excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
             onUpdateTransferEntry={handleUpdateTransferEntry}
+            onUpdateSenderGroup={handleUpdateSenderGroup}
             onAddTransferEntry={handleAddTransferEntry}
+            onAddTransferWithSender={handleAddTransferWithSender}
+            onPasteExcelRowsToGroup={handlePasteExcelRowsToGroup}
             onAddTransitStep={handleAddTransitStep}
             onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
             onRemoveTransferEntry={handleRemoveTransferEntry}

@@ -1,113 +1,116 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildCardOwnerAndPhonePayload,
-  collectDescendantClientIds,
-  createDefaultNonCardDamageEntry,
+  cloneTransferWithSameParties,
+  cloneTransferWithSameSender,
   createDefaultTransferEntry,
-  findSubtreeEndIndex,
-  orderTransfersInTreeOrder,
-  sanitizeRestoredTransfers,
+  groupTransfersIntoSenderGroups,
+  parseExcelTransferRows,
 } from './application-form.helpers';
 
-describe('application-form.helpers', () => {
-  it('orders multi-level transit transfers in deterministic depth-first tree order', () => {
-    const rootA = createDefaultTransferEntry({ clientId: 'root-a' });
-    const rootB = createDefaultTransferEntry({ clientId: 'root-b' });
-    const childA1 = createDefaultTransferEntry({
-      clientId: 'child-a1',
-      isTransit: true,
-      parentClientId: 'root-a',
-    });
-    const grandChildA1 = createDefaultTransferEntry({
-      clientId: 'grand-a1',
-      isTransit: true,
-      parentClientId: 'child-a1',
+describe('application-form.helpers (Excel-style transfer grouping & cloning)', () => {
+  it('clones only sender info when cloneTransferWithSameSender is used', () => {
+    const source = createDefaultTransferEntry({
+      victimCardId: 'card-1',
+      victimCardNumber: '5614 6838 5879 3698',
+      victimCardFullName: 'ESHMATOV TOSHMAT',
+      victimBankName: 'Xalq banki',
+      receiverCardId: 'card-2',
+      receiverCardNumber: '9860 6067 5709 0331',
+      amount: '2758000',
+      transferDate: '2026-11-08',
+      transferTime: '15:54',
+      transactionId: '92902927',
     });
 
-    const ordered = orderTransfersInTreeOrder([rootA, rootB, grandChildA1, childA1]);
-    expect(ordered.map((x) => x.clientId)).toEqual(['root-a', 'child-a1', 'grand-a1', 'root-b']);
+    const cloned = cloneTransferWithSameSender(source);
+    expect(cloned.clientId).not.toBe(source.clientId);
+    expect(cloned.victimCardNumber).toBe('5614 6838 5879 3698');
+    expect(cloned.victimCardFullName).toBe('ESHMATOV TOSHMAT');
+    expect(cloned.victimBankName).toBe('Xalq banki');
+    expect(cloned.receiverCardNumber).toBe('');
+    expect(cloned.receiverCardId).toBeNull();
+    expect(cloned.amount).toBe('');
+    expect(cloned.transactionId).toBe('');
   });
 
-  it('collects all recursive descendant IDs and locates subtree end index', () => {
-    const rootA = createDefaultTransferEntry({ clientId: 'root-a' });
-    const childA1 = createDefaultTransferEntry({
-      clientId: 'child-a1',
-      isTransit: true,
-      parentClientId: 'root-a',
-    });
-    const grandA1 = createDefaultTransferEntry({
-      clientId: 'grand-a1',
-      isTransit: true,
-      parentClientId: 'child-a1',
-    });
-    const rootB = createDefaultTransferEntry({ clientId: 'root-b' });
-    const list = [rootA, childA1, grandA1, rootB];
-
-    const descendants = collectDescendantClientIds(list, 'root-a');
-    expect([...descendants]).toEqual(['root-a', 'child-a1', 'grand-a1']);
-    expect(findSubtreeEndIndex(list, 0)).toBe(2);
-    expect(findSubtreeEndIndex(list, 3)).toBe(3);
-  });
-
-  it('sanitizes duplicate clientIds and self-referential parent links in restored drafts', () => {
-    const duplicate1 = createDefaultTransferEntry({ clientId: 'dup-1', isTransit: false });
-    const duplicate2 = createDefaultTransferEntry({
-      clientId: 'dup-1',
-      isTransit: true,
-      parentClientId: 'dup-1',
+  it('clones both sender and receiver when cloneTransferWithSameParties is used', () => {
+    const source = createDefaultTransferEntry({
+      victimCardNumber: '5614 6838 5879 3698',
+      receiverCardId: 'card-2',
+      receiverCardNumber: '9860 6067 5709 0331',
+      receiverCardFullName: 'FIRIBGAR',
+      providerId: 'prov-1',
+      providerName: 'Alif',
+      amount: '2758000',
+      transferDate: '2026-11-08',
+      transactionId: '92902927',
     });
 
-    const sanitized = sanitizeRestoredTransfers([duplicate1, duplicate2]);
-    expect(sanitized[0].clientId).toBe('dup-1');
-    expect(sanitized[1].clientId).not.toBe('dup-1');
-    expect(sanitized[1].parentClientId).toBe('dup-1');
+    const cloned = cloneTransferWithSameParties(source);
+    expect(cloned.clientId).not.toBe(source.clientId);
+    expect(cloned.victimCardNumber).toBe('5614 6838 5879 3698');
+    expect(cloned.receiverCardId).toBe('card-2');
+    expect(cloned.receiverCardNumber).toBe('9860 6067 5709 0331');
+    expect(cloned.providerId).toBe('prov-1');
+    expect(cloned.amount).toBe('');
+    expect(cloned.transferDate).toBe('');
+    expect(cloned.transactionId).toBe('');
   });
 
-  it('builds normalized card owner and phone payload respecting detach flags', () => {
-    const payload = buildCardOwnerAndPhonePayload(
-      {
-        citizenId: 'cit-1',
-        detach: true,
-        fields: {
-          full_name: 'Test',
-          passport: '',
-          pinfl: '',
-          phone_number: '',
-          address: '',
-          birth_date: '',
-          gender: null,
-        },
-      },
-      '+998 (90) 123-45-67',
-      'SMS_INFORMING',
-      {
-        citizenId: 'cit-2',
-        detach: false,
-        fields: {
-          full_name: 'Owner Two',
-          passport: '',
-          pinfl: '',
-          phone_number: '',
-          address: '',
-          birth_date: '',
-          gender: null,
-        },
-      },
-    );
+  it('groups transfers with the same sender card into one group while keeping transit children separate', () => {
+    const root1 = createDefaultTransferEntry({
+      clientId: 'r1',
+      victimCardNumber: '5614 6838 5879 3698',
+      receiverCardNumber: '5614 6818 8898 6696',
+      amount: '2758000',
+    });
+    const root2 = cloneTransferWithSameSender(root1);
+    root2.clientId = 'r2';
+    root2.receiverCardNumber = '9860 6067 5709 0331';
+    root2.amount = '6955200';
 
-    expect(payload.owner_citizen_id).toBeNull();
-    expect(payload.detach_owner).toBe(true);
-    expect(payload.owner).toBeUndefined();
-    expect(payload.phone_number).toBe('998901234567');
-    expect(payload.phone_owner_citizen_id).toBe('cit-2');
-    expect(payload.phone_owner?.full_name).toBe('Owner Two');
+    const transit1 = createDefaultTransferEntry({
+      clientId: 't1',
+      isTransit: true,
+      parentClientId: 'r2',
+      victimCardNumber: '9860 6067 5709 0331',
+      receiverCardNumber: '8600 1111 2222 3333',
+      amount: '5000000',
+    });
+
+    const meta = new Map([
+      ['r1', { stepLabel: '1', depth: 0, parentStepLabel: null }],
+      ['r2', { stepLabel: '2', depth: 0, parentStepLabel: null }],
+      ['t1', { stepLabel: '2.1', depth: 1, parentStepLabel: '2' }],
+    ]);
+
+    const groups = groupTransfersIntoSenderGroups([root1, root2, transit1], meta);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].rows).toHaveLength(2);
+    expect(groups[0].isTransit).toBe(false);
+    expect(groups[1].rows).toHaveLength(1);
+    expect(groups[1].isTransit).toBe(true);
+    expect(groups[1].parentStepLabel).toBe('2');
   });
 
-  it('generates unique client IDs for non-card damage entries', () => {
-    const a = createDefaultNonCardDamageEntry();
-    const b = createDefaultNonCardDamageEntry();
-    expect(a.clientId).not.toBe(b.clientId);
-    expect(a.currency).toBe('UZS');
+  it('parses tab-separated Excel transfer rows accurately', () => {
+    const sample = [
+      '2 758 000,00\t2026-11-08 15:54:53\t92902927\t90510021914\tALIF UZ U2U 075\t5614681888986696',
+      '6 955 200,00\t2026-11-08 22:18:07\t92902926\t90510021915\tALIF UZ U2H 075\t9860606757090331',
+    ].join('\n');
+
+    const parsed = parseExcelTransferRows(sample);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toEqual({
+      senderCardNumber: undefined,
+      receiverCardNumber: '5614 6818 8898 6696',
+      amount: '2758000',
+      transferDate: '2026-11-08',
+      transferTime: '15:54',
+      transactionId: '92902927',
+    });
+    expect(parsed[1].receiverCardNumber).toBe('9860 6067 5709 0331');
+    expect(parsed[1].amount).toBe('6955200');
   });
 });

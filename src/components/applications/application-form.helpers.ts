@@ -197,6 +197,254 @@ export function orderTransfersInTreeOrder(
   return ordered;
 }
 
+export const SENDER_SYNC_FIELDS: ReadonlyArray<keyof FinancialTransferEntry> = [
+  'victimCardId',
+  'victimCardNumber',
+  'victimCardFullName',
+  'victimBankName',
+  'victimCardOwner',
+  'victimCardPhone',
+  'victimCardPhoneLinkType',
+  'victimCardPhoneOwner',
+  'senderGroupKey',
+];
+
+export function cloneTransferWithSameSender(
+  source: FinancialTransferEntry,
+): FinancialTransferEntry {
+  const groupKey = source.senderGroupKey || source.clientId;
+  return createDefaultTransferEntry({
+    senderGroupKey: groupKey,
+    victimCardId: source.victimCardId,
+    victimCardNumber: source.victimCardNumber,
+    victimCardFullName: source.victimCardFullName,
+    victimBankName: source.victimBankName,
+    victimCardOwner: source.victimCardOwner ?? null,
+    victimCardPhone: source.victimCardPhone || '',
+    victimCardPhoneLinkType: source.victimCardPhoneLinkType || 'SMS_INFORMING',
+    victimCardPhoneOwner: source.victimCardPhoneOwner ?? null,
+    currency: source.currency || 'UZS',
+    isTransit: Boolean(source.isTransit),
+    parentClientId: source.parentClientId ?? null,
+    parentTransferId: source.parentTransferId ?? null,
+    senderManuallyEdited: Boolean(source.senderManuallyEdited),
+  });
+}
+
+export function cloneTransferWithSameParties(
+  source: FinancialTransferEntry,
+): FinancialTransferEntry {
+  const groupKey = source.senderGroupKey || source.clientId;
+  return createDefaultTransferEntry({
+    senderGroupKey: groupKey,
+    victimCardId: source.victimCardId,
+    victimCardNumber: source.victimCardNumber,
+    victimCardFullName: source.victimCardFullName,
+    victimBankName: source.victimBankName,
+    victimCardOwner: source.victimCardOwner ?? null,
+    victimCardPhone: source.victimCardPhone || '',
+    victimCardPhoneLinkType: source.victimCardPhoneLinkType || 'SMS_INFORMING',
+    victimCardPhoneOwner: source.victimCardPhoneOwner ?? null,
+    currency: source.currency || 'UZS',
+    providerId: source.providerId,
+    providerName: source.providerName,
+    destinationType: source.destinationType || 'CARD',
+    destinationPlatform: source.destinationPlatform || '',
+    destinationValue: source.destinationValue || '',
+    destinationLabel: source.destinationLabel || '',
+    receiverCardId: source.receiverCardId,
+    receiverCardNumber: source.receiverCardNumber,
+    receiverCardFullName: source.receiverCardFullName,
+    receiverBankName: source.receiverBankName,
+    receiverCardOwner: source.receiverCardOwner ?? null,
+    receiverCardPhone: source.receiverCardPhone || '',
+    receiverCardPhoneLinkType: source.receiverCardPhoneLinkType || 'SMS_INFORMING',
+    receiverCardPhoneOwner: source.receiverCardPhoneOwner ?? null,
+    isTransit: Boolean(source.isTransit),
+    parentClientId: source.parentClientId ?? null,
+    parentTransferId: source.parentTransferId ?? null,
+    senderManuallyEdited: Boolean(source.senderManuallyEdited),
+  });
+}
+
+export interface ParsedExcelTransferRow {
+  senderCardNumber?: string;
+  receiverCardNumber: string;
+  amount: string;
+  transferDate: string;
+  transferTime: string;
+  transactionId: string;
+}
+
+function formatCardDigits16(digits: string): string {
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
+}
+
+export function parseExcelTransferRows(rawText: string): ParsedExcelTransferRow[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const results: ParsedExcelTransferRow[] = [];
+
+  for (const line of lines) {
+    const cells = line.includes('\t')
+      ? line
+          .split('\t')
+          .map((c) => c.trim())
+          .filter(Boolean)
+      : line
+          .split(/\s{2,}/)
+          .map((c) => c.trim())
+          .filter(Boolean);
+
+    if (cells.length === 0) continue;
+
+    const cards: string[] = [];
+    let amount = '';
+    let transferDate = '';
+    let transferTime = '';
+    let transactionId = '';
+
+    for (const cell of cells) {
+      const digitsOnly = cell.replace(/\D/g, '');
+      // 16-digit card number
+      if (/^\d{16}$/.test(digitsOnly) && !cell.includes(',') && !cell.includes('.')) {
+        cards.push(formatCardDigits16(digitsOnly));
+        continue;
+      }
+
+      // DateTime: YYYY-MM-DD HH:MM(:SS) or DD.MM.YYYY HH:MM(:SS)
+      const isoMatch = cell.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{2}):(\d{2}))?/);
+      if (isoMatch) {
+        transferDate = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+        if (isoMatch[4] && isoMatch[5]) {
+          transferTime = `${isoMatch[4]}:${isoMatch[5]}`;
+        }
+        continue;
+      }
+      const dotMatch = cell.match(/(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+      if (dotMatch) {
+        transferDate = `${dotMatch[3]}-${dotMatch[2]}-${dotMatch[1]}`;
+        if (dotMatch[4] && dotMatch[5]) {
+          transferTime = `${dotMatch[4]}:${dotMatch[5]}`;
+        }
+        continue;
+      }
+
+      // Amount: e.g. "2 758 000,00" or "2758000" or "12,237,400.00"
+      if (
+        !amount &&
+        /^[\d\s.,]+$/.test(cell) &&
+        (cell.includes(' ') || cell.includes(',') || cell.includes('.') || digitsOnly.length <= 7)
+      ) {
+        const cleaned = cell
+          .replace(/\s+/g, '')
+          .replace(/,(\d{2})$/, '.$1')
+          .replace(/,/g, '');
+        const num = Number(cleaned);
+        if (Number.isFinite(num) && num > 0) {
+          amount = String(Math.round(num));
+          continue;
+        }
+      }
+
+      // Transaction / Check ID (7-14 digits)
+      if (!transactionId && /^\d{6,14}$/.test(digitsOnly)) {
+        transactionId = digitsOnly;
+      }
+    }
+
+    if (cards.length > 0 || amount || transferDate || transactionId) {
+      results.push({
+        senderCardNumber: cards.length >= 2 ? cards[0] : undefined,
+        receiverCardNumber: cards.length >= 2 ? cards[cards.length - 1] : cards[0] || '',
+        amount,
+        transferDate,
+        transferTime,
+        transactionId,
+      });
+    }
+  }
+
+  return results;
+}
+
+export interface TransferRowItem {
+  entry: FinancialTransferEntry;
+  index: number;
+  stepLabel: string;
+  depth: number;
+  parentStepLabel: string | null;
+}
+
+export interface TransferSenderGroup {
+  groupId: string;
+  isTransit: boolean;
+  parentClientId: string | null;
+  depth: number;
+  parentStepLabel: string | null;
+  leadEntry: FinancialTransferEntry;
+  leadIndex: number;
+  rows: TransferRowItem[];
+}
+
+export function groupTransfersIntoSenderGroups(
+  transfers: FinancialTransferEntry[],
+  hierarchyMeta: Map<string, { stepLabel: string; depth: number; parentStepLabel: string | null }>,
+): TransferSenderGroup[] {
+  const groups: TransferSenderGroup[] = [];
+  const groupLookup = new Map<string, TransferSenderGroup>();
+
+  transfers.forEach((entry, index) => {
+    const meta = hierarchyMeta.get(entry.clientId) || {
+      stepLabel: String(index + 1),
+      depth: 0,
+      parentStepLabel: null,
+    };
+    const isTransit = Boolean(entry.isTransit);
+    const parentClientId = isTransit ? entry.parentClientId || null : null;
+    const senderDigits = (entry.victimCardNumber || '').replace(/\D/g, '');
+
+    let groupKey: string;
+    if (isTransit && parentClientId) {
+      groupKey = `transit:${parentClientId}:${senderDigits || entry.senderGroupKey || 'default'}`;
+    } else if (senderDigits.length >= 4) {
+      groupKey = `root:card:${senderDigits}`;
+    } else if (entry.senderGroupKey) {
+      groupKey = `root:group:${entry.senderGroupKey}`;
+    } else {
+      groupKey = `root:single:${entry.clientId}`;
+    }
+
+    let existing = groupLookup.get(groupKey);
+    if (!existing) {
+      existing = {
+        groupId: groupKey,
+        isTransit,
+        parentClientId,
+        depth: meta.depth,
+        parentStepLabel: meta.parentStepLabel,
+        leadEntry: entry,
+        leadIndex: index,
+        rows: [],
+      };
+      groupLookup.set(groupKey, existing);
+      groups.push(existing);
+    }
+
+    existing.rows.push({
+      entry,
+      index,
+      stepLabel: meta.stepLabel,
+      depth: meta.depth,
+      parentStepLabel: meta.parentStepLabel,
+    });
+  });
+
+  return groups;
+}
+
 let damageClientIdCounter = 0;
 
 export const nextDamageClientId = (suffix?: string | number): string =>
