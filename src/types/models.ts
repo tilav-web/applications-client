@@ -515,6 +515,8 @@ export interface DetectedCrime {
   created_by?: UserViewItem | null;
   suspects?: DetectedCrimeSuspect[];
   evidences?: DetectedCrimeEvidence[];
+  transfers?: Transfer[];
+  damages?: ApplicationDamage[];
   created_at?: string;
   updated_at?: string;
 }
@@ -1611,6 +1613,9 @@ export interface CriminalCase {
   has_data_quality_warning?: boolean;
   data_quality_notes?: string | null;
   officer_notes?: string | null;
+  suspect_tree?: SuspectTreeNode[] | null;
+  transfers?: Transfer[];
+  damages?: ApplicationDamage[];
   created_by_id?: string | null;
   created_by?: UserViewItem | null;
   updated_by_id?: string | null;
@@ -1632,11 +1637,26 @@ export interface CriminalCaseImportChangedItem {
   synced_applications_count: number;
 }
 
+export interface CriminalCaseImportPreviewArticle {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface CriminalCaseImportPreviewResult {
+  detectedHeaderRow: number;
+  totalRows: number;
+  articles: CriminalCaseImportPreviewArticle[];
+}
+
 export interface CriminalCaseImportResult {
   detectedHeaderRow: number;
   totalRows: number;
   createdCount: number;
   updatedCount: number;
+  detectedCreatedCount?: number;
+  detectedUpdatedCount?: number;
+  createdDetectedIds?: string[];
   caseNumberChangedCount: number;
   skippedCount: number;
   errorCount: number;

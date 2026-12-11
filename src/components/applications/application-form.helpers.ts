@@ -7,7 +7,13 @@ import {
   citizenToEditorValue,
   hasAnyCitizenField,
 } from '@/components/cards/citizen-inline-editor';
-import type { Card, CardPhoneLinkType } from '@/types/models';
+import type {
+  ApplicationDamage,
+  Card,
+  CardPhoneLinkType,
+  Transfer,
+  TransferDestinationType,
+} from '@/types/models';
 
 let transferClientIdCounter = 0;
 
@@ -197,6 +203,220 @@ export function orderTransfersInTreeOrder(
   for (const r of roots) visit(r);
   for (const item of list) visit(item);
   return ordered;
+}
+
+export function hydrateTransfersFromApi(transfers?: Transfer[] | null): FinancialTransferEntry[] {
+  if (!Array.isArray(transfers) || transfers.length === 0) {
+    return [createDefaultTransferEntry()];
+  }
+  const transferIdToClientId = new Map<string, string>();
+  const rawEntries: FinancialTransferEntry[] = transfers.map((t) => {
+    const cid = nextTransferClientId();
+    if (t.id) transferIdToClientId.set(t.id, cid);
+    const sc = t.sender_card;
+    const rc = t.receiver_card;
+    const scMeta = extractCardHydrationMeta(sc);
+    const rcMeta = extractCardHydrationMeta(rc);
+    const destType: TransferDestinationType = t.destination_type || 'CARD';
+    return {
+      clientId: cid,
+      victimCardId: sc?.id || null,
+      victimCardNumber: sc?.card_number || '',
+      victimCardFullName: sc?.full_name || '',
+      victimBankName: sc?.bank?.name || '',
+      victimCardOwner: scMeta.owner,
+      victimCardPhone: scMeta.phone,
+      victimCardPhoneLinkType: scMeta.phoneLinkType,
+      victimCardPhoneOwner: scMeta.phoneOwner,
+      transferId: t.id || null,
+      transactionId: t.transaction_id || '',
+      terminalId: t.terminal_id || '',
+      merchantId: t.merchant_id || '',
+      amount: t.amount != null ? String(t.amount) : '',
+      currency: t.currency || 'UZS',
+      providerId: t.payment_provider?.id || t.payment_provider_id || null,
+      providerName: t.payment_provider?.name || '',
+      transferDate: t.transfer_date || '',
+      transferTime: t.transfer_time || '',
+      destinationType: destType,
+      destinationPlatform:
+        destType === 'CARD'
+          ? ''
+          : t.receiver_identifier?.type_label ||
+            (typeof t.destination_details?.platform === 'string'
+              ? t.destination_details.platform
+              : '') ||
+            '',
+      destinationValue:
+        destType === 'CARD'
+          ? ''
+          : t.receiver_identifier?.raw_value ||
+            (typeof t.destination_details?.value === 'string' ? t.destination_details.value : '') ||
+            t.destination_label ||
+            '',
+      destinationLabel: t.destination_label || '',
+      receiverCardId: rc?.id || null,
+      receiverCardNumber: rc?.card_number || '',
+      receiverCardFullName: rc?.full_name || '',
+      receiverBankName: rc?.bank?.name || '',
+      receiverCardOwner: rcMeta.owner,
+      receiverCardPhone: rcMeta.phone,
+      receiverCardPhoneLinkType: rcMeta.phoneLinkType,
+      receiverCardPhoneOwner: rcMeta.phoneOwner,
+      isTransit: Boolean(t.is_transit),
+      parentTransferId: t.parent_transfer_id || null,
+      parentClientId: null,
+      senderManuallyEdited: false,
+    };
+  });
+
+  const resolved = rawEntries.map((item) => ({
+    ...item,
+    parentClientId:
+      item.isTransit && item.parentTransferId
+        ? transferIdToClientId.get(item.parentTransferId) || null
+        : null,
+  }));
+  return orderTransfersInTreeOrder(resolved);
+}
+
+export function serializeTransfersForApi(
+  entries: FinancialTransferEntry[],
+  hasFinancialLoss: boolean,
+): Record<string, unknown>[] {
+  if (!hasFinancialLoss) return [];
+  const byClientId = new Map(entries.map((e) => [e.clientId, e]));
+  const result: Record<string, unknown>[] = [];
+
+  for (const entry of entries) {
+    const destType: TransferDestinationType = entry.destinationType || 'CARD';
+    const hasMeaningful =
+      Boolean(entry.amount.trim()) ||
+      Boolean(entry.victimCardNumber.replace(/\D/g, '')) ||
+      Boolean(entry.receiverCardNumber.replace(/\D/g, '')) ||
+      Boolean(entry.destinationValue?.trim()) ||
+      Boolean(entry.transactionId?.trim());
+    if (!hasMeaningful) continue;
+
+    const cleanAmount = entry.amount.replace(/\s+/g, '').replace(/,/g, '');
+    const senderDigits = entry.victimCardNumber.replace(/\D/g, '');
+    const receiverDigits = entry.receiverCardNumber.replace(/\D/g, '');
+    const parentEntry =
+      entry.isTransit && entry.parentClientId ? byClientId.get(entry.parentClientId) : undefined;
+
+    result.push({
+      transfer_id: entry.transferId || undefined,
+      client_key: entry.clientId,
+      parent_client_key: entry.isTransit && entry.parentClientId ? entry.parentClientId : undefined,
+      parent_transfer_id:
+        entry.isTransit && (parentEntry?.transferId || entry.parentTransferId)
+          ? parentEntry?.transferId || entry.parentTransferId
+          : undefined,
+      is_transit: Boolean(entry.isTransit),
+      amount: cleanAmount || 0,
+      currency: entry.currency || 'UZS',
+      transaction_id: entry.transactionId?.trim() || undefined,
+      terminal_id: entry.terminalId?.trim() || undefined,
+      merchant_id: entry.merchantId?.trim() || undefined,
+      payment_provider_id: entry.providerId || undefined,
+      payment_provider_name: entry.providerName?.trim() || undefined,
+      transfer_date: entry.transferDate || undefined,
+      transfer_time: entry.transferTime || undefined,
+      sender_card_id: entry.victimCardId || undefined,
+      sender_card_number: senderDigits || undefined,
+      sender_card_full_name: entry.victimCardFullName.trim() || undefined,
+      sender_bank_name: entry.victimBankName.trim() || undefined,
+      ...(() => {
+        const meta = buildCardOwnerAndPhonePayload(
+          entry.victimCardOwner,
+          entry.victimCardPhone,
+          entry.victimCardPhoneLinkType,
+          entry.victimCardPhoneOwner,
+        );
+        return {
+          sender_owner_citizen_id: meta.owner_citizen_id,
+          sender_owner: meta.owner,
+          sender_detach_owner: meta.detach_owner,
+          sender_phone_number: meta.phone_number,
+          sender_phone_link_type: meta.phone_link_type,
+          sender_phone_owner_citizen_id: meta.phone_owner_citizen_id,
+          sender_phone_owner: meta.phone_owner,
+          sender_phone_detach_owner: meta.phone_detach_owner,
+        };
+      })(),
+      destination_type: destType,
+      ...(destType === 'CARD'
+        ? {
+            receiver_card_id: entry.receiverCardId || undefined,
+            receiver_card_number: receiverDigits || undefined,
+            receiver_card_full_name: entry.receiverCardFullName.trim() || undefined,
+            receiver_bank_name: entry.receiverBankName.trim() || undefined,
+            ...(() => {
+              const meta = buildCardOwnerAndPhonePayload(
+                entry.receiverCardOwner,
+                entry.receiverCardPhone,
+                entry.receiverCardPhoneLinkType,
+                entry.receiverCardPhoneOwner,
+              );
+              return {
+                receiver_owner_citizen_id: meta.owner_citizen_id,
+                receiver_owner: meta.owner,
+                receiver_detach_owner: meta.detach_owner,
+                receiver_phone_number: meta.phone_number,
+                receiver_phone_link_type: meta.phone_link_type,
+                receiver_phone_owner_citizen_id: meta.phone_owner_citizen_id,
+                receiver_phone_owner: meta.phone_owner,
+                receiver_phone_detach_owner: meta.phone_detach_owner,
+              };
+            })(),
+          }
+        : {
+            destination_platform: entry.destinationPlatform?.trim() || undefined,
+            destination_value: entry.destinationValue?.trim() || undefined,
+            destination_label:
+              [entry.destinationPlatform?.trim(), entry.destinationValue?.trim()]
+                .filter(Boolean)
+                .join(': ') || undefined,
+          }),
+    });
+  }
+  return result;
+}
+
+export function hydrateDamagesFromApi(damages?: ApplicationDamage[] | null): NonCardDamageEntry[] {
+  if (!Array.isArray(damages) || damages.length === 0) {
+    return [createDefaultNonCardDamageEntry()];
+  }
+  return damages.map((d, idx) => ({
+    clientId: nextDamageClientId(idx),
+    damageType: d.damage_type || 'ONLINE_CREDIT',
+    organizationName: d.organization_name || d.bank?.name || d.payment_provider?.name || '',
+    amount: d.amount != null ? String(d.amount) : '',
+    currency: d.currency || 'UZS',
+    contractNumber: d.contract_number || '',
+    damageDate: d.damage_date || '',
+    description: d.description || '',
+    recipientInfo: d.recipient_info || '',
+  }));
+}
+
+export function serializeDamagesForApi(
+  damages: NonCardDamageEntry[],
+  hasNonCardDamage: boolean,
+): Record<string, unknown>[] {
+  if (!hasNonCardDamage) return [];
+  return damages
+    .filter((d) => Number(d.amount.replace(/\s+/g, '').replace(/,/g, '')) > 0)
+    .map((d) => ({
+      damage_type: d.damageType,
+      organization_name: d.organizationName.trim() || undefined,
+      amount: Number(d.amount.replace(/\s+/g, '').replace(/,/g, '')),
+      currency: d.currency || 'UZS',
+      contract_number: d.contractNumber.trim() || undefined,
+      damage_date: d.damageDate || undefined,
+      description: d.description.trim() || undefined,
+      recipient_info: d.recipientInfo?.trim() || undefined,
+    }));
 }
 
 export const SENDER_SYNC_FIELDS: ReadonlyArray<keyof FinancialTransferEntry> = [

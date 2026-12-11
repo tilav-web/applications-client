@@ -1,6 +1,7 @@
 import type {
   Application,
   CriminalCase,
+  CriminalCaseImportPreviewResult,
   CriminalCaseImportResult,
   CriminalCaseStatFlags,
   CriminalCaseStats,
@@ -133,6 +134,9 @@ export interface SaveCriminalCasePayload {
   external_stat_id?: string | null;
   account_type?: string | null;
   case_number?: string | null;
+  suspect_tree?: unknown[] | null;
+  transfers?: Record<string, unknown>[] | null;
+  damages?: Record<string, unknown>[] | null;
   is_attempt_jk25?: string | null;
   crime_id?: string | null;
   crime_article_raw?: string | null;
@@ -337,9 +341,26 @@ export const criminalCasesApi = {
     return res.data;
   },
 
-  importExcel: async (file: File) => {
+  previewImportExcel: async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
+    const res = await apiClient.post<CriminalCaseImportPreviewResult>(
+      '/criminal-cases/import/preview',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      },
+    );
+    return res.data;
+  },
+
+  importExcel: async (file: File, detectedArticles?: string[]) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (detectedArticles && detectedArticles.length > 0) {
+      formData.append('detected_articles', JSON.stringify(detectedArticles));
+    }
     const res = await apiClient.post<CriminalCaseImportResult>('/criminal-cases/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 120000,

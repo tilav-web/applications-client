@@ -29,6 +29,7 @@ import {
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { useAgentPageController } from '@/lib/agent/page-registry';
@@ -933,6 +934,8 @@ export function DetectedCrimeDetailPage() {
           </CardContent>
         </Card>
       )}
+
+      <EntityFinancialEvidenceCards transfers={item.transfers} damages={item.damages} />
 
       {/* ===================================================================== */}
       {/* 7.5. RASMIY WORD HUJJATLARI (.DOCX / ONLYOFFICE)                      */}

@@ -1,9 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Gavel, Loader2, Save } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { FinancialTransfersSection } from '@/components/applications/financial-transfers-section';
+import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
+import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import { useEntityEvidenceState } from '@/components/applications/use-entity-evidence-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -88,6 +92,14 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
   const isEdit = Boolean(initialData?.id);
 
   const [form, setForm] = useState<FormState>(() => buildInitialState(initialData));
+  const evidenceState = useEntityEvidenceState();
+
+  useEffect(() => {
+    if (initialData) {
+      evidenceState.hydrateFromEntity(initialData);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialData?.id]);
 
   const { data: districtsRes } = useQuery(districtsSelectQueryOptions());
   const districts = districtsRes?.items || [];
@@ -173,6 +185,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       is_solved: form.is_solved,
       fabula: form.fabula.trim() || null,
       officer_notes: form.officer_notes.trim() || null,
+      ...evidenceState.buildEvidencePayload(),
     };
 
     saveMutation.mutate(payload);
@@ -565,6 +578,55 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
             />
           </div>
         </CardContent>
+      </Card>
+
+      {/* RAQAMLI IZLAR (Telegram ID, Username, Havola, Telefon, ...) */}
+      <Card className="border-border/80 bg-card/80">
+        <CardContent className="p-5 sm:p-6">
+          <SuspectTreeBuilder
+            value={evidenceState.suspectTree}
+            onChange={evidenceState.setSuspectTree}
+          />
+        </CardContent>
+      </Card>
+
+      {/* BANK PLASTIK KARTALARI & PUL O'TKAZMALARI */}
+      <Card className="border-border/80 bg-card/80 overflow-hidden">
+        <FinancialTransfersSection
+          hasFinancialLoss={evidenceState.hasFinancialLoss}
+          setHasFinancialLoss={evidenceState.setHasFinancialLoss}
+          transferContainerRef={evidenceState.transferContainerRef}
+          financialTransfers={evidenceState.financialTransfers}
+          activeTransferPopover={evidenceState.activeTransferPopover}
+          setActiveTransferPopover={evidenceState.setActiveTransferPopover}
+          filteredVictimCards={evidenceState.filteredVictimCards}
+          filteredReceiverCards={evidenceState.filteredReceiverCards}
+          allBanks={evidenceState.allBanks}
+          allProviders={evidenceState.allProviders}
+          allDistricts={evidenceState.allDistricts}
+          onUpdateTransferEntry={evidenceState.handleUpdateTransferEntry}
+          onUpdateSenderGroup={evidenceState.handleUpdateSenderGroup}
+          onAddTransferEntry={evidenceState.handleAddTransferEntry}
+          onAddTransferWithSender={evidenceState.handleAddTransferWithSender}
+          onAddTransitStep={evidenceState.handleAddTransitStep}
+          onSyncTransitSenderFromParent={evidenceState.handleSyncTransitSenderFromParent}
+          onRemoveTransferEntry={evidenceState.handleRemoveTransferEntry}
+          onFillApplicantName={() => {}}
+        />
+      </Card>
+
+      {/* KARTASIZ MODDIY ZARAR */}
+      <Card className="border-border/80 bg-card/80 overflow-hidden">
+        <NonCardDamagesSection
+          hasNonCardDamage={evidenceState.hasNonCardDamage}
+          setHasNonCardDamage={evidenceState.setHasNonCardDamage}
+          nonCardDamages={evidenceState.nonCardDamages}
+          allBanks={evidenceState.allBanks}
+          allProviders={evidenceState.allProviders}
+          onUpdateDamageEntry={evidenceState.handleUpdateDamageEntry}
+          onAddDamageEntry={evidenceState.handleAddDamageEntry}
+          onRemoveDamageEntry={evidenceState.handleRemoveDamageEntry}
+        />
       </Card>
     </form>
   );

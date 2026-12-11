@@ -28,6 +28,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
 import {
   formatCriminalCaseDamage,
   PLATFORM_LABELS,
@@ -793,6 +794,13 @@ export function CriminalCaseDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <EntityFinancialEvidenceCards
+        transfers={cc.transfers}
+        damages={cc.damages}
+        suspectTree={cc.suspect_tree}
+        showSuspectTree
+      />
 
       {/* Link Applications Dialog */}
       <LinkApplicationsDialog

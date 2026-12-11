@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowRight,
@@ -6,9 +6,11 @@ import {
   FileSpreadsheet,
   Info,
   Loader2,
+  RotateCcw,
+  ShieldCheck,
   Upload,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Badge } from '@/components/ui/badge';
@@ -21,9 +23,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { criminalCasesApi } from '@/lib/api';
+import { criminalCasesApi, detectedCrimesApi } from '@/lib/api';
+import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
-import type { CriminalCaseImportResult } from '@/types/models';
+import type { CriminalCaseImportPreviewResult, CriminalCaseImportResult } from '@/types/models';
 
 interface Props {
   open: boolean;
@@ -32,20 +35,45 @@ interface Props {
 }
 
 export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Props) {
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const isDistrictScoped = user?.role === 'DISTRICT_OFFICER' || user?.role === 'OPERATOR';
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<CriminalCaseImportPreviewResult | null>(null);
+  const [selectedDetectedKeys, setSelectedDetectedKeys] = useState<Set<string>>(() => new Set());
   const [result, setResult] = useState<CriminalCaseImportResult | null>(null);
 
+  const previewMutation = useMutation({
+    mutationFn: (file: File) => criminalCasesApi.previewImportExcel(file),
+    onSuccess: (data) => {
+      setPreview(data);
+      setSelectedDetectedKeys(new Set());
+    },
+    onError: (err: unknown) => {
+      setPreview(null);
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Excel faylidagi moddalarni aniqlab bo‘lmadi';
+      toast.error(msg);
+    },
+  });
+
   const importMutation = useMutation({
-    mutationFn: (file: File) => criminalCasesApi.importExcel(file),
+    mutationFn: ({ file, detectedArticles }: { file: File; detectedArticles: string[] }) =>
+      criminalCasesApi.importExcel(file, detectedArticles),
     onSuccess: (data) => {
       setResult(data);
+      const detectedTotal = (data.detectedCreatedCount ?? 0) + (data.detectedUpdatedCount ?? 0);
       toast.success(
-        `Import yakunlandi: ${data.createdCount} ta yangi, ${data.updatedCount} ta yangilandi`,
+        detectedTotal > 0
+          ? `Import yakunlandi: Qo‘zg‘atilgan (${data.createdCount} yangi, ${data.updatedCount} yangilandi) • Aniqlangan (${data.detectedCreatedCount ?? 0} yangi, ${data.detectedUpdatedCount ?? 0} yangilandi)`
+          : `Import yakunlandi: ${data.createdCount} ta yangi, ${data.updatedCount} ta yangilandi`,
       );
+      if (detectedTotal > 0) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.detectedCrimes.all });
+      }
       onImported();
     },
     onError: (err: unknown) => {
@@ -56,9 +84,21 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
     },
   });
 
+  const detectedRowCount = useMemo(() => {
+    if (!preview) return 0;
+    return preview.articles.reduce(
+      (sum, a) => (selectedDetectedKeys.has(a.key) ? sum + a.count : sum),
+      0,
+    );
+  }, [preview, selectedDetectedKeys]);
+
+  const criminalRowCount = Math.max(0, (preview?.totalRows ?? 0) - detectedRowCount);
+
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
       setSelectedFile(null);
+      setPreview(null);
+      setSelectedDetectedKeys(new Set());
       setResult(null);
     }
     onOpenChange(nextOpen);
@@ -71,13 +111,42 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
       return;
     }
     setSelectedFile(file);
+    setPreview(null);
+    setSelectedDetectedKeys(new Set());
     setResult(null);
+    previewMutation.mutate(file);
+  };
+
+  const toggleDetectedArticle = (key: string) => {
+    setSelectedDetectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   };
 
   const handleStartImport = () => {
     if (!selectedFile) return;
-    importMutation.mutate(selectedFile);
+    importMutation.mutate({
+      file: selectedFile,
+      detectedArticles: Array.from(selectedDetectedKeys),
+    });
   };
+
+  const undoDetectedMutation = useMutation({
+    mutationFn: (ids: string[]) => detectedCrimesApi.bulkDelete(ids),
+    onSuccess: (res) => {
+      toast.success(
+        `${res.affected} ta aniqlangan jinoyat orqaga qaytarildi. Endi moddalarni qayta belgilab import qilishingiz mumkin.`,
+      );
+      setResult(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.detectedCrimes.all });
+    },
+    onError: () => {
+      toast.error('Orqaga qaytarishda xatolik yuz berdi');
+    },
+  });
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -146,6 +215,97 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
           )}
         </div>
 
+        {/* Detected articles preview & selection for Aniqlangan Jinoyatlar */}
+        {previewMutation.isPending && (
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            <span>Excel ichidagi JK moddalari aniqlanmoqda...</span>
+          </div>
+        )}
+
+        {preview && !result && (
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                <span className="text-xs font-bold text-foreground">
+                  Aniqlangan jinoyatlarga o‘tkaziladigan moddalarni belgilang
+                </span>
+              </div>
+              {preview.articles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedDetectedKeys.size === preview.articles.length) {
+                      setSelectedDetectedKeys(new Set());
+                    } else {
+                      setSelectedDetectedKeys(new Set(preview.articles.map((a) => a.key)));
+                    }
+                  }}
+                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  {selectedDetectedKeys.size === preview.articles.length
+                    ? 'Barchasini tozalash'
+                    : 'Barchasini belgilash'}
+                </button>
+              )}
+            </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              Belgilangan moddalar <strong>Aniqlangan Jinoyatlar</strong> bo‘limiga, belgilanmagan
+              moddalar esa <strong>Qo‘zg‘atilgan Jinoyatlar</strong> bo‘limiga saqlanadi.
+            </p>
+
+            {preview.articles.length === 0 ? (
+              <div className="text-xs text-muted-foreground py-2">
+                Faylda modda ustuni topilmadi.
+              </div>
+            ) : (
+              <div className="max-h-52 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pr-1">
+                {preview.articles.map((art) => {
+                  const checked = selectedDetectedKeys.has(art.key);
+                  return (
+                    <label
+                      key={art.key}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors ${
+                        checked
+                          ? 'border-emerald-500/50 bg-emerald-500/10 text-foreground'
+                          : 'border-border/70 bg-muted/20 hover:bg-muted/40 text-foreground/90'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleDetectedArticle(art.key)}
+                          className="h-4 w-4 rounded border-border accent-emerald-600 cursor-pointer shrink-0"
+                        />
+                        <span className="font-medium truncate" title={art.label}>
+                          {art.label}
+                        </span>
+                      </span>
+                      <Badge variant="secondary" className="font-mono text-[10px] shrink-0">
+                        {art.count} ta
+                      </Badge>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 text-[11px]">
+              <span className="text-muted-foreground">
+                Qo‘zg‘atilgan jinoyatlarga:{' '}
+                <strong className="font-mono text-foreground">{criminalRowCount} ta</strong>
+              </span>
+              <span className="text-emerald-700 dark:text-emerald-400">
+                Aniqlangan jinoyatlarga:{' '}
+                <strong className="font-mono">{detectedRowCount} ta</strong>
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Result summary */}
         {result && (
           <div className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -185,6 +345,38 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                 <div className="text-[11px] text-muted-foreground">Xatoliklar</div>
               </div>
             </div>
+
+            {((result.detectedCreatedCount ?? 0) > 0 || (result.detectedUpdatedCount ?? 0) > 0) && (
+              <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    Aniqlangan jinoyatlarga o‘tkazildi:
+                  </span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                    {result.detectedCreatedCount ?? 0} ta yangi, {result.detectedUpdatedCount ?? 0}{' '}
+                    ta yangilandi
+                  </span>
+                </div>
+                {result.createdDetectedIds && result.createdDetectedIds.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={undoDetectedMutation.isPending}
+                    onClick={() => undoDetectedMutation.mutate(result.createdDetectedIds!)}
+                    className="h-7 text-[11px] font-semibold gap-1 border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                  >
+                    {undoDetectedMutation.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <RotateCcw className="h-3 w-3" />
+                    )}
+                    Orqaga qaytarish
+                  </Button>
+                )}
+              </div>
+            )}
 
             {result.changedCases.length > 0 && (
               <div className="space-y-1.5 pt-1">
@@ -240,7 +432,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
           </Button>
           <Button
             type="button"
-            disabled={!selectedFile || importMutation.isPending}
+            disabled={!selectedFile || previewMutation.isPending || importMutation.isPending}
             onClick={handleStartImport}
             className="gap-2"
           >

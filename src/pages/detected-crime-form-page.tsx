@@ -27,8 +27,11 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { FinancialTransfersSection } from '@/components/applications/financial-transfers-section';
+import { NonCardDamagesSection } from '@/components/applications/non-card-damages-section';
 import { sanitizeSuspectTree } from '@/components/applications/suspect-tree.utils';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import { useEntityEvidenceState } from '@/components/applications/use-entity-evidence-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -178,6 +181,7 @@ export function DetectedCrimeFormPage() {
 
   const [suspectTree, setSuspectTree] = useState<unknown[]>([]);
   const [evidences, setEvidences] = useState<DetectedCrimeEvidence[]>([]);
+  const evidenceState = useEntityEvidenceState();
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
 
@@ -318,6 +322,7 @@ export function DetectedCrimeFormPage() {
       })),
     );
     setEvidences(existing.evidences || []);
+    evidenceState.hydrateFromEntity(existing);
   }, [existing]);
 
   const handleQuickAddMahalla = async (rawName: string) => {
@@ -491,6 +496,8 @@ export function DetectedCrimeFormPage() {
         decision_date: decisionDate || null,
         decision_note: decisionNote.trim() || null,
         suspect_tree: sanitizeSuspectTree(suspectTree),
+        transfers: evidenceState.buildEvidencePayload().transfers,
+        damages: evidenceState.buildEvidencePayload().damages,
         suspects: suspects.map((s) => ({
           citizen_id: s.citizen_id,
           role_in_crime: s.role_in_crime,
@@ -1719,6 +1726,45 @@ export function DetectedCrimeFormPage() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* 6. BANK PLASTIK KARTALARI & PUL O'TKAZMALARI */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <FinancialTransfersSection
+          hasFinancialLoss={evidenceState.hasFinancialLoss}
+          setHasFinancialLoss={evidenceState.setHasFinancialLoss}
+          transferContainerRef={evidenceState.transferContainerRef}
+          financialTransfers={evidenceState.financialTransfers}
+          activeTransferPopover={evidenceState.activeTransferPopover}
+          setActiveTransferPopover={evidenceState.setActiveTransferPopover}
+          filteredVictimCards={evidenceState.filteredVictimCards}
+          filteredReceiverCards={evidenceState.filteredReceiverCards}
+          allBanks={evidenceState.allBanks}
+          allProviders={evidenceState.allProviders}
+          allDistricts={evidenceState.allDistricts}
+          onUpdateTransferEntry={evidenceState.handleUpdateTransferEntry}
+          onUpdateSenderGroup={evidenceState.handleUpdateSenderGroup}
+          onAddTransferEntry={evidenceState.handleAddTransferEntry}
+          onAddTransferWithSender={evidenceState.handleAddTransferWithSender}
+          onAddTransitStep={evidenceState.handleAddTransitStep}
+          onSyncTransitSenderFromParent={evidenceState.handleSyncTransitSenderFromParent}
+          onRemoveTransferEntry={evidenceState.handleRemoveTransferEntry}
+          onFillApplicantName={() => {}}
+        />
+      </div>
+
+      {/* 7. KARTASIZ MODDIY ZARAR */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <NonCardDamagesSection
+          hasNonCardDamage={evidenceState.hasNonCardDamage}
+          setHasNonCardDamage={evidenceState.setHasNonCardDamage}
+          nonCardDamages={evidenceState.nonCardDamages}
+          allBanks={evidenceState.allBanks}
+          allProviders={evidenceState.allProviders}
+          onUpdateDamageEntry={evidenceState.handleUpdateDamageEntry}
+          onAddDamageEntry={evidenceState.handleAddDamageEntry}
+          onRemoveDamageEntry={evidenceState.handleRemoveDamageEntry}
+        />
       </div>
 
       {/* ===================================================================== */}
