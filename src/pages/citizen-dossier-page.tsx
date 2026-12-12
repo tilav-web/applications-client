@@ -11,6 +11,7 @@ import {
   FileText,
   Fingerprint,
   GitBranch,
+  History,
   Link2,
   Loader2,
   MapPin,
@@ -25,6 +26,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { EntityHistorySection } from '@/components/audit/entity-history-section';
 import { EntityNetworkGraph } from '@/components/graph/entity-network-graph';
 import { CitizenCardsBreakdown } from '@/components/intelligence/citizen-cards-breakdown';
 import { CitizenDetectedCrimesCard } from '@/components/intelligence/citizen-detected-crimes-card';
@@ -652,6 +654,11 @@ export function CitizenDossierPage() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Statistika va Dalillar</span>
           </TabsTrigger>
+
+          <TabsTrigger value="history" className="text-xs gap-1.5 cursor-pointer">
+            <History className="h-3.5 w-3.5" />
+            <span>Tarix</span>
+          </TabsTrigger>
         </TabsList>
 
         {/* TAB 1: ARIZALAR */}
@@ -1050,6 +1057,11 @@ export function CitizenDossierPage() {
             coOccurringClues={dossier.coOccurringClues}
             evidenceFiles={dossier.evidenceFiles}
           />
+        </TabsContent>
+
+        {/* TAB 6: O'ZGARISHLAR TARIXI (lazy) */}
+        <TabsContent value="history" className="mt-0">
+          <EntityHistorySection entityType="citizen" entityId={cit.id} defaultOpen />
         </TabsContent>
       </Tabs>
 

@@ -37,6 +37,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ApplicationChainCard } from '@/components/applications/application-chain-card';
 import { SlaProgressCard, StatusTimelineCard } from '@/components/applications/sla-components';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import { EntityHistorySection } from '@/components/audit/entity-history-section';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -2129,6 +2130,8 @@ export function ApplicationDetailPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {id && <EntityHistorySection entityType="application" entityId={id} />}
 
       {/* Og'ir Word / Shablon / ONLYOFFICE modallari faqat ochilganda React.lazy() bilan yuklanadi */}
       <Suspense fallback={null}>

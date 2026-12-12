@@ -31,6 +31,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import { EntityHistorySection } from '@/components/audit/entity-history-section';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 
@@ -1234,6 +1235,8 @@ export function DetectedCrimeDetailPage() {
           setWordDialogState((prev) => ({ ...prev, isOpen: false, file: null }));
         }}
       />
+
+      {id && <EntityHistorySection entityType="detected_crime" entityId={id} />}
 
       {isTemplateModalOpen && (
         <Suspense fallback={null}>

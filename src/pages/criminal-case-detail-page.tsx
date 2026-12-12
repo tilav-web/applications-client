@@ -29,6 +29,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
+import { EntityHistorySection } from '@/components/audit/entity-history-section';
 import {
   formatCriminalCaseDamage,
   PLATFORM_LABELS,
@@ -804,6 +805,8 @@ export function CriminalCaseDetailPage() {
         suspectTree={cc.suspect_tree}
         showSuspectTree
       />
+
+      <EntityHistorySection entityType="criminal_case" entityId={cc.id} />
 
       {/* Link Applications Dialog */}
       <LinkApplicationsDialog

@@ -103,7 +103,39 @@ export interface AuditLogItem {
   is_success: boolean;
   severity: 'INFO' | 'WARNING' | 'CRITICAL';
   duration_ms: number;
+  request_id?: string | null;
+  source?: string | null;
   created_at: string;
+}
+
+export type EntityChangeAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'SOFT_DELETE' | 'RESTORE';
+
+export interface EntityChangeItem {
+  id: string;
+  created_at: string;
+  entity_type: string;
+  entity_id: string;
+  action: EntityChangeAction;
+  changes: Record<string, { old: unknown; new: unknown }> | null;
+  user_id: string | null;
+  username: string | null;
+  role: string | null;
+  request_id: string | null;
+  source: 'HTTP' | 'IMPORT' | 'JOB' | 'SCRIPT' | 'SYSTEM';
+  summary: string | null;
+}
+
+export interface EntityChangesParams {
+  page?: number;
+  limit?: number;
+  entity_type?: string;
+  entity_id?: string;
+  username?: string;
+  action?: string;
+  request_id?: string;
+  source?: string;
+  date_from?: string;
+  date_to?: string;
 }
 
 export interface AuditStatsResponse {
@@ -164,11 +196,39 @@ export const auditApi = {
     action?: string;
     entity_type?: string;
     severity?: string;
+    username?: string;
+    entity_id?: string;
+    request_id?: string;
     date_from?: string;
     date_to?: string;
   }) => {
     const res = await apiClient.get<PaginatedResponse<AuditLogItem>>('/audit/logs', { params });
     return res.data;
+  },
+  /** Yozuv tarixi (entity_type+entity_id) yoki global o'zgarishlar ro'yxati (faqat SUPER_ADMIN). */
+  getChanges: async (params?: EntityChangesParams) => {
+    const res = await apiClient.get<PaginatedResponse<EntityChangeItem>>('/audit/changes', {
+      params,
+    });
+    return res.data;
+  },
+  /** O'zgarishlar Excel eksporti (SUPER_ADMIN, ADMIN); cheklangan bo'lsa truncated=true. */
+  exportChangesExcel: async (params?: EntityChangesParams) => {
+    const res = await apiClient.get('/audit/changes/export/excel', {
+      params,
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(new Blob([res.data]));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ozgarishlar_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+    const headers = res.headers as Record<string, string | undefined>;
+    return {
+      truncated: headers['x-export-truncated'] === 'true',
+      rows: Number(headers['x-export-rows'] ?? 0),
+    };
   },
   getStats: async () => {
     const res = await apiClient.get<AuditStatsResponse>('/audit/stats');

@@ -9,6 +9,7 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
+  GitCompare,
   Layers,
   RefreshCw,
   Search,
@@ -18,7 +19,7 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -53,6 +54,9 @@ import { auditApi, type AuditLogItem } from '@/lib/api';
 import { formatDateTimeDMY } from '@/lib/date';
 import { useAuthStore } from '@/store/use-auth-store';
 
+// «O'zgarishlar» ko'rinishi faqat shu tab ochilganda yuklanadi
+const AuditChangesTab = lazy(() => import('@/components/audit/audit-changes-tab'));
+
 const ACTION_OPTIONS = [
   { value: '', label: 'Barcha harakatlar' },
   { value: 'LOGIN_SUCCESS', label: 'Tizimga kirish' },
@@ -61,6 +65,13 @@ const ACTION_OPTIONS = [
   { value: 'CREATE', label: 'Yaratish' },
   { value: 'UPDATE', label: 'Tahrirlash' },
   { value: 'DELETE', label: 'O‘chirish' },
+  { value: 'VIEW_APPLICATION', label: 'Arizani ko‘rish' },
+  { value: 'VIEW_CITIZEN', label: 'Fuqaroni ko‘rish' },
+  { value: 'VIEW_CRIMINAL_CASE', label: 'Jinoyat ishini ko‘rish' },
+  { value: 'VIEW_DETECTED_CRIME', label: 'Aniqlangan jinoyatni ko‘rish' },
+  { value: 'AGENT_TOKEN_ISSUED', label: 'Agent tokeni berildi' },
+  { value: 'JOB_COMPLETED', label: 'Fon ish yakunlandi' },
+  { value: 'JOB_FAILED', label: 'Fon ish xatosi' },
   { value: 'EXPORT_EXCEL', label: 'Excel eksport' },
   { value: 'EXPORT_DOCX', label: 'Word eksport' },
   { value: 'VIEW_DOSSIER', label: 'Dosye ko‘rish' },
@@ -82,17 +93,45 @@ const ENTITY_OPTIONS = [
   { value: 'document', label: 'Hujjatlar' },
   { value: 'file', label: 'Fayllar' },
   { value: 'intelligence', label: 'Dosye / Razvedka' },
-  { value: 'reference', label: 'Ma’lumotnomalar' },
+  { value: 'criminal_case', label: 'Jinoyat ishlari' },
+  { value: 'detected_crime', label: 'Aniqlangan jinoyatlar' },
+  { value: 'import_job', label: 'Excel import' },
+  { value: 'notification', label: 'Bildirishnomalar' },
+  { value: 'extension', label: 'Kengaytmalar' },
+  { value: 'analytical_report', label: 'Analitik hisobot' },
+  { value: 'reference', label: 'Ma’lumotnoma (eski yozuvlar)' },
+  { value: 'district', label: 'Tuman' },
+  { value: 'region', label: 'Viloyat' },
+  { value: 'neighborhood', label: 'Mahalla' },
+  { value: 'crime', label: 'Jinoyat moddasi' },
+  { value: 'crime_method', label: 'Jinoyat usuli' },
+  { value: 'bank', label: 'Bank' },
+  { value: 'payment_provider', label: 'To‘lov provayderi' },
+  { value: 'application_status', label: 'Ariza statusi' },
+  { value: 'awareness_status', label: 'Xabardorlik statusi' },
+  { value: 'rejection_reason', label: 'Rad etish sababi' },
+  { value: 'application_source', label: 'Ariza manbasi' },
+  { value: 'occupation_category', label: 'Kasb toifasi' },
+  { value: 'occupation', label: 'Kasb' },
+  { value: 'workplace', label: 'Ish joyi' },
+  { value: 'external_system', label: 'Tashqi tizim' },
+  { value: 'transfer_channel', label: 'O‘tkazma kanali' },
+  { value: 'merchant', label: 'Savdo nuqtasi' },
+  { value: 'payment_terminal', label: 'To‘lov terminali' },
+  { value: 'detected_crime_status', label: 'Aniqlangan jinoyat statusi' },
+  { value: 'detection_source', label: 'Aniqlash manbasi' },
+  { value: 'investigating_organ', label: 'Tergov organi' },
+  { value: 'investigator', label: 'Tergovchi' },
+  { value: 'document_template', label: 'Hujjat shabloni' },
   { value: 'auth', label: 'Autentifikatsiya' },
   { value: 'security', label: 'Xavfsizlik' },
 ];
 
 const RETENTION_OPTIONS = [
-  { value: 30, label: '30 kun (1 oy)' },
-  { value: 60, label: '60 kun (2 oy)' },
-  { value: 90, label: '90 kun (3 oy)' },
-  { value: 180, label: '180 kun (6 oy)' },
-  { value: 365, label: '365 kun (1 yil)' },
+  { value: 365, label: '365 kun (1 yil, minimum)' },
+  { value: 730, label: '730 kun (2 yil)' },
+  { value: 1095, label: '1095 kun (3 yil)' },
+  { value: 1825, label: '1825 kun (5 yil)' },
   { value: 0, label: 'Cheksiz (o‘chirmaslik)' },
 ];
 
@@ -140,13 +179,17 @@ export function AuditPage() {
   const queryClient = useQueryClient();
   const statsSheet = useStatsSheetState('uvd_stats_sheet_open:audit', false);
 
-  const [activeTab, setActiveTab] = useState<'logs' | 'traffic'>('logs');
+  const [activeTab, setActiveTab] = useState<'logs' | 'traffic' | 'changes'>(
+    user?.role === 'SUPER_ADMIN' ? 'logs' : 'changes',
+  );
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
   const [action, setAction] = useState('');
   const [entityType, setEntityType] = useState('');
   const [severity, setSeverity] = useState('');
+  const [usernameFilter, setUsernameFilter] = useState('');
+  const [entityIdFilter, setEntityIdFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
@@ -155,14 +198,17 @@ export function AuditPage() {
   const [blockHours, setBlockHours] = useState(24);
 
   const debouncedSearch = useDebounce(search, 250);
+  const debouncedUsername = useDebounce(usernameFilter.trim(), 300);
+  const debouncedEntityId = useDebounce(entityIdFilter.trim(), 300);
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const canViewChanges = isSuperAdmin || user?.role === 'ADMIN';
 
   useAgentPageController(
     {
       page_id: 'audit',
       title: 'Audit loglar va xavfsizlik',
-      available_tabs: ['logs', 'traffic'],
+      available_tabs: isSuperAdmin ? ['logs', 'traffic', 'changes'] : ['changes'],
       available_actions: ['refresh', 'switch_tab', 'clear_filters', 'filter_table', 'toggle_stats'],
     },
     {
@@ -173,7 +219,12 @@ export function AuditPage() {
         return true;
       },
       onSwitchTab: (tabId) => {
-        if (tabId === 'logs' || tabId === 'traffic') {
+        // Faqat SUPER_ADMIN logs/traffic ga o'ta oladi; ADMIN faqat «changes»
+        if (tabId === 'changes' && canViewChanges) {
+          setActiveTab(tabId);
+          return true;
+        }
+        if ((tabId === 'logs' || tabId === 'traffic') && isSuperAdmin) {
           setActiveTab(tabId);
           return true;
         }
@@ -184,6 +235,8 @@ export function AuditPage() {
         setAction('');
         setEntityType('');
         setSeverity('');
+        setUsernameFilter('');
+        setEntityIdFilter('');
         setDateFrom('');
         setDateTo('');
         setPage(1);
@@ -230,7 +283,18 @@ export function AuditPage() {
   const { data: logsData, isLoading: logsLoading } = useQuery({
     queryKey: [
       'audit-logs',
-      { page, limit, search: debouncedSearch, action, entityType, severity, dateFrom, dateTo },
+      {
+        page,
+        limit,
+        search: debouncedSearch,
+        action,
+        entityType,
+        severity,
+        username: debouncedUsername,
+        entityId: debouncedEntityId,
+        dateFrom,
+        dateTo,
+      },
     ],
     queryFn: () =>
       auditApi.getLogs({
@@ -240,9 +304,12 @@ export function AuditPage() {
         action: action || undefined,
         entity_type: entityType || undefined,
         severity: severity || undefined,
+        username: debouncedUsername || undefined,
+        entity_id: debouncedEntityId || undefined,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
       }),
+    staleTime: 30_000,
     enabled: isSuperAdmin && activeTab === 'logs',
   });
 
@@ -315,13 +382,13 @@ export function AuditPage() {
     onError: () => toast.error('IP manzilni blokdan chiqarishda xatolik'),
   });
 
-  if (!isSuperAdmin) {
+  if (!canViewChanges) {
     return (
       <div className="p-8 text-center space-y-2">
         <ShieldAlert className="h-10 w-10 text-rose-500 mx-auto" />
         <h2 className="text-lg font-bold">Kirish taqiqlangan</h2>
         <p className="text-sm text-muted-foreground">
-          Ushbu bo‘lim faqat Super Admin uchun mo‘ljallangan.
+          Ushbu bo‘lim faqat Super Admin yoki Admin uchun mo‘ljallangan.
         </p>
       </div>
     );
@@ -338,38 +405,53 @@ export function AuditPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              void auditApi.exportExcel({
-                search: debouncedSearch || undefined,
-                action: action || undefined,
-                entity_type: entityType || undefined,
-                severity: severity || undefined,
-                date_from: dateFrom || undefined,
-                date_to: dateTo || undefined,
-              })
-            }
-          >
-            <FileSpreadsheet className="h-4 w-4 mr-1.5 text-emerald-600" />
-            Excel eksport
-          </Button>
-        </div>
+        {isSuperAdmin && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void auditApi.exportExcel({
+                  search: debouncedSearch || undefined,
+                  action: action || undefined,
+                  entity_type: entityType || undefined,
+                  severity: severity || undefined,
+                  username: debouncedUsername || undefined,
+                  entity_id: debouncedEntityId || undefined,
+                  date_from: dateFrom || undefined,
+                  date_to: dateTo || undefined,
+                })
+              }
+            >
+              <FileSpreadsheet className="h-4 w-4 mr-1.5 text-emerald-600" />
+              Excel eksport
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Tablar */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'logs' | 'traffic')}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as 'logs' | 'traffic' | 'changes')}
+      >
         <TabsList>
-          <TabsTrigger value="logs" className="gap-1.5">
-            <Clock className="h-4 w-4" />
-            Audit Jurnali
+          {isSuperAdmin && (
+            <TabsTrigger value="logs" className="gap-1.5">
+              <Clock className="h-4 w-4" />
+              Audit Jurnali
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="changes" className="gap-1.5">
+            <GitCompare className="h-4 w-4" />
+            O‘zgarishlar
           </TabsTrigger>
-          <TabsTrigger value="traffic" className="gap-1.5">
-            <Shield className="h-4 w-4" />
-            Trafik & CrowdSec Monitoringi
-          </TabsTrigger>
+          {isSuperAdmin && (
+            <TabsTrigger value="traffic" className="gap-1.5">
+              <Shield className="h-4 w-4" />
+              Trafik & CrowdSec Monitoringi
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* TAB 1: AUDIT JURNALI */}
@@ -381,7 +463,7 @@ export function AuditPage() {
                 <Archive className="h-4 w-4 text-primary shrink-0" />
                 <span className="font-semibold">Avtomatik saqlash muddati:</span>
                 <select
-                  value={settings?.audit_retention_days ?? 90}
+                  value={settings?.audit_retention_days ?? 365}
                   onChange={(e) =>
                     updateSettingsMutation.mutate({
                       audit_retention_days: Number(e.target.value),
@@ -429,7 +511,7 @@ export function AuditPage() {
 
           {/* Filtrlar */}
           <Card>
-            <CardContent className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <CardContent className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               <div className="relative lg:col-span-2">
                 <Search className="h-4 w-4 text-muted-foreground absolute left-2.5 top-2.5" />
                 <Input
@@ -472,6 +554,26 @@ export function AuditPage() {
                   </option>
                 ))}
               </select>
+
+              <Input
+                value={usernameFilter}
+                onChange={(e) => {
+                  setUsernameFilter(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Xodim (login)"
+                className="h-9 text-xs"
+              />
+
+              <Input
+                value={entityIdFilter}
+                onChange={(e) => {
+                  setEntityIdFilter(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Yozuv ID"
+                className="h-9 text-xs"
+              />
 
               <select
                 value={severity}
@@ -619,6 +721,17 @@ export function AuditPage() {
               </div>
             )}
           </Card>
+        </TabsContent>
+
+        {/* TAB: O'ZGARISHLAR (entity_change_logs) */}
+        <TabsContent value="changes" className="mt-4">
+          <Suspense
+            fallback={
+              <p className="text-xs text-muted-foreground py-6 text-center">Yuklanmoqda...</p>
+            }
+          >
+            <AuditChangesTab />
+          </Suspense>
         </TabsContent>
 
         {/* TAB 2: TRAFIK & CROWDSEC MONITORINGI */}

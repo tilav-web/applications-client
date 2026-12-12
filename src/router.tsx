@@ -295,7 +295,7 @@ export const router = createBrowserRouter([
           {
             path: 'audit',
             element: (
-              <RoleRoute allowedRoles={['SUPER_ADMIN']}>
+              <RoleRoute allowedRoles={['SUPER_ADMIN', 'ADMIN']}>
                 <AuditPage />
               </RoleRoute>
             ),

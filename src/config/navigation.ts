@@ -160,7 +160,7 @@ export const navigationConfig: NavItem[] = [
     icon: ShieldCheck,
     category: 'management',
     badge: 'Super',
-    allowedRoles: ['SUPER_ADMIN'],
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
     description: 'Audit jurnali, trafik monitoringi va CrowdSec himoyasi',
   },
   {
