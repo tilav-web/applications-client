@@ -76,16 +76,11 @@ export function PeriodFilterControl({
 
   const hasDateRange = Boolean(showDateBadge && displayedStartDate && displayedEndDate);
   const dateBelow = dateBadgePosition === 'below';
-  const compact = dateBelow && hasDateRange;
+  const barClass =
+    'inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1 border border-border/60';
 
-  const buttons = (
-    <div
-      className={cn(
-        'inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 border border-border/60',
-        // Sana pastki bo'shliqqa joylashadi; yuqori/pastki bo'shliq teng — tugmalar o'rtada qoladi
-        compact ? 'relative px-1 py-3' : 'p-1',
-      )}
-    >
+  const mainButtons = (
+    <>
       <button
         type="button"
         onClick={() => onPeriodChange('today')}
@@ -330,7 +325,11 @@ export function PeriodFilterControl({
           </div>
         </PopoverContent>
       </Popover>
+    </>
+  );
 
+  const tailButtons = (
+    <>
       <button
         type="button"
         onClick={() => onPeriodChange('all')}
@@ -356,26 +355,39 @@ export function PeriodFilterControl({
       >
         {customLabel}
       </button>
-
-      {/* Sana oralig'i — ramka ichida, o'ng pastki burchakda (tugmalar joylashuviga ta'sir qilmaydi) */}
-      {compact && (
-        <span className="pointer-events-none absolute bottom-0.5 right-2.5 flex items-center gap-1 font-mono text-[9px] leading-[9px] text-muted-foreground whitespace-nowrap">
-          <CalendarDays className="h-2 w-2 opacity-70" />
-          {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
-        </span>
-      )}
-    </div>
+    </>
   );
 
-  if (dateBelow) {
-    return <div className={cn('inline-flex', className)}>{buttons}</div>;
+  // "below" rejimi: bitta umumiy karta, barcha tugmalar bitta qatorda (bir chiziqda);
+  // sana faqat "Barchasi / Maxsus sana" ostida, karta ichida oraliq bilan ajratilgan kichik karta.
+  if (dateBelow && hasDateRange) {
+    return (
+      <div
+        className={cn(
+          'inline-flex items-start gap-1 rounded-lg bg-muted/60 p-1 border border-border/60',
+          className,
+        )}
+      >
+        <div className="inline-flex flex-wrap items-center gap-1">{mainButtons}</div>
+        <div className="inline-flex flex-col items-stretch gap-1">
+          <div className="inline-flex items-center gap-1">{tailButtons}</div>
+          <div className="flex items-center justify-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap">
+            <CalendarDays className="h-3 w-3 opacity-70" />
+            {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-      {buttons}
+      <div className={barClass}>
+        {mainButtons}
+        {tailButtons}
+      </div>
 
-      {hasDateRange && (
+      {hasDateRange && !dateBelow && (
         <Badge
           variant="outline"
           className="font-mono text-[11px] bg-background/70 text-muted-foreground ml-1"
