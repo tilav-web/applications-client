@@ -9,6 +9,7 @@ import {
   importJobsApi,
   type ImportJobState,
 } from '@/lib/api/import-jobs';
+import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
 import { isJobActive, useImportJobsStore } from '@/store/use-import-jobs-store';
@@ -78,8 +79,7 @@ export function GlobalImportTracker() {
         void queryClient.invalidateQueries({ queryKey: ['cards'] });
         void queryClient.invalidateQueries({ queryKey: ['transfers'] });
       } else if (entityType === 'DETECTED_CRIMES') {
-        void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
-        void queryClient.invalidateQueries({ queryKey: [...queryKeys.detectedCrimes.mapStats] });
+        void invalidateDetectedCrimeQueries(queryClient);
       }
     },
     [queryClient],

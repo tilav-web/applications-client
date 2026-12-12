@@ -61,6 +61,7 @@ import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
 import { detectedCrimesApi, documentsApi, filesApi } from '@/lib/api';
 import { formatDateDMY } from '@/lib/date';
+import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
 import { detectedCrimeStatusesActiveQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
@@ -169,11 +170,7 @@ export function DetectedCrimeDetailPage() {
     mutationFn: (crime_status_id: string) =>
       detectedCrimesApi.update(id as string, { crime_status_id }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['detected-crime', id], refetchType: 'all' }),
-        queryClient.invalidateQueries({ queryKey: ['detected-crimes'], refetchType: 'all' }),
-        queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'], refetchType: 'all' }),
-      ]);
+      await Promise.all(invalidateDetectedCrimeQueries(queryClient, { id, refetchType: 'all' }));
       toast.success('Holat muvaffaqiyatli o‘zgartirildi');
     },
     onError: (err) =>
@@ -191,11 +188,7 @@ export function DetectedCrimeDetailPage() {
       setDeadlineOpen(false);
       setExtendReason('');
       setProsecutorNumber('');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['detected-crime', id] }),
-        queryClient.invalidateQueries({ queryKey: ['detected-crimes'] }),
-        queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] }),
-      ]);
+      await Promise.all(invalidateDetectedCrimeQueries(queryClient, { id }));
       toast.success('Protsessual muddat belgilandi / uzaytirildi');
     },
     onError: (err) => toast.error('Xatolik', { description: getErrorMessage(err) }),
@@ -204,8 +197,7 @@ export function DetectedCrimeDetailPage() {
   const deleteMut = useMutation({
     mutationFn: () => detectedCrimesApi.delete(id as string),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] });
+      void invalidateDetectedCrimeQueries(queryClient, { id });
       toast.success('Aniqlangan jinoyat o‘chirildi');
       navigate('/detected-crimes');
     },

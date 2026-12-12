@@ -573,7 +573,9 @@ function EndpointPartyCard({
                       onClick={() => {
                         onChange({
                           cardId: c.id,
-                          cardNumber: formatCardNumberDisplay(c.card_number || ''),
+                          cardNumber: formatCardNumberDisplay(
+                            c.card_number || c.masked_number || '',
+                          ),
                           ownerName: (c.full_name || c.citizen?.full_name || '').toUpperCase(),
                           bankName: c.bank?.name || '',
                           cardOwner: c.citizen ? citizenToEditorValue(c.citizen) : null,
@@ -589,7 +591,7 @@ function EndpointPartyCard({
                     >
                       <div className="min-w-0">
                         <div className="font-mono text-xs font-bold text-foreground">
-                          {formatCardNumberDisplay(c.card_number)}
+                          {formatCardNumberDisplay(c.card_number || c.masked_number)}
                         </div>
                         {c.full_name && (
                           <div className="text-[10px] text-muted-foreground truncate">

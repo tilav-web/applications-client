@@ -7,9 +7,16 @@
  */
 export function formatCardNumberDisplay(raw?: string | null): string {
   if (!raw) return '';
-  const digits = String(raw).replace(/\D/g, '').slice(0, 16);
-  const parts = digits.match(/.{1,4}/g);
-  return parts ? parts.join(' ') : digits;
+  const text = String(raw);
+  // Yashirin (niqoblangan) karta: * belgilari saqlanadi (masalan 8600 **** **** 1234)
+  const chars = /[*xX\u0445\u0425\u2022]/.test(text)
+    ? text
+        .replace(/[xX\u0445\u0425\u2022]/g, '*')
+        .replace(/[^\d*]/g, '')
+        .slice(0, 16)
+    : text.replace(/\D/g, '').slice(0, 16);
+  const parts = chars.match(/.{1,4}/g);
+  return parts ? parts.join(' ') : chars;
 }
 
 /**

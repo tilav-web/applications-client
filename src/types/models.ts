@@ -410,6 +410,7 @@ export interface DetectedCrimeImportPreviewRow {
   action: DetectedCrimeImportAction;
   changes: string[];
   errors: string[];
+  warnings?: string[];
 }
 
 export interface DetectedCrimeImportPreviewResponse {
@@ -419,6 +420,7 @@ export interface DetectedCrimeImportPreviewResponse {
   updateMetaCount: number;
   unchangedCount: number;
   errorCount: number;
+  warningCount?: number;
   orphanErrorsCount?: number;
   detectedHeaderRow: number;
   rows: DetectedCrimeImportPreviewRow[];
@@ -1629,6 +1631,8 @@ export interface CriminalCase {
   case_cards?: CriminalCaseLinkedCard[];
   case_phones?: CriminalCaseLinkedPhone[];
   linked_applications_count?: number;
+  /** Faqat ro'yxat javobida: fabulaning dastlabki 200 belgisi */
+  fabula_preview?: string | null;
   created_at?: string;
   updated_at?: string;
 }

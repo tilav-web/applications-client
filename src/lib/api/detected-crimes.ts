@@ -206,6 +206,23 @@ export interface NeighborhoodDetectedCrimeItem {
   is_solved: boolean;
 }
 
+/** Ro'yxat (getAll) filtrlari bilan bir xil: statistika kartalari filtrlangan ro'yxatga mos keladi */
+export interface DetectedCrimeStatsFilters {
+  search?: string;
+  district_id?: string;
+  neighborhood_id?: string;
+  crime_id?: string;
+  detection_source_id?: string;
+  crime_status_id?: string;
+  qualification_type?: string;
+  is_solved?: string;
+  investigator_id?: string;
+  investigating_organ_id?: string;
+  crime_gravity?: string;
+  date_from?: string;
+  date_to?: string;
+}
+
 export const detectedCrimesApi = {
   getAll: async (params?: {
     page?: number;
@@ -238,7 +255,7 @@ export const detectedCrimesApi = {
     );
     return res.data;
   },
-  getStats: async () => {
+  getStats: async (params?: DetectedCrimeStatsFilters) => {
     const res = await apiClient.get<{
       total: number;
       criminalCount: number;
@@ -249,7 +266,7 @@ export const detectedCrimesApi = {
       overdueCount: number;
       solvedCount: number;
       unsolvedCount: number;
-    }>('/detected-crimes/stats');
+    }>('/detected-crimes/stats', { params });
     return res.data;
   },
   getMapStats: async (params?: {

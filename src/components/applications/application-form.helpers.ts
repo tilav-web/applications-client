@@ -221,7 +221,7 @@ export function hydrateTransfersFromApi(transfers?: Transfer[] | null): Financia
     return {
       clientId: cid,
       victimCardId: sc?.id || null,
-      victimCardNumber: sc?.card_number || '',
+      victimCardNumber: sc?.card_number || sc?.masked_number || '',
       victimCardFullName: sc?.full_name || '',
       victimBankName: sc?.bank?.name || '',
       victimCardOwner: scMeta.owner,
@@ -256,7 +256,7 @@ export function hydrateTransfersFromApi(transfers?: Transfer[] | null): Financia
             '',
       destinationLabel: t.destination_label || '',
       receiverCardId: rc?.id || null,
-      receiverCardNumber: rc?.card_number || '',
+      receiverCardNumber: rc?.card_number || rc?.masked_number || '',
       receiverCardFullName: rc?.full_name || '',
       receiverBankName: rc?.bank?.name || '',
       receiverCardOwner: rcMeta.owner,

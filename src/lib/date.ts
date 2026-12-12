@@ -66,6 +66,44 @@ export function toLocalDateInputValue(value?: string | Date | null): string {
   return formatLocalDateISO(d);
 }
 
+const TASHKENT_YMD_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Tashkent',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * ISO vaqt (yoki Date) ning Asia/Tashkent bo'yicha kalendar sanasi (YYYY-MM-DD), `<input type="date">` uchun.
+ * Brauzer vaqt mintaqasiga va `toISOString()` (UTC) ga bog'liq emas.
+ */
+export function toTashkentDateInput(value?: string | Date | null): string {
+  if (!value) return '';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return value.trim();
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return TASHKENT_YMD_FORMATTER.format(d);
+}
+
+/** YYYY-MM-DD ni Toshkent yarim tuni (ISO, +05:00) ga aylantiradi. */
+export function tashkentDateToIso(ymd: string): string {
+  return `${ymd}T00:00:00+05:00`;
+}
+
+/**
+ * Sana maydonini saqlash uchun: qiymat yuklangandagidan o'zgarmagan bo'lsa `undefined` (yuborilmaydi,
+ * shunda import qilingan vaqt qismi yo'qolmaydi), o'zgargan bo'lsa Toshkent yarim tuni ISO yoki `null`.
+ */
+export function changedDateFieldPayload(
+  current: string,
+  original: string,
+): string | null | undefined {
+  if (current === original) return undefined;
+  return current ? tashkentDateToIso(current) : null;
+}
+
 export type CalendarPeriodKey = 'today' | 'week' | 'month' | 'year' | 'all' | 'custom';
 
 export const MONTH_NAMES_UZ = [

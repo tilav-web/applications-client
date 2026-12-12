@@ -109,12 +109,18 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
             {transfers.length > 0 && (
               <div className="space-y-3">
                 {transfers.map((tr, idx) => {
-                  const senderCardNum = tr.sender_card?.card_number
-                    ? formatCardNumberDisplay(tr.sender_card.card_number)
-                    : null;
-                  const receiverCardNum = tr.receiver_card?.card_number
-                    ? formatCardNumberDisplay(tr.receiver_card.card_number)
-                    : null;
+                  const senderCardNum =
+                    tr.sender_card?.card_number || tr.sender_card?.masked_number
+                      ? formatCardNumberDisplay(
+                          tr.sender_card.card_number || tr.sender_card.masked_number,
+                        )
+                      : null;
+                  const receiverCardNum =
+                    tr.receiver_card?.card_number || tr.receiver_card?.masked_number
+                      ? formatCardNumberDisplay(
+                          tr.receiver_card.card_number || tr.receiver_card.masked_number,
+                        )
+                      : null;
                   const nonCardDest =
                     tr.destination_type && tr.destination_type !== 'CARD'
                       ? tr.destination_label ||

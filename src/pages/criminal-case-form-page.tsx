@@ -20,18 +20,15 @@ import {
   neighborhoodsApi,
   type SaveCriminalCasePayload,
 } from '@/lib/api';
+import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
+import { changedDateFieldPayload, toTashkentDateInput } from '@/lib/date';
 import {
   criminalCodeCrimesSelectQueryOptions,
   districtsSelectQueryOptions,
 } from '@/lib/reference-queries';
 import type { CriminalCase } from '@/types/models';
 
-function toDateInput(iso?: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toISOString().slice(0, 10);
-}
+const toDateInput = toTashkentDateInput;
 
 interface FormState {
   external_stat_id: string;
@@ -135,8 +132,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       toast.success(
         isEdit ? 'Jinoyat ishi ma’lumotlari yangilandi' : 'Yangi jinoyat ishi yaratildi',
       );
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases-stats'] });
+      invalidateCriminalCaseQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['criminal-case', saved.id] });
       navigate(`/criminal-cases/${saved.id}`);
     },
@@ -162,6 +158,12 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       return false;
     }
 
+    const originalDates = {
+      committed_at: toDateInput(initialData?.committed_at),
+      initiated_at: toDateInput(initialData?.initiated_at),
+      registered_at: toDateInput(initialData?.registered_at),
+    };
+
     const payload: SaveCriminalCasePayload = {
       external_stat_id: form.external_stat_id.trim() || null,
       case_number: form.case_number.trim() || null,
@@ -169,9 +171,10 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       crime_id: form.crime_id || null,
       crime_part: form.crime_part.trim() || null,
       crime_band: form.crime_band.trim() || null,
-      committed_at: form.committed_at ? `${form.committed_at}T00:00:00+05:00` : null,
-      initiated_at: form.initiated_at ? `${form.initiated_at}T00:00:00+05:00` : null,
-      registered_at: form.registered_at ? `${form.registered_at}T00:00:00+05:00` : null,
+      // Faqat o'zgartirilgan sanalar yuboriladi (import qilingan vaqt qismi yo'qolmasin)
+      committed_at: changedDateFieldPayload(form.committed_at, originalDates.committed_at),
+      initiated_at: changedDateFieldPayload(form.initiated_at, originalDates.initiated_at),
+      registered_at: changedDateFieldPayload(form.registered_at, originalDates.registered_at),
       region_name: form.region_name.trim() || null,
       district_id: form.district_id || null,
       neighborhood_id: form.neighborhood_id || null,

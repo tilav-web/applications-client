@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { isMaskedCardInput, MASKED_CARD_HINT } from '@/lib/card-number';
 import { formatAmountInput, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
 import type {
   Bank,
@@ -117,7 +118,7 @@ const DESTINATION_CHANNEL_OPTIONS: Array<{
     label: 'Plastik karta',
     platformLabel: '',
     platformPlaceholder: '',
-    valueLabel: 'Karta raqami (16 talik) *',
+    valueLabel: 'Karta raqami (16 talik yoki yashirin) *',
     valuePlaceholder: '9860 0000 0000 0000',
     radarType: 'card_number',
     presets: [],
@@ -217,7 +218,7 @@ function cardPatchFromDbCard(side: TransferPartySide, c: Card): Partial<Financia
   const primaryPhone = getPrimaryCardPhoneLink(c);
   return cardSidePatch(side, {
     id: c.id,
-    number: formatCardNumberDisplay(c.card_number),
+    number: formatCardNumberDisplay(c.card_number || c.masked_number),
     fullName: c.full_name || '',
     bank: c.bank?.name || '',
     owner: c.citizen ? citizenToEditorValue(c.citizen) : null,
@@ -788,7 +789,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
       <>
         <div className="relative space-y-1">
           <label className="text-[11px] font-semibold text-muted-foreground">
-            Karta raqami (16 talik) *
+            Karta raqami (16 talik yoki yashirin) *
           </label>
           <div className="flex items-center gap-1.5">
             <Input
@@ -818,6 +819,11 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
               onClick={() => openOwner('card-owner')}
             />
           </div>
+          {isMaskedCardInput(card.number) && (
+            <p className="text-[10.5px] font-medium text-amber-700 dark:text-amber-400">
+              {MASKED_CARD_HINT}
+            </p>
+          )}
           {isOwnerValueFilled(card.owner) && (
             <button
               type="button"
@@ -846,7 +852,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                     className="w-full text-left px-2.5 py-2 rounded hover:bg-muted flex items-center justify-between cursor-pointer"
                   >
                     <span className={`font-mono font-bold ${accent}`}>
-                      {formatCardNumberDisplay(c.card_number)}
+                      {formatCardNumberDisplay(c.card_number || c.masked_number)}
                     </span>
                     <span className="text-[11px] text-muted-foreground truncate ml-2">
                       {c.full_name} {c.bank ? `(${c.bank.name})` : ''}

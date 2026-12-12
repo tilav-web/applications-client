@@ -75,7 +75,9 @@ import {
 } from '@/lib/api';
 import { formatCrimeArticle } from '@/lib/crime-article';
 import { formatDateDMY } from '@/lib/date';
+import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
+import { queryKeys } from '@/lib/query-keys';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
 
@@ -175,6 +177,32 @@ export function DetectedCrimesPage() {
     sort_order: sortState?.order || undefined,
   };
 
+  // Statistika kartalari ro'yxatdagi faol filtrlar (saralashsiz) bilan bir xil to'plamni hisoblaydi
+  const statsFilters = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      district_id: districtId || undefined,
+      detection_source_id: sourceId || undefined,
+      crime_status_id: crimeStatusId || undefined,
+      qualification_type: qualType || undefined,
+      is_solved: isSolvedFilter || undefined,
+      investigator_id: investigatorId || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+    }),
+    [
+      debouncedSearch,
+      districtId,
+      sourceId,
+      crimeStatusId,
+      qualType,
+      isSolvedFilter,
+      investigatorId,
+      dateFrom,
+      dateTo,
+    ],
+  );
+
   const { items, meta, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, sentinelRef } =
     useInfiniteTableData<DetectedCrime>({
       queryKey: [
@@ -211,8 +239,8 @@ export function DetectedCrimesPage() {
     isFetching: statsFetching,
     refetch: refetchStats,
   } = useQuery({
-    queryKey: ['detected-crimes-stats'],
-    queryFn: () => detectedCrimesApi.getStats(),
+    queryKey: [...queryKeys.detectedCrimes.stats, statsFilters],
+    queryFn: () => detectedCrimesApi.getStats(statsFilters),
     enabled: statsSheet.isOpen,
     staleTime: 30_000,
   });
@@ -294,8 +322,7 @@ export function DetectedCrimesPage() {
       toast.success(`${res.affected.toLocaleString()} ta aniqlangan jinoyat o‘chirildi`);
       setIsBulkDeleteOpen(false);
       selection.clearSelection();
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] });
+      void invalidateDetectedCrimeQueries(queryClient);
     },
     onError: (err) => {
       toast.error('O‘chirishda xatolik', { description: getErrorMessage(err) });
@@ -315,8 +342,7 @@ export function DetectedCrimesPage() {
         `${res.affected.toLocaleString()} ta yozuv «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
       );
       selection.clearSelection();
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] });
+      void invalidateDetectedCrimeQueries(queryClient);
     },
     onError: (err) => {
       toast.error('Holatni yangilashda xatolik', { description: getErrorMessage(err) });
@@ -394,7 +420,7 @@ export function DetectedCrimesPage() {
     },
     {
       onRefresh: () => {
-        void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
+        void invalidateDetectedCrimeQueries(queryClient);
         void refetchStats();
         return true;
       },

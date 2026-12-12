@@ -104,6 +104,13 @@ import {
   rejectionReasonsApi,
   type UploadedFile,
 } from '@/lib/api';
+import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
+import {
+  CARD_NUMBER_16_MESSAGE,
+  cardNumberForPayload,
+  isCardNumberInputValid,
+} from '@/lib/card-number';
+import { getCitizenIdentifierError } from '@/lib/citizen-identifiers';
 import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/formatters';
@@ -979,7 +986,7 @@ export function ApplicationCreatePage() {
       loadedTransfers.push({
         clientId: 'primary_ft',
         victimCardId: primarySenderCard?.id || initialApp.card_id || null,
-        victimCardNumber: primarySenderCard?.card_number || '',
+        victimCardNumber: primarySenderCard?.card_number || primarySenderCard?.masked_number || '',
         victimCardFullName: primarySenderCard?.full_name || '',
         victimBankName: primarySenderCard?.bank?.name || '',
         victimCardOwner: primarySenderMeta.owner,
@@ -1001,7 +1008,10 @@ export function ApplicationCreatePage() {
         destinationValue: primaryDest.value,
         destinationLabel: initialApp.transfer?.destination_label || '',
         receiverCardId: initialApp.transfer?.receiver_card?.id || null,
-        receiverCardNumber: initialApp.transfer?.receiver_card?.card_number || '',
+        receiverCardNumber:
+          initialApp.transfer?.receiver_card?.card_number ||
+          initialApp.transfer?.receiver_card?.masked_number ||
+          '',
         receiverCardFullName: initialApp.transfer?.receiver_card?.full_name || '',
         receiverBankName: initialApp.transfer?.receiver_card?.bank?.name || '',
         receiverCardOwner: primaryReceiverMeta.owner,
@@ -1060,7 +1070,7 @@ export function ApplicationCreatePage() {
           loadedTransfers.push({
             clientId: cf.id || `custom_ft_${idx}`,
             victimCardId: sc?.id || (!isTr ? cf.card_id : null) || null,
-            victimCardNumber: sc?.card_number || '',
+            victimCardNumber: sc?.card_number || sc?.masked_number || '',
             victimCardFullName: sc?.full_name || '',
             victimBankName: sc?.bank?.name || '',
             victimCardOwner: scMeta.owner,
@@ -1082,7 +1092,7 @@ export function ApplicationCreatePage() {
             destinationValue: extraDest.value,
             destinationLabel: t?.destination_label || '',
             receiverCardId: rc?.id || null,
-            receiverCardNumber: rc?.card_number || '',
+            receiverCardNumber: rc?.card_number || rc?.masked_number || '',
             receiverCardFullName: rc?.full_name || '',
             receiverBankName: rc?.bank?.name || '',
             receiverCardOwner: rcMeta.owner,
@@ -1761,7 +1771,7 @@ export function ApplicationCreatePage() {
           primarySenderMeta.phone_number
         ) {
           payload.card_data = {
-            card_number: primary.victimCardNumber.replace(/\D/g, ''),
+            card_number: cardNumberForPayload(primary.victimCardNumber),
             full_name: primary.victimCardFullName
               ? formatUzbekName(primary.victimCardFullName)
               : undefined,
@@ -1821,7 +1831,7 @@ export function ApplicationCreatePage() {
               ? undefined
               : primary.receiverCardId
                 ? undefined
-                : primary.receiverCardNumber.replace(/\D/g, ''),
+                : cardNumberForPayload(primary.receiverCardNumber),
             receiver_card_full_name: isPrimaryNonCardDest
               ? undefined
               : primary.receiverCardFullName
@@ -1931,7 +1941,7 @@ export function ApplicationCreatePage() {
               ? undefined
               : {
                   card_number: entry.victimCardNumber
-                    ? entry.victimCardNumber.replace(/\D/g, '')
+                    ? cardNumberForPayload(entry.victimCardNumber)
                     : '',
                   full_name: entry.victimCardFullName
                     ? formatUzbekName(entry.victimCardFullName)
@@ -1950,7 +1960,7 @@ export function ApplicationCreatePage() {
                     sender_card_id: entry.victimCardId || undefined,
                     sender_card_number: entry.victimCardId
                       ? undefined
-                      : entry.victimCardNumber.replace(/\D/g, '') || undefined,
+                      : cardNumberForPayload(entry.victimCardNumber) || undefined,
                     sender_card_full_name: entry.victimCardFullName
                       ? formatUzbekName(entry.victimCardFullName)
                       : undefined,
@@ -1997,7 +2007,7 @@ export function ApplicationCreatePage() {
                 ? undefined
                 : entry.receiverCardId
                   ? undefined
-                  : entry.receiverCardNumber.replace(/\D/g, ''),
+                  : cardNumberForPayload(entry.receiverCardNumber),
               receiver_card_full_name: isEntryNonCardDest
                 ? undefined
                 : entry.receiverCardFullName
@@ -2053,7 +2063,7 @@ export function ApplicationCreatePage() {
             entry.description.trim() ||
             entry.recipientInfo?.trim(),
           );
-          if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+          if (!Number.isFinite(numericAmount) || numericAmount < 1) {
             if (hasAnyDetail) {
               throw new Error(
                 `Kartasiz moddiy zarar #${idx + 1} bandida zarar summasi kiritilmagan`,
@@ -2133,6 +2143,7 @@ export function ApplicationCreatePage() {
       const invalidations: Array<Promise<unknown>> = [
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
+        ...invalidateApplicationAggregateQueries(queryClient),
         queryClient.invalidateQueries({ queryKey: ['citizens'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['cards'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['transfers'], refetchType: 'all' }),
@@ -2196,6 +2207,7 @@ export function ApplicationCreatePage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
+        ...invalidateApplicationAggregateQueries(queryClient),
         queryClient.invalidateQueries({ queryKey: ['citizens'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['cards'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['transfers'], refetchType: 'all' }),
@@ -2212,6 +2224,22 @@ export function ApplicationCreatePage() {
   });
 
   const validateBeforeSave = (): boolean => {
+    // Bazadan tanlangan fuqaro (eski qiymatlar) qayta saqlashda rad etilmaydi; faqat yangi/o'zgargan qiymatlar
+    const storedCitizen =
+      initialApp?.citizen && initialApp.citizen.id === selectedCitizenId
+        ? initialApp.citizen
+        : null;
+    if (!selectedCitizenId || storedCitizen) {
+      const citizenError = getCitizenIdentifierError(
+        { passport: citizenForm.passport, pinfl: citizenForm.pinfl },
+        storedCitizen,
+      );
+      if (citizenError) {
+        toast.error('Arizani saqlashda xatolik yuz berdi', { description: citizenError });
+        return false;
+      }
+    }
+
     for (const mf of activeMethodFields) {
       const fieldKey = mf.key || mf.label;
       const val = (methodFieldValues[fieldKey] || '').trim();
@@ -2220,6 +2248,25 @@ export function ApplicationCreatePage() {
           description: `"${mf.label}" maydonini to‘ldirish majburiy!`,
         });
         return false;
+      }
+    }
+
+    if (hasFinancialLoss) {
+      for (let idx = 0; idx < financialTransfers.length; idx++) {
+        const entry = financialTransfers[idx];
+        // Bazadan tanlangan (card_id bor) kartalar eski qiymat bo'lishi mumkin — faqat yangi/o'zgargani tekshiriladi
+        const invalidField =
+          !entry.victimCardId && !isCardNumberInputValid(entry.victimCardNumber)
+            ? 'Jabrlanuvchi kartasi'
+            : !entry.receiverCardId && !isCardNumberInputValid(entry.receiverCardNumber)
+              ? 'Qabul qiluvchi kartasi'
+              : null;
+        if (invalidField) {
+          toast.error('Arizani saqlashda xatolik yuz berdi', {
+            description: `${idx + 1}-o‘tkazma, ${invalidField}: ${CARD_NUMBER_16_MESSAGE}`,
+          });
+          return false;
+        }
       }
     }
 
@@ -2250,7 +2297,7 @@ export function ApplicationCreatePage() {
           entry.description.trim() ||
           entry.recipientInfo?.trim(),
         );
-        if ((!Number.isFinite(numericAmount) || numericAmount <= 0) && hasAnyDetail) {
+        if ((!Number.isFinite(numericAmount) || numericAmount < 1) && hasAnyDetail) {
           toast.error('Arizani saqlashda xatolik yuz berdi', {
             description: `Kartasiz moddiy zarar #${idx + 1} bandida zarar summasi kiritilmagan`,
           });

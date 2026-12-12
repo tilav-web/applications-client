@@ -49,16 +49,17 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationsApi,
-  applicationStatusesApi,
   documentsApi,
   externalSystemsApi,
   getFileDownloadUrl,
   getFileViewUrl,
   type UploadedFile,
 } from '@/lib/api';
+import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
 import { formatDateDMY } from '@/lib/date';
 import { useDossierTrail } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
+import { applicationStatusesSelectQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import {
   APPLICATION_DAMAGE_TYPE_LABELS,
@@ -235,6 +236,7 @@ export function ApplicationDetailPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
+        ...invalidateApplicationAggregateQueries(queryClient),
       ]);
       toast.success('Ariza muvaffaqiyatli o‘chirildi');
       navigate('/applications');
@@ -246,12 +248,8 @@ export function ApplicationDetailPage() {
     },
   });
 
-  // 2.1. Dynamic Statuses Query (AGENTS.md 2.D.1: unified staleTime >= 5 min)
-  const { data: statusesData } = useQuery({
-    queryKey: ['application-statuses-autocomplete'],
-    queryFn: () => applicationStatusesApi.getAll({ limit: 100 }),
-    staleTime: 5 * 60_000,
-  });
+  // 2.1. Dynamic Statuses Query (AGENTS.md 2.D.1: yagona queryKey va staleTime)
+  const { data: statusesData } = useQuery(applicationStatusesSelectQueryOptions());
   const allApplicationStatuses = statusesData?.items ?? EMPTY_STATUSES;
 
   // 3. Quick Status Update Mutation
@@ -268,6 +266,7 @@ export function ApplicationDetailPage() {
         }),
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
+        ...invalidateApplicationAggregateQueries(queryClient),
       ]);
       toast.success('Ariza holati muvaffaqiyatli o‘zgartirildi');
     },
@@ -478,11 +477,19 @@ export function ApplicationDetailPage() {
         transferTime: app.transfer?.transfer_time || null,
         providerName: app.transfer?.payment_provider?.name || null,
         senderCardId: app.transfer?.sender_card?.id || app.card?.id || null,
-        senderCardNumber: app.transfer?.sender_card?.card_number || app.card?.card_number || null,
+        senderCardNumber:
+          app.transfer?.sender_card?.card_number ||
+          app.transfer?.sender_card?.masked_number ||
+          app.card?.card_number ||
+          app.card?.masked_number ||
+          null,
         senderFullName: app.transfer?.sender_card?.full_name || app.card?.full_name || null,
         senderBankName: app.transfer?.sender_card?.bank?.name || app.card?.bank?.name || null,
         receiverCardId: app.transfer?.receiver_card?.id || null,
-        receiverCardNumber: app.transfer?.receiver_card?.card_number || null,
+        receiverCardNumber:
+          app.transfer?.receiver_card?.card_number ||
+          app.transfer?.receiver_card?.masked_number ||
+          null,
         receiverFullName: app.transfer?.receiver_card?.full_name || null,
         receiverBankName: app.transfer?.receiver_card?.bank?.name || null,
         isTransit: Boolean(app.transfer?.is_transit),
@@ -508,11 +515,11 @@ export function ApplicationDetailPage() {
             transferTime: t?.transfer_time || null,
             providerName: t?.payment_provider?.name || null,
             senderCardId: sc?.id || null,
-            senderCardNumber: sc?.card_number || null,
+            senderCardNumber: sc?.card_number || sc?.masked_number || null,
             senderFullName: sc?.full_name || null,
             senderBankName: sc?.bank?.name || null,
             receiverCardId: rc?.id || null,
-            receiverCardNumber: rc?.card_number || null,
+            receiverCardNumber: rc?.card_number || rc?.masked_number || null,
             receiverFullName: rc?.full_name || null,
             receiverBankName: rc?.bank?.name || null,
             isTransit,

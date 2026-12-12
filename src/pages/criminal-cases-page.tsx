@@ -79,6 +79,7 @@ import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { formatCrimeArticle } from '@/lib/crime-article';
+import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
 import { formatDateDMY } from '@/lib/date';
 import {
   crimeMethodsActiveQueryOptions,
@@ -420,9 +421,8 @@ export function CriminalCasesPage() {
       toast.success(`${res.affected.toLocaleString()} ta qo‘zg‘atilgan jinoyat ishi o‘chirildi`);
       setIsBulkDeleteOpen(false);
       selection.clearSelection();
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
+      // O'chirish bog'langan arizalarni uzadi va statusini tiklaydi
+      invalidateCriminalCaseQueries(queryClient, { includeApplications: true });
     },
     onError: (err: unknown) => {
       const msg =
@@ -445,9 +445,7 @@ export function CriminalCasesPage() {
         `${res.affected.toLocaleString()} ta jinoyat ishi «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
       );
       selection.clearSelection();
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-      queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-criminal-cases-stats'] });
+      invalidateCriminalCaseQueries(queryClient);
     },
     onError: (err: unknown) => {
       const msg =
@@ -1192,7 +1190,7 @@ export function CriminalCasesPage() {
         return (
           <TableCell key={colId} className="px-3 py-2.5 align-top max-w-[280px]">
             <p className="line-clamp-2 text-[11px] text-muted-foreground whitespace-normal">
-              {item.fabula || '—'}
+              {item.fabula_preview ?? item.fabula ?? '—'}
             </p>
           </TableCell>
         );

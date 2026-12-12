@@ -98,6 +98,7 @@ import {
   externalSystemsApi,
   rowColorsApi,
 } from '@/lib/api';
+import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
 import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatCardNumberDisplay, formatPhoneDisplay } from '@/lib/formatters';
@@ -1846,6 +1847,7 @@ export function ApplicationsPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
+        ...invalidateApplicationAggregateQueries(queryClient),
       ]);
       toast.success(`${res.affected.toLocaleString()} ta ariza o‘chirildi`);
       selection.clearSelection();
@@ -1865,6 +1867,7 @@ export function ApplicationsPage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['applications'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['dashboard-statistics'], refetchType: 'all' }),
+        ...invalidateApplicationAggregateQueries(queryClient),
       ]);
       setDeleteTargetId(null);
       selection.clearSelection();
@@ -2953,8 +2956,13 @@ export function ApplicationsPage() {
 
                         case 'cards': {
                           const senderCard =
-                            app.transfer?.sender_card?.card_number || app.card?.card_number;
-                          const receiverCard = app.transfer?.receiver_card?.card_number;
+                            app.transfer?.sender_card?.card_number ||
+                            app.card?.card_number ||
+                            app.transfer?.sender_card?.masked_number ||
+                            app.card?.masked_number;
+                          const receiverCard =
+                            app.transfer?.receiver_card?.card_number ||
+                            app.transfer?.receiver_card?.masked_number;
                           const destLabel =
                             app.transfer?.destination_type &&
                             app.transfer.destination_type !== 'CARD'

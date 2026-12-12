@@ -18,6 +18,8 @@ describe('formatters', () => {
       expect(formatCardNumberDisplay('8600-1234-5678-9012-999')).toBe('8600 1234 5678 9012');
       expect(cleanCardNumber('9860 1901 2345 6789 00')).toBe('9860190123456789');
       expect(formatCardNumberDisplay(null)).toBe('');
+      expect(formatCardNumberDisplay('8600****1234')).toBe('8600 **** 1234');
+      expect(formatCardNumberDisplay('8600 xxxx xxxx 1234')).toBe('8600 **** **** 1234');
       expect(cleanCardNumber(undefined)).toBe('');
     });
   });

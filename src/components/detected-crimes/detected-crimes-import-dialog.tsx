@@ -35,6 +35,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { detectedCrimesApi } from '@/lib/api';
+import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
 import type {
   DetectedCrimeImportAction,
@@ -149,8 +150,7 @@ export function DetectedCrimesImportDialog({
       const res = await detectedCrimesApi.commitImport(selectedFile);
       setCommitResult(res);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['detected-crimes'] }),
-        queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] }),
+        ...invalidateDetectedCrimeQueries(queryClient),
         queryClient.invalidateQueries({ queryKey: ['investigating-organs-active'] }),
         queryClient.invalidateQueries({ queryKey: ['investigating-organs-all'] }),
         queryClient.invalidateQueries({ queryKey: ['investigators-active'] }),
@@ -557,6 +557,12 @@ export function DetectedCrimesImportDialog({
                   </span>
                 </button>
               </div>
+              {(preview.warningCount ?? 0) > 0 && (
+                <div className="text-[11px] text-amber-600 font-medium">
+                  Ogohlantirishlar: {preview.warningCount} ta qatorda ma'lumot o'qilmadi (qator
+                  baribir import qilinadi, tegishli maydon bo'sh qoladi).
+                </div>
+              )}
 
               {/* Qo'shimcha tab bog'lanish ogohlantirishlari */}
               {orphanErrors.length > 0 && (
@@ -698,6 +704,15 @@ export function DetectedCrimesImportDialog({
                                       <div key={idx} className="flex items-start gap-1 text-[11px]">
                                         <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                                         <span>{e}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (row.warnings?.length ?? 0) > 0 ? (
+                                  <div className="space-y-0.5 text-amber-600">
+                                    {row.warnings!.map((w, idx) => (
+                                      <div key={idx} className="flex items-start gap-1 text-[11px]">
+                                        <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                        <span>{w}</span>
                                       </div>
                                     ))}
                                   </div>

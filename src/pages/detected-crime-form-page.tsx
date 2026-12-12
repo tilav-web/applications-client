@@ -59,7 +59,8 @@ import {
   investigatorsApi,
   neighborhoodsApi,
 } from '@/lib/api';
-import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
+import { changedDateFieldPayload, formatLocalDateISO, toTashkentDateInput } from '@/lib/date';
+import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
 import {
   criminalCodeCrimesSelectQueryOptions,
@@ -269,10 +270,10 @@ export function DetectedCrimeFormPage() {
     setCaseNumber(existing.case_number || '');
     setExternalStatId(existing.external_stat_id || '');
     setReportNumber(existing.report_number || '');
-    setReportDate(toLocalDateInputValue(existing.report_date));
+    setReportDate(toTashkentDateInput(existing.report_date));
     setKuspNumber(existing.kusp_number || '');
-    setDetectedAt(toLocalDateInputValue(existing.detected_at));
-    setCommittedAt(toLocalDateInputValue(existing.committed_at));
+    setDetectedAt(toTashkentDateInput(existing.detected_at));
+    setCommittedAt(toTashkentDateInput(existing.committed_at));
     setCommittedTimeNote(existing.committed_time_note || '');
     setDetectedById(existing.detected_by_id || existing.detected_by?.id || '');
     setQualificationType(existing.qualification_type || 'PRE_INVESTIGATION');
@@ -306,7 +307,7 @@ export function DetectedCrimeFormPage() {
     setCrimeStatusId(existing.crime_status_id || '');
     setMeasures(Array.isArray(existing.measures) ? existing.measures : []);
     setDecisionNumber(existing.decision_number || '');
-    setDecisionDate(toLocalDateInputValue(existing.decision_date));
+    setDecisionDate(toTashkentDateInput(existing.decision_date));
     setDecisionNote(existing.decision_note || '');
     setSuspectTree(Array.isArray(existing.suspect_tree) ? existing.suspect_tree : []);
     setSuspects(
@@ -462,10 +463,18 @@ export function DetectedCrimeFormPage() {
         case_number: caseNumber.trim() || null,
         external_stat_id: externalStatId.trim() || null,
         report_number: reportNumber.trim() || null,
-        report_date: reportDate || null,
+        report_date: changedDateFieldPayload(
+          reportDate,
+          toTashkentDateInput(existing?.report_date),
+        ),
         kusp_number: kuspNumber.trim() || null,
-        detected_at: detectedAt || undefined,
-        committed_at: committedAt || null,
+        detected_at:
+          changedDateFieldPayload(detectedAt, toTashkentDateInput(existing?.detected_at)) ||
+          undefined,
+        committed_at: changedDateFieldPayload(
+          committedAt,
+          toTashkentDateInput(existing?.committed_at),
+        ),
         committed_time_note: committedTimeNote.trim() || null,
         detected_by_id: detectedById || null,
         qualification_type: qualificationType,
@@ -493,7 +502,10 @@ export function DetectedCrimeFormPage() {
         crime_status_id: crimeStatusId || null,
         measures: measures.filter((m) => m.title.trim()),
         decision_number: decisionNumber.trim() || null,
-        decision_date: decisionDate || null,
+        decision_date: changedDateFieldPayload(
+          decisionDate,
+          toTashkentDateInput(existing?.decision_date),
+        ),
         decision_note: decisionNote.trim() || null,
         suspect_tree: sanitizeSuspectTree(suspectTree),
         transfers: evidenceState.buildEvidencePayload().transfers,
@@ -523,9 +535,7 @@ export function DetectedCrimeFormPage() {
         : detectedCrimesApi.create(payload);
     },
     onSuccess: (saved) => {
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes'] });
-      void queryClient.invalidateQueries({ queryKey: ['detected-crimes-stats'] });
-      void queryClient.invalidateQueries({ queryKey: ['detected-crime', saved.id] });
+      void invalidateDetectedCrimeQueries(queryClient, { id: saved.id });
       toast.success(isEdit ? 'Ma’lumotlar yangilandi' : 'Aniqlangan jinoyat ro‘yxatga olindi');
       navigate(`/detected-crimes/${saved.id}`);
     },
