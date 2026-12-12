@@ -28,6 +28,7 @@ import { useParams } from 'react-router-dom';
 import { EntityNetworkGraph } from '@/components/graph/entity-network-graph';
 import { CitizenCardsBreakdown } from '@/components/intelligence/citizen-cards-breakdown';
 import { CitizenDetectedCrimesCard } from '@/components/intelligence/citizen-detected-crimes-card';
+import { CitizenVictimCasesCard } from '@/components/intelligence/citizen-victim-cases-card';
 import { DossierAnalyticsSection } from '@/components/intelligence/dossier-analytics-section';
 import {
   DossierQuickDrawer,
@@ -567,6 +568,7 @@ export function CitizenDossierPage() {
       </Card>
 
       <CitizenDetectedCrimesCard citizenId={cit.id} />
+      <CitizenVictimCasesCard citizenId={cit.id} />
 
       {dossier.probableMatches.length > 0 && (
         <Card className="py-0 gap-0 border-amber-500/40 bg-amber-500/5 overflow-hidden">

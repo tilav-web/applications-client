@@ -189,6 +189,17 @@ export interface CriminalCaseDistrictReportParams {
   link_state?: 'linked' | 'unlinked';
 }
 
+export interface CriminalCaseVictimItem {
+  id: string;
+  case_number: string | null;
+  crime_article_raw: string | null;
+  initiated_at: string | null;
+  district_name: string | null;
+  is_solved: boolean;
+  damage_amount: string | null;
+  damage_currency: string | null;
+}
+
 export const criminalCasesApi = {
   getAll: async (params?: CriminalCaseListParams) => {
     const cleanParams: Record<string, string | number> = {};
@@ -257,6 +268,13 @@ export const criminalCasesApi = {
       params,
       responseType: 'blob',
     });
+    return res.data;
+  },
+
+  getByVictimCitizen: async (citizenId: string) => {
+    const res = await apiClient.get<CriminalCaseVictimItem[]>(
+      `/criminal-cases/by-victim/${citizenId}`,
+    );
     return res.data;
   },
 

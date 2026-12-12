@@ -14,6 +14,7 @@ export const CRIMINAL_CASE_AGGREGATE_QUERY_KEYS = [
   ['criminal-cases-district-report'],
   queryKeys.criminalCases.mapStats,
   ['criminal-cases-by-neighborhood'],
+  ['citizen-victim-cases'],
 ] as const;
 
 /** Bog'langan arizalar (status, qaror raqami, bog'liq ish) tomonidagi so'rovlar */

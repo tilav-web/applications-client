@@ -1616,6 +1616,9 @@ export interface CriminalCase {
   appeal_number_raw?: string | null;
   victim_full_name?: string | null;
   victim_birth_date?: string | null;
+  /** Jabrlanuvchi master fuqaro yozuvi (faqat ishonchli moslashda; ro'yxatda faqat id) */
+  victim_citizen_id?: string | null;
+  victim_citizen?: { id: string; full_name: string | null } | null;
   has_data_quality_warning?: boolean;
   data_quality_notes?: string | null;
   officer_notes?: string | null;

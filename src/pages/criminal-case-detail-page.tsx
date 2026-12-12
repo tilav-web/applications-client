@@ -25,7 +25,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
@@ -316,7 +316,17 @@ export function CriminalCaseDetailPage() {
                     <span>Jabrlanuvchi (fabuladan)</span>
                   </div>
                   <div className="font-semibold text-foreground mt-0.5 truncate">
-                    {cc.victim_full_name}
+                    {cc.victim_citizen?.id ? (
+                      <Link
+                        to={`/citizens/${cc.victim_citizen.id}`}
+                        className="text-primary hover:underline"
+                        title="Fuqaro profiliga o'tish (bazadagi ma'lumot biriktirilgan)"
+                      >
+                        {cc.victim_citizen.full_name || cc.victim_full_name}
+                      </Link>
+                    ) : (
+                      cc.victim_full_name
+                    )}
                   </div>
                   {cc.victim_birth_date && (
                     <div className="text-[10px] text-muted-foreground font-mono">
