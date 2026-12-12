@@ -347,8 +347,7 @@ export function ApplicationCreatePage() {
   const {
     handleUpdateTransferEntry,
     handleAddTransferEntry,
-    handleAddTransferWithSender,
-    handleUpdateSenderGroup,
+    handleMutateTransfers,
     handleAddTransitStep,
     handleSyncTransitSenderFromParent,
     handleRemoveTransferEntry,
@@ -3619,9 +3618,8 @@ export function ApplicationCreatePage() {
             applicantOwnerPreset={applicantOwnerPreset}
             excludeAppId={location.pathname.includes('/edit/') ? id : undefined}
             onUpdateTransferEntry={handleUpdateTransferEntry}
-            onUpdateSenderGroup={handleUpdateSenderGroup}
             onAddTransferEntry={handleAddTransferEntry}
-            onAddTransferWithSender={handleAddTransferWithSender}
+            onMutateTransfers={handleMutateTransfers}
             onAddTransitStep={handleAddTransitStep}
             onSyncTransitSenderFromParent={handleSyncTransitSenderFromParent}
             onRemoveTransferEntry={handleRemoveTransferEntry}

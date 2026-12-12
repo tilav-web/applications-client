@@ -1,28 +1,36 @@
 import {
   AlertCircle,
+  ArrowDownToLine,
   ArrowLeftRight,
   Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
-  Copy,
   CornerDownRight,
   CreditCard,
   GitBranch,
   Hash,
-  LayoutGrid,
   Phone,
   Plus,
   RefreshCw,
   ShieldAlert,
-  Table2,
   Trash2,
   User,
   UserCheck,
   X,
 } from 'lucide-react';
-import { memo, type RefObject, useMemo, useState } from 'react';
+import {
+  type Dispatch,
+  memo,
+  type RefObject,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   type CitizenEditorValue,
@@ -43,10 +51,6 @@ import type {
   TransferDestinationType,
 } from '@/types/models';
 
-import {
-  groupTransfersIntoSenderGroups,
-  sumTransferAmountsByCurrency,
-} from './application-form.helpers';
 import type { FinancialTransferEntry } from './application-form.types';
 import { TerminalMerchantLookupHint } from './terminal-merchant-lookup-hint';
 import {
@@ -54,6 +58,15 @@ import {
   isOwnerValueFilled,
   TransferPartyOwnerDialog,
 } from './transfer-party-owner-dialog';
+import {
+  type CopyDownResult,
+  copyReceiverDown,
+  copyVictimDown,
+  isReceiverSideEmpty,
+  isVictimSideEmpty,
+} from './use-transfer-list-handlers';
+
+const EMPTY_CARDS: Card[] = [];
 
 function cleanDigits(val?: string | null): string {
   return (val || '').replace(/\D/g, '');
@@ -161,312 +174,240 @@ export type ActiveTransferPopover = {
   type: 'victimCard' | 'receiverCard';
 } | null;
 
-interface FinancialTransfersSectionProps {
-  excludeAppId?: string;
-  hasFinancialLoss: boolean;
-  setHasFinancialLoss: (val: boolean) => void;
-  transferContainerRef: RefObject<HTMLDivElement | null>;
-  financialTransfers: FinancialTransferEntry[];
-  activeTransferPopover: ActiveTransferPopover;
-  setActiveTransferPopover: (val: ActiveTransferPopover) => void;
+type OwnerDialogState = {
+  index: number;
+  side: 'victim' | 'receiver';
+  mode: 'card-owner' | 'phone-owner';
+} | null;
+
+function CopyDownButton({
+  title,
+  disabled,
+  onClick,
+}: {
+  title: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={title}
+      className="inline-flex items-center gap-1 rounded-md border border-border bg-background/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+    >
+      <ArrowDownToLine className="h-3 w-3" />
+      Pastga tushirish
+    </button>
+  );
+}
+
+/** Kartaning oxirgi raqamlari (yoki yashirin ko'rinishi) — sarlavhada ixcham ko'rsatish uchun. */
+function summarizeCard(value?: string | null): string {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  if (raw.includes('*') || raw.includes('•')) return formatCardNumberDisplay(raw);
+  const digits = cleanDigits(raw);
+  return digits.length > 4 ? `•••• ${digits.slice(-4)}` : digits;
+}
+
+interface TransferBlockProps {
+  entry: FinancialTransferEntry;
+  index: number;
+  stepLabel: string;
+  parentStepLabel: string | null;
+  depth: number;
+  parentReceiverFilled: boolean;
+  isCollapsed: boolean;
+  canDelete: boolean;
+  victimPopoverOpen: boolean;
+  receiverPopoverOpen: boolean;
   filteredVictimCards: Card[];
   filteredReceiverCards: Card[];
   allBanks: Bank[];
   allProviders: PaymentProvider[];
-  allDistricts?: District[];
-  applicantOwnerPreset?: CitizenEditorValue | null;
+  excludeAppId?: string;
+  onToggle: (clientId: string) => void;
   onUpdateTransferEntry: (index: number, patch: Partial<FinancialTransferEntry>) => void;
-  onUpdateSenderGroup?: (indices: number[], patch: Partial<FinancialTransferEntry>) => void;
-  onAddTransferEntry: () => void;
-  onAddTransferWithSender?: (sourceIndex: number, copyReceiver: boolean) => void;
   onAddTransitStep: (parentClientId: string) => void;
   onSyncTransitSenderFromParent: (index: number) => void;
   onRemoveTransferEntry: (index: number) => void;
   onFillApplicantName: (index: number) => void;
+  onCopyVictimDown: (index: number) => void;
+  onCopyReceiverDown: (index: number) => void;
+  setActiveTransferPopover: (val: ActiveTransferPopover) => void;
+  setOwnerDialogState: Dispatch<SetStateAction<OwnerDialogState>>;
 }
 
-export const FinancialTransfersSection = memo(function FinancialTransfersSection({
-  excludeAppId,
-  hasFinancialLoss,
-  setHasFinancialLoss,
-  transferContainerRef,
-  financialTransfers,
-  activeTransferPopover,
-  setActiveTransferPopover,
+/** Ochiq blokning tanasi: faqat blok ochilganda mount bo'ladi. */
+function TransferBlockBody({
+  entry,
+  index,
+  parentStepLabel,
+  parentReceiverFilled,
+  victimPopoverOpen,
+  receiverPopoverOpen,
   filteredVictimCards,
   filteredReceiverCards,
   allBanks,
   allProviders,
-  allDistricts,
-  applicantOwnerPreset,
+  excludeAppId,
   onUpdateTransferEntry,
-  onUpdateSenderGroup,
-  onAddTransferEntry,
-  onAddTransferWithSender,
   onAddTransitStep,
   onSyncTransitSenderFromParent,
-  onRemoveTransferEntry,
   onFillApplicantName,
-}: FinancialTransfersSectionProps) {
-  const [ownerDialogState, setOwnerDialogState] = useState<{
-    index: number;
-    side: 'victim' | 'receiver';
-    mode: 'card-owner' | 'phone-owner';
-    groupIndices?: number[];
-  } | null>(null);
-  const [viewMode, setViewMode] = useState<'excel' | 'classic'>(() => {
-    try {
-      const saved = window.localStorage.getItem('uvd_transfer_view_mode');
-      if (saved === 'classic' || saved === 'excel') return saved;
-    } catch {
-      /* ignore */
-    }
-    return 'excel';
-  });
-  const [collapsedRowIds, setCollapsedRowIds] = useState<Set<string>>(() => new Set());
-  const [expandedTechIds, setExpandedTechIds] = useState<Set<string>>(() => new Set());
+  onCopyVictimDown,
+  onCopyReceiverDown,
+  setActiveTransferPopover,
+  setOwnerDialogState,
+}: TransferBlockProps) {
+  const [techOpen, setTechOpen] = useState(false);
+  const isTransit = Boolean(entry.isTransit);
+  const activeDestType: TransferDestinationType = entry.destinationType || 'CARD';
+  const activeChannel =
+    DESTINATION_CHANNEL_OPTIONS.find((opt) => opt.type === activeDestType) ||
+    DESTINATION_CHANNEL_OPTIONS[0];
+  const senderDigits = cleanDigits(entry.victimCardNumber);
+  const receiverDigits = cleanDigits(entry.receiverCardNumber);
+  const isSameCardError =
+    activeDestType === 'CARD' && senderDigits.length >= 8 && senderDigits === receiverDigits;
 
-  const toggleTechDetails = (clientId: string) => {
-    setExpandedTechIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(clientId)) next.delete(clientId);
-      else next.add(clientId);
-      return next;
-    });
-  };
+  const patchSender = (idx: number, patch: Partial<FinancialTransferEntry>) =>
+    onUpdateTransferEntry(idx, patch);
 
-  const toggleRowCollapsed = (clientId: string) => {
-    setCollapsedRowIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(clientId)) next.delete(clientId);
-      else next.add(clientId);
-      return next;
-    });
-  };
-
-  const setGroupRowsCollapsed = (clientIds: string[], collapse: boolean) => {
-    setCollapsedRowIds((prev) => {
-      const next = new Set(prev);
-      for (const cid of clientIds) {
-        if (collapse) next.add(cid);
-        else next.delete(cid);
-      }
-      return next;
-    });
-  };
-
-  const handleSetViewMode = (mode: 'excel' | 'classic') => {
-    setViewMode(mode);
-    try {
-      window.localStorage.setItem('uvd_transfer_view_mode', mode);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const activeDialogEntry =
-    ownerDialogState !== null ? financialTransfers[ownerDialogState.index] || null : null;
-  const hierarchyMeta = useMemo(() => {
-    const byId = new Map(financialTransfers.map((item) => [item.clientId, item]));
-    const childCounters = new Map<string, number>();
-    const meta = new Map<
-      string,
-      { stepLabel: string; depth: number; parentStepLabel: string | null }
-    >();
-    let rootSeq = 0;
-
-    for (const item of financialTransfers) {
-      const parentId = item.isTransit ? item.parentClientId || null : null;
-      const parentEntry = parentId && parentId !== item.clientId ? byId.get(parentId) : undefined;
-      if (!parentEntry) {
-        rootSeq += 1;
-        meta.set(item.clientId, {
-          stepLabel: String(rootSeq),
-          depth: 0,
-          parentStepLabel: null,
-        });
-      } else {
-        const parentMeta = meta.get(parentEntry.clientId);
-        const nextChildIdx = (childCounters.get(parentEntry.clientId) ?? 0) + 1;
-        childCounters.set(parentEntry.clientId, nextChildIdx);
-        const parentLabel = parentMeta?.stepLabel || String(rootSeq || 1);
-        meta.set(item.clientId, {
-          stepLabel: `${parentLabel}.${nextChildIdx}`,
-          depth: Math.min((parentMeta?.depth ?? 0) + 1, 3),
-          parentStepLabel: parentLabel,
-        });
-      }
-    }
-
-    return { meta, byId };
-  }, [financialTransfers]);
-
-  const senderGroups = useMemo(
-    () => groupTransfersIntoSenderGroups(financialTransfers, hierarchyMeta.meta),
-    [financialTransfers, hierarchyMeta.meta],
-  );
-
-  const patchSender = (
-    index: number,
-    patch: Partial<FinancialTransferEntry>,
-    groupIndices?: number[],
-  ) => {
-    if (groupIndices && groupIndices.length > 1 && onUpdateSenderGroup) {
-      onUpdateSenderGroup(groupIndices, patch);
-    } else {
-      onUpdateTransferEntry(index, patch);
-    }
-  };
-
-  const renderSenderCardColumn = (
-    entry: FinancialTransferEntry,
-    index: number,
-    opts: {
-      isTransit: boolean;
-      parentEntry?: FinancialTransferEntry;
-      parentStepLabel?: string | null;
-      groupIndices?: number[];
-    },
-  ) => {
-    const { isTransit, parentEntry, parentStepLabel, groupIndices } = opts;
-    return (
-      <div
-        className={`p-4 rounded-xl border shadow-sm space-y-3 relative ${
-          isTransit ? 'border-amber-500/30 bg-muted/10' : 'border-border bg-muted/10'
-        }`}
-      >
-        <div className="flex items-center justify-between border-b border-border/40 pb-2 gap-1.5">
-          <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-            <CreditCard
-              className={`h-4 w-4 shrink-0 ${isTransit ? 'text-amber-500' : 'text-primary'}`}
-            />
-            {isTransit ? 'Jo‘natuvchi (Firibgar / Tranzit)' : 'Jabrlanuvchi Bank Kartasi'}
-          </span>
-          {entry.victimCardId ? (
-            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
-              <CheckCircle2 className="h-3 w-3" />
-              Bazadagi karta
-              <button
-                type="button"
-                onClick={() =>
-                  patchSender(
-                    index,
-                    {
-                      victimCardId: null,
-                      ...(isTransit ? { senderManuallyEdited: true } : {}),
-                    },
-                    groupIndices,
-                  )
-                }
-                className="ml-1 hover:text-foreground"
-                title="Bog‘lanishni bekor qilish"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ) : entry.victimCardNumber ? (
-            <Badge variant="outline" className="text-[10px] text-muted-foreground">
-              Yangi karta
-            </Badge>
-          ) : null}
+  return (
+    <div className="p-3 space-y-3 border-t border-border/40">
+      {isSameCardError && (
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>Jo‘natuvchi va qabul qiluvchi karta raqami bir xil bo‘lishi mumkin emas.</span>
         </div>
+      )}
 
-        {isTransit && parentEntry && (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 px-2.5 py-1.5 text-[10px] text-amber-800 dark:text-amber-300">
-            <span>
-              {entry.senderManuallyEdited
-                ? 'Jo‘natuvchi karta qo‘lda tahrirlangan'
-                : `${parentStepLabel}-o‘tkazmadagi qabul qiluvchi kartadan olindi`}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* 1. JABRLANUVCHI KARTASI */}
+        <div
+          className={`p-4 rounded-xl border shadow-sm space-y-3 relative ${
+            isTransit ? 'border-amber-500/30 bg-muted/10' : 'border-border bg-muted/10'
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-border/40 pb-2 gap-1.5">
+            <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <CreditCard
+                className={`h-4 w-4 shrink-0 ${isTransit ? 'text-amber-500' : 'text-primary'}`}
+              />
+              {isTransit ? 'Jo‘natuvchi (Firibgar / Tranzit)' : 'Jabrlanuvchi Bank Kartasi'}
             </span>
-            {entry.senderManuallyEdited && parentEntry.receiverCardNumber && (
-              <button
-                type="button"
-                onClick={() => onSyncTransitSenderFromParent(index)}
-                className="inline-flex items-center gap-1 font-semibold underline hover:text-amber-600 cursor-pointer"
-              >
-                <RefreshCw className="h-2.5 w-2.5" />
-                Qayta olish
-              </button>
-            )}
+            <div className="flex items-center gap-1.5">
+              <CopyDownButton
+                title="Jabrlanuvchi ma‘lumotini pastdagi bo‘sh blokka (yoki yangi blokka) tushirish"
+                disabled={isVictimSideEmpty(entry)}
+                onClick={() => onCopyVictimDown(index)}
+              />
+              {entry.victimCardId ? (
+                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Bazadagi karta
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patchSender(index, {
+                        victimCardId: null,
+                        ...(isTransit ? { senderManuallyEdited: true } : {}),
+                      })
+                    }
+                    className="ml-1 hover:text-foreground"
+                    title="Bog‘lanishni bekor qilish"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ) : entry.victimCardNumber ? (
+                <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                  Yangi karta
+                </Badge>
+              ) : null}
+            </div>
           </div>
-        )}
 
-        <div className="relative space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">
-            Karta raqami (16 talik yoki yashirin) *
-          </label>
-          <div className="flex items-center gap-1.5">
-            <Input
-              placeholder={isTransit ? '9860 0000 0000 0000' : '8600 0000 0000 0000'}
-              value={formatCardNumberDisplay(entry.victimCardNumber)}
-              onFocus={() => setActiveTransferPopover({ index, type: 'victimCard' })}
-              onChange={(e) => {
-                const val = formatCardNumberDisplay(e.target.value);
-                patchSender(
-                  index,
-                  {
+          {isTransit && parentStepLabel && (
+            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 px-2.5 py-1.5 text-[10px] text-amber-800 dark:text-amber-300">
+              <span>
+                {entry.senderManuallyEdited
+                  ? 'Jo‘natuvchi karta qo‘lda tahrirlangan'
+                  : `${parentStepLabel}-o‘tkazmadagi qabul qiluvchi kartadan olindi`}
+              </span>
+              {entry.senderManuallyEdited && parentReceiverFilled && (
+                <button
+                  type="button"
+                  onClick={() => onSyncTransitSenderFromParent(index)}
+                  className="inline-flex items-center gap-1 font-semibold underline hover:text-amber-600 cursor-pointer"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" />
+                  Qayta olish
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="relative space-y-1">
+            <label className="text-[11px] font-semibold text-muted-foreground">
+              Karta raqami (16 talik yoki yashirin) *
+            </label>
+            <div className="flex items-center gap-1.5">
+              <Input
+                placeholder={isTransit ? '9860 0000 0000 0000' : '8600 0000 0000 0000'}
+                value={formatCardNumberDisplay(entry.victimCardNumber)}
+                onFocus={() => setActiveTransferPopover({ index, type: 'victimCard' })}
+                onChange={(e) => {
+                  const val = formatCardNumberDisplay(e.target.value);
+                  patchSender(index, {
                     victimCardNumber: val,
                     victimCardId: null,
                     ...(isTransit ? { senderManuallyEdited: true } : {}),
-                  },
-                  groupIndices,
-                );
-                setActiveTransferPopover({ index, type: 'victimCard' });
-              }}
-              className="h-9 text-xs font-mono font-bold tracking-wider flex-1"
-              maxLength={19}
-            />
-            <OwnerTriggerButton
-              filled={isOwnerValueFilled(entry.victimCardOwner)}
-              title={
-                isOwnerValueFilled(entry.victimCardOwner)
-                  ? `Karta egasi: ${getOwnerSummaryLabel(entry.victimCardOwner)} (tahrirlash)`
-                  : 'Karta raqami egasining ma‘lumotlarini kiritish'
-              }
-              onClick={() =>
-                setOwnerDialogState({
-                  index,
-                  side: 'victim',
-                  mode: 'card-owner',
-                  groupIndices,
-                })
-              }
-            />
-          </div>
-          {isMaskedCardInput(entry.victimCardNumber) && (
-            <p className="text-[10.5px] font-medium text-amber-700 dark:text-amber-400">
-              {MASKED_CARD_HINT}
-            </p>
-          )}
-          {isOwnerValueFilled(entry.victimCardOwner) && (
-            <button
-              type="button"
-              onClick={() =>
-                setOwnerDialogState({
-                  index,
-                  side: 'victim',
-                  mode: 'card-owner',
-                  groupIndices,
-                })
-              }
-              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
-            >
-              <User className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                Karta egasi: {getOwnerSummaryLabel(entry.victimCardOwner)}
-              </span>
-            </button>
-          )}
-          {entry.victimCardNumber && (
-            <LiveRadarBadge
-              type="card_number"
-              value={entry.victimCardNumber}
-              excludeAppId={excludeAppId}
-            />
-          )}
-          {activeTransferPopover?.index === index &&
-            activeTransferPopover.type === 'victimCard' &&
-            filteredVictimCards.length > 0 && (
+                  });
+                  setActiveTransferPopover({ index, type: 'victimCard' });
+                }}
+                className="h-9 text-xs font-mono font-bold tracking-wider flex-1"
+                maxLength={19}
+              />
+              <OwnerTriggerButton
+                filled={isOwnerValueFilled(entry.victimCardOwner)}
+                title={
+                  isOwnerValueFilled(entry.victimCardOwner)
+                    ? `Karta egasi: ${getOwnerSummaryLabel(entry.victimCardOwner)} (tahrirlash)`
+                    : 'Karta raqami egasining ma‘lumotlarini kiritish'
+                }
+                onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'card-owner' })}
+              />
+            </div>
+            {isMaskedCardInput(entry.victimCardNumber) && (
+              <p className="text-[10.5px] font-medium text-amber-700 dark:text-amber-400">
+                {MASKED_CARD_HINT}
+              </p>
+            )}
+            {isOwnerValueFilled(entry.victimCardOwner) && (
+              <button
+                type="button"
+                onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'card-owner' })}
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+              >
+                <User className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  Karta egasi: {getOwnerSummaryLabel(entry.victimCardOwner)}
+                </span>
+              </button>
+            )}
+            {entry.victimCardNumber && (
+              <LiveRadarBadge
+                type="card_number"
+                value={entry.victimCardNumber}
+                excludeAppId={excludeAppId}
+              />
+            )}
+            {victimPopoverOpen && filteredVictimCards.length > 0 && (
               <div className="absolute z-50 left-0 right-0 top-[60px] bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto p-1 text-xs">
                 {filteredVictimCards.map((c) => {
                   const primaryPhone = getPrimaryCardPhoneLink(c);
@@ -475,25 +416,21 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                       key={c.id}
                       type="button"
                       onClick={() => {
-                        patchSender(
-                          index,
-                          {
-                            victimCardId: c.id,
-                            victimCardNumber: formatCardNumberDisplay(
-                              c.card_number || c.masked_number,
-                            ),
-                            victimCardFullName: c.full_name || '',
-                            victimBankName: c.bank?.name || '',
-                            victimCardOwner: c.citizen ? citizenToEditorValue(c.citizen) : null,
-                            victimCardPhone: primaryPhone?.phone?.phone_number || '',
-                            victimCardPhoneLinkType: primaryPhone?.link_type || 'SMS_INFORMING',
-                            victimCardPhoneOwner: primaryPhone?.phone?.citizen
-                              ? citizenToEditorValue(primaryPhone.phone.citizen)
-                              : null,
-                            ...(isTransit ? { senderManuallyEdited: true } : {}),
-                          },
-                          groupIndices,
-                        );
+                        patchSender(index, {
+                          victimCardId: c.id,
+                          victimCardNumber: formatCardNumberDisplay(
+                            c.card_number || c.masked_number,
+                          ),
+                          victimCardFullName: c.full_name || '',
+                          victimBankName: c.bank?.name || '',
+                          victimCardOwner: c.citizen ? citizenToEditorValue(c.citizen) : null,
+                          victimCardPhone: primaryPhone?.phone?.phone_number || '',
+                          victimCardPhoneLinkType: primaryPhone?.link_type || 'SMS_INFORMING',
+                          victimCardPhoneOwner: primaryPhone?.phone?.citizen
+                            ? citizenToEditorValue(primaryPhone.phone.citizen)
+                            : null,
+                          ...(isTransit ? { senderManuallyEdited: true } : {}),
+                        });
                         setActiveTransferPopover(null);
                       }}
                       className="w-full text-left px-2.5 py-2 rounded hover:bg-muted flex items-center justify-between cursor-pointer"
@@ -509,154 +446,106 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                 })}
               </div>
             )}
-        </div>
+          </div>
 
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-1">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <label className="text-[11px] font-semibold text-muted-foreground">
+                Karta egasining F.I.SH.
+              </label>
+              {!isTransit && (
+                <button
+                  type="button"
+                  onClick={() => onFillApplicantName(index)}
+                  className="text-[10px] font-semibold text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
+                >
+                  <UserCheck className="h-3 w-3" /> Arizachining o‘zi
+                </button>
+              )}
+            </div>
+            <Input
+              placeholder="ESHMATOV TOSHMAT..."
+              value={entry.victimCardFullName}
+              onChange={(e) =>
+                patchSender(index, {
+                  victimCardFullName: e.target.value.toUpperCase(),
+                  ...(isTransit ? { senderManuallyEdited: true } : {}),
+                })
+              }
+              className="h-9 text-xs font-medium uppercase"
+            />
+          </div>
+
+          <div className="space-y-1">
             <label className="text-[11px] font-semibold text-muted-foreground">
-              Karta egasining F.I.SH.
+              Xizmat ko‘rsatuvchi bank
             </label>
-            {!isTransit && (
+            <select
+              value={entry.victimBankName || ''}
+              onChange={(e) =>
+                patchSender(index, {
+                  victimBankName: e.target.value,
+                  ...(isTransit ? { senderManuallyEdited: true } : {}),
+                })
+              }
+              className="h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+            >
+              <option value="">-- BANKNI TANLANG --</option>
+              {allBanks.map((b) => (
+                <option key={b.id} value={b.name || ''}>
+                  {b.name?.toUpperCase()}
+                </option>
+              ))}
+              {entry.victimBankName &&
+                !allBanks.some(
+                  (b) =>
+                    b.name?.trim().toUpperCase() === entry.victimBankName?.trim().toUpperCase(),
+                ) && (
+                  <option value={entry.victimBankName}>{entry.victimBankName.toUpperCase()}</option>
+                )}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+              <Phone className="h-3 w-3 text-primary" /> Kartaga bog‘langan telefon raqam
+            </label>
+            <div className="flex items-center gap-1.5">
+              <PhoneInput
+                value={entry.victimCardPhone || ''}
+                onChange={(val) =>
+                  patchSender(index, {
+                    victimCardPhone: val,
+                    ...(isTransit ? { senderManuallyEdited: true } : {}),
+                  })
+                }
+                className="flex-1"
+              />
+              <OwnerTriggerButton
+                filled={isOwnerValueFilled(entry.victimCardPhoneOwner)}
+                title={
+                  isOwnerValueFilled(entry.victimCardPhoneOwner)
+                    ? `Telefon egasi: ${getOwnerSummaryLabel(entry.victimCardPhoneOwner)} (tahrirlash)`
+                    : 'Telefon raqami egasining ma‘lumotlarini kiritish'
+                }
+                onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'phone-owner' })}
+              />
+            </div>
+            {isOwnerValueFilled(entry.victimCardPhoneOwner) && (
               <button
                 type="button"
-                onClick={() => {
-                  if (groupIndices && groupIndices.length > 1 && applicantOwnerPreset) {
-                    const name = applicantOwnerPreset.fields.full_name?.trim().toUpperCase() || '';
-                    patchSender(
-                      index,
-                      {
-                        ...(name ? { victimCardFullName: name } : {}),
-                        victimCardOwner: applicantOwnerPreset,
-                      },
-                      groupIndices,
-                    );
-                  } else {
-                    onFillApplicantName(index);
-                  }
-                }}
-                className="text-[10px] font-semibold text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
+                onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'phone-owner' })}
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
               >
-                <UserCheck className="h-3 w-3" /> Arizachining o‘zi
+                <User className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  Telefon egasi: {getOwnerSummaryLabel(entry.victimCardPhoneOwner)}
+                </span>
               </button>
             )}
           </div>
-          <Input
-            placeholder="ESHMATOV TOSHMAT..."
-            value={entry.victimCardFullName}
-            onChange={(e) =>
-              patchSender(
-                index,
-                {
-                  victimCardFullName: e.target.value.toUpperCase(),
-                  ...(isTransit ? { senderManuallyEdited: true } : {}),
-                },
-                groupIndices,
-              )
-            }
-            className="h-9 text-xs font-medium uppercase"
-          />
         </div>
 
-        <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground">
-            Xizmat ko‘rsatuvchi bank
-          </label>
-          <select
-            value={entry.victimBankName || ''}
-            onChange={(e) =>
-              patchSender(
-                index,
-                {
-                  victimBankName: e.target.value,
-                  ...(isTransit ? { senderManuallyEdited: true } : {}),
-                },
-                groupIndices,
-              )
-            }
-            className="h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-          >
-            <option value="">-- BANKNI TANLANG --</option>
-            {allBanks.map((b) => (
-              <option key={b.id} value={b.name || ''}>
-                {b.name?.toUpperCase()}
-              </option>
-            ))}
-            {entry.victimBankName &&
-              !allBanks.some(
-                (b) => b.name?.trim().toUpperCase() === entry.victimBankName?.trim().toUpperCase(),
-              ) && (
-                <option value={entry.victimBankName}>{entry.victimBankName.toUpperCase()}</option>
-              )}
-          </select>
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-            <Phone className="h-3 w-3 text-primary" /> Kartaga bog‘langan telefon raqam
-          </label>
-          <div className="flex items-center gap-1.5">
-            <PhoneInput
-              value={entry.victimCardPhone || ''}
-              onChange={(val) =>
-                patchSender(
-                  index,
-                  {
-                    victimCardPhone: val,
-                    ...(isTransit ? { senderManuallyEdited: true } : {}),
-                  },
-                  groupIndices,
-                )
-              }
-              className="flex-1"
-            />
-            <OwnerTriggerButton
-              filled={isOwnerValueFilled(entry.victimCardPhoneOwner)}
-              title={
-                isOwnerValueFilled(entry.victimCardPhoneOwner)
-                  ? `Telefon egasi: ${getOwnerSummaryLabel(entry.victimCardPhoneOwner)} (tahrirlash)`
-                  : 'Telefon raqami egasining ma‘lumotlarini kiritish'
-              }
-              onClick={() =>
-                setOwnerDialogState({
-                  index,
-                  side: 'victim',
-                  mode: 'phone-owner',
-                  groupIndices,
-                })
-              }
-            />
-          </div>
-          {isOwnerValueFilled(entry.victimCardPhoneOwner) && (
-            <button
-              type="button"
-              onClick={() =>
-                setOwnerDialogState({
-                  index,
-                  side: 'victim',
-                  mode: 'phone-owner',
-                  groupIndices,
-                })
-              }
-              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
-            >
-              <User className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                Telefon egasi: {getOwnerSummaryLabel(entry.victimCardPhoneOwner)}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  const renderTransferAndReceiverColumns = (entry: FinancialTransferEntry, index: number) => {
-    const activeDestType: TransferDestinationType = entry.destinationType || 'CARD';
-    const activeChannel =
-      DESTINATION_CHANNEL_OPTIONS.find((opt) => opt.type === activeDestType) ||
-      DESTINATION_CHANNEL_OPTIONS[0];
-    return (
-      <>
         {/* 2. O'TKAZMA MA'LUMOTI */}
         <div className="p-4 rounded-xl border border-primary/30 bg-primary/5 shadow-sm space-y-3">
           <div className="flex items-center justify-between border-b border-primary/20 pb-2">
@@ -786,11 +675,10 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
               <OwnerTriggerButton
                 filled={Boolean(entry.terminalId?.trim() || entry.merchantId?.trim())}
                 title="Terminal ID va Merchant ID rekvizitlarini kiritish"
-                onClick={() => toggleTechDetails(entry.clientId)}
+                onClick={() => setTechOpen((v) => !v)}
               />
             </div>
-            {(expandedTechIds.has(entry.clientId) ||
-              Boolean(entry.terminalId?.trim() || entry.merchantId?.trim())) && (
+            {(techOpen || Boolean(entry.terminalId?.trim() || entry.merchantId?.trim())) && (
               <div className="grid grid-cols-2 gap-2 pt-1.5">
                 <div className="space-y-1">
                   <label className="text-[10.5px] font-semibold text-muted-foreground">
@@ -829,32 +717,39 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
           </div>
         </div>
 
-        {/* 3. QABUL QILUVCHI (FIRIBGAR KARTASI / KRIPTO / SERVIS / HISOB / NAQD) */}
+        {/* 3. QABUL QILUVCHI */}
         <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 shadow-sm space-y-3 relative">
           <div className="flex items-center justify-between border-b border-rose-500/20 pb-2 gap-1.5">
             <span className="text-xs font-bold text-rose-500 flex items-center gap-1.5">
               <ShieldAlert className="h-4 w-4 shrink-0" />
               Qabul Qiluvchi (Firibgar)
             </span>
-            {activeDestType === 'CARD' &&
-              (entry.receiverCardId ? (
-                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Bazadagi karta
-                  <button
-                    type="button"
-                    onClick={() => onUpdateTransferEntry(index, { receiverCardId: null })}
-                    className="ml-1 hover:text-foreground"
-                    title="Bog‘lanishni bekor qilish"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              ) : entry.receiverCardNumber ? (
-                <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                  Yangi firibgar kartasi
-                </Badge>
-              ) : null)}
+            <div className="flex items-center gap-1.5">
+              <CopyDownButton
+                title="Qabul qiluvchi ma‘lumotini pastdagi bo‘sh blokka (yoki yangi blokka) tushirish"
+                disabled={isReceiverSideEmpty(entry)}
+                onClick={() => onCopyReceiverDown(index)}
+              />
+              {activeDestType === 'CARD' &&
+                (entry.receiverCardId ? (
+                  <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Bazadagi karta
+                    <button
+                      type="button"
+                      onClick={() => onUpdateTransferEntry(index, { receiverCardId: null })}
+                      className="ml-1 hover:text-foreground"
+                      title="Bog‘lanishni bekor qilish"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ) : entry.receiverCardNumber ? (
+                  <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                    Yangi firibgar kartasi
+                  </Badge>
+                ) : null)}
+            </div>
           </div>
 
           {/* Kanal tanlovi */}
@@ -961,49 +856,44 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                     excludeAppId={excludeAppId}
                   />
                 )}
-                {activeTransferPopover?.index === index &&
-                  activeTransferPopover.type === 'receiverCard' &&
-                  filteredReceiverCards.length > 0 && (
-                    <div className="absolute z-50 left-0 right-0 top-[60px] bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto p-1 text-xs">
-                      {filteredReceiverCards.map((c) => {
-                        const primaryPhone = getPrimaryCardPhoneLink(c);
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              onUpdateTransferEntry(index, {
-                                receiverCardId: c.id,
-                                receiverCardNumber: formatCardNumberDisplay(
-                                  c.card_number || c.masked_number,
-                                ),
-                                receiverCardFullName: c.full_name || '',
-                                receiverBankName: c.bank?.name || '',
-                                receiverCardOwner: c.citizen
-                                  ? citizenToEditorValue(c.citizen)
-                                  : null,
-                                receiverCardPhone: primaryPhone?.phone?.phone_number || '',
-                                receiverCardPhoneLinkType:
-                                  primaryPhone?.link_type || 'SMS_INFORMING',
-                                receiverCardPhoneOwner: primaryPhone?.phone?.citizen
-                                  ? citizenToEditorValue(primaryPhone.phone.citizen)
-                                  : null,
-                              });
-                              setActiveTransferPopover(null);
-                            }}
-                            className="w-full text-left px-2.5 py-2 rounded hover:bg-muted flex items-center justify-between cursor-pointer"
-                          >
-                            <span className="font-mono font-bold text-rose-500">
-                              {formatCardNumberDisplay(c.card_number || c.masked_number)}
-                            </span>
-                            <span className="text-[11px] text-muted-foreground truncate ml-2">
-                              {c.full_name} {c.bank ? `(${c.bank.name})` : ''}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                {receiverPopoverOpen && filteredReceiverCards.length > 0 && (
+                  <div className="absolute z-50 left-0 right-0 top-[60px] bg-popover border border-border rounded-lg shadow-xl max-h-48 overflow-y-auto p-1 text-xs">
+                    {filteredReceiverCards.map((c) => {
+                      const primaryPhone = getPrimaryCardPhoneLink(c);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            onUpdateTransferEntry(index, {
+                              receiverCardId: c.id,
+                              receiverCardNumber: formatCardNumberDisplay(
+                                c.card_number || c.masked_number,
+                              ),
+                              receiverCardFullName: c.full_name || '',
+                              receiverBankName: c.bank?.name || '',
+                              receiverCardOwner: c.citizen ? citizenToEditorValue(c.citizen) : null,
+                              receiverCardPhone: primaryPhone?.phone?.phone_number || '',
+                              receiverCardPhoneLinkType: primaryPhone?.link_type || 'SMS_INFORMING',
+                              receiverCardPhoneOwner: primaryPhone?.phone?.citizen
+                                ? citizenToEditorValue(primaryPhone.phone.citizen)
+                                : null,
+                            });
+                            setActiveTransferPopover(null);
+                          }}
+                          className="w-full text-left px-2.5 py-2 rounded hover:bg-muted flex items-center justify-between cursor-pointer"
+                        >
+                          <span className="font-mono font-bold text-rose-500">
+                            {formatCardNumberDisplay(c.card_number || c.masked_number)}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground truncate ml-2">
+                            {c.full_name} {c.bank ? `(${c.bank.name})` : ''}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -1157,9 +1047,276 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
             </>
           )}
         </div>
-      </>
-    );
-  };
+      </div>
+
+      {activeDestType === 'CARD' && (
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/40">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onAddTransitStep(entry.clientId)}
+            title="Pul ushbu qabul qiluvchi kartadan keyingi kartaga o‘tgan bo‘lsa"
+            className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
+          >
+            <CornerDownRight className="h-3 w-3" />
+            Oqim davomi
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TransferBlock = memo(function TransferBlock(props: TransferBlockProps) {
+  const {
+    entry,
+    index,
+    stepLabel,
+    parentStepLabel,
+    depth,
+    isCollapsed,
+    canDelete,
+    onToggle,
+    onRemoveTransferEntry,
+  } = props;
+  const isTransit = Boolean(entry.isTransit);
+  const activeDestType: TransferDestinationType = entry.destinationType || 'CARD';
+  const victimSummary = summarizeCard(entry.victimCardNumber);
+  const receiverSummary =
+    activeDestType === 'CARD'
+      ? entry.receiverCardNumber
+        ? formatCardNumberDisplay(entry.receiverCardNumber)
+        : ''
+      : entry.destinationValue || entry.destinationPlatform || '';
+  const amountSummary = entry.amount
+    ? `${formatAmountInput(entry.amount)} ${entry.currency || 'UZS'}`
+    : '';
+  const indentClass =
+    depth === 1
+      ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
+      : depth === 2
+        ? 'ml-6 sm:ml-12 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
+        : depth >= 3
+          ? 'ml-8 sm:ml-16 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
+          : '';
+
+  return (
+    <div className={indentClass} data-transfer-id={entry.clientId}>
+      <div
+        className={`rounded-xl border shadow-2xs overflow-hidden ${
+          isTransit
+            ? 'border-amber-500/40 bg-amber-500/[0.04]'
+            : 'border-border/80 bg-background/70'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/20 hover:bg-muted/35 transition-colors">
+          <button
+            type="button"
+            aria-expanded={!isCollapsed}
+            onClick={() => onToggle(entry.clientId)}
+            className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
+          >
+            {isCollapsed ? (
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-primary shrink-0" />
+            )}
+            <span
+              className={`inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-md text-[11px] font-mono font-bold shrink-0 ${
+                isTransit
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'bg-primary/10 text-primary'
+              }`}
+            >
+              {stepLabel}
+            </span>
+            {isTransit && (
+              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px] gap-1 shrink-0">
+                <GitBranch className="h-3 w-3" />
+                Tranzit{parentStepLabel ? ` (${parentStepLabel}-o‘tkazmadan davomi)` : ''}
+              </Badge>
+            )}
+            <span className="text-[11px] font-mono text-muted-foreground truncate">
+              {victimSummary || '—'}
+            </span>
+            <span className="text-[11px] text-muted-foreground shrink-0">→</span>
+            <span className="text-xs font-semibold text-foreground truncate">
+              {amountSummary || 'Summa kiritilmagan'}
+            </span>
+            {receiverSummary && (
+              <span className="text-[11px] font-mono text-muted-foreground truncate hidden sm:inline">
+                → {receiverSummary}
+              </span>
+            )}
+            {entry.transferDate && (
+              <span className="text-[10.5px] font-mono text-muted-foreground/80 shrink-0 hidden md:inline">
+                • {entry.transferDate}
+                {entry.transferTime ? ` ${entry.transferTime}` : ''}
+              </span>
+            )}
+          </button>
+
+          {canDelete && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onRemoveTransferEntry(index)}
+              title="O‘tkazmani o‘chirish"
+              className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 shrink-0 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+
+        {!isCollapsed && <TransferBlockBody {...props} />}
+      </div>
+    </div>
+  );
+});
+
+interface FinancialTransfersSectionProps {
+  excludeAppId?: string;
+  hasFinancialLoss: boolean;
+  setHasFinancialLoss: (val: boolean) => void;
+  transferContainerRef: RefObject<HTMLDivElement | null>;
+  financialTransfers: FinancialTransferEntry[];
+  activeTransferPopover: ActiveTransferPopover;
+  setActiveTransferPopover: (val: ActiveTransferPopover) => void;
+  filteredVictimCards: Card[];
+  filteredReceiverCards: Card[];
+  allBanks: Bank[];
+  allProviders: PaymentProvider[];
+  allDistricts?: District[];
+  applicantOwnerPreset?: CitizenEditorValue | null;
+  onUpdateTransferEntry: (index: number, patch: Partial<FinancialTransferEntry>) => void;
+  onAddTransferEntry: () => void;
+  onAddTransitStep: (parentClientId: string) => void;
+  onSyncTransitSenderFromParent: (index: number) => void;
+  onRemoveTransferEntry: (index: number) => void;
+  onFillApplicantName: (index: number) => void;
+  /** Ro'yxatni to'liq almashtirish (pastga tushirish amallari uchun). */
+  onMutateTransfers: (
+    updater: (prev: FinancialTransferEntry[]) => FinancialTransferEntry[],
+  ) => void;
+}
+
+export const FinancialTransfersSection = memo(function FinancialTransfersSection({
+  excludeAppId,
+  hasFinancialLoss,
+  setHasFinancialLoss,
+  transferContainerRef,
+  financialTransfers,
+  activeTransferPopover,
+  setActiveTransferPopover,
+  filteredVictimCards,
+  filteredReceiverCards,
+  allBanks,
+  allProviders,
+  allDistricts,
+  applicantOwnerPreset,
+  onUpdateTransferEntry,
+  onAddTransferEntry,
+  onAddTransitStep,
+  onSyncTransitSenderFromParent,
+  onRemoveTransferEntry,
+  onFillApplicantName,
+  onMutateTransfers,
+}: FinancialTransfersSectionProps) {
+  const [ownerDialogState, setOwnerDialogState] = useState<OwnerDialogState>(null);
+  const [collapsedRowIds, setCollapsedRowIds] = useState<Set<string>>(() => new Set());
+  const entriesRef = useRef(financialTransfers);
+  useEffect(() => {
+    entriesRef.current = financialTransfers;
+  });
+
+  const toggleRowCollapsed = useCallback((clientId: string) => {
+    setCollapsedRowIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(clientId)) next.delete(clientId);
+      else next.add(clientId);
+      return next;
+    });
+  }, []);
+
+  const collapseAllExisting = useCallback(() => {
+    setCollapsedRowIds(new Set(entriesRef.current.map((item) => item.clientId)));
+  }, []);
+
+  const handleAddBlock = useCallback(() => {
+    collapseAllExisting();
+    onAddTransferEntry();
+  }, [collapseAllExisting, onAddTransferEntry]);
+
+  const handleAddTransit = useCallback(
+    (parentClientId: string) => {
+      collapseAllExisting();
+      onAddTransitStep(parentClientId);
+    },
+    [collapseAllExisting, onAddTransitStep],
+  );
+
+  const applyCopyDown = useCallback(
+    (result: CopyDownResult) => {
+      const target = result.targetClientId;
+      if (!target) return;
+      onMutateTransfers(() => result.entries);
+      setCollapsedRowIds(
+        new Set(result.entries.map((item) => item.clientId).filter((cid) => cid !== target)),
+      );
+      window.setTimeout(() => {
+        transferContainerRef.current
+          ?.querySelector(`[data-transfer-id="${target}"]`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    },
+    [onMutateTransfers, transferContainerRef],
+  );
+
+  const handleCopyVictimDown = useCallback(
+    (index: number) => applyCopyDown(copyVictimDown(entriesRef.current, index)),
+    [applyCopyDown],
+  );
+  const handleCopyReceiverDown = useCallback(
+    (index: number) => applyCopyDown(copyReceiverDown(entriesRef.current, index)),
+    [applyCopyDown],
+  );
+
+  const activeDialogEntry =
+    ownerDialogState !== null ? financialTransfers[ownerDialogState.index] || null : null;
+
+  const hierarchyMeta = useMemo(() => {
+    const byId = new Map(financialTransfers.map((item) => [item.clientId, item]));
+    const childCounters = new Map<string, number>();
+    const meta = new Map<
+      string,
+      { stepLabel: string; depth: number; parentStepLabel: string | null }
+    >();
+    let rootSeq = 0;
+
+    for (const item of financialTransfers) {
+      const parentId = item.isTransit ? item.parentClientId || null : null;
+      const parentEntry = parentId && parentId !== item.clientId ? byId.get(parentId) : undefined;
+      if (!parentEntry) {
+        rootSeq += 1;
+        meta.set(item.clientId, { stepLabel: String(rootSeq), depth: 0, parentStepLabel: null });
+      } else {
+        const parentMeta = meta.get(parentEntry.clientId);
+        const nextChildIdx = (childCounters.get(parentEntry.clientId) ?? 0) + 1;
+        childCounters.set(parentEntry.clientId, nextChildIdx);
+        const parentLabel = parentMeta?.stepLabel || String(rootSeq || 1);
+        meta.set(item.clientId, {
+          stepLabel: `${parentLabel}.${nextChildIdx}`,
+          depth: Math.min((parentMeta?.depth ?? 0) + 1, 3),
+          parentStepLabel: parentLabel,
+        });
+      }
+    }
+
+    return { meta, byId };
+  }, [financialTransfers]);
 
   return (
     <div className="p-5 sm:p-6 space-y-5 bg-emerald-50 dark:bg-emerald-950/20 transition-colors">
@@ -1178,41 +1335,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
           </div>
         </div>
 
-        {/* KO'RINISH REJIMI + INTERAKTIV TOGGLE SWITCH */}
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {hasFinancialLoss && (
-            <div
-              role="group"
-              aria-label="O‘tkazma ko‘rinishi"
-              className="inline-flex items-center rounded-xl border border-border bg-card p-0.5 shadow-sm"
-            >
-              <button
-                type="button"
-                onClick={() => handleSetViewMode('excel')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  viewMode === 'excel'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5" />
-                Jadval (Excel)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSetViewMode('classic')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  viewMode === 'classic'
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Klassik
-              </button>
-            </div>
-          )}
-
           <div className="flex items-center gap-2.5 bg-card border border-border px-3 py-1.5 rounded-xl shadow-sm">
             <span className="text-xs font-semibold text-foreground select-none">
               Pul o‘tkazmasi bormi?
@@ -1258,434 +1381,62 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
           </Button>
         </div>
       ) : (
-        <div ref={transferContainerRef} className="space-y-4 animate-in fade-in-50 duration-200">
-          {viewMode === 'excel'
-            ? senderGroups.map((group, groupIdx) => {
-                const groupIndices = group.rows.map((r) => r.index);
-                const parentEntry = group.parentClientId
-                  ? hierarchyMeta.byId.get(group.parentClientId)
-                  : undefined;
-                const groupTotals = sumTransferAmountsByCurrency(group.rows.map((r) => r.entry));
-                const groupTotalsLabel =
-                  groupTotals.length > 0
-                    ? groupTotals
-                        .map((t) => `${formatAmountInput(String(t.total))} ${t.currency}`)
-                        .join(' + ')
-                    : `0 ${group.leadEntry.currency || 'UZS'}`;
-                const indentClass =
-                  group.depth === 1
-                    ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
-                    : group.depth === 2
-                      ? 'ml-6 sm:ml-12 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
-                      : group.depth >= 3
-                        ? 'ml-8 sm:ml-16 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
-                        : '';
+        <div ref={transferContainerRef} className="space-y-3 animate-in fade-in-50 duration-200">
+          {financialTransfers.map((entry, index) => {
+            const nodeMeta = hierarchyMeta.meta.get(entry.clientId) || {
+              stepLabel: String(index + 1),
+              depth: 0,
+              parentStepLabel: null,
+            };
+            const parentEntry = entry.parentClientId
+              ? hierarchyMeta.byId.get(entry.parentClientId)
+              : undefined;
+            const victimPopoverOpen =
+              activeTransferPopover?.index === index && activeTransferPopover.type === 'victimCard';
+            const receiverPopoverOpen =
+              activeTransferPopover?.index === index &&
+              activeTransferPopover.type === 'receiverCard';
+            return (
+              <TransferBlock
+                key={entry.clientId}
+                entry={entry}
+                index={index}
+                stepLabel={nodeMeta.stepLabel}
+                parentStepLabel={nodeMeta.parentStepLabel}
+                depth={nodeMeta.depth}
+                parentReceiverFilled={Boolean(parentEntry?.receiverCardNumber)}
+                isCollapsed={collapsedRowIds.has(entry.clientId)}
+                canDelete={index > 0 || Boolean(entry.isTransit)}
+                victimPopoverOpen={victimPopoverOpen}
+                receiverPopoverOpen={receiverPopoverOpen}
+                filteredVictimCards={victimPopoverOpen ? filteredVictimCards : EMPTY_CARDS}
+                filteredReceiverCards={receiverPopoverOpen ? filteredReceiverCards : EMPTY_CARDS}
+                allBanks={allBanks}
+                allProviders={allProviders}
+                excludeAppId={excludeAppId}
+                onToggle={toggleRowCollapsed}
+                onUpdateTransferEntry={onUpdateTransferEntry}
+                onAddTransitStep={handleAddTransit}
+                onSyncTransitSenderFromParent={onSyncTransitSenderFromParent}
+                onRemoveTransferEntry={onRemoveTransferEntry}
+                onFillApplicantName={onFillApplicantName}
+                onCopyVictimDown={handleCopyVictimDown}
+                onCopyReceiverDown={handleCopyReceiverDown}
+                setActiveTransferPopover={setActiveTransferPopover}
+                setOwnerDialogState={setOwnerDialogState}
+              />
+            );
+          })}
 
-                return (
-                  <div key={group.stableKey} className={indentClass}>
-                    <div
-                      className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 ${
-                        group.isTransit
-                          ? 'border-amber-500/40 bg-amber-500/[0.04] dark:bg-amber-950/15'
-                          : 'border-border bg-card/70'
-                      }`}
-                    >
-                      {/* Guruh sarlavhasi */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`flex h-6 min-w-6 px-1.5 items-center justify-center rounded-full text-xs font-bold ${
-                              group.isTransit
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                                : 'bg-primary/10 text-primary'
-                            }`}
-                          >
-                            {groupIdx + 1}
-                          </span>
-                          <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                            {group.isTransit
-                              ? `Oqim bosqichi (${group.rows.length} ta o‘tkazma)`
-                              : `${groupIdx + 1}-Jo‘natuvchi guruhi`}
-                          </span>
-                          {group.isTransit ? (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px] gap-1">
-                              <GitBranch className="h-3 w-3" />
-                              Tranzit (Zararga qo‘shilmaydi)
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5"
-                            >
-                              Birlamchi zarar
-                            </Badge>
-                          )}
-                          {group.isTransit && group.parentStepLabel && (
-                            <span className="text-[11px] text-muted-foreground">
-                              ← {group.parentStepLabel}-o‘tkazmadan chiqdi
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant="secondary"
-                            className="text-[11px] font-mono font-semibold px-2 py-0.5"
-                          >
-                            {group.rows.length} ta • {groupTotalsLabel}
-                          </Badge>
-                          {group.rows.length > 1 &&
-                            (() => {
-                              const rowIds = group.rows.map((r) => r.entry.clientId);
-                              const allCollapsed = rowIds.every((cid) => collapsedRowIds.has(cid));
-                              return (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setGroupRowsCollapsed(rowIds, !allCollapsed)}
-                                  className="h-7 text-[11px] font-semibold gap-1 px-2 text-muted-foreground hover:text-foreground cursor-pointer"
-                                >
-                                  {allCollapsed ? (
-                                    <>
-                                      <ChevronDown className="h-3.5 w-3.5" />
-                                      Hammasini ochish
-                                    </>
-                                  ) : (
-                                    <>
-                                      <ChevronRight className="h-3.5 w-3.5" />
-                                      Hammasini yig‘ish
-                                    </>
-                                  )}
-                                </Button>
-                              );
-                            })()}
-                        </div>
-                      </div>
-
-                      {/* Master-Detail: Chapda 1 ta jo'natuvchi karta, O'ngda o'tkazma qatorlari */}
-                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-                        <div className="xl:col-span-4 xl:sticky xl:top-4">
-                          {renderSenderCardColumn(group.leadEntry, group.leadIndex, {
-                            isTransit: group.isTransit,
-                            parentEntry,
-                            parentStepLabel: group.parentStepLabel,
-                            groupIndices,
-                          })}
-                        </div>
-
-                        <div className="xl:col-span-8 space-y-2.5">
-                          {group.rows.map((row, rowPos) => {
-                            const { entry, index } = row;
-                            const activeDestType: TransferDestinationType =
-                              entry.destinationType || 'CARD';
-                            const senderDigits = cleanDigits(entry.victimCardNumber);
-                            const receiverDigits = cleanDigits(entry.receiverCardNumber);
-                            const isSameCardError =
-                              activeDestType === 'CARD' &&
-                              senderDigits.length >= 8 &&
-                              senderDigits === receiverDigits;
-                            const canDeleteRow = index > 0 || group.isTransit;
-                            const isCollapsed = collapsedRowIds.has(entry.clientId);
-                            const receiverSummary =
-                              activeDestType === 'CARD'
-                                ? entry.receiverCardNumber
-                                  ? formatCardNumberDisplay(entry.receiverCardNumber)
-                                  : ''
-                                : entry.destinationValue || entry.destinationPlatform || '';
-                            const amountSummary = entry.amount
-                              ? `${formatAmountInput(entry.amount)} ${entry.currency || 'UZS'}`
-                              : '';
-
-                            return (
-                              <div
-                                key={entry.clientId}
-                                className="rounded-xl border border-border/80 bg-background/70 shadow-2xs overflow-hidden"
-                              >
-                                {/* Accordion sarlavhasi (ixcham 1-qatorli ko'rinish) */}
-                                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/20 hover:bg-muted/35 transition-colors">
-                                  <button
-                                    type="button"
-                                    aria-expanded={!isCollapsed}
-                                    onClick={() => toggleRowCollapsed(entry.clientId)}
-                                    className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer"
-                                  >
-                                    {isCollapsed ? (
-                                      <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-                                    ) : (
-                                      <ChevronDown className="h-4 w-4 text-primary shrink-0" />
-                                    )}
-                                    <span className="inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-md bg-primary/10 text-primary text-[11px] font-mono font-bold shrink-0">
-                                      {groupIdx + 1}.{rowPos + 1}
-                                    </span>
-                                    <span className="text-xs font-semibold text-foreground truncate">
-                                      {amountSummary || 'Summa kiritilmagan'}
-                                    </span>
-                                    {receiverSummary && (
-                                      <span className="text-[11px] font-mono text-muted-foreground truncate hidden sm:inline">
-                                        → {receiverSummary}
-                                      </span>
-                                    )}
-                                    {entry.transferDate && (
-                                      <span className="text-[10.5px] font-mono text-muted-foreground/80 shrink-0 hidden md:inline">
-                                        • {entry.transferDate}
-                                        {entry.transferTime ? ` ${entry.transferTime}` : ''}
-                                      </span>
-                                    )}
-                                  </button>
-
-                                  {canDeleteRow && (
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => onRemoveTransferEntry(index)}
-                                      title="O‘tkazmani o‘chirish"
-                                      className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 shrink-0 cursor-pointer"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  )}
-                                </div>
-
-                                {/* Accordion tanasi (faqat ochiq bo'lganda render qilinadi) */}
-                                {!isCollapsed && (
-                                  <div className="p-3 space-y-3 border-t border-border/40">
-                                    {isSameCardError && (
-                                      <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
-                                        <AlertCircle className="h-4 w-4 shrink-0" />
-                                        <span>
-                                          Jo‘natuvchi va qabul qiluvchi karta raqami bir xil
-                                          bo‘lishi mumkin emas.
-                                        </span>
-                                      </div>
-                                    )}
-
-                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                                      {renderTransferAndReceiverColumns(entry, index)}
-                                    </div>
-
-                                    {/* Qator pastidagi amallar */}
-                                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/40">
-                                      {onAddTransferWithSender && (
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          onClick={() => {
-                                            setGroupRowsCollapsed([entry.clientId], true);
-                                            onAddTransferWithSender(index, true);
-                                          }}
-                                          title="Xuddi shu jo‘natuvchi va qabul qiluvchi karta bilan pastga yangi qator qo‘shish"
-                                          className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-primary/35 text-primary bg-primary/5 hover:bg-primary/15 cursor-pointer"
-                                        >
-                                          <Copy className="h-3 w-3" />
-                                          Shu kartaga yana
-                                        </Button>
-                                      )}
-                                      {activeDestType === 'CARD' && (
-                                        <Button
-                                          type="button"
-                                          variant="outline"
-                                          size="sm"
-                                          onClick={() => {
-                                            setGroupRowsCollapsed([entry.clientId], true);
-                                            onAddTransitStep(entry.clientId);
-                                          }}
-                                          title="Pul ushbu qabul qiluvchi kartadan keyingi kartaga o‘tgan bo‘lsa"
-                                          className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
-                                        >
-                                          <CornerDownRight className="h-3 w-3" />
-                                          Oqim davomi
-                                        </Button>
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-
-                          {onAddTransferWithSender && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => {
-                                setGroupRowsCollapsed(
-                                  group.rows.map((r) => r.entry.clientId),
-                                  true,
-                                );
-                                onAddTransferWithSender(group.leadIndex, false);
-                              }}
-                              className="w-full border-dashed py-2.5 text-xs font-semibold gap-1.5 border-emerald-500/45 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                              Shu jo‘natuvchidan yangi o‘tkazma qo‘shish
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            : financialTransfers.map((entry, index) => {
-                const nodeMeta = hierarchyMeta.meta.get(entry.clientId) || {
-                  stepLabel: String(index + 1),
-                  depth: 0,
-                  parentStepLabel: null,
-                };
-                const isTransit = Boolean(entry.isTransit);
-                const activeDestType: TransferDestinationType = entry.destinationType || 'CARD';
-                const parentEntry = entry.parentClientId
-                  ? hierarchyMeta.byId.get(entry.parentClientId)
-                  : undefined;
-                const senderDigits = cleanDigits(entry.victimCardNumber);
-                const receiverDigits = cleanDigits(entry.receiverCardNumber);
-                const isSameCardError =
-                  activeDestType === 'CARD' &&
-                  senderDigits.length >= 8 &&
-                  senderDigits === receiverDigits;
-                const canDelete = index > 0 || isTransit;
-                const indentClass =
-                  nodeMeta.depth === 1
-                    ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
-                    : nodeMeta.depth === 2
-                      ? 'ml-6 sm:ml-12 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
-                      : nodeMeta.depth >= 3
-                        ? 'ml-8 sm:ml-16 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
-                        : '';
-
-                return (
-                  <div key={entry.clientId} className={indentClass}>
-                    <div
-                      className={`p-4 sm:p-5 rounded-2xl border shadow-sm space-y-4 ${
-                        isTransit
-                          ? 'border-amber-500/40 bg-amber-500/[0.04] dark:bg-amber-950/15'
-                          : 'border-border bg-card/70'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`flex h-6 min-w-6 px-1.5 items-center justify-center rounded-full text-xs font-bold ${
-                              isTransit
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                                : 'bg-primary/10 text-primary'
-                            }`}
-                          >
-                            {nodeMeta.stepLabel}
-                          </span>
-                          <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                            {isTransit
-                              ? `${nodeMeta.stepLabel}-Bosqich (Keyingi o‘tkazma)`
-                              : index === 0
-                                ? '1-O‘tkazma shakli (Asosiy)'
-                                : `${nodeMeta.stepLabel}-O‘tkazma shakli (Jabrlanuvchi)`}
-                          </span>
-                          {isTransit ? (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px] gap-1">
-                              <GitBranch className="h-3 w-3" />
-                              Tranzit (Zararga qo‘shilmaydi)
-                            </Badge>
-                          ) : (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/5"
-                            >
-                              Birlamchi zarar
-                            </Badge>
-                          )}
-                          {isTransit && nodeMeta.parentStepLabel && (
-                            <span className="text-[11px] text-muted-foreground">
-                              ← {nodeMeta.parentStepLabel}-o‘tkazmadan chiqdi
-                            </span>
-                          )}
-                        </div>
-                        {canDelete && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onRemoveTransferEntry(index)}
-                            className="h-7 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 gap-1 px-2 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            O‘chirish
-                          </Button>
-                        )}
-                      </div>
-
-                      {isSameCardError && (
-                        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
-                          <AlertCircle className="h-4 w-4 shrink-0" />
-                          <span>
-                            Jo‘natuvchi va qabul qiluvchi karta raqami bir xil bo‘lishi mumkin emas.
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                        {renderSenderCardColumn(entry, index, {
-                          isTransit,
-                          parentEntry,
-                          parentStepLabel: nodeMeta.parentStepLabel,
-                        })}
-                        {renderTransferAndReceiverColumns(entry, index)}
-                      </div>
-
-                      {/* ZANJIR DAVOMI: Qabul qiluvchi kartadan boshqa kartaga / kriptoga o'tgan bo'lsa */}
-                      {activeDestType === 'CARD' && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40">
-                          <span className="text-[11px] text-muted-foreground">
-                            {isTransit
-                              ? 'Pul bu kartadan ham boshqa kartaga yoki kriptoga o‘tgan bo‘lsa:'
-                              : 'Pul firibgar kartasidan boshqa kartaga (yoki kripto/ATM ga) o‘tgan bo‘lsa:'}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onAddTransitStep(entry.clientId)}
-                            className="h-8 text-xs font-semibold gap-1.5 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
-                          >
-                            <CornerDownRight className="h-3.5 w-3.5" />
-                            {isTransit
-                              ? 'Yana keyingi bosqichni qo‘shish'
-                              : 'Keyingi o‘tkazmani qo‘shish (Firibgar → ...)'}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-
-          {/* + TUGMASI: YANGI JO'NATUVCHI KARTA QO'SHISH */}
-          {viewMode === 'excel' ? (
-            <div className="flex justify-end pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onAddTransferEntry}
-                className="h-8 text-xs font-semibold gap-1.5 border-primary/40 text-primary hover:bg-primary/5 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Yangi jo‘natuvchi karta qo‘shish
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onAddTransferEntry}
-              className="w-full border-dashed py-5 text-xs font-semibold gap-2 border-primary/40 hover:border-primary text-primary hover:bg-primary/5 transition-all shadow-sm cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              Jabrlanuvchi nomidan yana alohida o‘tkazma qo‘shish
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleAddBlock}
+            className="w-full border-dashed py-4 text-xs font-semibold gap-1.5 border-primary/40 hover:border-primary text-primary hover:bg-primary/5 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            Yangi o‘tkazma qo‘shish
+          </Button>
         </div>
       )}
 
@@ -1750,7 +1501,6 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
           const { index, side, mode } = ownerDialogState;
           const isTransitEntry = Boolean(activeDialogEntry.isTransit);
           const ownerFullName = owner.fields.full_name?.trim() || '';
-
           if (side === 'victim') {
             if (mode === 'card-owner') {
               onUpdateTransferEntry(index, {

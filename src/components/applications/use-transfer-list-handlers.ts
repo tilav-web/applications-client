@@ -6,6 +6,7 @@ import {
   collectDescendantClientIds,
   createDefaultTransferEntry,
   findSubtreeEndIndex,
+  nextTransferClientId,
 } from './application-form.helpers';
 import type { FinancialTransferEntry } from './application-form.types';
 
@@ -143,6 +144,111 @@ export function removeTransferWithDescendants(
   const removeIds = collectDescendantClientIds(prev, target.clientId);
   const next = prev.filter((item) => !removeIds.has(item.clientId));
   return next.length > 0 ? next : [createDefaultTransferEntry()];
+}
+
+function pickVictimSide(source: FinancialTransferEntry): Partial<FinancialTransferEntry> {
+  return {
+    victimCardId: source.victimCardId || null,
+    victimCardNumber: source.victimCardNumber || '',
+    victimCardFullName: source.victimCardFullName || '',
+    victimBankName: source.victimBankName || '',
+    victimCardOwner: source.victimCardOwner ?? null,
+    victimCardPhone: source.victimCardPhone || '',
+    victimCardPhoneLinkType: source.victimCardPhoneLinkType || 'SMS_INFORMING',
+    victimCardPhoneOwner: source.victimCardPhoneOwner ?? null,
+  };
+}
+
+function pickReceiverSide(source: FinancialTransferEntry): Partial<FinancialTransferEntry> {
+  return {
+    receiverCardId: source.receiverCardId || null,
+    receiverCardNumber: source.receiverCardNumber || '',
+    receiverCardFullName: source.receiverCardFullName || '',
+    receiverBankName: source.receiverBankName || '',
+    receiverCardOwner: source.receiverCardOwner ?? null,
+    receiverCardPhone: source.receiverCardPhone || '',
+    receiverCardPhoneLinkType: source.receiverCardPhoneLinkType || 'SMS_INFORMING',
+    receiverCardPhoneOwner: source.receiverCardPhoneOwner ?? null,
+    destinationType: source.destinationType || 'CARD',
+    destinationPlatform: source.destinationPlatform || '',
+    destinationValue: source.destinationValue || '',
+    destinationLabel: source.destinationLabel || '',
+  };
+}
+
+/** Jabrlanuvchi tomoni bo'sh: karta raqami ham, bazadagi karta ID si ham yo'q. */
+export function isVictimSideEmpty(entry: FinancialTransferEntry): boolean {
+  return !entry.victimCardNumber?.trim() && !entry.victimCardId;
+}
+
+/** Qabul qiluvchi tomoni bo'sh: tanlangan kanal uchun qiymat yo'q. */
+export function isReceiverSideEmpty(entry: FinancialTransferEntry): boolean {
+  if ((entry.destinationType || 'CARD') === 'CARD') {
+    return !entry.receiverCardNumber?.trim() && !entry.receiverCardId;
+  }
+  return !entry.destinationValue?.trim();
+}
+
+export interface CopyDownResult {
+  entries: FinancialTransferEntry[];
+  /** Ma'lumot tushgan blok (bo'sh oxirgi blok yoki yangi blok); o'zgarish bo'lmasa `null`. */
+  targetClientId: string | null;
+}
+
+/**
+ * Jabrlanuvchi ma'lumotini pastga tushiradi: oxirgi blokning jabrlanuvchisi bo'sh bo'lsa shunga
+ * yoziladi, aks holda jabrlanuvchisi bilan yangi blok qo'shiladi. Nusxa bog'lanmaydi: yangi
+ * `senderGroupKey` beriladi.
+ */
+export function copyVictimDown(
+  entries: FinancialTransferEntry[],
+  sourceIndex: number,
+): CopyDownResult {
+  const source = entries[sourceIndex];
+  if (!source || isVictimSideEmpty(source)) return { entries, targetClientId: null };
+  const patch: Partial<FinancialTransferEntry> = {
+    ...pickVictimSide(source),
+    senderGroupKey: nextTransferClientId(),
+  };
+  const lastIndex = entries.length - 1;
+  const last = entries[lastIndex];
+  if (lastIndex !== sourceIndex && isVictimSideEmpty(last)) {
+    const filled: FinancialTransferEntry = {
+      ...last,
+      ...patch,
+      ...(last.isTransit ? { senderManuallyEdited: true } : {}),
+    };
+    return {
+      entries: entries.map((item, idx) => (idx === lastIndex ? filled : item)),
+      targetClientId: last.clientId,
+    };
+  }
+  const created = createDefaultTransferEntry(patch);
+  return { entries: [...entries, created], targetClientId: created.clientId };
+}
+
+/** Qabul qiluvchi ma'lumotini pastga tushiradi (qoidalar `copyVictimDown` bilan bir xil). */
+export function copyReceiverDown(
+  entries: FinancialTransferEntry[],
+  sourceIndex: number,
+): CopyDownResult {
+  const source = entries[sourceIndex];
+  if (!source || isReceiverSideEmpty(source)) return { entries, targetClientId: null };
+  const patch: Partial<FinancialTransferEntry> = {
+    ...pickReceiverSide(source),
+    receiverGroupKey: nextTransferClientId(),
+  };
+  const lastIndex = entries.length - 1;
+  const last = entries[lastIndex];
+  if (lastIndex !== sourceIndex && isReceiverSideEmpty(last)) {
+    const filled: FinancialTransferEntry = { ...last, ...patch };
+    return {
+      entries: entries.map((item, idx) => (idx === lastIndex ? filled : item)),
+      targetClientId: last.clientId,
+    };
+  }
+  const created = createDefaultTransferEntry(patch);
+  return { entries: [...entries, created], targetClientId: created.clientId };
 }
 
 /** `setFinancialTransfers` ustidan barqaror (memo) handlerlar to'plami. */
