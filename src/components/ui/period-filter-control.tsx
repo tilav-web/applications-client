@@ -364,13 +364,13 @@ export function PeriodFilterControl({
     return (
       <div
         className={cn(
-          'inline-flex items-start gap-1 rounded-lg bg-muted/60 p-1 border border-border/60',
+          'inline-flex items-start gap-1 rounded-lg bg-muted/60 pt-1 border border-border/60',
           className,
         )}
       >
         <div className="inline-flex flex-wrap items-center gap-1">{mainButtons}</div>
         <div className="inline-flex flex-col items-stretch gap-1">
-          <div className="inline-flex items-center gap-1">{tailButtons}</div>
+          <div className="inline-flex items-center border-bottom-1">{tailButtons}</div>
           <div className="flex items-center justify-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap">
             <CalendarDays className="h-3 w-3 opacity-70" />
             {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
