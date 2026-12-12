@@ -196,10 +196,9 @@ function CopyDownButton({
       disabled={disabled}
       title={title}
       aria-label={title}
-      className="inline-flex items-center gap-1 rounded-md border border-border bg-background/80 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-background/80 text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
     >
-      <ArrowDownToLine className="h-3 w-3" />
-      Pastga tushirish
+      <ArrowDownToLine className="h-3.5 w-3.5" />
     </button>
   );
 }
@@ -302,7 +301,7 @@ function TransferBlockBody({
             </span>
             <div className="flex items-center gap-1.5">
               <CopyDownButton
-                title="Jabrlanuvchi ma‘lumotini pastdagi bo‘sh blokka (yoki yangi blokka) tushirish"
+                title="Pastga tushirish"
                 disabled={isVictimSideEmpty(entry)}
                 onClick={() => onCopyVictimDown(index)}
               />
@@ -323,10 +322,6 @@ function TransferBlockBody({
                   >
                     <X className="h-3 w-3" />
                   </button>
-                </Badge>
-              ) : entry.victimCardNumber ? (
-                <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                  Yangi karta
                 </Badge>
               ) : null}
             </div>
@@ -726,7 +721,7 @@ function TransferBlockBody({
             </span>
             <div className="flex items-center gap-1.5">
               <CopyDownButton
-                title="Qabul qiluvchi ma‘lumotini pastdagi bo‘sh blokka (yoki yangi blokka) tushirish"
+                title="Pastga tushirish"
                 disabled={isReceiverSideEmpty(entry)}
                 onClick={() => onCopyReceiverDown(index)}
               />
