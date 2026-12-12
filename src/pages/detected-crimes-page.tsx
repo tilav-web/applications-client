@@ -73,6 +73,7 @@ import {
   districtsApi,
   investigatorsApi,
 } from '@/lib/api';
+import { formatCrimeArticle } from '@/lib/crime-article';
 import { getErrorMessage } from '@/lib/error';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
@@ -118,17 +119,17 @@ function splitCsvValues(raw: string): string[] {
     : [];
 }
 
-function formatCrimeFullArticle(item: DetectedCrime): string {
+function formatCrimeArticleCell(item: DetectedCrime): { short: string; full: string } {
   if (item.crime?.article) {
-    const parts = [
-      item.is_attempt_jk25 ? 'JK 25-m.,' : null,
-      item.crime.article,
-      item.crime_part,
-      item.crime_band ? `${item.crime_band}-band` : null,
-    ].filter(Boolean);
-    return parts.join(' ');
+    return formatCrimeArticle({
+      article: item.crime.article,
+      part: item.crime_part,
+      band: item.crime_band,
+      isAttempt: item.is_attempt_jk25,
+    });
   }
-  return item.mjtk_article || '—';
+  const mjtk = item.mjtk_article || '—';
+  return { short: mjtk, full: mjtk };
 }
 
 export function DetectedCrimesPage() {
@@ -1051,8 +1052,11 @@ export function DetectedCrimesPage() {
                         <Badge variant="outline" className={`text-[10px] ${qMeta.cls}`}>
                           {qMeta.label}
                         </Badge>
-                        <span className="text-[11px] font-semibold text-foreground">
-                          {formatCrimeFullArticle(item)}
+                        <span
+                          className="text-[11px] font-semibold text-foreground whitespace-nowrap"
+                          title={formatCrimeArticleCell(item).full}
+                        >
+                          {formatCrimeArticleCell(item).short}
                         </span>
                       </div>
                     </TableCell>

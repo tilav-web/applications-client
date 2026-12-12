@@ -78,6 +78,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
+import { formatCrimeArticle } from '@/lib/crime-article';
 import {
   crimeMethodsActiveQueryOptions,
   criminalCodeCrimesSelectQueryOptions,
@@ -882,13 +883,11 @@ export function CriminalCasesPage() {
   const renderCell = (colId: string, item: CriminalCase) => {
     const appsCount = item.linked_applications_count ?? 0;
     const prevNumbers = item.previous_case_numbers || [];
-    const articleText = [
-      item.crime?.article || item.crime_article_raw,
-      item.crime_part,
-      item.crime_band ? `${item.crime_band}-b.` : null,
-    ]
-      .filter(Boolean)
-      .join(' ');
+    const article = formatCrimeArticle({
+      article: item.crime?.article || item.crime_article_raw,
+      part: item.crime_part,
+      band: item.crime_band,
+    });
 
     switch (colId) {
       case 'case_number':
@@ -978,11 +977,11 @@ export function CriminalCasesPage() {
         return (
           <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             <div className="inline-flex items-center gap-1 font-semibold text-foreground text-xs">
-              <span>{articleText || '—'}</span>
+              <span title={article.full || undefined}>{article.short || '—'}</span>
               {crimeInfo && (
                 <InfoTooltip
                   size="xs"
-                  title={item.crime?.article || articleText}
+                  title={article.full || item.crime?.article || ''}
                   text={crimeInfo}
                 />
               )}
