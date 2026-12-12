@@ -168,15 +168,17 @@ export function getSelectableYears(currentYear: number, minYear = 2020): number[
   return years;
 }
 
+/** Davr filtri sana kartasi uchun: kun.oy.yil (masalan, 12.12.2026). */
 export function formatDateBadge(iso?: string): string {
   if (!iso) return '—';
-  const ymd = iso.slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
-    return ymd;
+  let ymd = iso.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return ymd;
+    ymd = d.toISOString().slice(0, 10);
   }
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return ymd;
-  return d.toISOString().slice(0, 10);
+  const [y, m, d] = ymd.split('-');
+  return `${d}.${m}.${y}`;
 }
 
 export function resolveCalendarPeriodParams(options: {

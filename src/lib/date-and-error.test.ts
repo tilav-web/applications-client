@@ -36,7 +36,7 @@ describe('date utils', () => {
       startDate: '2025-01-01',
       endDate: '2025-12-31',
     });
-    expect(formatDateBadge('2026-12-31T23:59:59.999Z')).toBe('2026-12-31');
+    expect(formatDateBadge('2026-12-31T23:59:59.999Z')).toBe('31.12.2026');
   });
 
   it('resolves calendar month and year period selections to custom date ranges', () => {
