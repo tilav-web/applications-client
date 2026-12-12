@@ -379,7 +379,7 @@ export function PeriodFilterControl({
         </div>
 
         {/* o'ng, o'rta qator: Barchasi / Maxsus sana — chap yozuvlar bilan bir chiziqda */}
-        <div className="period-filter__tail col-start-2 row-span-2 row-start-1 flex items-end gap-1 border-r border-border/60 pr-1">
+        <div className="period-filter__tail col-start-2 row-span-2 row-start-1 flex items-end gap-1 border-r border-b border-border/60 pr-1">
           {tailButtons}
         </div>
 
