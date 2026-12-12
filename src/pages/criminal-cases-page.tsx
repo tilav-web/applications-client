@@ -120,6 +120,16 @@ const DAMAGE_AMOUNT_PRESETS: NumberRangePreset[] = [
   { label: '100 mln+', min: '100000000' },
 ];
 
+const CRIME_PART_OPTIONS: ColumnFilterOption[] = ['1', '2', '3', '4'].map((v) => ({
+  value: v,
+  label: `${v}-qism`,
+}));
+
+const CRIME_BAND_OPTIONS: ColumnFilterOption[] = ['а', 'б', 'в', 'г', 'д'].map((v) => ({
+  value: v,
+  label: `"${v}" band`,
+}));
+
 const PROCEDURAL_STAGE_OPTIONS: ColumnFilterOption[] = [
   { value: 'SENT_TO_COURT', label: 'Sudga yuborildi' },
   { value: 'TERMINATED', label: 'Tugatilgan / Yarashuv' },
@@ -195,6 +205,8 @@ export function CriminalCasesPage() {
   const debouncedSearch = useDebounce(search, 300);
   const [districtId, setDistrictId] = useState(() => initialParams?.get('district_id') || '');
   const [crimeId, setCrimeId] = useState(() => initialParams?.get('crime_id') || '');
+  const [crimePart, setCrimePart] = useState(() => initialParams?.get('crime_part') || '');
+  const [crimeBand, setCrimeBand] = useState(() => initialParams?.get('crime_band') || '');
   const [crimeMethodId, setCrimeMethodId] = useState(
     () => initialParams?.get('crime_method_id') || '',
   );
@@ -294,6 +306,8 @@ export function CriminalCasesPage() {
     search: debouncedSearch || undefined,
     district_id: districtId || undefined,
     crime_id: crimeId || undefined,
+    crime_part: crimePart || undefined,
+    crime_band: crimeBand || undefined,
     crime_method_id: crimeMethodId || undefined,
     procedural_stage: proceduralStage || undefined,
     platform: platform || undefined,
@@ -324,6 +338,8 @@ export function CriminalCasesPage() {
       debouncedSearch,
       districtId,
       crimeId,
+      crimePart,
+      crimeBand,
       crimeMethodId,
       proceduralStage,
       platform,
@@ -348,6 +364,8 @@ export function CriminalCasesPage() {
         search: debouncedSearch || undefined,
         district_id: districtId || undefined,
         crime_id: crimeId || undefined,
+        crime_part: crimePart || undefined,
+        crime_band: crimeBand || undefined,
         crime_method_id: crimeMethodId || undefined,
         procedural_stage: proceduralStage || undefined,
         platform: platform || undefined,
@@ -371,6 +389,8 @@ export function CriminalCasesPage() {
     search.trim(),
     districtId,
     crimeId,
+    crimePart,
+    crimeBand,
     crimeMethodId,
     proceduralStage,
     platform,
@@ -385,7 +405,7 @@ export function CriminalCasesPage() {
     maxAmount.trim(),
   ].filter(Boolean).length;
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}|${committedFrom}|${committedTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimePart}|${crimeBand}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}|${committedFrom}|${committedTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -445,6 +465,8 @@ export function CriminalCasesPage() {
     setSearch('');
     setDistrictId('');
     setCrimeId('');
+    setCrimePart('');
+    setCrimeBand('');
     setCrimeMethodId('');
     setProceduralStage('');
     setPlatform('');
@@ -1533,6 +1555,30 @@ export function CriminalCasesPage() {
                           searchPlaceholder: 'Moddani qidirish...',
                           onChange: (vals) => {
                             setCrimeId(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                        {
+                          kind: 'multi-select',
+                          id: 'crime_part',
+                          label: 'Qism',
+                          values: splitCsvValues(crimePart),
+                          options: CRIME_PART_OPTIONS,
+                          searchPlaceholder: 'Qismni qidirish...',
+                          onChange: (vals) => {
+                            setCrimePart(vals.join(','));
+                            setPage(1);
+                          },
+                        },
+                        {
+                          kind: 'multi-select',
+                          id: 'crime_band',
+                          label: 'Band',
+                          values: splitCsvValues(crimeBand),
+                          options: CRIME_BAND_OPTIONS,
+                          searchPlaceholder: 'Bandni qidirish...',
+                          onChange: (vals) => {
+                            setCrimeBand(vals.join(','));
                             setPage(1);
                           },
                         },

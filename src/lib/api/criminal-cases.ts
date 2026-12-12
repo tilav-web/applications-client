@@ -128,6 +128,8 @@ export interface CriminalCaseListParams {
   date_to?: string;
   committed_from?: string;
   committed_to?: string;
+  crime_part?: string;
+  crime_band?: string;
   min_amount?: number;
   max_amount?: number;
   sort_by?: string;
