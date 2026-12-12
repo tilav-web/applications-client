@@ -373,12 +373,12 @@ export function PeriodFilterControl({
         )}
       >
         {/* 1-qator, chap: Bugun / Hafta / Oy / Yil */}
-        <div className="period-filter__main flex items-center gap-1 py-1 pl-1 pr-1">
+        <div className="period-filter__main flex items-center gap-1 pt-1 pl-1 pr-1">
           {mainButtons}
         </div>
 
         {/* 1-qator, o'ng: Barchasi / Maxsus sana */}
-        <div className="period-filter__tail flex items-center gap-1 border-r border-b border-border/60 py-1 pr-1">
+        <div className="period-filter__tail flex items-center gap-1 border-r border-b border-border/60 pt-1 pr-1">
           {tailButtons}
         </div>
 
