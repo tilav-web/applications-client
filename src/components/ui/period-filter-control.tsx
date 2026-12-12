@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +37,8 @@ interface PeriodFilterControlProps {
   weekLabel?: string;
   customLabel?: string;
   showDateBadge?: boolean;
+  /** "below" — sana oralig'i tugmalar ostida, filtr bilan bitta ramkada ko'rsatiladi. */
+  dateBadgePosition?: 'inline' | 'below';
   portalContainer?: HTMLElement | null;
   className?: string;
 }
@@ -57,6 +59,7 @@ export function PeriodFilterControl({
   weekLabel = 'Hafta',
   customLabel = 'Maxsus sana',
   showDateBadge = true,
+  dateBadgePosition = 'inline',
   portalContainer,
   className,
 }: PeriodFilterControlProps) {
@@ -71,154 +74,45 @@ export function PeriodFilterControl({
   const maxSelectableYear = selectableYears[0] || currentYear;
   const minSelectableYear = selectableYears[selectableYears.length - 1] || 2020;
 
-  return (
-    <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 p-1 border border-border/60">
-        <button
-          type="button"
-          onClick={() => onPeriodChange('today')}
-          className={cn(
-            'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-            period === 'today'
-              ? 'bg-primary text-primary-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-          )}
-        >
-          Bugun
-        </button>
+  const hasDateRange = Boolean(showDateBadge && displayedStartDate && displayedEndDate);
+  const dateBelow = dateBadgePosition === 'below';
 
-        {week && onSelectWeek ? (
-          <Popover open={weekPopoverOpen} onOpenChange={setWeekPopoverOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                onClick={() => onPeriodChange('week')}
-                className={cn(
-                  'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                  period === 'week'
-                    ? 'bg-primary text-primary-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-                )}
-              >
-                <span>
-                  {period === 'week'
-                    ? formatWeekSelectionLabel(week, currentWeekStart, weekLabel)
-                    : weekLabel}
-                </span>
-                <ChevronDown className="h-3 w-3 opacity-80" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" portalContainer={portalContainer} className="w-72 p-3">
-              <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSelectWeek({
-                      weekStart: shiftWeekISO(week.weekStart, -1),
-                      fromDay: 0,
-                      toDay: 6,
-                    })
-                  }
-                  className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 cursor-pointer"
-                  aria-label="Oldingi hafta"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                <span className="text-xs font-bold text-foreground font-mono">
-                  {formatDateBadge(weekDayDates[0])} — {formatDateBadge(weekDayDates[6])}
-                </span>
-                <button
-                  type="button"
-                  disabled={week.weekStart >= currentWeekStart}
-                  onClick={() =>
-                    onSelectWeek({
-                      weekStart: shiftWeekISO(week.weekStart, 1),
-                      fromDay: 0,
-                      toDay: 6,
-                    })
-                  }
-                  className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
-                  aria-label="Keyingi hafta"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="space-y-1">
-                {WEEKDAY_NAMES_UZ.map((dayName, idx) => {
-                  const date = weekDayDates[idx];
-                  const selected = period === 'week' && idx >= week.fromDay && idx <= week.toDay;
-                  const isFuture = date > todayISO;
-                  return (
-                    <button
-                      key={dayName}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => onSelectWeek(applyWeekDayClick(week, idx))}
-                      className={cn(
-                        'w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer',
-                        selected
-                          ? 'bg-primary text-primary-foreground font-semibold'
-                          : 'hover:bg-muted text-foreground',
-                        isFuture && !selected && 'text-muted-foreground',
-                      )}
-                    >
-                      <span>{dayName}</span>
-                      <span className="font-mono text-[11px] opacity-80">
-                        {date ? `${date.slice(8, 10)}.${date.slice(5, 7)}` : ''}
-                        {date === todayISO ? ' · bugun' : ''}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-2.5 pt-2 border-t border-border/60 flex items-center justify-between gap-2">
-                <span className="text-[10.5px] text-muted-foreground leading-tight">
-                  Kunni bosing: ketma-ket kunlar oralig‘i tanlanadi
-                </span>
-                <button
-                  type="button"
-                  disabled={isFullWeekSelection(week) && week.weekStart === currentWeekStart}
-                  onClick={() =>
-                    onSelectWeek({ weekStart: currentWeekStart, fromDay: 0, toDay: 6 })
-                  }
-                  className="shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold border border-border hover:bg-muted disabled:opacity-40 cursor-pointer"
-                >
-                  Joriy hafta
-                </button>
-              </div>
-            </PopoverContent>
-          </Popover>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onPeriodChange('week')}
-            className={cn(
-              'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-              period === 'week'
-                ? 'bg-primary text-primary-foreground shadow-2xs'
-                : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-            )}
-          >
-            {weekLabel}
-          </button>
+  const buttons = (
+    <div
+      className={cn(
+        'inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60',
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => onPeriodChange('today')}
+        className={cn(
+          'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
+          period === 'today'
+            ? 'bg-primary text-primary-foreground shadow-2xs'
+            : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
         )}
+      >
+        Bugun
+      </button>
 
-        <Popover open={monthPopoverOpen} onOpenChange={setMonthPopoverOpen}>
+      {week && onSelectWeek ? (
+        <Popover open={weekPopoverOpen} onOpenChange={setWeekPopoverOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
-              onClick={() => onPeriodChange('month')}
+              onClick={() => onPeriodChange('week')}
               className={cn(
                 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-                period === 'month'
+                period === 'week'
                   ? 'bg-primary text-primary-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
               )}
             >
               <span>
-                {selectedYear !== currentYear
-                  ? `${MONTH_NAMES_UZ[selectedMonth]} ${selectedYear}`
-                  : MONTH_NAMES_UZ[selectedMonth]}
+                {period === 'week'
+                  ? formatWeekSelectionLabel(week, currentWeekStart, weekLabel)
+                  : weekLabel}
               </span>
               <ChevronDown className="h-3 w-3 opacity-80" />
             </button>
@@ -227,104 +121,214 @@ export function PeriodFilterControl({
             <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
               <button
                 type="button"
-                disabled={selectedYear <= minSelectableYear}
-                onClick={() => {
-                  const next = Math.max(minSelectableYear, selectedYear - 1);
-                  (onYearAdjust || onSelectYear)(next);
-                }}
-                className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
-                aria-label="Oldingi yil"
+                onClick={() =>
+                  onSelectWeek({
+                    weekStart: shiftWeekISO(week.weekStart, -1),
+                    fromDay: 0,
+                    toDay: 6,
+                  })
+                }
+                className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 cursor-pointer"
+                aria-label="Oldingi hafta"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
               <span className="text-xs font-bold text-foreground font-mono">
-                {selectedYear}-yil
+                {formatDateBadge(weekDayDates[0])} — {formatDateBadge(weekDayDates[6])}
               </span>
               <button
                 type="button"
-                disabled={selectedYear >= maxSelectableYear}
-                onClick={() => {
-                  const next = Math.min(maxSelectableYear, selectedYear + 1);
-                  (onYearAdjust || onSelectYear)(next);
-                }}
+                disabled={week.weekStart >= currentWeekStart}
+                onClick={() =>
+                  onSelectWeek({
+                    weekStart: shiftWeekISO(week.weekStart, 1),
+                    fromDay: 0,
+                    toDay: 6,
+                  })
+                }
                 className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
-                aria-label="Keyingi yil"
+                aria-label="Keyingi hafta"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {MONTH_NAMES_UZ.map((monthName, idx) => {
-                const isActiveMonth = period === 'month' && selectedMonth === idx;
+            <div className="space-y-1">
+              {WEEKDAY_NAMES_UZ.map((dayName, idx) => {
+                const date = weekDayDates[idx];
+                const selected = period === 'week' && idx >= week.fromDay && idx <= week.toDay;
+                const isFuture = date > todayISO;
                 return (
                   <button
-                    key={monthName}
+                    key={dayName}
                     type="button"
-                    onClick={() => {
-                      onSelectMonth(selectedYear, idx);
-                      setMonthPopoverOpen(false);
-                    }}
+                    aria-pressed={selected}
+                    onClick={() => onSelectWeek(applyWeekDayClick(week, idx))}
                     className={cn(
-                      'px-2 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-center',
-                      isActiveMonth
+                      'w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs transition-colors cursor-pointer',
+                      selected
                         ? 'bg-primary text-primary-foreground font-semibold'
                         : 'hover:bg-muted text-foreground',
+                      isFuture && !selected && 'text-muted-foreground',
                     )}
                   >
-                    {monthName}
+                    <span>{dayName}</span>
+                    <span className="font-mono text-[11px] opacity-80">
+                      {date ? `${date.slice(8, 10)}.${date.slice(5, 7)}` : ''}
+                      {date === todayISO ? ' · bugun' : ''}
+                    </span>
                   </button>
                 );
               })}
             </div>
+            <div className="mt-2.5 pt-2 border-t border-border/60 flex items-center justify-between gap-2">
+              <span className="text-[10.5px] text-muted-foreground leading-tight">
+                Kunni bosing: ketma-ket kunlar oralig‘i tanlanadi
+              </span>
+              <button
+                type="button"
+                disabled={isFullWeekSelection(week) && week.weekStart === currentWeekStart}
+                onClick={() => onSelectWeek({ weekStart: currentWeekStart, fromDay: 0, toDay: 6 })}
+                className="shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold border border-border hover:bg-muted disabled:opacity-40 cursor-pointer"
+              >
+                Joriy hafta
+              </button>
+            </div>
           </PopoverContent>
         </Popover>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onPeriodChange('week')}
+          className={cn(
+            'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
+            period === 'week'
+              ? 'bg-primary text-primary-foreground shadow-2xs'
+              : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
+          )}
+        >
+          {weekLabel}
+        </button>
+      )}
 
-        <Popover open={yearPopoverOpen} onOpenChange={setYearPopoverOpen}>
-          <PopoverTrigger asChild>
+      <Popover open={monthPopoverOpen} onOpenChange={setMonthPopoverOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            onClick={() => onPeriodChange('month')}
+            className={cn(
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
+              period === 'month'
+                ? 'bg-primary text-primary-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
+            )}
+          >
+            <span>
+              {selectedYear !== currentYear
+                ? `${MONTH_NAMES_UZ[selectedMonth]} ${selectedYear}`
+                : MONTH_NAMES_UZ[selectedMonth]}
+            </span>
+            <ChevronDown className="h-3 w-3 opacity-80" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" portalContainer={portalContainer} className="w-72 p-3">
+          <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-border/60">
             <button
               type="button"
-              onClick={() => onPeriodChange('year')}
-              className={cn(
-                'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer font-mono',
-                period === 'year'
-                  ? 'bg-primary text-primary-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-              )}
+              disabled={selectedYear <= minSelectableYear}
+              onClick={() => {
+                const next = Math.max(minSelectableYear, selectedYear - 1);
+                (onYearAdjust || onSelectYear)(next);
+              }}
+              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
+              aria-label="Oldingi yil"
             >
-              <span>{selectedYear}</span>
-              <ChevronDown className="h-3 w-3 opacity-80" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" portalContainer={portalContainer} className="w-48 p-2.5">
-            <p className="text-[11px] font-semibold text-muted-foreground mb-2 px-1">
-              Yilni tanlang
-            </p>
-            <div className="grid grid-cols-2 gap-1.5">
-              {selectableYears.map((yr) => {
-                const isActiveYear = period === 'year' && selectedYear === yr;
-                return (
-                  <button
-                    key={yr}
-                    type="button"
-                    onClick={() => {
-                      onSelectYear(yr);
-                      setYearPopoverOpen(false);
-                    }}
-                    className={cn(
-                      'px-2 py-1.5 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer text-center',
-                      isActiveYear
-                        ? 'bg-primary text-primary-foreground font-semibold'
-                        : 'hover:bg-muted text-foreground',
-                    )}
-                  >
-                    {yr}
-                  </button>
-                );
-              })}
-            </div>
-          </PopoverContent>
-        </Popover>
+            <span className="text-xs font-bold text-foreground font-mono">{selectedYear}-yil</span>
+            <button
+              type="button"
+              disabled={selectedYear >= maxSelectableYear}
+              onClick={() => {
+                const next = Math.min(maxSelectableYear, selectedYear + 1);
+                (onYearAdjust || onSelectYear)(next);
+              }}
+              className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted/60 disabled:opacity-40 cursor-pointer"
+              aria-label="Keyingi yil"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {MONTH_NAMES_UZ.map((monthName, idx) => {
+              const isActiveMonth = period === 'month' && selectedMonth === idx;
+              return (
+                <button
+                  key={monthName}
+                  type="button"
+                  onClick={() => {
+                    onSelectMonth(selectedYear, idx);
+                    setMonthPopoverOpen(false);
+                  }}
+                  className={cn(
+                    'px-2 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer text-center',
+                    isActiveMonth
+                      ? 'bg-primary text-primary-foreground font-semibold'
+                      : 'hover:bg-muted text-foreground',
+                  )}
+                >
+                  {monthName}
+                </button>
+              );
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
 
+      <Popover open={yearPopoverOpen} onOpenChange={setYearPopoverOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            onClick={() => onPeriodChange('year')}
+            className={cn(
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer font-mono',
+              period === 'year'
+                ? 'bg-primary text-primary-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
+            )}
+          >
+            <span>{selectedYear}</span>
+            <ChevronDown className="h-3 w-3 opacity-80" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" portalContainer={portalContainer} className="w-48 p-2.5">
+          <p className="text-[11px] font-semibold text-muted-foreground mb-2 px-1">Yilni tanlang</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {selectableYears.map((yr) => {
+              const isActiveYear = period === 'year' && selectedYear === yr;
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => {
+                    onSelectYear(yr);
+                    setYearPopoverOpen(false);
+                  }}
+                  className={cn(
+                    'px-2 py-1.5 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer text-center',
+                    isActiveYear
+                      ? 'bg-primary text-primary-foreground font-semibold'
+                      : 'hover:bg-muted text-foreground',
+                  )}
+                >
+                  {yr}
+                </button>
+              );
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
+
+      <div className="relative inline-flex items-center gap-1">
         <button
           type="button"
           onClick={() => onPeriodChange('all')}
@@ -350,9 +354,28 @@ export function PeriodFilterControl({
         >
           {customLabel}
         </button>
+        {/* Sana oralig'i — "Barchasi / Maxsus sana" tagidan filtr ramkasidan kesib chiqqan til (balandlikni o'zgartirmaydi) */}
+        {dateBelow && hasDateRange && (
+          <div className="absolute inset-x-0 top-[calc(100%+4px)] z-20 rounded-b-md bg-background">
+            <div className="flex items-center justify-center gap-1 rounded-b-md border border-t-0 border-border/60 bg-muted/60 px-1.5 pb-0.5 pt-px font-mono text-[10px] leading-tight text-muted-foreground whitespace-nowrap">
+              <CalendarDays className="h-2.5 w-2.5 opacity-70" />
+              {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
+            </div>
+          </div>
+        )}
       </div>
+    </div>
+  );
 
-      {showDateBadge && displayedStartDate && displayedEndDate && (
+  if (dateBelow) {
+    return <div className={cn('inline-flex', className)}>{buttons}</div>;
+  }
+
+  return (
+    <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
+      {buttons}
+
+      {hasDateRange && (
         <Badge
           variant="outline"
           className="font-mono text-[11px] bg-background/70 text-muted-foreground ml-1"

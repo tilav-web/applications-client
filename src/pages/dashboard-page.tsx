@@ -482,6 +482,7 @@ export function DashboardPage() {
             currentYear={currentYear}
             displayedStartDate={displayedDateRange.startDate}
             displayedEndDate={displayedDateRange.endDate}
+            dateBadgePosition="below"
             onPeriodChange={handlePeriodChange}
             week={week}
             onSelectWeek={handleSelectWeek}
