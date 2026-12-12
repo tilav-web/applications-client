@@ -407,7 +407,7 @@ export function DashboardPage() {
       {/* ===================================================================== */}
       {/* YAGONA BOSHQARUV QATORI: XARITA TABLARI (CHAP) + DAVR FILTRI (O'NG)   */}
       {/* ===================================================================== */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="inline-flex flex-wrap items-center rounded-xl border border-border/80 bg-card/80 p-1 shadow-sm gap-1">
           <button
             type="button"
@@ -474,7 +474,7 @@ export function DashboardPage() {
         </div>
 
         {/* PERIOD SELECTOR */}
-        <div className="flex flex-wrap items-start gap-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2">
           <PeriodFilterControl
             period={period}
             selectedYear={selectedYear}
