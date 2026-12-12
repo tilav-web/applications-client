@@ -1753,7 +1753,12 @@ export function DetectedCrimeFormPage() {
           allProviders={evidenceState.allProviders}
           allDistricts={evidenceState.allDistricts}
           onUpdateTransferEntry={evidenceState.handleUpdateTransferEntry}
-          onMutateTransfers={evidenceState.handleMutateTransfers}
+          onUpdateSenderGroup={evidenceState.handleUpdateSenderGroup}
+          onAddTransferEntry={evidenceState.handleAddTransferEntry}
+          onAddTransferWithSender={evidenceState.handleAddTransferWithSender}
+          onAddTransitStep={evidenceState.handleAddTransitStep}
+          onSyncTransitSenderFromParent={evidenceState.handleSyncTransitSenderFromParent}
+          onRemoveTransferEntry={evidenceState.handleRemoveTransferEntry}
           onFillApplicantName={() => {}}
         />
       </div>
