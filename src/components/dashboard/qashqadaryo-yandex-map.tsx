@@ -260,6 +260,8 @@ interface Props {
   districtsData: DistrictStat[];
   baseDistrictsData?: DistrictStat[];
   neighborhoodsData?: NeighborhoodStat[];
+  /** Tumani ko'rsatilmagan yozuvlar soni (tuman yig'indisi + shu = jami) */
+  unassignedCount?: number;
   allowedDistrictNames?: string[];
   selectedDistrict?: string | null;
   isLoading?: boolean;
@@ -513,6 +515,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   districtsData,
   baseDistrictsData,
   neighborhoodsData = EMPTY_NEIGHBORHOODS_DATA,
+  unassignedCount = 0,
   allowedDistrictNames,
   selectedDistrict,
   isLoading = false,
@@ -2759,6 +2762,15 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                           {formatUZS(displayLoss)}
                         </span>
                       </div>
+                      {!activeStat && !hoveredNeighborhood && unassignedCount > 0 && (
+                        <div
+                          className="flex justify-between gap-2 text-[10px] text-muted-foreground/80"
+                          data-testid="unassigned-count"
+                        >
+                          <span>Hudud ko‘rsatilmagan:</span>
+                          <span className="font-mono">{unassignedCount} ta</span>
+                        </div>
+                      )}
                       {selectedDistrictName && (
                         <div className="flex justify-end pt-0.5">
                           <button

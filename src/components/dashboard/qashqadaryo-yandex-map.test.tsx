@@ -190,7 +190,7 @@ describe('QashqadaryoYandexMap', () => {
     },
   ];
 
-  const renderMap = (onDistrictSelect = vi.fn()) => {
+  const renderMap = (onDistrictSelect = vi.fn(), unassignedCount?: number) => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -199,6 +199,7 @@ describe('QashqadaryoYandexMap', () => {
         <QashqadaryoYandexMap
           districtsData={districtsData}
           entityLabel="Arizalar"
+          unassignedCount={unassignedCount}
           onDistrictSelect={onDistrictSelect}
         />
       </QueryClientProvider>,
@@ -252,6 +253,18 @@ describe('QashqadaryoYandexMap', () => {
     // Click Qarshi sh. -> notifies parent via onDistrictSelect
     await user.click(screen.getByText('Qarshi sh.').closest('button')!);
     expect(onSelect).toHaveBeenCalledWith('Qarshi sh.');
+  });
+
+  it('shows the "Hudud ko‘rsatilmagan" count in the province overview only when it is > 0', async () => {
+    const { unmount } = renderMap(vi.fn(), 4);
+    await waitFor(() => expect(screen.getByText('Qarshi sh.')).toBeInTheDocument());
+    expect(screen.getByTestId('unassigned-count')).toHaveTextContent('Hudud ko‘rsatilmagan');
+    expect(screen.getByTestId('unassigned-count')).toHaveTextContent('4 ta');
+    unmount();
+
+    renderMap(vi.fn(), 0);
+    await waitFor(() => expect(screen.getByText('Qarshi sh.')).toBeInTheDocument());
+    expect(screen.queryByTestId('unassigned-count')).not.toBeInTheDocument();
   });
 
   it('toggles collapsible districts panel via localStorage and destroys Yandex Map asynchronously on unmount', async () => {

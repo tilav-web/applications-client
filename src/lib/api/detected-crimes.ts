@@ -278,6 +278,8 @@ export const detectedCrimesApi = {
     const res = await apiClient.get<{
       total: number;
       totalDamage: number;
+      /** Tumani ko'rsatilmagan aniqlangan jinoyatlar soni */
+      unassignedCount?: number;
       byDistrict: Array<{
         id: string;
         name: string;

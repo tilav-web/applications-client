@@ -72,6 +72,8 @@ export interface NeighborhoodCriminalCaseItem {
 export interface CriminalCaseMapStatsResponse {
   total: number;
   totalDamage: number;
+  /** Tuman ham, kiber-tuman ham ko'rsatilmagan ishlar soni */
+  unassignedCount?: number;
   byDistrict: Array<{
     id: string;
     name: string;

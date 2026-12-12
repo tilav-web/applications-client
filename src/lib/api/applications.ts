@@ -200,7 +200,10 @@ export const applicationsApi = {
     crime_method_id?: string;
   }) => {
     const res = await apiClient.get<
-      Pick<DashboardStatistics, 'byDistrict' | 'byNeighborhood' | 'scopedDistrictNames'>
+      Pick<
+        DashboardStatistics,
+        'byDistrict' | 'unassignedCount' | 'byNeighborhood' | 'scopedDistrictNames'
+      >
     >('/applications/map-stats', { params });
     return res.data;
   },
@@ -521,6 +524,8 @@ export interface DashboardStatistics {
   }>;
   unspecifiedCrimeCount?: number;
   unspecifiedCrimeLoss?: number;
+  /** Tumani ko'rsatilmagan arizalar soni */
+  unassignedCount?: number;
   byPaymentProvider: Array<{
     name: string;
     count: number;

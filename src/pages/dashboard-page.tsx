@@ -566,6 +566,19 @@ export function DashboardPage() {
                       ? (ccMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
                       : (dcMapStats?.byNeighborhood ?? EMPTY_NEIGHBORHOODS)
               }
+              unassignedCount={
+                (selectedCrimeMethodId
+                  ? mapTab === 'applications'
+                    ? filteredAppMapStats?.unassignedCount
+                    : mapTab === 'criminal_cases'
+                      ? filteredCcMapStats?.unassignedCount
+                      : filteredDcMapStats?.unassignedCount
+                  : mapTab === 'applications'
+                    ? data?.unassignedCount
+                    : mapTab === 'criminal_cases'
+                      ? ccMapStats?.unassignedCount
+                      : dcMapStats?.unassignedCount) ?? 0
+              }
               allowedDistrictNames={data?.scopedDistrictNames ?? undefined}
               selectedDistrict={selectedDistrictName}
               onDistrictSelect={setSelectedDistrictName}
