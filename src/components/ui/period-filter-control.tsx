@@ -358,33 +358,35 @@ export function PeriodFilterControl({
     </>
   );
 
-  // "below" rejimi — har bir qism alohida div (CSS berish oson):
-  //   period-filter                     (2 ustun × 3 qator to'r, to'liq ramka)
-  //   ├─ period-filter__main            chap ustun, 3 qator bo'yi — yozuvlar o'rtada
-  //   ├─ period-filter__tail            o'ng ustun, o'rta qator: Barchasi / Maxsus sana (o'rtada)
-  //   └─ period-filter__date-cell       o'ng ustun, pastki qator
-  //       └─ period-filter__date        sana kartasi
-  //   Yuqori va pastki qatorlar bir xil balandlikda — shuning uchun o'rta qator ramka o'rtasida turadi.
+  // "below" rejimi — 2 ustun × 2 qator to'r (har bir qism alohida div, CSS berish oson):
+  //   ┌───────────────────────────────┬──────────────────────────┐
+  //   │ __main  Bugun Hafta Oy Yil    │ __tail  Barchasi  Maxsus │  1-qator (bitta chiziq, o'rtada)
+  //   ├───────────────────────────────┼──────────────────────────┘
+  //   │ __spacer (bo'sh)              │ __date-cell > __date        2-qator
+  //   └───────────────────────────────┘
   if (dateBelow && hasDateRange) {
     return (
       <div
         className={cn(
-          'period-filter inline-grid grid-cols-[auto_auto] grid-rows-[18px_auto_18px] rounded-lg border-t border-l border-border/60 bg-muted/60',
+          'period-filter inline-grid grid-cols-[auto_auto] rounded-lg border-t border-l border-border/60 bg-muted/60',
           className,
         )}
       >
-        {/* chap: Bugun / Hafta / Oy / Yil — butun balandlik, vertikal o'rtada */}
-        <div className="period-filter__main col-start-1 row-span-3 row-start-1 flex items-center gap-1 border-b border-border/60 px-1">
+        {/* 1-qator, chap: Bugun / Hafta / Oy / Yil */}
+        <div className="period-filter__main flex items-center gap-1 py-1 pl-1 pr-1">
           {mainButtons}
         </div>
 
-        {/* o'ng, o'rta qator: Barchasi / Maxsus sana — chap yozuvlar bilan bir chiziqda */}
-        <div className="period-filter__tail col-start-2 row-span-2 row-start-1 flex items-end gap-1 border-r border-b border-border/60 pr-1">
+        {/* 1-qator, o'ng: Barchasi / Maxsus sana */}
+        <div className="period-filter__tail flex items-center gap-1 border-r border-b border-border/60 py-1 pr-1">
           {tailButtons}
         </div>
 
-        {/* o'ng, pastki qator: sana kartasi */}
-        <div className="period-filter__date-cell col-start-2 row-start-3 flex items-end border-l border-border/60 pl-1">
+        {/* 2-qator, chap: bo'sh joy */}
+        <div className="period-filter__spacer border-r border-b border-border/60" />
+
+        {/* 2-qator, o'ng: sana kartasi */}
+        <div className="period-filter__date-cell flex items-center py-0.5 pl-1">
           <div className="period-filter__date flex h-[18px] items-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap">
             <CalendarDays className="h-3 w-3 opacity-70" />
             {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
