@@ -174,6 +174,8 @@ const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
   { id: 'dq_warning', label: 'Ma’lumot sifati', defaultVisible: false },
   { id: 'date_from', label: 'Qo‘zg‘atilgan (dan)', defaultVisible: false },
   { id: 'date_to', label: 'Qo‘zg‘atilgan (gacha)', defaultVisible: false },
+  { id: 'committed_from', label: 'Sodir bo‘lgan (dan)', defaultVisible: false },
+  { id: 'committed_to', label: 'Sodir bo‘lgan (gacha)', defaultVisible: false },
   { id: 'min_amount', label: 'Zarar (dan, so‘m)', defaultVisible: false },
   { id: 'max_amount', label: 'Zarar (gacha, so‘m)', defaultVisible: false },
 ];
@@ -211,6 +213,10 @@ export function CriminalCasesPage() {
   });
   const [dateFrom, setDateFrom] = useState(() => initialParams?.get('date_from') || '');
   const [dateTo, setDateTo] = useState(() => initialParams?.get('date_to') || '');
+  const [committedFrom, setCommittedFrom] = useState(
+    () => initialParams?.get('committed_from') || '',
+  );
+  const [committedTo, setCommittedTo] = useState(() => initialParams?.get('committed_to') || '');
   const [minAmount, setMinAmount] = useState(() => initialParams?.get('min_amount') || '');
   const [maxAmount, setMaxAmount] = useState(() => initialParams?.get('max_amount') || '');
   const debouncedMinAmount = useDebounce(minAmount, 350);
@@ -296,6 +302,8 @@ export function CriminalCasesPage() {
     is_solved: isSolved || undefined,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
+    committed_from: committedFrom || undefined,
+    committed_to: committedTo || undefined,
     min_amount: parsedMinAmount !== undefined ? String(parsedMinAmount) : undefined,
     max_amount: parsedMaxAmount !== undefined ? String(parsedMaxAmount) : undefined,
   };
@@ -324,6 +332,8 @@ export function CriminalCasesPage() {
       isSolved,
       dateFrom,
       dateTo,
+      committedFrom,
+      committedTo,
       parsedMinAmount,
       parsedMaxAmount,
       sortState?.by || '',
@@ -346,6 +356,8 @@ export function CriminalCasesPage() {
         is_solved: isSolved,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
+        committed_from: committedFrom || undefined,
+        committed_to: committedTo || undefined,
         min_amount: parsedMinAmount,
         max_amount: parsedMaxAmount,
         sort_by: sortState?.by || undefined,
@@ -367,11 +379,13 @@ export function CriminalCasesPage() {
     isSolved,
     dateFrom,
     dateTo,
+    committedFrom,
+    committedTo,
     minAmount.trim(),
     maxAmount.trim(),
   ].filter(Boolean).length;
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}|${committedFrom}|${committedTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -439,6 +453,8 @@ export function CriminalCasesPage() {
     setIsSolved('');
     setDateFrom('');
     setDateTo('');
+    setCommittedFrom('');
+    setCommittedTo('');
     setMinAmount('');
     setMaxAmount('');
     setSortState(null);
@@ -520,6 +536,8 @@ export function CriminalCasesPage() {
       else if (id === 'is_solved') setIsSolved('');
       else if (id === 'date_from') setDateFrom('');
       else if (id === 'date_to') setDateTo('');
+      else if (id === 'committed_from') setCommittedFrom('');
+      else if (id === 'committed_to') setCommittedTo('');
       else if (id === 'min_amount') setMinAmount('');
       else if (id === 'max_amount') setMaxAmount('');
       setPage(1);
@@ -841,6 +859,34 @@ export function CriminalCasesPage() {
             value={dateTo}
             onChange={(val) => {
               setDateTo(val);
+              setPage(1);
+            }}
+          />
+        );
+      case 'committed_from':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Sodir bo‘lgan (dan)"
+            type="date"
+            mono
+            value={committedFrom}
+            onChange={(val) => {
+              setCommittedFrom(val);
+              setPage(1);
+            }}
+          />
+        );
+      case 'committed_to':
+        return (
+          <FilterInput
+            key={filterId}
+            label="Sodir bo‘lgan (gacha)"
+            type="date"
+            mono
+            value={committedTo}
+            onChange={(val) => {
+              setCommittedTo(val);
               setPage(1);
             }}
           />
@@ -1586,6 +1632,21 @@ export function CriminalCasesPage() {
                           },
                           onToChange: (v) => {
                             setDateTo(v);
+                            setPage(1);
+                          },
+                        },
+                        {
+                          kind: 'date-range',
+                          id: 'committed_at',
+                          label: 'Sodir bo‘lgan sana',
+                          from: committedFrom,
+                          to: committedTo,
+                          onFromChange: (v) => {
+                            setCommittedFrom(v);
+                            setPage(1);
+                          },
+                          onToChange: (v) => {
+                            setCommittedTo(v);
                             setPage(1);
                           },
                         },

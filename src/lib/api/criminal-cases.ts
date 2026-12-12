@@ -126,6 +126,8 @@ export interface CriminalCaseListParams {
   is_solved?: 'true' | 'false' | '';
   date_from?: string;
   date_to?: string;
+  committed_from?: string;
+  committed_to?: string;
   min_amount?: number;
   max_amount?: number;
   sort_by?: string;
