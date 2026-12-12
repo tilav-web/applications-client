@@ -358,20 +358,36 @@ export function PeriodFilterControl({
     </>
   );
 
-  // "below" rejimi: bitta umumiy karta, barcha tugmalar bitta qatorda (bir chiziqda);
-  // sana faqat "Barchasi / Maxsus sana" ostida, karta ichida oraliq bilan ajratilgan kichik karta.
+  // "below" rejimi — har bir qism alohida div (CSS berish oson):
+  //   period-filter
+  //   ├─ period-filter__row--top
+  //   │   ├─ period-filter__main    (Bugun…Yil)
+  //   │   └─ period-filter__tail    (Barchasi, Maxsus sana)
+  //   └─ period-filter__row--bottom
+  //       ├─ period-filter__spacer  (bo'sh joy)
+  //       └─ period-filter__date    (sana oralig'i)
   if (dateBelow && hasDateRange) {
     return (
       <div
         className={cn(
-          'inline-flex items-start gap-1 rounded-lg bg-muted/60 pt-1 border border-border/60',
+          'period-filter inline-flex flex-col rounded-lg border border-border/60 bg-muted/60 pt-1',
           className,
         )}
       >
-        <div className="inline-flex flex-wrap items-center gap-1">{mainButtons}</div>
-        <div className="inline-flex flex-col items-stretch gap-1">
-          <div className="inline-flex items-center border-bottom-1">{tailButtons}</div>
-          <div className="flex items-center justify-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap">
+        {/* 1-QATOR: barcha tugmalar */}
+        <div className="period-filter__row period-filter__row--top flex items-center gap-1">
+          {/* chap: Bugun / Hafta / Oy / Yil */}
+          <div className="period-filter__main flex items-center gap-1">{mainButtons}</div>
+          {/* o'ng: Barchasi / Maxsus sana */}
+          <div className="period-filter__tail flex items-center gap-1">{tailButtons}</div>
+        </div>
+
+        {/* 2-QATOR: sana */}
+        <div className="period-filter__row period-filter__row--bottom flex items-center gap-1">
+          {/* chap: bo'sh joy */}
+          <div className="period-filter__spacer flex-1 border-r-1 border" />
+          {/* o'ng: sana kartasi */}
+          <div className="period-filter__date flex items-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap mt-1">
             <CalendarDays className="h-3 w-3 opacity-70" />
             {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
           </div>
