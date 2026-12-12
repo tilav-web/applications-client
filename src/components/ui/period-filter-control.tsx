@@ -76,11 +76,14 @@ export function PeriodFilterControl({
 
   const hasDateRange = Boolean(showDateBadge && displayedStartDate && displayedEndDate);
   const dateBelow = dateBadgePosition === 'below';
+  const compact = dateBelow && hasDateRange;
 
   const buttons = (
     <div
       className={cn(
-        'inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/60',
+        'inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/60 border border-border/60',
+        // Sana pastki bo'shliqqa joylashadi; yuqori/pastki bo'shliq teng — tugmalar o'rtada qoladi
+        compact ? 'relative px-1 py-3' : 'p-1',
       )}
     >
       <button
@@ -328,42 +331,39 @@ export function PeriodFilterControl({
         </PopoverContent>
       </Popover>
 
-      <div className="relative inline-flex items-center gap-1">
-        <button
-          type="button"
-          onClick={() => onPeriodChange('all')}
-          className={cn(
-            'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-            period === 'all'
-              ? 'bg-primary text-primary-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-          )}
-        >
-          Barchasi
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onPeriodChange('custom')}
-          className={cn(
-            'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-            period === 'custom'
-              ? 'bg-primary text-primary-foreground shadow-2xs'
-              : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
-          )}
-        >
-          {customLabel}
-        </button>
-        {/* Sana oralig'i — "Barchasi / Maxsus sana" tagidan filtr ramkasidan kesib chiqqan til (balandlikni o'zgartirmaydi) */}
-        {dateBelow && hasDateRange && (
-          <div className="absolute inset-x-0 top-[calc(100%+4px)] z-20 rounded-b-md bg-background">
-            <div className="flex items-center justify-center gap-1 rounded-b-md border border-t-0 border-border/60 bg-muted/60 px-1.5 pb-0.5 pt-px font-mono text-[10px] leading-tight text-muted-foreground whitespace-nowrap">
-              <CalendarDays className="h-2.5 w-2.5 opacity-70" />
-              {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
-            </div>
-          </div>
+      <button
+        type="button"
+        onClick={() => onPeriodChange('all')}
+        className={cn(
+          'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
+          period === 'all'
+            ? 'bg-primary text-primary-foreground shadow-2xs'
+            : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
         )}
-      </div>
+      >
+        Barchasi
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onPeriodChange('custom')}
+        className={cn(
+          'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
+          period === 'custom'
+            ? 'bg-primary text-primary-foreground shadow-2xs'
+            : 'text-muted-foreground hover:text-foreground hover:bg-background/70',
+        )}
+      >
+        {customLabel}
+      </button>
+
+      {/* Sana oralig'i — ramka ichida, o'ng pastki burchakda (tugmalar joylashuviga ta'sir qilmaydi) */}
+      {compact && (
+        <span className="pointer-events-none absolute bottom-0.5 right-2.5 flex items-center gap-1 font-mono text-[9px] leading-[9px] text-muted-foreground whitespace-nowrap">
+          <CalendarDays className="h-2 w-2 opacity-70" />
+          {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
+        </span>
+      )}
     </div>
   );
 
