@@ -389,7 +389,7 @@ export function PeriodFilterControl({
           {/* chap: bo'sh joy */}
           <div className="period-filter__spacer border-r border-b border-border/60" />
           {/* o'ng: sana kartasi */}
-          <div className="period-filter__date flex items-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap mt-1 ml-1">
+          <div className="period-filter__date flex items-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 py-0 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap mt-0.5 ml-1">
             <CalendarDays className="h-3 w-3 opacity-70" />
             {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
           </div>
