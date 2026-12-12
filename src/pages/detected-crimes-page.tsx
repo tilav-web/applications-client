@@ -74,6 +74,7 @@ import {
   investigatorsApi,
 } from '@/lib/api';
 import { formatCrimeArticle } from '@/lib/crime-article';
+import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
@@ -1041,10 +1042,8 @@ export function DetectedCrimesPage() {
                     <TableCell className="max-w-[260px]">
                       <div className="text-xs font-semibold truncate">{item.title}</div>
                       <div className="text-[11px] text-muted-foreground truncate">
-                        {item.committed_at
-                          ? `Sodir: ${new Date(item.committed_at).toLocaleDateString('uz-UZ')} • `
-                          : ''}
-                        Qayd: {new Date(item.detected_at).toLocaleDateString('uz-UZ')}
+                        {item.committed_at ? `Sodir: ${formatDateDMY(item.committed_at)} • ` : ''}
+                        Qayd: {formatDateDMY(item.detected_at)}
                       </div>
                     </TableCell>
                     <TableCell>

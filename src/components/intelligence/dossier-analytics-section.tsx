@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getFileViewUrl } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import type { CoOccurringClueItem, DossierMicroStats } from '@/types/models';
 
 interface DossierAnalyticsSectionProps {
@@ -35,11 +36,7 @@ const formatMoney = (val?: number | null) =>
 const formatDate = (d?: string | null) => {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(d);
   } catch {
     return d;
   }

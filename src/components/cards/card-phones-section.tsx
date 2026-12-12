@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput } from '@/components/ui/phone-input';
 import { toast } from '@/components/ui/sonner';
 import { cardsApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import { formatDossierPhone } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
@@ -244,7 +245,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                   phoneOwner?.id && card.citizen_id && phoneOwner.id !== card.citizen_id,
                 );
                 const ownerBirthDate = phoneOwner?.birth_date
-                  ? String(phoneOwner.birth_date).slice(0, 10)
+                  ? formatDateDMY(String(phoneOwner.birth_date).slice(0, 10))
                   : null;
                 const ownerLocation = [
                   phoneOwner?.district?.name,

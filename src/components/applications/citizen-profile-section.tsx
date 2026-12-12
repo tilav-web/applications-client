@@ -7,6 +7,7 @@ import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
 import { Input } from '@/components/ui/input';
 import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { formatDateDMY } from '@/lib/date';
 import { isCrossScriptMatch } from '@/lib/transliterate';
 import type { Citizen, District, Neighborhood } from '@/types/models';
 
@@ -460,7 +461,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
                     ) : null}
                     {c.birth_date ? (
                       <span className="text-[10px] text-muted-foreground font-mono">
-                        {new Date(c.birth_date).toLocaleDateString('uz-UZ')}
+                        {formatDateDMY(c.birth_date)}
                       </span>
                     ) : null}
                     {c.passport ? (

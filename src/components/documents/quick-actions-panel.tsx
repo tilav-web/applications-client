@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { formatDateDMY } from '@/lib/date';
 import { matchesLatinSearch } from '@/lib/transliterate';
 import { cn } from '@/lib/utils';
 import type { Application, DetectedCrime } from '@/types/models';
@@ -152,7 +153,7 @@ export function QuickActionsPanel({
           category: 'Jinoyat ishi rekvizitlari',
           categoryIcon: FileText,
           label: 'Aniqlangan sana',
-          value: `${new Date(detectedCrime.detected_at).toLocaleDateString('uz-UZ')} yil`,
+          value: `${formatDateDMY(detectedCrime.detected_at)} yil`,
         });
       }
       if (detectedCrime.district?.name) {
@@ -223,7 +224,7 @@ export function QuickActionsPanel({
     if (!application) return result;
     const cit = application.citizen;
     const appNum = application.application_number || '';
-    const dateStr = application.date ? new Date(application.date).toLocaleDateString('uz-UZ') : '';
+    const dateStr = application.date ? formatDateDMY(application.date) : '';
 
     // 1. ARIZA REKVIZITLARI
     if (appNum) {

@@ -16,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useDebounce } from '@/hooks/use-debounce';
 import { criminalCasesApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { Application } from '@/types/models';
 
@@ -32,7 +33,7 @@ function formatShortDate(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return formatDateDMY(d);
 }
 
 export function LinkApplicationsDialog({

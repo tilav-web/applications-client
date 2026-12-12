@@ -60,6 +60,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
 import { detectedCrimesApi, documentsApi, filesApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { detectedCrimeStatusesActiveQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
@@ -82,11 +83,7 @@ const formatCurrency = (amount?: number | string | null) => {
 const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   try {
-    return new Date(dateStr).toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(dateStr);
   } catch {
     return dateStr;
   }

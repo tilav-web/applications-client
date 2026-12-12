@@ -41,18 +41,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { useAuthStore } from '@/store';
 
 function formatDate(iso?: string | null, withTime = false): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('uz-UZ', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-  });
+  return withTime ? formatDateTimeDMY(d) : formatDateDMY(d);
 }
 
 function formatCard(digits: string): string {

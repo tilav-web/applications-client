@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { formatDateDMY } from '@/lib/date';
 import type { DossierApplicationItem, DossierMicroStats, SuspectTreeNode } from '@/types/models';
 
 export type TrailKind =
@@ -36,11 +37,7 @@ export const formatDossierDate = (d?: string | null) => {
   try {
     const parsed = new Date(d);
     if (Number.isNaN(parsed.getTime())) return d;
-    return parsed.toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(parsed);
   } catch {
     return d;
   }

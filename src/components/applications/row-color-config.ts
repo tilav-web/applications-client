@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 
+import { formatDayMonthTime } from '@/lib/date';
 import type { Application, ApplicationRowColor, ApplicationRowColorItem } from '@/types/models';
 
 export interface RowColorOption {
@@ -231,12 +232,7 @@ export function formatRowColorTime(iso?: string | null): string | null {
   if (isSameDay) {
     return date.toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
   }
-  return date.toLocaleString('uz-UZ', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatDayMonthTime(date);
 }
 
 export function formatRowColorTooltip(

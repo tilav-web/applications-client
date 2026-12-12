@@ -51,6 +51,8 @@ import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api'
 import {
   type CalendarPeriodKey,
   createDefaultWeekSelection,
+  formatDateDMY,
+  formatDateTimeDMY,
   formatLocalDateISO,
   MONTH_NAMES_UZ,
   resolveCalendarPeriodParams,
@@ -70,13 +72,7 @@ const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    return formatDateTimeDMY(d);
   } catch {
     return dateStr;
   }
@@ -596,13 +592,13 @@ export function DashboardPage() {
                 period === 'today'
                   ? 'Bugun'
                   : period === 'week'
-                    ? `Hafta: ${displayedDateRange.startDate} — ${displayedDateRange.endDate}`
+                    ? `Hafta: ${formatDateDMY(displayedDateRange.startDate)} — ${formatDateDMY(displayedDateRange.endDate)}`
                     : period === 'month'
                       ? `${MONTH_NAMES_UZ[selectedMonth]} ${selectedYear}`
                       : period === 'year'
                         ? `${selectedYear}-yil`
                         : period === 'custom'
-                          ? `${startDate} — ${endDate}`
+                          ? `${formatDateDMY(startDate)} — ${formatDateDMY(endDate)}`
                           : 'Barcha davr'
               }
               renderFullscreenFilter={(portalContainer) => (

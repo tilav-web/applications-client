@@ -79,6 +79,7 @@ import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { formatCrimeArticle } from '@/lib/crime-article';
+import { formatDateDMY } from '@/lib/date';
 import {
   crimeMethodsActiveQueryOptions,
   criminalCodeCrimesSelectQueryOptions,
@@ -93,7 +94,7 @@ function formatDate(iso?: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return formatDateDMY(d);
 }
 
 const CRIMINAL_CASE_COLUMNS: readonly TableColumnDef[] = [

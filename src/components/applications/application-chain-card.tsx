@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePermissions } from '@/hooks/use-permissions';
 import { applicationsApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import type { ApplicationChainItem, ApplicationRepeatType } from '@/types/models';
 
 const EMPTY_CHAIN_ITEMS: ApplicationChainItem[] = [];
@@ -33,11 +34,7 @@ const REPEAT_BADGE: Record<ApplicationRepeatType, { label: string; cls: string }
 const formatDate = (d?: string | null) => {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(d);
   } catch {
     return d;
   }

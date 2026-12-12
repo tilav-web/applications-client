@@ -66,6 +66,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { citizensApi, districtsApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatUzbekName } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -743,7 +744,7 @@ export function CitizensPage() {
                         )}
                         {citizen.birth_date && (
                           <div className="text-[11px] text-muted-foreground font-mono">
-                            {new Date(citizen.birth_date).toLocaleDateString('uz-UZ')}
+                            {formatDateDMY(citizen.birth_date)}
                           </div>
                         )}
                       </div>

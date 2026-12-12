@@ -45,7 +45,7 @@ import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
 import { cardsApi, intelligenceApi, transferChannelsApi } from '@/lib/api';
-import { formatLocalDateISO } from '@/lib/date';
+import { formatDateDMY, formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { cleanCardNumber, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
 import {
@@ -1179,7 +1179,7 @@ function TransitTransferDialogBody({
                   variant="outline"
                   className="text-[10px] border-primary/40 text-primary font-mono"
                 >
-                  {transferDate} {transferTime ? `· ${transferTime}` : ''}
+                  {formatDateDMY(transferDate)} {transferTime ? `· ${transferTime}` : ''}
                 </Badge>
               )}
             </div>

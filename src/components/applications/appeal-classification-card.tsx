@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useDebounce } from '@/hooks/use-debounce';
 import { applicationsApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import type {
   Application,
   ApplicationRepeatType,
@@ -74,11 +75,7 @@ interface AppealClassificationCardProps {
 const formatShortDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   try {
-    return new Date(dateStr).toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(dateStr);
   } catch {
     return dateStr;
   }

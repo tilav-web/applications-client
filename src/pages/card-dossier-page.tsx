@@ -58,6 +58,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { intelligenceApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { formatDateDMY } from '@/lib/date';
 import {
   buildCardVerdict,
   formatDossierCard,
@@ -317,7 +318,7 @@ export function CardDossierPage() {
                   </span>
                   {card.card_type && <span className="font-mono">{card.card_type}</span>}
                   {card.expire_date && (
-                    <span className="font-mono">Muddati: {card.expire_date}</span>
+                    <span className="font-mono">Muddati: {formatDateDMY(card.expire_date)}</span>
                   )}
                   {card.account_number && (
                     <span className="font-mono">Hisob: {card.account_number}</span>
@@ -880,9 +881,7 @@ export function CardDossierPage() {
                             {cc.district_name || '—'}
                           </TableCell>
                           <TableCell className="font-mono whitespace-nowrap">
-                            {cc.initiated_at
-                              ? new Date(cc.initiated_at).toLocaleDateString('uz-UZ')
-                              : '—'}
+                            {cc.initiated_at ? formatDateDMY(cc.initiated_at) : '—'}
                           </TableCell>
                         </TableRow>
                       ))}

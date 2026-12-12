@@ -56,6 +56,7 @@ import {
   getFileViewUrl,
   type UploadedFile,
 } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import { useDossierTrail } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
@@ -97,11 +98,7 @@ const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(d);
   } catch {
     return dateStr;
   }

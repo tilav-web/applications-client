@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { detectedCrimesApi } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 
 export function CitizenDetectedCrimesCard({ citizenId }: { citizenId: string }) {
   const navigate = useNavigate();
@@ -39,7 +40,7 @@ export function CitizenDetectedCrimesCard({ citizenId }: { citizenId: string }) 
                 <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
               </div>
               <div className="text-[11px] text-muted-foreground">
-                {new Date(item.detected_at).toLocaleDateString('uz-UZ')} •{' '}
+                {formatDateDMY(item.detected_at)} •{' '}
                 {item.crime_article || item.mjtk_article || 'Modda ko‘rsatilmagan'} •{' '}
                 {item.district_name || '—'}
               </div>

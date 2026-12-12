@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatDateDMY } from '@/lib/date';
 import { formatAmountInput, formatCardNumberDisplay } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import type {
@@ -161,7 +162,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                           {tr.transfer_date && (
                             <span className="inline-flex items-center gap-1 font-mono">
                               <Calendar className="h-3 w-3" />
-                              {tr.transfer_date}
+                              {formatDateDMY(tr.transfer_date)}
                               {tr.transfer_time ? ` ${tr.transfer_time}` : ''}
                             </span>
                           )}

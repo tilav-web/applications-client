@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { formatDateDMY } from '@/lib/date';
 import type { IGraphNode, LinkedApplicationInfo } from '@/types/models';
 
 interface Props {
@@ -37,11 +38,7 @@ const formatDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   try {
     const d = new Date(dateStr);
-    return d.toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(d);
   } catch {
     return dateStr;
   }

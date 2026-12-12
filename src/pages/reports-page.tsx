@@ -38,6 +38,7 @@ import { crimeMethodsApi, crimesApi, districtsApi, reportsApi } from '@/lib/api'
 import {
   type CalendarPeriodKey,
   createDefaultWeekSelection,
+  formatDateDMY,
   formatLocalDateISO,
   resolveCalendarPeriodParams,
   type WeekSelection,
@@ -1056,12 +1057,12 @@ export function ReportsPage() {
                   <strong className="text-slate-900 dark:text-slate-100">
                     {period === 'all'
                       ? 'Barcha davr'
-                      : matrixQuery.data?.date ||
+                      : formatDateDMY(matrixQuery.data?.date, '') ||
                         (displayedStartDate &&
                         displayedEndDate &&
                         displayedStartDate !== displayedEndDate
-                          ? `${displayedStartDate} — ${displayedEndDate}`
-                          : displayedEndDate || displayedStartDate || todayStr)}
+                          ? `${formatDateDMY(displayedStartDate)} — ${formatDateDMY(displayedEndDate)}`
+                          : formatDateDMY(displayedEndDate || displayedStartDate || todayStr))}
                   </strong>
                 </span>
                 <span className="text-slate-300 dark:text-slate-700">|</span>
@@ -1697,7 +1698,7 @@ export function ReportsPage() {
                               {item.officer}
                             </td>
                             <td className="border-r border-slate-200 px-3 py-2.5 text-center text-slate-600 dark:border-slate-800 dark:text-slate-400">
-                              {item.date}
+                              {formatDateDMY(item.date)}
                             </td>
                             <td className="border-r border-slate-200 px-3 py-2.5 font-medium text-slate-800 dark:border-slate-800 dark:text-slate-200">
                               {item.district}

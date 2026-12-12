@@ -1,3 +1,4 @@
+import { formatDateDMY } from '@/lib/date';
 import type { GraphCardRole, IGraphNode } from '@/types/models';
 
 export interface RoleVisualConfig {
@@ -172,11 +173,7 @@ export function formatShortDate(dateStr?: string | null): string {
   try {
     const d = new Date(dateStr);
     if (Number.isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('uz-UZ', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+    return formatDateDMY(d);
   } catch {
     return dateStr;
   }

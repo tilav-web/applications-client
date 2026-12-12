@@ -98,6 +98,7 @@ import {
   externalSystemsApi,
   rowColorsApi,
 } from '@/lib/api';
+import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatCardNumberDisplay, formatPhoneDisplay } from '@/lib/formatters';
 import { queryKeys } from '@/lib/query-keys';
@@ -2898,7 +2899,7 @@ export function ApplicationsPage() {
                               key={col.id}
                               className="font-mono text-xs text-muted-foreground whitespace-nowrap"
                             >
-                              {app.date ? new Date(app.date).toLocaleDateString() : '—'}
+                              {app.date ? formatDateDMY(app.date) : '—'}
                             </TableCell>
                           );
 

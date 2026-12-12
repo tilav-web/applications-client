@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { type NotificationItem, notificationsApi, reportsApi } from '@/lib/api';
+import { formatDayMonthTime } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
@@ -28,12 +29,7 @@ function formatRelativeTime(iso: string): string {
   if (diffSec < 60) return 'Hozirgina';
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)} daqiqa oldin`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} soat oldin`;
-  return new Date(iso).toLocaleDateString('uz-UZ', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatDayMonthTime(iso);
 }
 
 function extractDigestDate(item: NotificationItem): string {

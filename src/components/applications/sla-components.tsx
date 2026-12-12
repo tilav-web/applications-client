@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { SlaWidgetSkeleton } from '@/components/ui/page-skeletons';
 import { toast } from '@/components/ui/sonner';
 import { applicationsApi } from '@/lib/api';
+import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import type { Application, ApplicationStatusHistoryItem } from '@/types/models';
 
@@ -381,9 +382,9 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
                 />
               </div>
               <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
-                <span>{new Date(baseMs).toLocaleDateString('uz-UZ')}</span>
+                <span>{formatDateDMY(baseMs)}</span>
                 <span className="font-medium text-foreground">
-                  {new Date(deadlineMs).toLocaleDateString('uz-UZ')}{' '}
+                  {formatDateDMY(deadlineMs)}{' '}
                   <span className="text-muted-foreground font-normal">
                     ({app.sla_days || 10} kun)
                   </span>
@@ -543,13 +544,7 @@ export function StatusTimelineCard({ history }: { history?: ApplicationStatusHis
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <span className="font-semibold text-foreground">{actionLabels[h.action]}</span>
                   <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                    {new Date(h.created_at).toLocaleString('uz-UZ', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {formatDateTimeDMY(h.created_at)}
                   </span>
                 </div>
                 {(h.from_status_name || h.to_status_name) && (
@@ -560,7 +555,7 @@ export function StatusTimelineCard({ history }: { history?: ApplicationStatusHis
                 )}
                 {h.new_deadline_at && (
                   <div className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5">
-                    Muddat: {new Date(h.new_deadline_at).toLocaleDateString('uz-UZ')}
+                    Muddat: {formatDateDMY(h.new_deadline_at)}
                     {h.prosecutor_approval_number ? ` (№ ${h.prosecutor_approval_number})` : ''}
                   </div>
                 )}

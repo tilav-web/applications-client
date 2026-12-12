@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { apiClient } from '@/lib/axios';
+import { formatDateDMY } from '@/lib/date';
 import { useAuthStore } from '@/store';
 import type { AuthUser, UpdateProfileDto } from '@/types/auth';
 
@@ -59,9 +60,7 @@ function PersonalInfoForm({ user, isSyncing, onSync, onSuccess }: ProfileEditPro
       ? `${user.profile.first_name || ''} ${user.profile.last_name || ''}`.trim()
       : user.username || 'Admin';
   const userInitial = fullName.charAt(0).toUpperCase();
-  const createdDateLabel = user.created_at
-    ? new Date(user.created_at).toLocaleDateString('uz-UZ')
-    : null;
+  const createdDateLabel = user.created_at ? formatDateDMY(user.created_at) : null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

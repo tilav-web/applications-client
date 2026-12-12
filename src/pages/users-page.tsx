@@ -61,6 +61,7 @@ import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { type UserItem, usersApi } from '@/lib/api';
+import { formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import {
   crimeMethodsActiveQueryOptions,
@@ -472,13 +473,7 @@ export function UsersPage() {
     if (!dateStr) return '—';
     try {
       const d = new Date(dateStr);
-      return d.toLocaleDateString('uz-UZ', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      return formatDateTimeDMY(d);
     } catch {
       return dateStr;
     }

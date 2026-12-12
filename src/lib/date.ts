@@ -9,6 +9,50 @@ export function formatLocalDateISO(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+// ─── Yagona ko'rsatish formati: kun.oy.yil ───────────────────────────────────
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+function toValidDate(value: string | number | Date): Date | null {
+  const d = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Sana: `dd.mm.yyyy` (masalan, 05.12.2026). Noto'g'ri qiymat o'zgarishsiz qaytadi. */
+export function formatDateDMY(value?: string | number | Date | null, empty = '—'): string {
+  if (value === null || value === undefined || value === '') return empty;
+  if (typeof value === 'string') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+    if (m) return `${m[3]}.${m[2]}.${m[1]}`;
+    // ISO bo'lmagan matn (masalan, karta muddati '12/28') o'zgarishsiz qoladi
+    if (!/^\d{4}-\d{2}-\d{2}[T ]/.test(value.trim())) return value;
+  }
+  const d = toValidDate(value);
+  if (!d) return String(value);
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+/** Sana va vaqt: `dd.mm.yyyy HH:mm` (yoki `:ss` bilan). */
+export function formatDateTimeDMY(
+  value?: string | number | Date | null,
+  options: { seconds?: boolean; empty?: string } = {},
+): string {
+  const { seconds = false, empty = '—' } = options;
+  if (value === null || value === undefined || value === '') return empty;
+  const d = toValidDate(value);
+  if (!d) return String(value);
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}${seconds ? `:${pad2(d.getSeconds())}` : ''}`;
+  return `${formatDateDMY(d)} ${time}`;
+}
+
+/** Yilsiz qisqa: `dd.mm HH:mm`. */
+export function formatDayMonthTime(value?: string | number | Date | null, empty = '—'): string {
+  if (value === null || value === undefined || value === '') return empty;
+  const d = toValidDate(value);
+  if (!d) return String(value);
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
 /**
  * ISO string yoki Date qiymatini `<input type="date" />` uchun mahalliy YYYY-MM-DD satriga aylantiradi.
  */

@@ -50,6 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { auditApi, type AuditLogItem } from '@/lib/api';
+import { formatDateTimeDMY } from '@/lib/date';
 import { useAuthStore } from '@/store/use-auth-store';
 
 const ACTION_OPTIONS = [
@@ -97,14 +98,7 @@ const RETENTION_OPTIONS = [
 
 function formatDateTime(iso: string) {
   try {
-    return new Date(iso).toLocaleString('uz-UZ', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+    return formatDateTimeDMY(iso, { seconds: true });
   } catch {
     return iso;
   }
