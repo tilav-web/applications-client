@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type MouseEvent, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -20,6 +20,18 @@ import {
 } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
+// Sana kartasi ichidagi tahrirlanadigan sana maydoni (karta ko'rinishini buzmaydi)
+const customDateInputClass =
+  'w-[86px] cursor-pointer bg-transparent p-0 font-mono text-[11px] text-foreground outline-none [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden';
+
+function openNativePicker(e: MouseEvent<HTMLInputElement>) {
+  try {
+    e.currentTarget.showPicker?.();
+  } catch {
+    // showPicker qo'llab-quvvatlanmasa — oddiy tahrirlash ishlaydi
+  }
+}
+
 interface PeriodFilterControlProps {
   period: CalendarPeriodKey;
   selectedYear: number;
@@ -39,6 +51,8 @@ interface PeriodFilterControlProps {
   showDateBadge?: boolean;
   /** "below" — sana oralig'i tugmalar ostida, filtr bilan bitta ramkada ko'rsatiladi. */
   dateBadgePosition?: 'inline' | 'below';
+  /** "Maxsus sana" rejimida sana kartasini to'g'ridan-to'g'ri tahrirlash ("below" rejimida). */
+  onCustomRangeChange?: (startDate: string, endDate: string) => void;
   portalContainer?: HTMLElement | null;
   className?: string;
 }
@@ -58,6 +72,7 @@ export function PeriodFilterControl({
   onSelectWeek,
   weekLabel = 'Hafta',
   customLabel = 'Maxsus sana',
+  onCustomRangeChange,
   showDateBadge = true,
   dateBadgePosition = 'inline',
   portalContainer,
@@ -364,6 +379,7 @@ export function PeriodFilterControl({
   //   ├───────────────────────────────┼──────────────────────────┘
   //   │ __spacer (bo'sh)              │ __date-cell > __date        2-qator
   //   └───────────────────────────────┘
+  const isCustomEditable = period === 'custom' && Boolean(onCustomRangeChange);
   if (dateBelow && hasDateRange) {
     return (
       <div
@@ -389,7 +405,37 @@ export function PeriodFilterControl({
         <div className="period-filter__date-cell flex items-center py-0.5 pl-1">
           <div className="period-filter__date flex h-[18px] items-center gap-1.5 rounded-md border border-border/60 bg-background/70 px-2 font-mono text-[11px] font-medium leading-4 text-muted-foreground whitespace-nowrap">
             <CalendarDays className="h-3 w-3 opacity-70" />
-            {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
+            {isCustomEditable ? (
+              <>
+                <input
+                  type="date"
+                  aria-label="Boshlanish sanasi"
+                  value={displayedStartDate}
+                  max={displayedEndDate}
+                  onClick={openNativePicker}
+                  onChange={(e) =>
+                    e.target.value && onCustomRangeChange?.(e.target.value, displayedEndDate!)
+                  }
+                  className={customDateInputClass}
+                />
+                —
+                <input
+                  type="date"
+                  aria-label="Tugash sanasi"
+                  value={displayedEndDate}
+                  min={displayedStartDate}
+                  onClick={openNativePicker}
+                  onChange={(e) =>
+                    e.target.value && onCustomRangeChange?.(displayedStartDate!, e.target.value)
+                  }
+                  className={customDateInputClass}
+                />
+              </>
+            ) : (
+              <>
+                {formatDateBadge(displayedStartDate!)} — {formatDateBadge(displayedEndDate!)}
+              </>
+            )}
           </div>
         </div>
       </div>

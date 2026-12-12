@@ -6,7 +6,6 @@ import {
   Clock,
   CreditCard,
   FileText,
-  Filter,
   LayoutList,
   Loader2,
   MapPin,
@@ -483,6 +482,10 @@ export function DashboardPage() {
             displayedStartDate={displayedDateRange.startDate}
             displayedEndDate={displayedDateRange.endDate}
             dateBadgePosition="below"
+            onCustomRangeChange={(start, end) => {
+              setStartDate(start);
+              setEndDate(end);
+            }}
             onPeriodChange={handlePeriodChange}
             week={week}
             onSelectWeek={handleSelectWeek}
@@ -517,45 +520,6 @@ export function DashboardPage() {
         <Suspense fallback={null}>
           <AnalyticalReportDialog open={isReportOpen} onOpenChange={setIsReportOpen} />
         </Suspense>
-      )}
-
-      {/* CUSTOM DATE RANGE FILTER PANEL */}
-      {showCustomRange && (
-        <Card className="border-primary/30 bg-primary/[0.03] backdrop-blur-sm p-4 animate-in fade-in-50">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-primary">
-              <Filter className="h-4 w-4" />
-              <span>Maxsus sana oralig‘ini belgilash:</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <div className="flex items-center gap-1.5 text-xs">
-                <span className="text-muted-foreground">Dan:</span>
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="h-8 text-xs font-mono w-36 bg-background"
-                />
-              </div>
-              <div className="flex items-center gap-1.5 text-xs">
-                <span className="text-muted-foreground">Gacha:</span>
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="h-8 text-xs font-mono w-36 bg-background"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => refetch()}
-                className="h-8 text-xs font-semibold px-4"
-              >
-                Ko‘rish
-              </Button>
-            </div>
-          </div>
-        </Card>
       )}
 
       {/* DAVR ALMASHGANDA YUQORIDAGI NOZIK YANGILANISH CHIZIG'I (Xarita uzilmaydi) */}
