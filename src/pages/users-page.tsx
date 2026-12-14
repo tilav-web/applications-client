@@ -722,8 +722,8 @@ export function UsersPage() {
                 return (
                   <TableRow
                     key={user.id}
-                    title="Bir marta bosish — tanlash, ikki marta — tahrirlash"
-                    onClick={() => selection.selectOnly(user.id)}
+                    title="Bosish — tanlash/bekor qilish, tez ikki marta — tahrirlash"
+                    onClick={() => selection.toggleOne(user.id)}
                     onDoubleClick={(e) => {
                       if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
                       window.getSelection()?.removeAllRanges();

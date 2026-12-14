@@ -2608,8 +2608,8 @@ export function ApplicationsPage() {
                           : 'hover:bg-muted/40',
                       isRemoteUpdated && 'ring-2 ring-inset ring-primary/50',
                     )}
-                    title="Bir marta bosish — tanlash, ikki marta — ochish"
-                    onClick={() => selection.selectOnly(app.id)}
+                    title="Bosish — tanlash/bekor qilish, tez ikki marta — ochish"
+                    onClick={() => selection.toggleOne(app.id)}
                     onDoubleClick={(e) => {
                       if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
                       window.getSelection()?.removeAllRanges();

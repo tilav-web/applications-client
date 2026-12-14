@@ -1033,8 +1033,8 @@ export function DetectedCrimesPage() {
                   <TableRow
                     key={item.id}
                     data-nav-to={`/detected-crimes/${item.id}`}
-                    title="Bir marta bosish — tanlash, ikki marta — ochish"
-                    onClick={() => selection.selectOnly(item.id)}
+                    title="Bosish — tanlash/bekor qilish, tez ikki marta — ochish"
+                    onClick={() => selection.toggleOne(item.id)}
                     onDoubleClick={(e) => {
                       if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
                       window.getSelection()?.removeAllRanges();

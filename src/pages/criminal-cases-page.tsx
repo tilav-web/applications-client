@@ -1805,8 +1805,8 @@ export function CriminalCasesPage() {
                       'group cursor-pointer transition-colors border-b border-border',
                       selected ? 'bg-primary/[0.08] hover:bg-primary/[0.12]' : 'hover:bg-muted/40',
                     )}
-                    title="Bir marta bosish — tanlash, ikki marta — ochish"
-                    onClick={() => selection.selectOnly(item.id)}
+                    title="Bosish — tanlash/bekor qilish, tez ikki marta — ochish"
+                    onClick={() => selection.toggleOne(item.id)}
                     onDoubleClick={(e) => {
                       if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
                       window.getSelection()?.removeAllRanges();

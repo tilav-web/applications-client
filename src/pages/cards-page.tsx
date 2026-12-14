@@ -671,8 +671,8 @@ export function CardsPage() {
                   <TableRow
                     key={card.id}
                     data-nav-to={`/cards/${card.id}`}
-                    title="Bir marta bosish — tanlash, ikki marta — ochish"
-                    onClick={() => selection.selectOnly(card.id)}
+                    title="Bosish — tanlash/bekor qilish, tez ikki marta — ochish"
+                    onClick={() => selection.toggleOne(card.id)}
                     onDoubleClick={(e) => {
                       if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
                       window.getSelection()?.removeAllRanges();

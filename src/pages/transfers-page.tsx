@@ -719,8 +719,8 @@ export function TransfersPage() {
                 return (
                   <TableRow
                     key={transfer.id}
-                    title="Bir marta bosish — tanlash, ikki marta — arizani ochish"
-                    onClick={() => selection.selectOnly(transfer.id)}
+                    title="Bosish — tanlash/bekor qilish, tez ikki marta — arizani ochish"
+                    onClick={() => selection.toggleOne(transfer.id)}
                     onDoubleClick={(e) => {
                       if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
                       window.getSelection()?.removeAllRanges();
