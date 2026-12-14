@@ -39,6 +39,7 @@ import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applica
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -76,6 +77,7 @@ export function CriminalCaseDetailPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const canWrite = user?.role !== 'BOSS';
+  useF2EditShortcut(Boolean(canWrite && id), () => navigate(`/criminal-cases/${id}/edit`));
 
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
 

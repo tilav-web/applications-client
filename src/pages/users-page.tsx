@@ -722,7 +722,13 @@ export function UsersPage() {
                 return (
                   <TableRow
                     key={user.id}
-                    onClick={() => selection.toggleOne(user.id)}
+                    title="Bir marta bosish — tanlash, ikki marta — tahrirlash"
+                    onClick={() => selection.selectOnly(user.id)}
+                    onDoubleClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
+                      window.getSelection()?.removeAllRanges();
+                      handleOpenEdit(user);
+                    }}
                     className={cn(
                       'cursor-pointer transition-colors',
                       selected

@@ -33,6 +33,7 @@ import { EntityFinancialEvidenceCards } from '@/components/applications/entity-f
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { EntityHistorySection } from '@/components/audit/entity-history-section';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
+import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 
 const LazyDocumentEditorModal = lazy(() =>
@@ -96,6 +97,7 @@ export function DetectedCrimeDetailPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
+  useF2EditShortcut(Boolean(canWrite && id), () => navigate(`/detected-crimes/${id}/edit`));
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deadlineOpen, setDeadlineOpen] = useState(false);

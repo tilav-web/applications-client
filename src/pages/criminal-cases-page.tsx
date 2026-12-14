@@ -1805,7 +1805,13 @@ export function CriminalCasesPage() {
                       'group cursor-pointer transition-colors border-b border-border',
                       selected ? 'bg-primary/[0.08] hover:bg-primary/[0.12]' : 'hover:bg-muted/40',
                     )}
-                    onClick={() => navigate(`/criminal-cases/${item.id}`)}
+                    title="Bir marta bosish — tanlash, ikki marta — ochish"
+                    onClick={() => selection.selectOnly(item.id)}
+                    onDoubleClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
+                      window.getSelection()?.removeAllRanges();
+                      navigate(`/criminal-cases/${item.id}`);
+                    }}
                   >
                     <TableCell
                       data-nav-stop="true"

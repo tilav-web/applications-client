@@ -719,7 +719,14 @@ export function TransfersPage() {
                 return (
                   <TableRow
                     key={transfer.id}
-                    onClick={() => selection.toggleOne(transfer.id)}
+                    title="Bir marta bosish — tanlash, ikki marta — arizani ochish"
+                    onClick={() => selection.selectOnly(transfer.id)}
+                    onDoubleClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
+                      window.getSelection()?.removeAllRanges();
+                      if (transfer.application_id)
+                        navigate(`/applications/${transfer.application_id}`);
+                    }}
                     className={cn(
                       'cursor-pointer transition-colors',
                       selected

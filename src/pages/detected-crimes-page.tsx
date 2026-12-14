@@ -1033,7 +1033,13 @@ export function DetectedCrimesPage() {
                   <TableRow
                     key={item.id}
                     data-nav-to={`/detected-crimes/${item.id}`}
-                    onClick={() => navigate(`/detected-crimes/${item.id}`)}
+                    title="Bir marta bosish — tanlash, ikki marta — ochish"
+                    onClick={() => selection.selectOnly(item.id)}
+                    onDoubleClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
+                      window.getSelection()?.removeAllRanges();
+                      navigate(`/detected-crimes/${item.id}`);
+                    }}
                     className={`cursor-pointer ${
                       selected ? 'bg-primary/[0.08] hover:bg-primary/[0.12]' : 'hover:bg-muted/40'
                     }`}

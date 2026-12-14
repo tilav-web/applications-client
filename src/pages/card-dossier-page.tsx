@@ -55,6 +55,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { intelligenceApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -120,6 +121,9 @@ export function CardDossierPage() {
     fallbackRoot,
     currentTrailItem,
   );
+  useF2EditShortcut(Boolean(dossier?.canMutate && dossier?.card?.id), () => {
+    if (dossier?.card?.id) navigateWithTrail(`/cards/${dossier.card.id}/edit`);
+  });
 
   useAgentPageController(
     {

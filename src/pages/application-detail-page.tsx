@@ -31,7 +31,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ApplicationChainCard } from '@/components/applications/application-chain-card';
@@ -46,10 +46,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { toast } from '@/components/ui/sonner';
-import {
-  hasOpenModalDialog,
-  isEditableKeyboardTarget,
-} from '@/components/ui/table-shortcuts.utils';
+import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
@@ -187,17 +184,7 @@ export function ApplicationDetailPage() {
   const { canWrite } = usePermissions();
 
   // F2 — jadvaldagidek tahrirlash sahifasini ochish
-  useEffect(() => {
-    if (!canWrite || !id) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'F2' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (isEditableKeyboardTarget(e.target) || hasOpenModalDialog()) return;
-      e.preventDefault();
-      navigate(`/applications/edit/${id}`);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canWrite, id, navigate]);
+  useF2EditShortcut(Boolean(canWrite && id), () => navigate(`/applications/edit/${id}`));
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);

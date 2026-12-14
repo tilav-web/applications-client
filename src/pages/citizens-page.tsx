@@ -681,7 +681,13 @@ export function CitizensPage() {
                   <TableRow
                     key={citizen.id}
                     data-nav-to={`/citizens/${citizen.id}`}
-                    onClick={() => navigate(`/citizens/${citizen.id}`)}
+                    title="Bir marta bosish — tanlash, ikki marta — ochish"
+                    onClick={() => selection.selectOnly(citizen.id)}
+                    onDoubleClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
+                      window.getSelection()?.removeAllRanges();
+                      navigate(`/citizens/${citizen.id}`);
+                    }}
                     className={cn(
                       'cursor-pointer transition-colors group',
                       selected
