@@ -163,6 +163,18 @@ export function useTableSelection<T extends { id: string }>(
     [selectionScope, totalFilteredCount, items, maxBulkLimit],
   );
 
+  /** Faqat shu qatorni tanlash (bir marta bosish — boshqa tanlovlar bekor qilinadi) */
+  const selectOnly = useCallback(
+    (id: string) => {
+      const matchedItem = items.find((i) => i.id === id);
+      setSelectionScope('ids');
+      setExcludedIds([]);
+      setSelectedIds([id]);
+      setSelectedItemsMap(matchedItem ? { [id]: matchedItem } : {});
+    },
+    [items],
+  );
+
   const toggleAll = useCallback(() => {
     if (selectionScope === 'all_filtered') {
       if (allPageSelected) {
@@ -270,6 +282,7 @@ export function useTableSelection<T extends { id: string }>(
     maxBulkLimit,
     isSelected,
     toggleOne,
+    selectOnly,
     toggleAll,
     selectAllFiltered,
     clearSelection,

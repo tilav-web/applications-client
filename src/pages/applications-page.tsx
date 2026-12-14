@@ -2608,7 +2608,13 @@ export function ApplicationsPage() {
                           : 'hover:bg-muted/40',
                       isRemoteUpdated && 'ring-2 ring-inset ring-primary/50',
                     )}
-                    onClick={() => navigate(`/applications/${app.id}`)}
+                    title="Bir marta bosish — tanlash, ikki marta — ochish"
+                    onClick={() => selection.selectOnly(app.id)}
+                    onDoubleClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-nav-stop="true"]')) return;
+                      window.getSelection()?.removeAllRanges();
+                      navigate(`/applications/${app.id}`);
+                    }}
                     onContextMenu={(e) => {
                       if (!canWrite) return;
                       e.preventDefault();
