@@ -10,7 +10,8 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { SummaryEditDialog } from '@/components/regional-summaries/summary-edit-dialog';
 import { SummaryUploadDialog } from '@/components/regional-summaries/summary-upload-dialog';
@@ -59,7 +60,25 @@ export function RegionalSummariesPage() {
   const debouncedSearch = useDebounce(search, 300);
 
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [editorId, setEditorId] = useState<string | null>(null);
+  // Ochiq hujjat URL'da (?doc=<id>): reload'da qayta ochiladi, brauzer "orqaga" tugmasi
+  // bosh sahifaga emas, svodkalar ro'yxatiga qaytaradi.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const editorId = searchParams.get('doc');
+  const openEditor = useCallback(
+    (id: string) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('doc', id);
+          return next;
+        },
+        { state: { rsEditorPushed: true } },
+      );
+    },
+    [setSearchParams],
+  );
   const [versionsFor, setVersionsFor] = useState<RegionalSummaryItem | null>(null);
   const [editFor, setEditFor] = useState<RegionalSummaryItem | null>(null);
   const [deleteFor, setDeleteFor] = useState<RegionalSummaryItem | null>(null);
@@ -148,16 +167,44 @@ export function RegionalSummariesPage() {
     }
   };
 
-  // ONLYOFFICE yopilgach versiya server tomonda biroz kechikib yoziladi: darhol va 5 soniyadan keyin yangilaymiz
   const handleEditorClose = useCallback(() => {
-    setEditorId(null);
+    // Ro'yxatdan ochilgan bo'lsa tarixdagi yozuvni qaytaramiz (orqaga = ro'yxat);
+    // to'g'ridan-to'g'ri havola/reload orqali ochilgan bo'lsa parametrni olib tashlaymiz.
+    if ((location.state as { rsEditorPushed?: boolean } | null)?.rsEditorPushed) {
+      void navigate(-1);
+    } else {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('doc');
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [location.state, navigate, setSearchParams]);
+
+  // Muharrir qanday yopilmasin (X tugmasi yoki brauzer "orqaga"), ro'yxatni yangilaymiz.
+  // ONLYOFFICE versiyani server tomonda biroz kechikib yozadi: darhol va 5 soniyadan keyin.
+  const prevEditorIdRef = useRef(editorId);
+  useEffect(() => {
+    const wasOpen = prevEditorIdRef.current !== null;
+    prevEditorIdRef.current = editorId;
+    if (!wasOpen || editorId !== null) return;
     invalidateAll();
     if (delayedRefreshRef.current) clearTimeout(delayedRefreshRef.current);
     delayedRefreshRef.current = setTimeout(() => {
       delayedRefreshRef.current = null;
       invalidateAll();
     }, 5000);
-  }, [invalidateAll]);
+  }, [editorId, invalidateAll]);
+
+  useEffect(
+    () => () => {
+      if (delayedRefreshRef.current) clearTimeout(delayedRefreshRef.current);
+    },
+    [],
+  );
 
   const resetPageOn =
     <T,>(setter: (v: T) => void) =>
@@ -284,7 +331,7 @@ export function RegionalSummariesPage() {
                   <TableCell className="max-w-[320px]">
                     <button
                       type="button"
-                      onClick={() => setEditorId(item.id)}
+                      onClick={() => openEditor(item.id)}
                       className="block max-w-full cursor-pointer truncate text-left text-sm font-medium text-primary hover:underline"
                       title={item.title}
                     >
@@ -314,7 +361,7 @@ export function RegionalSummariesPage() {
                         className="h-8 w-8"
                         title="Tahrirlash (Word)"
                         aria-label="Tahrirlash"
-                        onClick={() => setEditorId(item.id)}
+                        onClick={() => openEditor(item.id)}
                       >
                         <SquarePen className="h-4 w-4" />
                       </Button>

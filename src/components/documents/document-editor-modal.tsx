@@ -6,6 +6,7 @@ import { type ComponentProps, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type DocumentEditorConfigResponse, documentsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
+import { useAppStore } from '@/store/use-app-store';
 import type { Application, DetectedCrime } from '@/types/models';
 
 import { QuickActionsPanel } from './quick-actions-panel';
@@ -61,6 +62,8 @@ export function DocumentEditorModal({
   const [isModified, setIsModified] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const connectorRef = useRef<OnlyOfficeConnector | null>(null);
+  // Tizim mavzusi (tungi/yorug') muharrirga ham qo'llanadi
+  const isDark = useAppStore((s) => s.theme === 'dark');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const editorInstanceId = useId().replace(/[^a-zA-Z0-9]/g, '_');
@@ -226,11 +229,13 @@ export function DocumentEditorModal({
   };
 
   return (
-    <div className="light fixed inset-0 z-50 w-screen h-screen bg-white flex flex-col overflow-hidden animate-in fade-in-50 text-slate-900">
+    <div
+      className={`${isDark ? 'dark text-slate-100 bg-[#1f1f1f]' : 'light text-slate-900 bg-white'} fixed inset-0 z-50 w-screen h-screen flex flex-col overflow-hidden animate-in fade-in-50`}
+    >
       {/* ================================================================= */}
       {/* MICROSOFT OFFICE CLASSIC WHITE TOP BAR */}
       {/* ================================================================= */}
-      <div className="h-12 px-3 sm:px-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0 shadow-xs z-30 select-none">
+      <div className="h-12 px-3 sm:px-4 bg-white dark:bg-[#2b2b2b] border-b border-slate-200 dark:border-[#3d3d3d] flex items-center justify-between shrink-0 shadow-xs z-30 select-none">
         {/* CHAP TOMON: Word Ikonka + Hujjat Nomi */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#185abd] text-white font-bold shadow-xs">
@@ -238,11 +243,11 @@ export function DocumentEditorModal({
           </div>
 
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+            <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
               {configData?.title || 'Rasmiy Word Hujjati'}
             </span>
 
-            <div className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+            <div className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
               <span>—</span>
               <span className="flex items-center gap-1 text-emerald-600">
                 <Check className="h-3 w-3" />
@@ -264,7 +269,7 @@ export function DocumentEditorModal({
               className={`h-8 px-2.5 sm:px-3 text-xs font-semibold gap-1.5 transition-all shadow-none ${
                 showQuickActions
                   ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 hover:text-white'
-                  : 'bg-blue-50/80 hover:bg-blue-100/80 text-blue-700 border-blue-200'
+                  : 'bg-blue-50/80 hover:bg-blue-100/80 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 dark:text-blue-300 dark:border-blue-800'
               }`}
               title="Arizachi ma'lumotlarini kursorga joylash paneli"
             >
@@ -291,7 +296,7 @@ export function DocumentEditorModal({
                   ? 'bg-blue-50 text-blue-700 border-blue-300'
                   : isModified
                     ? 'bg-blue-600 text-white hover:bg-blue-700 border-blue-600 shadow-xs'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 dark:bg-[#333] dark:hover:bg-[#3d3d3d] dark:text-slate-200 dark:border-[#4a4a4a]'
               }`}
               title={
                 isModified ? 'O‘zgarishlarni saqlash (Ctrl + S)' : 'Barcha o‘zgarishlar saqlangan'
@@ -317,8 +322,10 @@ export function DocumentEditorModal({
               ) : (
                 <>
                   <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="hidden sm:inline font-medium text-slate-600">Saqlangan</span>
-                  <kbd className="hidden lg:inline-flex text-[10px] bg-slate-100 text-slate-400 px-1 py-0.5 rounded border border-slate-200 font-mono">
+                  <span className="hidden sm:inline font-medium text-slate-600 dark:text-slate-300">
+                    Saqlangan
+                  </span>
+                  <kbd className="hidden lg:inline-flex text-[10px] bg-slate-100 text-slate-400 dark:bg-[#2b2b2b] dark:text-slate-500 px-1 py-0.5 rounded border border-slate-200 dark:border-[#4a4a4a] font-mono">
                     Ctrl+S
                   </kbd>
                 </>
@@ -331,21 +338,21 @@ export function DocumentEditorModal({
             variant="outline"
             size="sm"
             onClick={handleDownload}
-            className="h-8 px-2.5 sm:px-3 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border-slate-200 shadow-none gap-1.5"
+            className="h-8 px-2.5 sm:px-3 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border-slate-200 dark:bg-[#333] dark:hover:bg-[#3d3d3d] dark:text-slate-200 dark:border-[#4a4a4a] shadow-none gap-1.5"
             title="Word faylini yuklab olish"
           >
-            <Download className="h-3.5 w-3.5 text-slate-600" />
+            <Download className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
             <span className="hidden md:inline">Yuklab olish</span>
           </Button>
 
-          <div className="h-5 w-px bg-slate-200 mx-0.5" />
+          <div className="h-5 w-px bg-slate-200 dark:bg-[#4a4a4a] mx-0.5" />
 
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="h-8 w-8 p-0 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md"
+            className="h-8 w-8 p-0 text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md"
             title="Hujjatni yopish va arizaga qaytish"
           >
             <X className="h-4 w-4" />
@@ -356,12 +363,12 @@ export function DocumentEditorModal({
       {/* ================================================================= */}
       {/* ASOSIY OYNA: ONLYOFFICE EDITOR (100% EKRAN) + SLIDE-OVER SHEET */}
       {/* ================================================================= */}
-      <div className="flex-1 w-full h-[calc(100vh-48px)] relative bg-[#f3f2f1] overflow-hidden">
+      <div className="flex-1 w-full h-[calc(100vh-48px)] relative bg-[#f3f2f1] dark:bg-[#1f1f1f] overflow-hidden">
         {/* YUKLANMOQDA HOLATI */}
         {isConfigLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white z-20">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white dark:bg-[#1f1f1f] z-20">
             <Loader2 className="h-8 w-8 animate-spin text-[#185abd]" />
-            <p className="text-xs font-semibold text-slate-700">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Microsoft Word muharriri yuklanmoqda...
             </p>
           </div>
@@ -414,7 +421,7 @@ export function DocumentEditorModal({
                     mode: configData.editorConfig?.mode || 'edit',
                     lang: configData.editorConfig?.lang || 'ru',
                     customization: {
-                      uiTheme: 'theme-classic-light',
+                      uiTheme: isDark ? 'theme-dark' : 'theme-classic-light',
                       forcesave: !isReadOnlyMode,
                       autosave: !isReadOnlyMode,
                       compactHeader: false,

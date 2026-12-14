@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { regionalSummariesApi } from '@/lib/api';
@@ -10,6 +11,23 @@ const permissions = { isAdmin: false };
 vi.mock('@/hooks/use-permissions', () => ({
   usePermissions: () => permissions,
 }));
+
+// Og'ir ONLYOFFICE modali o'rniga oddiy stub: faqat ochilgan hujjat va yopish tugmasi
+vi.mock('@/components/documents/document-editor-modal', () => ({
+  DocumentEditorModal: ({ documentId, onClose }: { documentId: string; onClose: () => void }) => (
+    <div data-testid="editor">
+      editor:{documentId}
+      <button type="button" onClick={onClose}>
+        close-editor
+      </button>
+    </div>
+  ),
+}));
+
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
 
 const LIST = {
   data: [
@@ -30,11 +48,14 @@ const LIST = {
   meta: { total: 1, page: 1, limit: 20, total_pages: 1 },
 };
 
-function renderPage() {
+function renderPage(initialEntries: string[] = ['/regional-summaries']) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <RegionalSummariesPage />
+      <MemoryRouter initialEntries={initialEntries} initialIndex={initialEntries.length - 1}>
+        <RegionalSummariesPage />
+        <LocationProbe />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -59,6 +80,27 @@ describe('RegionalSummariesPage', () => {
     expect(screen.getByText('Valiyev Ali')).toBeInTheDocument();
     expect(screen.getByText('Chilonzor')).toBeInTheDocument();
     expect(screen.getByText(/v3/)).toBeInTheDocument();
+  });
+
+  it('opening a summary puts it in the URL and closing returns to the list entry', async () => {
+    renderPage(['/dashboard', '/regional-summaries']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dekabr svodkasi' }));
+    expect(await screen.findByTestId('editor')).toHaveTextContent('editor:s1');
+    expect(screen.getByTestId('location')).toHaveTextContent('/regional-summaries?doc=s1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'close-editor' }));
+    await waitFor(() => expect(screen.queryByTestId('editor')).not.toBeInTheDocument());
+    // Tarixda orqaga qaytildi: ro'yxat sahifasi, bosh sahifa emas
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/regional-summaries$/);
+  });
+
+  it('reopens the editor from the URL after reload and closing keeps the user on the list', async () => {
+    renderPage(['/regional-summaries?doc=s1']);
+    expect(await screen.findByTestId('editor')).toHaveTextContent('editor:s1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'close-editor' }));
+    await waitFor(() => expect(screen.queryByTestId('editor')).not.toBeInTheDocument());
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/regional-summaries$/);
   });
 
   it('non-admin does not see the uploader filter and never requests uploaders', async () => {
