@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDistrictComparison,
   computeDelta,
+  describeChange,
+  describeRange,
   formatPercent,
   formatRangeShort,
   rangeLengthDays,
@@ -174,5 +176,39 @@ describe('buildDistrictComparison / sumDistricts', () => {
       '01.11.2026 — 14.11.2026',
     );
     expect(formatRangeShort({ startDate: '2026-12-13', endDate: '2026-12-13' })).toBe('13.12.2026');
+  });
+});
+
+describe('describeRange', () => {
+  const today = '2026-12-14';
+  it('kunlar', () => {
+    expect(describeRange({ startDate: today, endDate: today }, today)).toBe('Bugun');
+    expect(describeRange({ startDate: '2026-12-13', endDate: '2026-12-13' }, today)).toBe('Kecha');
+    expect(describeRange({ startDate: '2026-12-05', endDate: '2026-12-05' }, today)).toBe(
+      '5-dekabr 2026',
+    );
+  });
+  it('oy, yil, qisman oy, oraliq', () => {
+    expect(describeRange({ startDate: '2026-11-01', endDate: '2026-11-30' }, today)).toBe(
+      'Noyabr 2026',
+    );
+    expect(describeRange({ startDate: '2025-01-01', endDate: '2025-12-31' }, today)).toBe(
+      '2025-yil',
+    );
+    expect(describeRange({ startDate: '2026-12-01', endDate: '2026-12-14' }, today)).toBe(
+      '1–14 dekabr 2026',
+    );
+    expect(describeRange({ startDate: '2026-11-28', endDate: '2026-12-04' }, today)).toBe(
+      '28-noyabr — 4-dekabr 2026',
+    );
+  });
+});
+
+describe('describeChange', () => {
+  it('matn', () => {
+    expect(describeChange(computeDelta(16, 14))).toBe('2 ta ko‘p (+14.3%)');
+    expect(describeChange(computeDelta(4, 5))).toBe('1 ta kam (−20%)');
+    expect(describeChange(computeDelta(3, 3))).toBe('o‘zgarmagan');
+    expect(describeChange(computeDelta(3, 0))).toBe('3 ta ko‘p (yangi)');
   });
 });

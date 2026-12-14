@@ -25,6 +25,7 @@ import {
   buildDistrictComparison,
   type CompareCategory,
   computeDelta,
+  describeChange,
   type DistrictLike,
   sumDistricts,
 } from '@/lib/period-compare';
@@ -84,11 +85,12 @@ function totalsFor(
   district: string | null,
 ): { count: number; loss: number } {
   if (!stats) return { count: 0, loss: 0 };
+  const districts = stats.byDistrict ?? [];
   if (district) {
-    const d = stats.byDistrict.find((x) => normName(x.name) === normName(district));
+    const d = districts.find((x) => normName(x.name) === normName(district));
     return d ? sumDistricts([d], category) : { count: 0, loss: 0 };
   }
-  const sum = sumDistricts(stats.byDistrict, category, stats.unassignedCount ?? 0);
+  const sum = sumDistricts(districts, category, stats.unassignedCount ?? 0);
   if (category === 'all') {
     return {
       count: typeof stats.total === 'number' ? stats.total : sum.count,
@@ -154,14 +156,14 @@ export default function PeriodComparisonPanel({
 
   return (
     <Card
-      className="border-primary/25 bg-card/70 shadow-sm overflow-hidden"
+      className="border-primary/25 bg-card/70 shadow-sm overflow-hidden py-0 gap-0"
       data-testid="period-comparison-panel"
     >
       <CardHeader className="p-4 pb-3 border-b border-border/40 bg-primary/[0.03]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base font-bold flex items-center gap-2">
             <GitCompareArrows className="h-4 w-4 text-primary" />
-            <span>Davrlarni solishtirish</span>
+            <span>Solishtirish natijasi</span>
             {selectedDistrictName && (
               <button
                 type="button"
@@ -177,13 +179,13 @@ export default function PeriodComparisonPanel({
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2 py-1">
               <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
-              <span className="text-muted-foreground">Joriy:</span>
+              <span className="text-muted-foreground">1-davr:</span>
               <span className="font-mono font-semibold">{primaryLabel}</span>
             </span>
             <span className="text-muted-foreground">vs</span>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2 py-1">
               <span className="h-2.5 w-2.5 rounded-sm bg-muted-foreground/45" />
-              <span className="text-muted-foreground">Solishtirish:</span>
+              <span className="text-muted-foreground">2-davr:</span>
               <span className="font-mono font-semibold">{compareLabel}</span>
             </span>
           </div>
@@ -239,24 +241,42 @@ export default function PeriodComparisonPanel({
                   </span>
                   <CompareDelta delta={countDelta} />
                 </div>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="text-2xl font-extrabold font-mono text-foreground">
-                    {a.count.toLocaleString('uz-UZ')}
-                  </span>
-                  <span className="text-xs text-muted-foreground font-mono">
-                    ← {b.count.toLocaleString('uz-UZ')}
-                  </span>
-                  <CompareDelta
-                    variant="text"
-                    showDiff
-                    delta={countDelta}
-                    className="text-[11px] ml-auto"
+                <div className="mt-3 space-y-1.5">
+                  <CountBar
+                    index={1}
+                    value={a.count}
+                    max={Math.max(a.count, b.count, 1)}
+                    tone="primary"
+                  />
+                  <CountBar
+                    index={2}
+                    value={b.count}
+                    max={Math.max(a.count, b.count, 1)}
+                    tone="muted"
                   />
                 </div>
+                <p
+                  className={cn(
+                    'mt-2.5 text-xs font-semibold',
+                    countDelta.direction === 'up'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : countDelta.direction === 'down'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-muted-foreground',
+                  )}
+                >
+                  {countDelta.direction === 'same'
+                    ? '2-davrga nisbatan o‘zgarmagan'
+                    : `2-davrga nisbatan ${describeChange(countDelta)}`}
+                </p>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/40 pt-2 text-[11px]">
-                  <span className="text-muted-foreground">Zarar:</span>
+                  <span className="text-muted-foreground shrink-0">Zarar:</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="font-mono font-semibold text-foreground">
+                    <span className="font-mono text-muted-foreground whitespace-nowrap">
+                      {formatMoney(b.loss)}
+                    </span>
+                    <span className="text-muted-foreground">→</span>
+                    <span className="font-mono font-semibold text-foreground whitespace-nowrap">
                       {formatMoney(a.loss)}
                     </span>
                     <CompareDelta variant="text" delta={lossDelta} />
@@ -272,7 +292,9 @@ export default function PeriodComparisonPanel({
           <div className="xl:col-span-3 rounded-xl border border-border/60 bg-background/30 p-3">
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="font-semibold">{activeEntityLabel}: tumanlar kesimida</span>
-              <span className="text-muted-foreground">Ustunni bosib tumanni tanlang</span>
+              <span className="text-muted-foreground">
+                Ko‘k — 1-davr, kulrang — 2-davr. Ustunni bosib tumanni tanlang
+              </span>
             </div>
             {chartData.length === 0 ? (
               <div className="h-64 flex items-center justify-center text-xs text-muted-foreground">
@@ -332,7 +354,7 @@ export default function PeriodComparisonPanel({
                       }}
                       formatter={(value: unknown, name: unknown) => [
                         `${Number(value) || 0} ta`,
-                        name === 'A' ? `Joriy (${primaryLabel})` : `Solishtirish (${compareLabel})`,
+                        name === 'A' ? `1-davr (${primaryLabel})` : `2-davr (${compareLabel})`,
                       ]}
                     />
                     <Legend
@@ -340,7 +362,11 @@ export default function PeriodComparisonPanel({
                       align="right"
                       iconType="square"
                       wrapperStyle={{ paddingBottom: '6px', fontSize: '11px' }}
-                      formatter={(value) => (value === 'A' ? 'Joriy davr' : 'Solishtirish davri')}
+                      formatter={(value) => (
+                        <span className="text-foreground">
+                          {value === 'A' ? `1-davr: ${primaryLabel}` : `2-davr: ${compareLabel}`}
+                        </span>
+                      )}
                     />
                     <Bar
                       dataKey="B"
@@ -427,6 +453,51 @@ function MoversList({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function CountBar({
+  index,
+  value,
+  max,
+  tone,
+}: {
+  index: 1 | 2;
+  value: number;
+  max: number;
+  tone: 'primary' | 'muted';
+}) {
+  const pct = Math.max(2, Math.round((value / max) * 100));
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className={cn(
+          'w-12 shrink-0 text-[10px] font-bold',
+          tone === 'primary' ? 'text-primary' : 'text-muted-foreground',
+        )}
+      >
+        {index}-davr
+      </span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted/50">
+        <div
+          className={cn(
+            'h-full rounded-full transition-[width] duration-500',
+            tone === 'primary' ? 'bg-primary' : 'bg-muted-foreground/45',
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span
+        className={cn(
+          'w-14 shrink-0 text-right font-mono text-sm',
+          tone === 'primary'
+            ? 'font-extrabold text-foreground'
+            : 'font-semibold text-muted-foreground',
+        )}
+      >
+        {value.toLocaleString('uz-UZ')}
+      </span>
     </div>
   );
 }

@@ -47,7 +47,7 @@ import {
   type LatLon,
   ringBounds,
 } from '@/lib/geo/polygon-geometry.util';
-import { computeDelta } from '@/lib/period-compare';
+import { computeDelta, describeChange } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
 import { crimeMethodsActiveQueryOptions } from '@/lib/reference-queries';
 import { useAppStore } from '@/store';
@@ -537,25 +537,35 @@ function CompareInfoRows({
       className="mt-1 space-y-1 rounded-lg border border-primary/20 bg-primary/5 px-2 py-1.5"
       data-testid="map-compare-rows"
     >
-      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-primary">
-        <span>Solishtirish</span>
-        {label && <span className="font-mono text-muted-foreground truncate">{label}</span>}
+      <div className="text-[10px] font-semibold text-muted-foreground truncate">
+        2-davr{label ? `: ${label}` : ''}
       </div>
       <div className="flex items-center justify-between gap-2 text-muted-foreground">
-        <span>Soni:</span>
+        <span className="shrink-0">Soni:</span>
         <span className="flex items-center gap-1.5">
-          <span className="font-mono text-foreground">
-            {compareCount} → {currentCount}
-          </span>
+          <span className="font-mono font-semibold text-foreground">{compareCount} ta</span>
           <CompareDelta delta={countDelta} />
         </span>
       </div>
       <div className="flex items-center justify-between gap-2 text-muted-foreground">
-        <span>Zarar:</span>
+        <span className="shrink-0">Zarar:</span>
         <span className="flex items-center gap-1.5">
-          <span className="font-mono text-foreground">{formatUZS(compareLoss)}</span>
+          <span className="font-mono text-foreground whitespace-nowrap">
+            {formatUZS(compareLoss)}
+          </span>
           <CompareDelta delta={lossDelta} />
         </span>
+      </div>
+      <div
+        className={`text-[10px] font-semibold ${
+          countDelta.direction === 'up'
+            ? 'text-rose-600 dark:text-rose-400'
+            : countDelta.direction === 'down'
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : 'text-muted-foreground'
+        }`}
+      >
+        {countDelta.direction === 'same' ? 'O‘zgarmagan' : `Hozir ${describeChange(countDelta)}`}
       </div>
     </div>
   );

@@ -33,6 +33,7 @@ import {
   YAxis,
 } from 'recharts';
 
+import { ComparePeriodBar, type ComparePresetKey } from '@/components/dashboard/compare-period-bar';
 import { DashboardStatsPanel } from '@/components/dashboard/dashboard-stats-panel';
 import { buildDashboardStatsPanelSummary } from '@/components/dashboard/dashboard-stats-summary';
 import {
@@ -63,7 +64,7 @@ import {
 import {
   type CompareMode,
   type DateRange,
-  formatRangeShort,
+  describeRange,
   resolveComparison,
 } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
@@ -72,12 +73,6 @@ const loadAnalyticalReportDialog = () => import('@/components/dashboard/analytic
 const AnalyticalReportDialog = lazy(loadAnalyticalReportDialog);
 const loadPeriodComparisonPanel = () => import('@/components/dashboard/period-comparison-panel');
 const PeriodComparisonPanel = lazy(loadPeriodComparisonPanel);
-
-const COMPARE_MODES: Array<{ key: CompareMode; label: string; hint: string }> = [
-  { key: 'previous', label: 'Oldingi davr', hint: 'Bugun↔kecha, hafta↔o‘tgan hafta, oy↔o‘tgan oy' },
-  { key: 'last_year', label: 'O‘tgan yil shu davr', hint: 'O‘tgan yilning aynan shu sanalari' },
-  { key: 'custom', label: 'Davrni tanlash', hint: 'Istalgan kun, hafta, oy, yil yoki oraliq' },
-];
 
 /** Solishtirish uchun bitta davr bo'yicha 3 ta ob'ektning yengil xarita statistikasi */
 function useCompareMapStats(range: DateRange | null, crimeMethodId: string | null) {
@@ -318,7 +313,33 @@ export function DashboardPage() {
     comparison?.compare ?? null,
     selectedCrimeMethodId,
   );
-  const compareLabel = comparison ? formatRangeShort(comparison.compare) : undefined;
+  const compareLabel = comparison ? describeRange(comparison.compare) : undefined;
+  const currentWeekRange = useMemo(
+    () =>
+      resolveCalendarPeriodParams({
+        period: 'week',
+        selectedYear: currentYear,
+        selectedMonth: 0,
+        week: createDefaultWeekSelection(),
+      }),
+    [currentYear],
+  );
+  const activeComparePreset: ComparePresetKey | null =
+    compareMode !== 'previous'
+      ? null
+      : period === 'today'
+        ? 'day'
+        : period === 'week' &&
+            displayedDateRange.startDate === currentWeekRange.startDate &&
+            displayedDateRange.endDate === currentWeekRange.endDate
+          ? 'week'
+          : period === 'month' &&
+              selectedYear === currentYear &&
+              selectedMonth === nowRef.getMonth()
+            ? 'month'
+            : period === 'year' && selectedYear === currentYear
+              ? 'year'
+              : null;
 
   // Query stats
   const { data, isLoading, isFetching, refetch } = useQuery({
@@ -467,6 +488,31 @@ export function DashboardPage() {
     handlePeriodChange('week');
   };
 
+  /** Tez tanlash: 1-davrni joriy kun/hafta/oy/yilga qo'yib, 2-davrni "oldingi davr" qiladi */
+  const handleComparePreset = (preset: ComparePresetKey) => {
+    setCompareMode('previous');
+    if (preset === 'day') {
+      handlePeriodChange('today');
+    } else if (preset === 'week') {
+      setWeek(createDefaultWeekSelection());
+      handlePeriodChange('week');
+    } else if (preset === 'month') {
+      setSelectedYear(currentYear);
+      setSelectedMonth(nowRef.getMonth());
+      handlePeriodChange('month');
+    } else {
+      setSelectedYear(currentYear);
+      handlePeriodChange('year');
+    }
+  };
+
+  const handleToggleCompare = () => {
+    if (!isCompareOn && period === 'all') {
+      handleComparePreset('month');
+    }
+    setIsCompareOn((v) => !v);
+  };
+
   const summary = data?.summary || {
     totalApplications: 0,
     newApplications: 0,
@@ -596,7 +642,7 @@ export function DashboardPage() {
             type="button"
             variant={isCompareOn ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setIsCompareOn((v) => !v)}
+            onClick={handleToggleCompare}
             onMouseEnter={() => void loadPeriodComparisonPanel()}
             onFocus={() => void loadPeriodComparisonPanel()}
             aria-pressed={isCompareOn}
@@ -604,7 +650,7 @@ export function DashboardPage() {
             className="h-8 gap-1.5 text-xs font-semibold"
           >
             <GitCompareArrows className="h-3.5 w-3.5" />
-            Solishtirish
+            Davrlarni solishtirish
           </Button>
           <Button
             type="button"
@@ -623,66 +669,67 @@ export function DashboardPage() {
       </div>
 
       {isCompareOn && (
-        <div
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/[0.04] px-3 py-2"
-          data-testid="compare-bar"
-        >
-          <span className="flex items-center gap-1.5 text-xs font-bold text-primary">
-            <GitCompareArrows className="h-3.5 w-3.5" />
-            Solishtirish:
-          </span>
-          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border/80 bg-card/80 p-0.5">
-            {COMPARE_MODES.map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                title={m.hint}
-                onClick={() => setCompareMode(m.key)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  compareMode === m.key
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          {compareMode === 'custom' && (
+        <ComparePeriodBar
+          primaryControl={
             <PeriodFilterControl
-              {...compareSelection.controlProps}
+              period={period}
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
               currentYear={currentYear}
+              displayedStartDate={displayedDateRange.startDate}
+              displayedEndDate={displayedDateRange.endDate}
               showDateBadge={false}
+              onCustomRangeChange={(start, end) => {
+                setStartDate(start);
+                setEndDate(end);
+              }}
+              onPeriodChange={handlePeriodChange}
+              week={week}
+              onSelectWeek={handleSelectWeek}
+              onYearAdjust={setSelectedYear}
+              onSelectMonth={(year, monthIndex) => {
+                setSelectedYear(year);
+                setSelectedMonth(monthIndex);
+                handlePeriodChange('month');
+              }}
+              onSelectYear={(year) => {
+                setSelectedYear(year);
+                handlePeriodChange('year');
+              }}
             />
-          )}
-          {comparison ? (
-            <span className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="rounded-md bg-primary/15 px-2 py-0.5 font-mono font-semibold text-primary">
-                {formatRangeShort(comparison.primary)}
-              </span>
-              <span className="text-muted-foreground">vs</span>
-              <span className="rounded-md bg-muted px-2 py-0.5 font-mono font-semibold text-foreground">
-                {formatRangeShort(comparison.compare)}
-              </span>
-              {selectedCrimeMethodId && (
-                <span className="text-muted-foreground">• usul filtri qo‘llangan</span>
-              )}
-            </span>
-          ) : (
-            <span className="text-[11px] text-amber-600 dark:text-amber-400">
-              {period === 'all'
-                ? '“Barchasi” davrini solishtirib bo‘lmaydi — kun, hafta, oy, yil yoki oraliq tanlang'
-                : 'Solishtiriladigan davrni tanlang'}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setIsCompareOn(false)}
-            className="ml-auto text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            Yopish ✕
-          </button>
-        </div>
+          }
+          compareControlProps={{ ...compareSelection.controlProps, currentYear }}
+          mode={compareMode}
+          onModeChange={setCompareMode}
+          activePreset={activeComparePreset}
+          onPreset={handleComparePreset}
+          comparison={comparison}
+          primaryIsAll={period === 'all'}
+          onClose={() => setIsCompareOn(false)}
+        />
+      )}
+
+      {comparison && (
+        <Suspense
+          fallback={
+            <div className="h-40 flex items-center justify-center rounded-xl border border-border/60 text-xs text-muted-foreground gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Solishtirish yuklanmoqda...
+            </div>
+          }
+        >
+          <PeriodComparisonPanel
+            primary={primaryCompareStats.set}
+            compare={secondaryCompareStats.set}
+            primaryLabel={describeRange(comparison.primary)}
+            compareLabel={describeRange(comparison.compare)}
+            activeEntity={mapTab}
+            onEntityChange={setMapTab}
+            selectedDistrictName={selectedDistrictName}
+            onDistrictSelect={setSelectedDistrictName}
+            isLoading={primaryCompareStats.isFetching || secondaryCompareStats.isFetching}
+          />
+        </Suspense>
       )}
 
       {isReportOpen && (
@@ -882,34 +929,6 @@ export function DashboardPage() {
           )}
         </div>
       </div>
-
-      {comparison && (
-        <Suspense
-          fallback={
-            <div className="h-40 flex items-center justify-center rounded-xl border border-border/60 text-xs text-muted-foreground gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              Solishtirish yuklanmoqda...
-            </div>
-          }
-        >
-          <PeriodComparisonPanel
-            primary={primaryCompareStats.set}
-            compare={secondaryCompareStats.set}
-            primaryLabel={formatRangeShort(comparison.primary)}
-            compareLabel={formatRangeShort(comparison.compare)}
-            activeEntity={mapTab}
-            onEntityChange={setMapTab}
-            selectedDistrictName={selectedDistrictName}
-            onDistrictSelect={setSelectedDistrictName}
-            isLoading={primaryCompareStats.isFetching || secondaryCompareStats.isFetching}
-            note={
-              comparison.clippedToToday
-                ? 'Joriy davr hali tugamagan — adolatli solishtirish uchun ikkala davr ham bir xil kunlar soni bilan olindi.'
-                : null
-            }
-          />
-        </Suspense>
-      )}
 
       {/* ===================================================================== */}
       {/* 3. DYNAMIC CHARTS (TIMELINE & STATUS PIE) */}

@@ -244,3 +244,64 @@ export function formatRangeShort(range: DateRange): string {
     ? f(range.startDate)
     : `${f(range.startDate)} — ${f(range.endDate)}`;
 }
+
+const MONTHS_LOWER = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+] as const;
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * Davrni odam o'qiydigan nomga aylantiradi:
+ * "Bugun", "Kecha", "5-dekabr 2026", "Dekabr 2026", "1–14 dekabr 2026", "2025-yil",
+ * "28-noyabr — 4-dekabr 2026".
+ */
+export function describeRange(range: DateRange, today: string = formatLocalDateISO()): string {
+  const { startDate: s, endDate: e } = range;
+  const sy = Number(s.slice(0, 4));
+  const sm = Number(s.slice(5, 7)) - 1;
+  const sd = Number(s.slice(8, 10));
+  const ey = Number(e.slice(0, 4));
+  const em = Number(e.slice(5, 7)) - 1;
+  const ed = Number(e.slice(8, 10));
+
+  if (s === e) {
+    if (s === today) return 'Bugun';
+    if (s === addDaysISO(today, -1)) return 'Kecha';
+    return `${sd}-${MONTHS_LOWER[sm]} ${sy}`;
+  }
+  if (sy === ey && sm === 0 && sd === 1 && em === 11 && ed === 31) return `${sy}-yil`;
+  if (sy === ey && sm === em) {
+    if (sd === 1 && isMonthEnd(e)) return `${capitalize(MONTHS_LOWER[sm])} ${sy}`;
+    return `${sd}–${ed} ${MONTHS_LOWER[sm]} ${sy}`;
+  }
+  if (sy === ey) {
+    if (sd === 1 && isMonthEnd(e)) {
+      return `${capitalize(MONTHS_LOWER[sm])} — ${MONTHS_LOWER[em]} ${sy}`;
+    }
+    return `${sd}-${MONTHS_LOWER[sm]} — ${ed}-${MONTHS_LOWER[em]} ${sy}`;
+  }
+  return `${sd}-${MONTHS_LOWER[sm]} ${sy} — ${ed}-${MONTHS_LOWER[em]} ${ey}`;
+}
+
+/** "2 ta ko'p (+14.3%)" / "3 ta kam (−20%)" / "o'zgarmagan" */
+export function describeChange(delta: Delta, unit = 'ta'): string {
+  if (delta.direction === 'same') return 'o‘zgarmagan';
+  const abs = Math.abs(delta.diff).toLocaleString('uz-UZ');
+  const word = delta.direction === 'up' ? 'ko‘p' : 'kam';
+  const pct = delta.percent === null ? 'yangi' : formatPercent(delta);
+  return `${abs} ${unit} ${word} (${pct})`;
+}

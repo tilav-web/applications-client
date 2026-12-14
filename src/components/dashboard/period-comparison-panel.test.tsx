@@ -66,23 +66,23 @@ describe('PeriodComparisonPanel', () => {
     setup();
     const card = screen.getByText('Arizalar').closest('button')!;
     expect(within(card).getByText('16')).toBeInTheDocument();
-    expect(within(card).getByText('← 14')).toBeInTheDocument();
-    expect(within(card).getAllByText('+14.3%').length).toBeGreaterThan(0);
+    expect(within(card).getByText('14')).toBeInTheDocument();
+    expect(within(card).getByText('2-davrga nisbatan 2 ta ko‘p (+14.3%)')).toBeInTheDocument();
   });
 
   it('toifa filtri (Firibgarlik): 11 vs 11 → 0%', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Firibgarlik' }));
     const card = screen.getByText('Arizalar').closest('button')!;
-    expect(within(card).getByText('11')).toBeInTheDocument();
-    expect(within(card).getByText('← 11')).toBeInTheDocument();
+    expect(within(card).getAllByText('11')).toHaveLength(2);
+    expect(within(card).getByText('2-davrga nisbatan o‘zgarmagan')).toBeInTheDocument();
   });
 
   it('tanlangan tuman bo‘yicha KPI va eng ko‘p o‘sgan/kamaygan', () => {
     const { onDistrictSelect } = setup('Qarshi');
     const card = screen.getByText('Arizalar').closest('button')!;
     expect(within(card).getByText('12')).toBeInTheDocument();
-    expect(within(card).getByText('← 8')).toBeInTheDocument();
+    expect(within(card).getByText('8')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Shahrisabz'));
     expect(onDistrictSelect).toHaveBeenCalledWith('Shahrisabz');
   });
