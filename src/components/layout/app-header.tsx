@@ -1,12 +1,12 @@
-import { ChevronDown, LogOut, Moon, RefreshCw, Search, Sun, User as UserIcon } from 'lucide-react';
+import { ChevronDown, LogOut, RefreshCw, Search, User as UserIcon } from 'lucide-react';
 import { memo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
 import { openGlobalSearchModal } from '@/components/intelligence/global-search-modal';
+import { AppearanceMenu } from '@/components/layout/appearance-menu';
 import { NotificationBell } from '@/components/layout/notification-bell';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,14 +15,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { navigationConfig } from '@/config/navigation';
-import { useAppStore, useAuthStore } from '@/store';
+import { useAuthStore } from '@/store';
 
 export const AppHeader = memo(function AppHeader() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { theme, toggleTheme } = useAppStore(
-    useShallow((s) => ({ theme: s.theme, toggleTheme: s.toggleTheme })),
-  );
   const { user, logout, fetchProfile, isLoading } = useAuthStore(
     useShallow((s) => ({
       user: s.user,
@@ -126,21 +123,8 @@ export const AppHeader = memo(function AppHeader() {
         {/* Notifications Bell */}
         <NotificationBell />
 
-        {/* Theme Toggle */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleTheme}
-          className="rounded-lg text-muted-foreground hover:text-foreground hover:bg-primary/10 h-9 w-9"
-          title={theme === 'dark' ? "Yorug' rejim" : 'Tungi rejim'}
-          aria-label={theme === 'dark' ? "Yorug' rejimga o'tish" : "Tungi rejimga o'tish"}
-        >
-          {theme === 'dark' ? (
-            <Sun className="h-4 w-4 text-amber-300" />
-          ) : (
-            <Moon className="h-4 w-4 text-primary" />
-          )}
-        </Button>
+        {/* Ko'rinish: rejim + ranglar */}
+        <AppearanceMenu />
 
         {/* User Info Small Card */}
         <DropdownMenu>

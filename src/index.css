@@ -5,6 +5,54 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tailwind blue/indigo/sky = tanlangan asosiy rang; slate = neytral tus (appearance.ts) */
+@theme {
+  --color-sky-50: oklch(97.7% calc(0.013 * var(--cs)) calc(var(--h) - 26.3));
+  --color-sky-100: oklch(95.1% calc(0.026 * var(--cs)) calc(var(--h) - 26.1));
+  --color-sky-200: oklch(90.1% calc(0.058 * var(--cs)) calc(var(--h) - 32));
+  --color-sky-300: oklch(82.8% calc(0.111 * var(--cs)) calc(var(--h) - 32.6));
+  --color-sky-400: oklch(74.6% calc(0.16 * var(--cs)) calc(var(--h) - 30.2));
+  --color-sky-500: oklch(68.5% calc(0.169 * var(--cs)) calc(var(--h) - 25.6));
+  --color-sky-600: oklch(58.8% calc(0.158 * var(--cs)) calc(var(--h) - 20.9));
+  --color-sky-700: oklch(50% calc(0.134 * var(--cs)) calc(var(--h) - 20.1));
+  --color-sky-800: oklch(44.3% calc(0.11 * var(--cs)) calc(var(--h) - 22.1));
+  --color-sky-900: oklch(39.1% calc(0.09 * var(--cs)) calc(var(--h) - 22));
+  --color-sky-950: oklch(29.3% calc(0.066 * var(--cs)) calc(var(--h) - 19.7));
+  --color-blue-50: oklch(97% calc(0.014 * var(--cs)) calc(var(--h) - 8.3));
+  --color-blue-100: oklch(93.2% calc(0.032 * var(--cs)) calc(var(--h) - 7.3));
+  --color-blue-200: oklch(88.2% calc(0.059 * var(--cs)) calc(var(--h) - 8.8));
+  --color-blue-300: oklch(80.9% calc(0.105 * var(--cs)) calc(var(--h) - 11.1));
+  --color-blue-400: oklch(70.7% calc(0.165 * var(--cs)) calc(var(--h) - 8.3));
+  --color-blue-500: oklch(62.3% calc(0.214 * var(--cs)) calc(var(--h) - 3.1));
+  --color-blue-600: oklch(54.6% calc(0.245 * var(--cs)) var(--h));
+  --color-blue-700: oklch(48.8% calc(0.243 * var(--cs)) calc(var(--h) + 1.5));
+  --color-blue-800: oklch(42.4% calc(0.199 * var(--cs)) calc(var(--h) + 2.8));
+  --color-blue-900: oklch(37.9% calc(0.146 * var(--cs)) calc(var(--h) + 2.6));
+  --color-blue-950: oklch(28.2% calc(0.091 * var(--cs)) calc(var(--h) + 5.1));
+  --color-indigo-50: oklch(96.2% calc(0.018 * var(--cs)) calc(var(--h) + 9.4));
+  --color-indigo-100: oklch(93% calc(0.034 * var(--cs)) calc(var(--h) + 9.9));
+  --color-indigo-200: oklch(87% calc(0.065 * var(--cs)) calc(var(--h) + 11.2));
+  --color-indigo-300: oklch(78.5% calc(0.115 * var(--cs)) calc(var(--h) + 11.8));
+  --color-indigo-400: oklch(67.3% calc(0.182 * var(--cs)) calc(var(--h) + 14.1));
+  --color-indigo-500: oklch(58.5% calc(0.233 * var(--cs)) calc(var(--h) + 14.2));
+  --color-indigo-600: oklch(51.1% calc(0.262 * var(--cs)) calc(var(--h) + 14.1));
+  --color-indigo-700: oklch(45.7% calc(0.24 * var(--cs)) calc(var(--h) + 14.1));
+  --color-indigo-800: oklch(39.8% calc(0.195 * var(--cs)) calc(var(--h) + 14.5));
+  --color-indigo-900: oklch(35.9% calc(0.144 * var(--cs)) calc(var(--h) + 15.8));
+  --color-indigo-950: oklch(25.7% calc(0.09 * var(--cs)) calc(var(--h) + 18.4));
+  --color-slate-50: oklch(98.4% calc(0.003 * var(--nk)) calc(var(--nh) - 9.1));
+  --color-slate-100: oklch(96.8% calc(0.007 * var(--nk)) calc(var(--nh) - 9.1));
+  --color-slate-200: oklch(92.9% calc(0.013 * var(--nk)) calc(var(--nh) - 1.5));
+  --color-slate-300: oklch(86.9% calc(0.022 * var(--nk)) calc(var(--nh) - 4.1));
+  --color-slate-400: oklch(70.4% calc(0.04 * var(--nk)) calc(var(--nh) - 0.2));
+  --color-slate-500: oklch(55.4% calc(0.046 * var(--nk)) calc(var(--nh) + 0.4));
+  --color-slate-600: oklch(44.6% calc(0.043 * var(--nk)) calc(var(--nh) + 0.3));
+  --color-slate-700: oklch(37.2% calc(0.044 * var(--nk)) calc(var(--nh) + 0.3));
+  --color-slate-800: oklch(27.9% calc(0.041 * var(--nk)) calc(var(--nh) + 3));
+  --color-slate-900: oklch(20.8% calc(0.042 * var(--nk)) calc(var(--nh) + 8.8));
+  --color-slate-950: oklch(12.9% calc(0.042 * var(--nk)) calc(var(--nh) + 7.7));
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
@@ -64,79 +112,122 @@
   --radius-4xl: 0px;
 }
 
+/*
+ * Ko'rinish tokenlari. Rang tusi va to'yinganligi `src/lib/appearance.ts` dan
+ * <html> style'iga yoziladigan o'zgaruvchilardan olinadi (hodim sozlamasi).
+ * Quyidagi qiymatlar — JS yuklanguncha amal qiladigan standart (Ko'k, rangli sirt).
+ */
 :root {
-  --background: oklch(0.985 0.005 250);
-  --foreground: oklch(0.16 0.02 250);
+  --h: 262.88;
+  --cs: 1;
+  --nh: 262.88;
+  --nk: 1;
+  --pl: 0.546;
+  --pd: 0.623;
+  --pfg-l: oklch(0.99 0 0);
+  --pfg-d: oklch(0.99 0 0);
+
+  --background: oklch(0.972 calc(0.008 * var(--nk)) var(--nh));
+  --foreground: oklch(0.17 calc(0.025 * var(--nk)) var(--nh));
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.16 0.02 250);
+  --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.16 0.02 250);
-  --primary: oklch(0.546 0.245 262.881);
-  --primary-foreground: oklch(0.99 0 0);
-  --brand: oklch(0.546 0.245 262.881);
-  --brand-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.02 250);
-  --secondary-foreground: oklch(0.24 0.05 250);
-  --muted: oklch(0.96 0.008 250);
-  --muted-foreground: oklch(0.5 0.03 250);
-  --accent: oklch(0.94 0.03 250);
-  --accent-foreground: oklch(0.24 0.08 250);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(var(--pl) calc(0.23 * var(--cs)) var(--h));
+  --primary-foreground: var(--pfg-l);
+  --brand: var(--primary);
+  --brand-foreground: var(--primary-foreground);
+  --secondary: oklch(0.945 calc(0.02 * var(--nk)) var(--nh));
+  --secondary-foreground: oklch(0.25 calc(0.05 * var(--nk)) var(--nh));
+  --muted: oklch(0.955 calc(0.01 * var(--nk)) var(--nh));
+  --muted-foreground: oklch(0.47 calc(0.03 * var(--nk)) var(--nh));
+  --accent: oklch(0.94 calc(0.04 * var(--cs)) var(--h));
+  --accent-foreground: oklch(0.3 calc(0.12 * var(--cs)) var(--h));
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.85 0.02 250);
-  --input: oklch(0.88 0.02 250);
-  --ring: oklch(0.546 0.245 262.881);
-  --chart-1: oklch(0.546 0.245 262.881);
-  --chart-2: oklch(0.65 0.18 240);
-  --chart-3: oklch(0.7 0.15 220);
-  --chart-4: oklch(0.58 0.2 275);
-  --chart-5: oklch(0.48 0.22 250);
+  --border: oklch(0.885 calc(0.018 * var(--nk)) var(--nh));
+  --input: oklch(0.86 calc(0.02 * var(--nk)) var(--nh));
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.66 calc(0.16 * var(--cs)) calc(var(--h) - 35));
+  --chart-3: oklch(0.72 calc(0.14 * var(--cs)) calc(var(--h) + 45));
+  --chart-4: oklch(0.6 calc(0.18 * var(--cs)) calc(var(--h) + 90));
+  --chart-5: oklch(0.48 calc(0.2 * var(--cs)) calc(var(--h) - 12));
   --radius: 0px;
-  --sidebar: oklch(0.985 0.005 250);
-  --sidebar-foreground: oklch(0.16 0.02 250);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.95 0.02 250);
-  --sidebar-accent-foreground: oklch(0.24 0.05 250);
-  --sidebar-border: oklch(0.9 0.015 250);
-  --sidebar-ring: oklch(0.546 0.245 262.881);
+  --sidebar: oklch(0.99 calc(0.005 * var(--nk)) var(--nh));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.94 calc(0.045 * var(--cs)) var(--h));
+  --sidebar-accent-foreground: oklch(0.34 calc(0.14 * var(--cs)) var(--h));
+  --sidebar-border: oklch(0.9 calc(0.015 * var(--nk)) var(--nh));
+  --sidebar-ring: var(--primary);
+  /* Sahifa fonidagi yumshoq rangli nur */
+  --app-glow: color-mix(in oklch, var(--primary) 7%, transparent);
 }
 
 .dark {
-  --background: oklch(0.13 0.015 250);
-  --foreground: oklch(0.97 0.008 250);
-  --card: oklch(0.16 0.018 250);
-  --card-foreground: oklch(0.97 0.008 250);
-  --popover: oklch(0.16 0.018 250);
-  --popover-foreground: oklch(0.97 0.008 250);
-  --primary: oklch(0.623 0.214 259.815);
-  --primary-foreground: oklch(0.99 0 0);
-  --brand: oklch(0.623 0.214 259.815);
-  --brand-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.22 0.03 250);
-  --secondary-foreground: oklch(0.93 0.02 250);
-  --muted: oklch(0.2 0.015 250);
-  --muted-foreground: oklch(0.66 0.025 250);
-  --accent: oklch(0.23 0.04 250);
-  --accent-foreground: oklch(0.95 0.03 250);
+  --background: oklch(0.145 calc(0.014 * var(--nk)) var(--nh));
+  --foreground: oklch(0.965 calc(0.006 * var(--nk)) var(--nh));
+  --card: oklch(0.18 calc(0.016 * var(--nk)) var(--nh));
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.2 calc(0.018 * var(--nk)) var(--nh));
+  --popover-foreground: var(--foreground);
+  --primary: oklch(var(--pd) calc(0.2 * var(--cs)) var(--h));
+  --primary-foreground: var(--pfg-d);
+  --brand: var(--primary);
+  --brand-foreground: var(--primary-foreground);
+  --secondary: oklch(0.235 calc(0.025 * var(--nk)) var(--nh));
+  --secondary-foreground: oklch(0.93 calc(0.015 * var(--nk)) var(--nh));
+  --muted: oklch(0.215 calc(0.014 * var(--nk)) var(--nh));
+  --muted-foreground: oklch(0.7 calc(0.022 * var(--nk)) var(--nh));
+  --accent: oklch(0.26 calc(0.05 * var(--cs)) var(--h));
+  --accent-foreground: oklch(0.95 calc(0.03 * var(--cs)) var(--h));
   --destructive: oklch(0.65 0.2 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.28 0.02 250);
-  --input: oklch(0.28 0.02 250);
-  --ring: oklch(0.623 0.214 259.815);
-  --chart-1: oklch(0.623 0.214 259.815);
-  --chart-2: oklch(0.7 0.16 230);
-  --chart-3: oklch(0.55 0.2 210);
-  --chart-4: oklch(0.65 0.18 280);
-  --chart-5: oklch(0.5 0.22 250);
-  --sidebar: oklch(0.14 0.016 250);
-  --sidebar-foreground: oklch(0.97 0.008 250);
-  --sidebar-primary: oklch(0.623 0.214 259.815);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.22 0.03 250);
-  --sidebar-accent-foreground: oklch(0.93 0.02 250);
-  --sidebar-border: oklch(0.25 0.02 250);
-  --sidebar-ring: oklch(0.623 0.214 259.815);
+  --border: oklch(0.285 calc(0.018 * var(--nk)) var(--nh));
+  --input: oklch(0.3 calc(0.02 * var(--nk)) var(--nh));
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.72 calc(0.15 * var(--cs)) calc(var(--h) - 35));
+  --chart-3: oklch(0.78 calc(0.13 * var(--cs)) calc(var(--h) + 45));
+  --chart-4: oklch(0.68 calc(0.17 * var(--cs)) calc(var(--h) + 90));
+  --chart-5: oklch(0.56 calc(0.2 * var(--cs)) calc(var(--h) - 12));
+  --sidebar: oklch(0.165 calc(0.016 * var(--nk)) var(--nh));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.25 calc(0.06 * var(--cs)) var(--h));
+  --sidebar-accent-foreground: oklch(0.96 calc(0.04 * var(--cs)) var(--h));
+  --sidebar-border: oklch(0.25 calc(0.016 * var(--nk)) var(--nh));
+  --sidebar-ring: var(--primary);
+  --app-glow: color-mix(in oklch, var(--primary) 11%, transparent);
+}
+
+/* Yuqori kontrast — yorug' rejim */
+:root:not(.dark)[data-surface='contrast'] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.1 0.01 var(--nh));
+  --sidebar: oklch(0.975 calc(0.008 * var(--nk)) var(--nh));
+  --muted-foreground: oklch(0.36 calc(0.03 * var(--nk)) var(--nh));
+  --border: oklch(0.76 calc(0.02 * var(--nk)) var(--nh));
+  --input: oklch(0.7 calc(0.02 * var(--nk)) var(--nh));
+  --sidebar-border: oklch(0.8 calc(0.02 * var(--nk)) var(--nh));
+  --app-glow: transparent;
+}
+
+/* Yuqori kontrast — tungi rejim (chuqur qora, OLED uchun ham qulay) */
+:root.dark[data-surface='contrast'] {
+  --background: oklch(0.09 calc(0.008 * var(--nk)) var(--nh));
+  --foreground: oklch(0.99 0 0);
+  --card: oklch(0.13 calc(0.012 * var(--nk)) var(--nh));
+  --popover: oklch(0.155 calc(0.014 * var(--nk)) var(--nh));
+  --sidebar: oklch(0.11 calc(0.01 * var(--nk)) var(--nh));
+  --muted-foreground: oklch(0.8 calc(0.02 * var(--nk)) var(--nh));
+  --border: oklch(0.38 calc(0.02 * var(--nk)) var(--nh));
+  --input: oklch(0.42 calc(0.02 * var(--nk)) var(--nh));
+  --sidebar-border: oklch(0.32 calc(0.02 * var(--nk)) var(--nh));
+  --app-glow: transparent;
 }
 
 @layer base {
@@ -357,4 +448,88 @@ main [class*='backdrop-blur'] {
   overflow-wrap: break-word !important;
   word-break: normal !important;
   box-sizing: border-box !important;
+}
+
+/* ===== Ko'rinish: fon nuri, belgilash, scrollbar, rejim almashish animatsiyasi ===== */
+body {
+  background-image:
+    radial-gradient(1100px 520px at 0% -8%, var(--app-glow), transparent 62%),
+    radial-gradient(
+      900px 480px at 100% 108%,
+      color-mix(in oklch, var(--app-glow) 70%, transparent),
+      transparent 60%
+    );
+  background-attachment: fixed;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--primary) 28%, transparent);
+  color: var(--foreground);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--foreground) 20%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--primary) 55%, transparent);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Faqat rejim/rang almashtirilgan ~300 ms davomida (applyAppearance qo'shadi va olib tashlaydi) */
+.theme-transition,
+.theme-transition *,
+.theme-transition *::before,
+.theme-transition *::after {
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease,
+    color 200ms ease,
+    fill 260ms ease,
+    stroke 260ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-transition,
+  .theme-transition * {
+    transition: none !important;
+  }
+}
+
+/* Ko'rinish panelidagi rang tusi slayderi */
+.appearance-hue-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+}
+.appearance-hue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 18px;
+  background: var(--background);
+  border: 2px solid var(--foreground);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.appearance-hue-slider::-moz-range-thumb {
+  width: 12px;
+  height: 16px;
+  background: var(--background);
+  border: 2px solid var(--foreground);
+}
+.appearance-hue-slider:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

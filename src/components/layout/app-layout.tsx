@@ -169,6 +169,15 @@ export function AppLayout() {
     }
   })();
 
+  // "Tizim" rejimi tanlanganda OS ning yorug'/tungi o'zgarishini kuzatish (tashqi tizim)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = () => useAppStore.getState().syncSystemTheme();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   useEffect(() => {
     syncThemeClass(theme);
     // Prevent any window-level scroll; all scrolling happens inside sidebar-nav and main
@@ -183,7 +192,7 @@ export function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="h-screen w-screen max-h-screen max-w-full overflow-hidden flex flex-row bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="h-screen w-screen max-h-screen max-w-full overflow-hidden flex flex-row text-foreground antialiased selection:bg-primary/20 selection:text-primary">
       {/* 1. SIDEBAR (Fixed window, scrollable nav list, fixed bottom logout) */}
       <AppSidebar />
       <GlobalSearchModal />

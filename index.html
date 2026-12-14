@@ -8,6 +8,27 @@
     <link rel="icon" type="image/jpeg" href="/photo_2026-11-30_09-54-11.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>E-cyber</title>
+    <script>
+      // Ko'rinish sozlamasini React yuklanmasdan oldin qo'llash (rang miltillamasligi uchun)
+      (function () {
+        try {
+          var st = JSON.parse(localStorage.getItem('app-storage') || '{}').state || {};
+          var pref = st.themePreference || st.theme || 'dark';
+          var mode =
+            pref === 'system'
+              ? window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark'
+              : pref;
+          var root = document.documentElement;
+          root.classList.toggle('dark', mode === 'dark');
+          root.style.colorScheme = mode;
+          if (st.surface) root.dataset.surface = st.surface;
+          var vars = st.appearanceVars || {};
+          for (var k in vars) if (k.indexOf('--') === 0) root.style.setProperty(k, vars[k]);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
