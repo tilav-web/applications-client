@@ -21,6 +21,7 @@ export const AgentLearningQueueCard = memo(function AgentLearningQueueCard() {
   const queryClient = useQueryClient();
   const [selectedTools, setSelectedTools] = useState<Record<string, string>>({});
   const [exporting, setExporting] = useState(false);
+  const [exportSplit, setExportSplit] = useState<'train' | 'gold-test'>('train');
 
   const statsQuery = useQuery({
     queryKey: ['agent', 'feedback', 'stats'],
@@ -66,11 +67,11 @@ export const AgentLearningQueueCard = memo(function AgentLearningQueueCard() {
   const handleExportJsonl = async () => {
     setExporting(true);
     try {
-      const blob = await agentApi.exportFeedbackJsonl();
+      const blob = await agentApi.exportFeedbackJsonl(exportSplit);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `e-cyber-agent-training-${new Date().toISOString().slice(0, 10)}.jsonl`;
+      a.download = `e-cyber-agent-${exportSplit}-${new Date().toISOString().slice(0, 10)}.jsonl`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -125,6 +126,15 @@ export const AgentLearningQueueCard = memo(function AgentLearningQueueCard() {
               <RefreshCw className="h-3.5 w-3.5" />
               Yangilash
             </Button>
+            <select
+              aria-label="Eksport turi"
+              value={exportSplit}
+              onChange={(e) => setExportSplit(e.target.value as 'train' | 'gold-test')}
+              className="h-8 rounded-md border border-border bg-background px-2 text-xs cursor-pointer"
+            >
+              <option value="train">train</option>
+              <option value="gold-test">gold-test</option>
+            </select>
             <Button
               type="button"
               size="sm"

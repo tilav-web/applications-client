@@ -47,6 +47,12 @@ export interface AnalystCardEntry {
   toolId?: string | null;
   routingMode?: string | null;
   latencyMs?: number | null;
+  /** Router context captured for training feedback (optional, absent for legacy agents). */
+  currentRoute?: string | null;
+  candidateToolIds?: string[] | null;
+  promptVersion?: string | null;
+  routedParams?: Record<string, unknown> | null;
+  lang?: string | null;
   candidates?: AnalystAlternativeOption[];
   feedbackState?: 'up' | 'down' | null;
   kpis: AnalystKpiItem[];

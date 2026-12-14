@@ -622,6 +622,11 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
           toolId: res.tool_id ?? null,
           routingMode: res.mode ?? null,
           latencyMs: res.latency_ms ?? null,
+          currentRoute: location.pathname,
+          candidateToolIds: res.candidate_tool_ids ?? null,
+          promptVersion: res.prompt_version ?? null,
+          routedParams: res.routed_params ?? null,
+          lang: res.lang ?? null,
           candidates: (res.candidates ?? []).slice(0, 3).map((c) => ({
             tool_id: c.tool_id,
             title: c.title,
@@ -710,6 +715,11 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
         rating,
         corrected_tool_id: options?.correctedToolId,
         user_note: options?.userNote,
+        current_route: entry.currentRoute ?? location.pathname,
+        candidate_tool_ids: entry.candidateToolIds?.length ? entry.candidateToolIds : undefined,
+        lang: entry.lang ?? undefined,
+        prompt_version: entry.promptVersion ?? undefined,
+        routed_params: entry.routedParams ?? undefined,
       })
       .catch(() => {
         // Non-blocking telemetry: never interrupt employee workflow

@@ -39,6 +39,11 @@ export interface AgentFeedbackPayload {
   rating: 'up' | 'down';
   corrected_tool_id?: string;
   user_note?: string;
+  current_route?: string;
+  candidate_tool_ids?: string[];
+  lang?: string;
+  prompt_version?: string;
+  routed_params?: Record<string, unknown>;
 }
 
 export interface AgentFeedbackQueueItem {
@@ -200,8 +205,9 @@ export const agentApi = {
     return res.data;
   },
 
-  exportFeedbackJsonl: async (): Promise<Blob> => {
+  exportFeedbackJsonl: async (split: 'train' | 'gold-test' = 'train'): Promise<Blob> => {
     const res = await apiClient.get<Blob>('/agent/feedback/export', {
+      params: { split },
       responseType: 'blob',
     });
     return res.data;

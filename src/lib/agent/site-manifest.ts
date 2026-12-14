@@ -137,6 +137,11 @@ export interface AgentCommandResponse {
   candidates: CommandCandidate[];
   proposal?: ActionProposal | null;
   latency_ms?: number | null;
+  /** Router-model context for AI training feedback (sent by newer agent builds only). */
+  candidate_tool_ids?: string[] | null;
+  prompt_version?: string | null;
+  routed_params?: Record<string, unknown> | null;
+  lang?: string | null;
 }
 
 /**
