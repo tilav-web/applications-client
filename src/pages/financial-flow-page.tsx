@@ -325,7 +325,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
       ref={containerRef}
       className={
         isFullscreen
-          ? 'fixed inset-0 z-50 flex flex-col h-screen w-screen overflow-hidden gap-1.5 select-none bg-[#f4f6f9] p-2'
+          ? 'fixed inset-0 z-50 flex flex-col h-screen w-screen overflow-hidden gap-1.5 select-none bg-background p-2'
           : 'flex flex-col h-full w-full overflow-hidden gap-1.5 select-none min-h-0'
       }
     >
@@ -333,25 +333,29 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
       {!isFullscreen && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 shrink-0">
           {/* Total Cards */}
-          <div className="bg-white border border-[#d2d6de] p-1.5 shadow-xs flex items-center gap-2">
-            <div className="p-1.5 bg-blue-50 text-[#2874a6] border border-blue-200 shrink-0">
+          <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2">
+            <div className="p-1.5 bg-primary/10 text-primary border border-primary/25 shrink-0">
               <CreditCard className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
-              <span className="text-[9.5px] text-gray-500 block leading-tight">Jami Kartalar</span>
-              <span className="text-xs sm:text-sm font-bold text-gray-900 font-mono">
+              <span className="text-[9.5px] text-muted-foreground block leading-tight">
+                Jami Kartalar
+              </span>
+              <span className="text-xs sm:text-sm font-bold text-foreground font-mono">
                 {summary.totalCards}
               </span>
             </div>
           </div>
 
           {/* Total Flow */}
-          <div className="bg-white border border-[#d2d6de] p-1.5 shadow-xs flex items-center gap-2">
+          <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2">
             <div className="p-1.5 bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
               <TrendingUp className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
-              <span className="text-[9.5px] text-gray-500 block leading-tight">Umumiy Oqim</span>
+              <span className="text-[9.5px] text-muted-foreground block leading-tight">
+                Umumiy Oqim
+              </span>
               <span className="text-xs sm:text-sm font-bold text-emerald-700 font-mono truncate block">
                 {formatSum(summary.totalFlowAmount)}
               </span>
@@ -359,12 +363,12 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
           </div>
 
           {/* Droppers Count */}
-          <div className="bg-white border border-[#d2d6de] p-1.5 shadow-xs flex items-center gap-2">
+          <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2">
             <div className="p-1.5 bg-red-50 text-red-600 border border-red-200 shrink-0">
               <AlertOctagon className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
-              <span className="text-[9.5px] text-gray-500 block leading-tight">
+              <span className="text-[9.5px] text-muted-foreground block leading-tight">
                 Dropper Kartalar
               </span>
               <span className="text-xs sm:text-sm font-bold text-red-600 font-mono">
@@ -374,12 +378,12 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
           </div>
 
           {/* Transits Count */}
-          <div className="bg-white border border-[#d2d6de] p-1.5 shadow-xs flex items-center gap-2">
+          <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2">
             <div className="p-1.5 bg-yellow-50 text-yellow-600 border border-yellow-200 shrink-0">
               <ArrowRightLeft className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
-              <span className="text-[9.5px] text-gray-500 block leading-tight">
+              <span className="text-[9.5px] text-muted-foreground block leading-tight">
                 Tranzit Kartalar
               </span>
               <span className="text-xs sm:text-sm font-bold text-yellow-600 font-mono">
@@ -389,12 +393,12 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
           </div>
 
           {/* Blacklisted / Suspicious Cards */}
-          <div className="bg-white border border-[#d2d6de] p-1.5 shadow-xs flex items-center gap-2 col-span-2 sm:col-span-1">
+          <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2 col-span-2 sm:col-span-1">
             <div className="p-1.5 bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
               <ShieldCheck className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
-              <span className="text-[9.5px] text-gray-500 block leading-tight">
+              <span className="text-[9.5px] text-muted-foreground block leading-tight">
                 Xavfli Kartalar
               </span>
               <span className="text-xs sm:text-sm font-bold text-rose-700 font-mono">
@@ -435,10 +439,10 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
       </div>
 
       {/* 3. Main Interactive Graph Canvas (To'liq ekranni egallaydi, scroll yo'q) */}
-      <div className="relative flex-1 w-full min-h-0 bg-white border border-[#d2d6de] shadow-sm overflow-hidden">
+      <div className="relative flex-1 w-full min-h-0 bg-card border border-border shadow-sm overflow-hidden">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-gray-500">
-            <Loader2 className="w-7 h-7 text-[#2874a6] animate-spin" />
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-muted-foreground">
+            <Loader2 className="w-7 h-7 text-primary animate-spin" />
             <span className="font-medium">Moliyaviy tarmoq xaritasi shakllantirilmoqda...</span>
           </div>
         ) : isError ? (
@@ -487,12 +491,12 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
             )}
           </>
         ) : graphData && graphData.nodes.length > 0 && isolatedNodesCount > 0 && !showIsolated ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-gray-500 p-8 text-center">
-            <CreditCard className="w-12 h-12 text-gray-300" />
-            <span className="text-sm font-semibold text-gray-700">
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-muted-foreground p-8 text-center">
+            <CreditCard className="w-12 h-12 text-muted-foreground/50" />
+            <span className="text-sm font-semibold text-foreground/85">
               Bog‘langan moliyaviy oqimlar topilmadi
             </span>
-            <p className="text-xs text-gray-500 max-w-sm">
+            <p className="text-xs text-muted-foreground max-w-sm">
               Hozircha o‘tkazma orqali o‘zaro bog‘langan kartalar yo‘q. Hech bir o‘tkazmaga
               ulanmagan <strong>{isolatedNodesCount} ta</strong> yakka karta yashirilgan.
             </p>
@@ -500,18 +504,18 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
               variant="outline"
               size="sm"
               onClick={() => setShowIsolated(true)}
-              className="mt-2 text-xs border-blue-300 text-[#2874a6] hover:bg-blue-50 cursor-pointer"
+              className="mt-2 text-xs border-primary/35 text-primary hover:bg-primary/10 cursor-pointer"
             >
               Bog‘lanmagan kartalarni ko‘rsatish ({isolatedNodesCount})
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-gray-400 p-8 text-center">
-            <CreditCard className="w-12 h-12 text-gray-300" />
-            <span className="text-sm font-semibold text-gray-700">
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-muted-foreground/80 p-8 text-center">
+            <CreditCard className="w-12 h-12 text-muted-foreground/50" />
+            <span className="text-sm font-semibold text-foreground/85">
               Hech qanday karta ma‘lumotlari topilmadi
             </span>
-            <p className="text-xs text-gray-500 max-w-sm">
+            <p className="text-xs text-muted-foreground max-w-sm">
               Filtrlarni tozalab ko‘ring yoki arizalarga to‘lov o‘tkazmalari va kartalar
               kiritilganligini tekshiring.
             </p>
@@ -519,7 +523,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
               variant="outline"
               size="sm"
               onClick={handleResetFilters}
-              className="mt-2 text-xs border-gray-300 text-gray-700 hover:bg-gray-50"
+              className="mt-2 text-xs border-border text-foreground/85 hover:bg-muted"
             >
               Filtrlarni tozalash
             </Button>

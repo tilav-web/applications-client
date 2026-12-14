@@ -161,16 +161,16 @@ export const GraphMinimap: React.FC<Props> = ({
   };
 
   return (
-    <div className="absolute bottom-4 right-4 z-20 overflow-hidden border border-[#d2d6de] bg-white shadow-md select-none">
-      <div className="flex items-center justify-between px-2.5 py-1.5 bg-[#f8fafc] border-b border-[#d2d6de] text-xs">
-        <span className="flex items-center gap-1.5 font-semibold text-[11px] text-gray-700">
-          <MapIcon className="h-3.5 w-3.5 text-[#2874a6]" />
+    <div className="absolute bottom-4 right-4 z-20 overflow-hidden border border-border bg-card shadow-md select-none">
+      <div className="flex items-center justify-between px-2.5 py-1.5 bg-muted/40 border-b border-border text-xs">
+        <span className="flex items-center gap-1.5 font-semibold text-[11px] text-foreground/85">
+          <MapIcon className="h-3.5 w-3.5 text-primary" />
           {title}
         </span>
         <button
           type="button"
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="text-gray-500 hover:text-gray-900 cursor-pointer p-0.5 rounded"
+          className="text-muted-foreground hover:text-foreground cursor-pointer p-0.5 rounded"
           title={isCollapsed ? 'Kattalashtirish' : 'Kichraytirish'}
         >
           {isCollapsed ? (

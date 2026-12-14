@@ -556,7 +556,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
   const zoomPercent = Math.round(transform.k * 100);
 
   return (
-    <div className="relative flex h-full w-full overflow-hidden bg-[#f8fafc] dark:bg-[#0d1117]">
+    <div className="relative flex h-full w-full overflow-hidden bg-muted/40 dark:bg-background">
       {/* 1. Chap yig'iluvchi "Kartalar" paneli (DrawSQL Tables paneli uslubida) */}
       {sidebarOpen && (
         <SchemaDiagramSidebar
@@ -593,7 +593,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
               hasUserInteractedRef.current = true;
               setSidebarOpen((prev) => !prev);
             }}
-            className="h-8 w-8 bg-white dark:bg-card border border-[#d2d6de] dark:border-border shadow-xs flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-sm cursor-pointer transition-colors"
+            className="h-8 w-8 bg-card dark:bg-card border border-border dark:border-border shadow-xs flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-sm cursor-pointer transition-colors"
             title={sidebarOpen ? 'Kartalar panelini yashirish' : 'Kartalar panelini ochish'}
           >
             {sidebarOpen ? (
@@ -603,7 +603,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
             )}
           </button>
 
-          <div className="hidden md:flex items-center gap-2 h-8 px-2.5 bg-white/95 dark:bg-card/95 backdrop-blur-xs border border-[#d2d6de] dark:border-border shadow-xs rounded-sm text-[11px] text-muted-foreground">
+          <div className="hidden md:flex items-center gap-2 h-8 px-2.5 bg-card/95 dark:bg-card/95 backdrop-blur-xs border border-border dark:border-border shadow-xs rounded-sm text-[11px] text-muted-foreground">
             <span>
               Karta ustiga <strong className="text-foreground">hover</strong> — arizalar ro‘yxati
             </span>
@@ -766,7 +766,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                     borderColor: isActiveEdge ? strokeColor : undefined,
                   }}
                   className={cn(
-                    'pointer-events-none px-1.5 py-0.5 rounded-sm bg-white/95 dark:bg-card/95 border text-[9.5px] font-mono whitespace-nowrap shadow-xs',
+                    'pointer-events-none px-1.5 py-0.5 rounded-sm bg-card/95 dark:bg-card/95 border text-[9.5px] font-mono whitespace-nowrap shadow-xs',
                     isActiveEdge
                       ? 'z-[25] font-bold text-foreground'
                       : 'z-[15] border-border/80 text-muted-foreground',
@@ -817,7 +817,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
         )}
 
         {/* 3. Pastki o'ng burchakdagi DrawSQL Boshqaruv Paneli */}
-        <div className="absolute bottom-3 right-3 z-30 flex items-center gap-1.5 bg-white/95 dark:bg-card/95 backdrop-blur-xs border border-[#d2d6de] dark:border-border shadow-md px-1.5 py-1 rounded-sm">
+        <div className="absolute bottom-3 right-3 z-30 flex items-center gap-1.5 bg-card/95 dark:bg-card/95 backdrop-blur-xs border border-border dark:border-border shadow-md px-1.5 py-1 rounded-sm">
           <button
             type="button"
             onClick={handleResetLayout}

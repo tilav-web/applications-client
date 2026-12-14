@@ -133,7 +133,7 @@ export const EntityNetworkGraph: React.FC<EntityNetworkGraphProps> = ({
       {/* Interaktiv Moliyaviy Pul Oqimi Canvas */}
       <div
         className={cn(
-          'relative w-full overflow-hidden bg-white select-none',
+          'relative w-full overflow-hidden bg-card select-none',
           isFullscreen ? 'flex-1 h-full' : heightClassName,
         )}
       >

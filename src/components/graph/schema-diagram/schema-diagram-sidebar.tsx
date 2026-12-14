@@ -79,7 +79,7 @@ export const SchemaDiagramSidebar: React.FC<SchemaDiagramSidebarProps> = ({
   }, [nodes, localQuery, sortMode]);
 
   return (
-    <div className="w-60 shrink-0 h-full bg-white dark:bg-card border-r border-[#d2d6de] dark:border-border flex flex-col overflow-hidden select-none z-20">
+    <div className="w-60 shrink-0 h-full bg-card dark:bg-card border-r border-border dark:border-border flex flex-col overflow-hidden select-none z-20">
       {/* Header — DrawSQL "Tables" paneli uslubida */}
       <div className="px-3 py-2.5 border-b border-border/80 flex items-center justify-between gap-2 shrink-0 bg-muted/30">
         <div className="flex items-center gap-1.5 min-w-0">

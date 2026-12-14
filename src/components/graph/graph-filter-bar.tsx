@@ -64,17 +64,17 @@ export const GraphFilterBar: React.FC<Props> = ({
   onAddTransfer,
 }) => {
   return (
-    <div className="bg-white border border-[#d2d6de] p-2 shadow-xs">
+    <div className="bg-card border border-border p-2 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Search input */}
         <div className="relative flex-1 min-w-[240px] max-w-md">
-          <Search className="absolute left-3 top-2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Search className="absolute left-3 top-2 w-4 h-4 text-muted-foreground/80 pointer-events-none" />
           <Input
             type="text"
             value={searchCard}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Karta raqami yoki egasi bo‘yicha qidiruv..."
-            className={`w-full pl-9 py-1.5 h-8 text-xs border border-gray-300 rounded-none focus-visible:ring-1 focus-visible:ring-[#2874a6] bg-white text-gray-800 ${
+            className={`w-full pl-9 py-1.5 h-8 text-xs border border-border rounded-none focus-visible:ring-1 focus-visible:ring-primary bg-card text-foreground ${
               searchCard.trim() ? 'pr-28' : 'pr-3'
             }`}
           />
@@ -84,7 +84,7 @@ export const GraphFilterBar: React.FC<Props> = ({
                 <span
                   className={`px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                     searchMatchCount > 0
-                      ? 'bg-blue-50 text-[#2874a6] border border-blue-200'
+                      ? 'bg-primary/10 text-primary border border-primary/25'
                       : 'bg-amber-50 text-amber-700 border border-amber-200'
                   }`}
                 >
@@ -94,7 +94,7 @@ export const GraphFilterBar: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
-                className="p-0.5 text-gray-400 hover:text-gray-700 cursor-pointer"
+                className="p-0.5 text-muted-foreground/80 hover:text-foreground cursor-pointer"
                 title="Qidiruvni tozalash"
                 aria-label="Qidiruvni tozalash"
               >
@@ -106,11 +106,11 @@ export const GraphFilterBar: React.FC<Props> = ({
 
         {/* Risk select */}
         <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-gray-400" />
+          <Filter className="w-4 h-4 text-muted-foreground/80" />
           <select
             value={riskLevel}
             onChange={(e) => onRiskChange(e.target.value)}
-            className="text-xs border border-gray-300 px-3 py-1.5 h-8 focus:outline-none focus:border-[#2874a6] bg-white text-gray-700 cursor-pointer"
+            className="text-xs border border-border px-3 py-1.5 h-8 focus:outline-none focus:border-primary bg-card text-foreground/85 cursor-pointer"
           >
             <option value="ALL">Barcha rollar va kanallar</option>
             <option value="RED">🚨 Firibgar / Dropper</option>
@@ -123,12 +123,12 @@ export const GraphFilterBar: React.FC<Props> = ({
         </div>
 
         {/* Min amount */}
-        <div className="flex items-center gap-2 text-xs text-gray-600">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Min. summa:</span>
           <select
             value={minAmount}
             onChange={(e) => onMinAmountChange(Number(e.target.value))}
-            className="text-xs border border-gray-300 px-2 py-1.5 h-8 focus:outline-none focus:border-[#2874a6] bg-white text-gray-700 cursor-pointer"
+            className="text-xs border border-border px-2 py-1.5 h-8 focus:outline-none focus:border-primary bg-card text-foreground/85 cursor-pointer"
           >
             <option value={0}>Barchasi (0 UZS)</option>
             <option value={1000000}>1,000,000+ UZS</option>
@@ -145,7 +145,7 @@ export const GraphFilterBar: React.FC<Props> = ({
               type="button"
               size="sm"
               onClick={onAddTransfer}
-              className="h-8 px-2.5 text-xs font-semibold bg-[#2874a6] hover:bg-[#1f5e88] text-white rounded-none cursor-pointer gap-1"
+              className="h-8 px-2.5 text-xs font-semibold bg-primary hover:bg-primary/90 text-white rounded-none cursor-pointer gap-1"
               title="Kartadan karta, kripto-birja, naqd (ATM) yoki onlayn servisga o'tkazma qo'shish"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -160,8 +160,8 @@ export const GraphFilterBar: React.FC<Props> = ({
               onClick={onToggleShowIsolated}
               className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
                 showIsolated
-                  ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
-                  : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
+                  ? 'bg-primary/10 border-primary/35 text-primary'
+                  : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
               }`}
               title={
                 showIsolated
@@ -185,8 +185,8 @@ export const GraphFilterBar: React.FC<Props> = ({
               onClick={onToggleCardsOnly}
               className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
                 cardsOnly
-                  ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
-                  : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
+                  ? 'bg-primary/10 border-primary/35 text-primary'
+                  : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
               }`}
               title="Faqat 16 xonali plastik kartalarni ko'rsatish (Kripto/ATM/Servislarni yashirish)"
             >
@@ -201,8 +201,8 @@ export const GraphFilterBar: React.FC<Props> = ({
               onClick={onToggleClustering}
               className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer transition-colors ${
                 clusteringEnabled
-                  ? 'bg-blue-50 border-blue-300 text-[#2874a6]'
-                  : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-gray-100'
+                  ? 'bg-primary/10 border-primary/35 text-primary'
+                  : 'bg-muted/50 border-border text-muted-foreground hover:bg-muted'
               }`}
               title="Jabrlanuvchi kartalarini guruhlash/ochish"
             >
@@ -218,11 +218,11 @@ export const GraphFilterBar: React.FC<Props> = ({
               size="sm"
               onClick={onRefresh}
               disabled={isFetching}
-              className="h-8 px-2.5 text-xs font-medium border-gray-300 text-gray-700 bg-white hover:bg-gray-50 rounded-none cursor-pointer gap-1"
+              className="h-8 px-2.5 text-xs font-medium border-border text-foreground/85 bg-card hover:bg-muted rounded-none cursor-pointer gap-1"
               title="Yangilash"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-[#2874a6]' : ''}`}
+                className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-primary' : ''}`}
               />
               <span className="hidden sm:inline">Yangilash</span>
             </Button>
@@ -233,7 +233,7 @@ export const GraphFilterBar: React.FC<Props> = ({
             variant="ghost"
             size="sm"
             onClick={onResetFilters}
-            className="h-8 px-2.5 text-xs font-medium text-gray-500 hover:text-gray-900 cursor-pointer rounded-none"
+            className="h-8 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer rounded-none"
             title="Filtrlarni tozalash"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -247,8 +247,8 @@ export const GraphFilterBar: React.FC<Props> = ({
               onClick={onToggleFullscreen}
               className={`h-8 px-2.5 text-xs font-medium border rounded-none cursor-pointer gap-1 ${
                 isFullscreen
-                  ? 'bg-[#2874a6] text-white border-[#2874a6] hover:bg-[#1f5f8b]'
-                  : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+                  ? 'bg-primary text-white border-primary hover:bg-primary/90'
+                  : 'border-border text-foreground/85 bg-card hover:bg-muted'
               }`}
               title={isFullscreen ? 'Kichraytirish (Esc)' : 'To‘liq ekranda ko‘rish'}
             >

@@ -193,7 +193,7 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
         className={cn(
           'rounded-md bg-white dark:bg-card border transition-[box-shadow,opacity,border-color] duration-150 select-none',
           zIndexClass,
-          isDimmed ? 'opacity-25' : 'opacity-100',
+          isDimmed ? 'opacity-25 dark:opacity-40' : 'opacity-100',
           isExpanded
             ? 'shadow-xl ring-1 ring-primary/30 border-border'
             : isSearchMatch

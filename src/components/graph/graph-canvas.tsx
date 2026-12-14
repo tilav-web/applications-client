@@ -2,6 +2,8 @@ import { Compass, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { resolveCanvasPalette } from '@/lib/canvas-theme';
+import { useAppStore } from '@/store';
 import type { IGraphEdge, IGraphNode } from '@/types/models';
 
 import { GraphMinimap } from './graph-minimap';
@@ -256,6 +258,10 @@ export const GraphCanvas: React.FC<Props> = ({
   const wakeFrames = useRef(0);
   const isLoopRunning = useRef(false);
   const runSimulationStepRef = useRef<() => void>(() => {});
+  // Mavzu ranglari (rejim/asosiy rang o'zgarsa qayta hisoblanadi)
+  const themeMode = useAppStore((s) => s.theme);
+  const appearanceVars = useAppStore((s) => s.appearanceVars);
+  const paletteRef = useRef(resolveCanvasPalette());
 
   const requestRender = useCallback((frames = 20) => {
     wakeFrames.current = Math.max(wakeFrames.current, frames);
@@ -266,6 +272,11 @@ export const GraphCanvas: React.FC<Props> = ({
       });
     }
   }, []);
+
+  useEffect(() => {
+    paletteRef.current = resolveCanvasPalette();
+    requestRender(2);
+  }, [themeMode, appearanceVars, requestRender]);
 
   const formatUZS = useCallback((val: number) => {
     if (val >= 1000000) return `${(val / 1000000).toFixed(1)}M`;
@@ -636,7 +647,7 @@ export const GraphCanvas: React.FC<Props> = ({
     const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
       const curTransform = transformRef.current;
       ctx.save();
-      ctx.strokeStyle = '#f1f5f9';
+      ctx.strokeStyle = paletteRef.current.grid;
       ctx.lineWidth = 1;
       const gridSize = 50;
       const startX = -curTransform.x / curTransform.k;
@@ -664,8 +675,9 @@ export const GraphCanvas: React.FC<Props> = ({
       const dpr = window.devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 1. Oq fon bilan tozalash
-      ctx.fillStyle = '#ffffff';
+      // 1. Mavzu foni bilan tozalash
+      const pal = paletteRef.current;
+      ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, width, height);
 
       ctx.save();
@@ -807,7 +819,7 @@ export const GraphCanvas: React.FC<Props> = ({
         ctx.closePath();
         ctx.fillStyle = arrowFillColor;
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = pal.nodeRing;
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
@@ -865,15 +877,15 @@ export const GraphCanvas: React.FC<Props> = ({
         } else {
           ctx.rect(boxX, boxY, boxWidth, boxHeight);
         }
-        ctx.fillStyle = isEdgeActive ? '#0f172a' : 'rgba(255, 255, 255, 0.96)';
+        ctx.fillStyle = isEdgeActive ? pal.activeLabelBg : pal.labelBg;
         ctx.fill();
 
-        ctx.strokeStyle = isEdgeActive ? arrowFillColor : '#cbd5e1';
+        ctx.strokeStyle = isEdgeActive ? arrowFillColor : pal.border;
         ctx.lineWidth = isEdgeActive ? 1.4 : 1;
         ctx.stroke();
 
         ctx.font = edgeFont;
-        ctx.fillStyle = isEdgeActive ? '#38bdf8' : '#0f172a';
+        ctx.fillStyle = isEdgeActive ? pal.activeLabelText : pal.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(fullLabel, midX, midY);
@@ -940,7 +952,7 @@ export const GraphCanvas: React.FC<Props> = ({
           const badgeX = node.x - badgeW / 2;
           const badgeY = labelY - 11;
 
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.fillStyle = pal.labelBg;
           ctx.beginPath();
           if (typeof ctx.roundRect === 'function') {
             ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 4);
@@ -948,12 +960,12 @@ export const GraphCanvas: React.FC<Props> = ({
             ctx.rect(badgeX, badgeY, badgeW, badgeH);
           }
           ctx.fill();
-          ctx.strokeStyle = '#c7d2fe';
+          ctx.strokeStyle = pal.isDark ? 'rgba(129, 140, 248, 0.55)' : '#c7d2fe';
           ctx.lineWidth = 1;
           ctx.stroke();
 
           ctx.font = 'bold 11px sans-serif';
-          ctx.fillStyle = '#4f46e5';
+          ctx.fillStyle = pal.isDark ? '#a5b4fc' : '#4f46e5';
           ctx.textAlign = 'center';
           ctx.fillText(clusterTitle, node.x, labelY);
 
@@ -981,7 +993,13 @@ export const GraphCanvas: React.FC<Props> = ({
 
           ctx.beginPath();
           ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-          ctx.fillStyle = isHovered ? '#fef3c7' : '#fffbeb';
+          ctx.fillStyle = pal.isDark
+            ? isHovered
+              ? 'rgba(217, 119, 6, 0.35)'
+              : 'rgba(217, 119, 6, 0.22)'
+            : isHovered
+              ? '#fef3c7'
+              : '#fffbeb';
           ctx.strokeStyle = '#d97706';
           ctx.lineWidth = 1.8;
           ctx.fill();
@@ -1122,7 +1140,7 @@ export const GraphCanvas: React.FC<Props> = ({
         const badgeY = labelY - 11;
 
         // Clean backdrop badge so edge lines behind don't collide with text
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.fillStyle = pal.labelBg;
         ctx.beginPath();
         if (typeof ctx.roundRect === 'function') {
           ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 5);
@@ -1130,19 +1148,19 @@ export const GraphCanvas: React.FC<Props> = ({
           ctx.rect(badgeX, badgeY, badgeW, badgeH);
         }
         ctx.fill();
-        ctx.strokeStyle = isSelected ? '#2874a6' : '#e2e8f0';
+        ctx.strokeStyle = isSelected ? pal.primary : pal.border;
         ctx.lineWidth = 0.8;
         ctx.stroke();
 
         // Card number (to'q qora)
         ctx.font = 'bold 11px monospace';
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = pal.text;
         ctx.textAlign = 'center';
         ctx.fillText(fullCardDisplay, node.x, labelY);
 
         // Bank name (kulrang)
         ctx.font = '9px sans-serif';
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = pal.muted;
         ctx.fillText(bankDisplay, node.x, labelY + 12);
 
         ctx.restore();
@@ -1448,7 +1466,7 @@ export const GraphCanvas: React.FC<Props> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full min-h-[400px] overflow-hidden border border-[#d2d6de] bg-white select-none shadow-sm"
+      className="relative w-full h-full min-h-[400px] overflow-hidden border border-border bg-card select-none shadow-sm"
     >
       <canvas
         ref={canvasRef}
@@ -1466,12 +1484,12 @@ export const GraphCanvas: React.FC<Props> = ({
       />
 
       {/* Floating Canvas Controls */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 bg-white border border-[#d2d6de] p-1.5 shadow-sm">
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-1.5 bg-card border border-border p-1.5 shadow-sm">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => handleZoom(1.15)}
-          className="h-8 w-8 p-0 cursor-pointer hover:bg-gray-100 text-gray-700"
+          className="h-8 w-8 p-0 cursor-pointer hover:bg-muted text-foreground/85"
           title="Yaqinlashtirish"
         >
           <ZoomIn className="h-4 w-4" />
@@ -1480,7 +1498,7 @@ export const GraphCanvas: React.FC<Props> = ({
           variant="ghost"
           size="sm"
           onClick={() => handleZoom(0.85)}
-          className="h-8 w-8 p-0 cursor-pointer hover:bg-gray-100 text-gray-700"
+          className="h-8 w-8 p-0 cursor-pointer hover:bg-muted text-foreground/85"
           title="Uzoqlashtirish"
         >
           <ZoomOut className="h-4 w-4" />
@@ -1489,7 +1507,7 @@ export const GraphCanvas: React.FC<Props> = ({
           variant="ghost"
           size="sm"
           onClick={handleResetCenter}
-          className="h-8 w-8 p-0 cursor-pointer hover:bg-gray-100 text-gray-700"
+          className="h-8 w-8 p-0 cursor-pointer hover:bg-muted text-foreground/85"
           title="Markazlashtirish"
         >
           <Compass className="h-4 w-4" />
@@ -1501,8 +1519,8 @@ export const GraphCanvas: React.FC<Props> = ({
             onClick={onToggleClustering}
             className={`h-8 px-2.5 gap-1.5 text-xs cursor-pointer font-medium ${
               clusteringEnabled
-                ? 'bg-[#2874a6] text-white hover:bg-[#236895]'
-                : 'bg-gray-50 border border-gray-300 text-gray-700 hover:bg-gray-100'
+                ? 'bg-primary text-white hover:bg-primary/90'
+                : 'bg-muted/50 border border-border text-foreground/85 hover:bg-muted'
             }`}
             title="Guruhlash (Clustering)"
           >
@@ -1513,7 +1531,7 @@ export const GraphCanvas: React.FC<Props> = ({
       </div>
 
       {/* Legend Badge Bar */}
-      <div className="absolute top-4 right-4 z-20 hidden md:flex flex-wrap items-center gap-3 bg-white border border-[#d2d6de] px-3.5 py-1.5 text-[11px] shadow-sm font-medium text-gray-700">
+      <div className="absolute top-4 right-4 z-20 hidden md:flex flex-wrap items-center gap-3 bg-card border border-border px-3.5 py-1.5 text-[11px] shadow-sm font-medium text-foreground/85">
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-red-500/30"></span>
           Firibgar / Dropper

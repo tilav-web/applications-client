@@ -88,9 +88,9 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
   const linkedApps = node.linkedApplications || [];
 
   return (
-    <div className="absolute top-0 right-0 w-full sm:w-[460px] h-full z-30 bg-white border-l border-[#d2d6de] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200 select-none">
+    <div className="absolute top-0 right-0 w-full sm:w-[460px] h-full z-30 bg-card border-l border-border shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-right duration-200 select-none">
       {/* Drawer Header */}
-      <div className="p-4 bg-[#f8fafc] border-b border-[#d2d6de] flex items-center justify-between shrink-0">
+      <div className="p-4 bg-muted/40 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <div
             className={`h-9 w-9 rounded flex items-center justify-center shrink-0 ${
@@ -98,16 +98,18 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                 ? 'bg-red-50 text-red-600 border border-red-200'
                 : isTransit
                   ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                  : 'bg-blue-50 text-[#2874a6] border border-blue-200'
+                  : 'bg-primary/10 text-primary border border-primary/25'
             }`}
           >
             <CreditCard className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="font-bold text-sm tracking-tight text-gray-900">
+            <h3 className="font-bold text-sm tracking-tight text-foreground">
               Karta & Profil Tafsilotlari
             </h3>
-            <p className="text-[11px] text-gray-500">Tarmoqda aniqlangan moliyaviy ob‘ekt</p>
+            <p className="text-[11px] text-muted-foreground">
+              Tarmoqda aniqlangan moliyaviy ob‘ekt
+            </p>
           </div>
         </div>
 
@@ -115,7 +117,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
           variant="ghost"
           size="sm"
           onClick={onClose}
-          className="h-8 w-8 p-0 cursor-pointer text-gray-500 hover:text-gray-900 hover:bg-gray-100"
+          className="h-8 w-8 p-0 cursor-pointer text-muted-foreground hover:text-foreground hover:bg-muted"
           title="Yopish"
         >
           <X className="h-4 w-4" />
@@ -125,9 +127,9 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
       {/* Drawer Content */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* Card Number & Badges */}
-        <div className="border border-[#d2d6de] bg-[#f8fafc] p-4 space-y-3">
+        <div className="border border-border bg-muted/40 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-lg font-extrabold tracking-wider text-gray-900 break-all">
+            <span className="font-mono text-lg font-extrabold tracking-wider text-foreground break-all">
               {formatCardNumber(node.cardNumber, isNonCardNode)}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -137,7 +139,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                   size="sm"
                   data-nav-to={dossierRoute}
                   onClick={() => navigate(dossierRoute)}
-                  className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-white border-[#2874a6]/40 text-[#2874a6] hover:bg-blue-50"
+                  className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-card border-primary/40 text-primary hover:bg-primary/10"
                   title="360° Dosyeni ochish"
                 >
                   <ExternalLink className="h-3 w-3" />
@@ -148,7 +150,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                 variant="outline"
                 size="sm"
                 onClick={() => handleCopy(node.cardNumber.replace(/\s+/g, ''))}
-                className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-card border-border text-foreground/85 hover:bg-muted"
                 title="Nusxa olish"
               >
                 {copied ? (
@@ -165,9 +167,9 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
             {node.bankName && (
               <Badge
                 variant="outline"
-                className="text-xs gap-1 font-normal bg-white border-gray-300 text-gray-700"
+                className="text-xs gap-1 font-normal bg-card border-border text-foreground/85"
               >
-                <Building2 className="h-3 w-3 text-gray-500" />
+                <Building2 className="h-3 w-3 text-muted-foreground" />
                 {node.bankName}
               </Badge>
             )}
@@ -182,7 +184,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                 Tranzit Vositachi
               </Badge>
             ) : isVictim ? (
-              <Badge className="bg-blue-50 text-[#2874a6] border border-blue-200 text-xs font-medium shadow-none">
+              <Badge className="bg-primary/10 text-primary border border-primary/25 text-xs font-medium shadow-none">
                 Jabrlanuvchi
               </Badge>
             ) : null}
@@ -200,37 +202,39 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
 
         {/* Owner Information */}
         {(node.ownerName || node.phone || node.passport || node.pinfl) && (
-          <div className="border border-[#d2d6de] bg-white p-4 space-y-2.5 shadow-xs">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5">
-              <User className="h-3.5 w-3.5 text-[#2874a6]" />
+          <div className="border border-border bg-card p-4 space-y-2.5 shadow-xs">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <User className="h-3.5 w-3.5 text-primary" />
               Karta Egasi & Shaxsiy Ma‘lumotlar
             </h4>
 
             {node.ownerName && (
-              <p className="text-sm font-semibold text-gray-900">{node.ownerName}</p>
+              <p className="text-sm font-semibold text-foreground">{node.ownerName}</p>
             )}
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               {node.phone && (
                 <div className="space-y-0.5">
-                  <span className="text-[10px] text-gray-500 uppercase block">Telefon</span>
-                  <span className="font-mono text-gray-900 font-medium flex items-center gap-1">
-                    <Phone className="h-3 w-3 text-[#2874a6]" />+{node.phone.replace(/\D/g, '')}
+                  <span className="text-[10px] text-muted-foreground uppercase block">Telefon</span>
+                  <span className="font-mono text-foreground font-medium flex items-center gap-1">
+                    <Phone className="h-3 w-3 text-primary" />+{node.phone.replace(/\D/g, '')}
                   </span>
                 </div>
               )}
 
               {node.passport && (
                 <div className="space-y-0.5">
-                  <span className="text-[10px] text-gray-500 uppercase block">Pasport</span>
-                  <span className="font-mono text-gray-900 font-medium">{node.passport}</span>
+                  <span className="text-[10px] text-muted-foreground uppercase block">Pasport</span>
+                  <span className="font-mono text-foreground font-medium">{node.passport}</span>
                 </div>
               )}
 
               {node.pinfl && (
                 <div className="space-y-0.5 col-span-2">
-                  <span className="text-[10px] text-gray-500 uppercase block">JSHSHIR (PINFL)</span>
-                  <span className="font-mono text-gray-900 font-medium">{node.pinfl}</span>
+                  <span className="text-[10px] text-muted-foreground uppercase block">
+                    JSHSHIR (PINFL)
+                  </span>
+                  <span className="font-mono text-foreground font-medium">{node.pinfl}</span>
                 </div>
               )}
             </div>
@@ -239,8 +243,8 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
 
         {/* Financial Flow Statistics */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="border border-[#d2d6de] bg-white p-3 space-y-1">
-            <span className="text-[10px] uppercase font-medium text-gray-500 flex items-center gap-1">
+          <div className="border border-border bg-card p-3 space-y-1">
+            <span className="text-[10px] uppercase font-medium text-muted-foreground flex items-center gap-1">
               <ArrowDownLeft className="h-3 w-3 text-emerald-600" />
               Kiruvchi (Total In)
             </span>
@@ -249,8 +253,8 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
             </span>
           </div>
 
-          <div className="border border-[#d2d6de] bg-white p-3 space-y-1">
-            <span className="text-[10px] uppercase font-medium text-gray-500 flex items-center gap-1">
+          <div className="border border-border bg-card p-3 space-y-1">
+            <span className="text-[10px] uppercase font-medium text-muted-foreground flex items-center gap-1">
               <ArrowUpRight className="h-3 w-3 text-rose-600" />
               Chiquvchi (Total Out)
             </span>
@@ -263,15 +267,15 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
         {/* Linked Applications Section */}
         <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5 text-[#2874a6]" />
+            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5 text-primary" />
               Bog‘langan Arizalar ({linkedApps.length})
             </h4>
-            <span className="text-[11px] text-gray-500">Ushbu karta uchragan ishlar</span>
+            <span className="text-[11px] text-muted-foreground">Ushbu karta uchragan ishlar</span>
           </div>
 
           {linkedApps.length === 0 ? (
-            <div className="border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500 bg-[#f8fafc]">
+            <div className="border border-dashed border-border p-4 text-center text-xs text-muted-foreground bg-muted/40">
               Ushbu karta boshqa arizalarga bog‘lanmagan.
             </div>
           ) : (
@@ -282,11 +286,11 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                   <div
                     key={appItem.id}
                     data-nav-to={`/applications/${appItem.id}`}
-                    className="border border-[#d2d6de] bg-white hover:border-[#2874a6] transition-all cursor-pointer group p-3 space-y-2"
+                    className="border border-border bg-card hover:border-primary transition-all cursor-pointer group p-3 space-y-2"
                     onClick={() => navigate(`/applications/${appItem.id}`)}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-[#2874a6] group-hover:underline flex items-center gap-1">
+                      <span className="font-mono text-xs font-bold text-primary group-hover:underline flex items-center gap-1">
                         № {appItem.application_number}
                         <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                       </span>
@@ -296,7 +300,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                         className={`text-[10px] px-1.5 py-0 ${
                           isItemReceiver
                             ? 'bg-red-50 text-red-600 border-red-200'
-                            : 'bg-blue-50 text-[#2874a6] border-blue-200'
+                            : 'bg-primary/10 text-primary border-primary/25'
                         }`}
                       >
                         {isItemReceiver ? 'Qabul qiluvchi' : 'Jo‘natuvchi'}
@@ -304,17 +308,19 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                     </div>
 
                     {appItem.description && (
-                      <p className="text-xs text-gray-600 line-clamp-2">{appItem.description}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-2">
+                        {appItem.description}
+                      </p>
                     )}
 
-                    <div className="flex items-center justify-between pt-1 border-t border-gray-100 text-xs">
+                    <div className="flex items-center justify-between pt-1 border-t border-border/60 text-xs">
                       <div>
                         {appItem.citizen_name && (
-                          <span className="font-medium text-gray-900 block truncate max-w-[200px]">
+                          <span className="font-medium text-foreground block truncate max-w-[200px]">
                             {appItem.citizen_name}
                           </span>
                         )}
-                        <span className="text-[10px] text-gray-500 flex items-center gap-1 font-mono">
+                        <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-mono">
                           <Calendar className="h-3 w-3" />
                           {formatDate(appItem.date)}
                         </span>
@@ -327,7 +333,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                               {formatCurrency(appItem.transfer_amount, appItem.currency)}
                             </span>
                           )}
-                        <span className="text-[10px] text-gray-500">
+                        <span className="text-[10px] text-muted-foreground">
                           {appItem.status_label || 'Jarayonda'}
                         </span>
                       </div>
@@ -343,7 +349,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                           e.stopPropagation();
                           navigate(`/applications/${appItem.id}`);
                         }}
-                        className="h-6 px-2 text-[11px] gap-1 text-[#2874a6] hover:bg-blue-50 cursor-pointer"
+                        className="h-6 px-2 text-[11px] gap-1 text-primary hover:bg-primary/10 cursor-pointer"
                       >
                         <Eye className="h-3 w-3" />
                         <span>Arizani ochish</span>
