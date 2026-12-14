@@ -678,7 +678,7 @@ export function DashboardPage() {
               currentYear={currentYear}
               displayedStartDate={displayedDateRange.startDate}
               displayedEndDate={displayedDateRange.endDate}
-              showDateBadge={false}
+              dateBadgePosition="below"
               onCustomRangeChange={(start, end) => {
                 setStartDate(start);
                 setEndDate(end);

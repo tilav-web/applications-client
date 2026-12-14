@@ -87,7 +87,7 @@ export function ComparePeriodBar({
       </div>
 
       {/* 1-davr ⇄ 2-davr */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-stretch gap-3 p-3">
+      <div className="grid grid-cols-1 min-[1680px]:grid-cols-[1fr_auto_1fr] items-stretch gap-3 p-3">
         <PeriodCard
           index={1}
           title="1-davr"
@@ -100,7 +100,7 @@ export function ComparePeriodBar({
           {primaryControl}
         </PeriodCard>
 
-        <div className="hidden lg:flex items-center justify-center">
+        <div className="hidden min-[1680px]:flex items-center justify-center">
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-[11px] font-bold text-muted-foreground shadow-sm">
             vs
           </span>
@@ -133,7 +133,7 @@ export function ComparePeriodBar({
           </div>
           {mode === 'custom' && (
             <div className="mt-2">
-              <PeriodFilterControl {...compareControlProps} showDateBadge={false} />
+              <PeriodFilterControl {...compareControlProps} dateBadgePosition="below" />
             </div>
           )}
         </PeriodCard>
@@ -201,7 +201,7 @@ function PeriodCard({
           </div>
         </div>
       </div>
-      {children}
+      <div className="max-w-full overflow-x-auto">{children}</div>
     </div>
   );
 }
