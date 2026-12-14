@@ -35,9 +35,14 @@ interface AppState {
   /** OS rejimi o'zgarganda ('system' tanlangan bo'lsa) chaqiriladi. */
   syncSystemTheme: () => void;
   resetAppearance: () => void;
+  /** Serverdan kelgan sozlamani qo'llash (bir nechta maydon birdan). */
+  setAppearance: (patch: Partial<AppearanceSlice>) => void;
 }
 
-type AppearanceSlice = Pick<AppState, 'themePreference' | 'accent' | 'customHue' | 'surface'>;
+export type AppearanceSlice = Pick<
+  AppState,
+  'themePreference' | 'accent' | 'customHue' | 'surface'
+>;
 
 const DEFAULTS: AppearanceSlice = {
   themePreference: 'dark',
@@ -82,6 +87,7 @@ export const useAppStore = create<AppState>()(
           if (get().themePreference === 'system') update({}, true);
         },
         resetAppearance: () => update(DEFAULTS),
+        setAppearance: (patch) => update(patch),
       };
     },
     {

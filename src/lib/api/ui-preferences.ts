@@ -1,0 +1,42 @@
+import type { AccentId, SurfaceStyle, ThemePreference } from '@/lib/appearance';
+import { ACCENT_PRESETS } from '@/lib/appearance';
+import type { AppearanceSlice } from '@/store/use-app-store';
+
+import { apiClient } from '../axios';
+
+/** Server formati (`users.ui_prefs`) — snake_case. */
+export interface ServerUiPreferences {
+  theme_preference?: ThemePreference;
+  accent?: AccentId;
+  custom_hue?: number;
+  surface?: SurfaceStyle;
+}
+
+export const uiPreferencesApi = {
+  async get(): Promise<ServerUiPreferences> {
+    const { data } = await apiClient.get<ServerUiPreferences>('/auth/me/ui-preferences');
+    return data ?? {};
+  },
+  async update(prefs: ServerUiPreferences): Promise<ServerUiPreferences> {
+    const { data } = await apiClient.put<ServerUiPreferences>('/auth/me/ui-preferences', prefs);
+    return data;
+  },
+};
+
+const MODES: readonly ThemePreference[] = ['light', 'dark', 'system'];
+const SURFACES: readonly SurfaceStyle[] = ['tinted', 'neutral', 'contrast'];
+const ACCENTS: readonly AccentId[] = [...ACCENT_PRESETS.map((p) => p.id), 'custom'];
+
+/** Server javobidan faqat to'g'ri qiymatlarni oladi (eski/buzilgan yozuvlarga chidamli). */
+export function fromServer(p: ServerUiPreferences): Partial<AppearanceSlice> {
+  const out: Partial<AppearanceSlice> = {};
+  if (p.theme_preference && MODES.includes(p.theme_preference)) {
+    out.themePreference = p.theme_preference;
+  }
+  if (p.accent && ACCENTS.includes(p.accent)) out.accent = p.accent;
+  if (typeof p.custom_hue === 'number' && Number.isFinite(p.custom_hue)) {
+    out.customHue = p.custom_hue;
+  }
+  if (p.surface && SURFACES.includes(p.surface)) out.surface = p.surface;
+  return out;
+}

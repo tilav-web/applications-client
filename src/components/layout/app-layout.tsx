@@ -15,6 +15,7 @@ import { GlobalImportTracker } from '@/components/import/global-import-tracker';
 import { GlobalSearchModal } from '@/components/intelligence/global-search-modal';
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
+import { AppearanceSync } from '@/components/layout/appearance-sync';
 import { DashboardSkeleton, PageSkeleton } from '@/components/ui/page-skeletons';
 import { SectionErrorBoundary } from '@/components/ui/section-error-boundary';
 import { extensionsApi, type MyExtensionItem } from '@/lib/api/extensions';
@@ -206,6 +207,7 @@ export function AppLayout() {
       <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0">
         {/* Global Top Progress Bar (alohida komponent — layout va sahifalarni re-render qilmaydi) */}
         <GlobalTopLoadingBar />
+        <AppearanceSync />
 
         {/* HEADER (Fixed height, right-side user info card) */}
         <AppHeader />
