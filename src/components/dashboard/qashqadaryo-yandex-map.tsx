@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { CompareDelta } from '@/components/dashboard/compare-delta';
 import {
   computeMapRiskSummary,
   type DistrictRiskColors,
@@ -46,6 +47,7 @@ import {
   type LatLon,
   ringBounds,
 } from '@/lib/geo/polygon-geometry.util';
+import { computeDelta } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
 import { crimeMethodsActiveQueryOptions } from '@/lib/reference-queries';
 import { useAppStore } from '@/store';
@@ -279,6 +281,10 @@ interface Props {
     crimeMethodId?: string | null,
   ) => Promise<MapNeighborhoodRecordItem[]>;
   renderFullscreenFilter?: (portalContainer: HTMLElement | null) => React.ReactNode;
+  /** Davrlarni solishtirish: B davrining tuman kesimi (berilsa — kartalarda o'zgarish ko'rsatiladi) */
+  compareDistrictsData?: DistrictStat[];
+  /** B davri yorlig'i, masalan "01.11 — 14.11.2026" */
+  compareLabel?: string;
 }
 
 const YANDEX_API_KEY = (import.meta.env.VITE_YANDEX_MAPS_API_KEY || '').trim();
@@ -511,6 +517,50 @@ function computeMethodCounts({
   return totals;
 }
 
+function CompareInfoRows({
+  label,
+  currentCount,
+  compareCount,
+  currentLoss,
+  compareLoss,
+}: {
+  label?: string;
+  currentCount: number;
+  compareCount: number;
+  currentLoss: number;
+  compareLoss: number;
+}) {
+  const countDelta = computeDelta(currentCount, compareCount);
+  const lossDelta = computeDelta(currentLoss, compareLoss);
+  return (
+    <div
+      className="mt-1 space-y-1 rounded-lg border border-primary/20 bg-primary/5 px-2 py-1.5"
+      data-testid="map-compare-rows"
+    >
+      <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-primary">
+        <span>Solishtirish</span>
+        {label && <span className="font-mono text-muted-foreground truncate">{label}</span>}
+      </div>
+      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+        <span>Soni:</span>
+        <span className="flex items-center gap-1.5">
+          <span className="font-mono text-foreground">
+            {compareCount} → {currentCount}
+          </span>
+          <CompareDelta delta={countDelta} />
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+        <span>Zarar:</span>
+        <span className="flex items-center gap-1.5">
+          <span className="font-mono text-foreground">{formatUZS(compareLoss)}</span>
+          <CompareDelta delta={lossDelta} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export const QashqadaryoYandexMap: React.FC<Props> = ({
   districtsData,
   baseDistrictsData,
@@ -528,6 +578,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   onNavigateItem,
   loadNeighborhoodItems,
   renderFullscreenFilter,
+  compareDistrictsData,
+  compareLabel,
 }) => {
   const queryClient = useQueryClient();
   const { isReadOnly } = usePermissions();
@@ -1180,6 +1232,46 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
     }
     return { count, totalLoss, population };
   }, [districtListItems]);
+
+  // Solishtirish (B davri) — joriy toifa filtri bilan bir xil kesimda
+  const compareStatsMap = useMemo(() => {
+    if (!compareDistrictsData) return null;
+    const map = new Map<string, { count: number; totalLoss: number }>();
+    for (const d of compareDistrictsData) {
+      const value =
+        crimeFilter === 'all'
+          ? { count: Number(d.count) || 0, totalLoss: Number(d.totalLoss) || 0 }
+          : {
+              count: Number(d.crimeBreakdown?.[crimeFilter]) || 0,
+              totalLoss: Number(d.crimeLoss?.[crimeFilter]) || 0,
+            };
+      map.set(d.name.toLowerCase().replace(/['`‘’ʻʼ]/g, ''), value);
+    }
+    return map;
+  }, [compareDistrictsData, crimeFilter]);
+
+  const getCompareStat = useCallback(
+    (name: string | null | undefined) => {
+      if (!compareStatsMap) return null;
+      if (!name) {
+        let count = 0;
+        let totalLoss = 0;
+        for (const item of districtListItems) {
+          const v = compareStatsMap.get(item.name.toLowerCase().replace(/['`‘’ʻʼ]/g, ''));
+          count += v?.count ?? 0;
+          totalLoss += v?.totalLoss ?? 0;
+        }
+        return { count, totalLoss };
+      }
+      return (
+        compareStatsMap.get(name.toLowerCase().replace(/['`‘’ʻʼ]/g, '')) ?? {
+          count: 0,
+          totalLoss: 0,
+        }
+      );
+    },
+    [compareStatsMap, districtListItems],
+  );
 
   const prevHoveredPolygonNameRef = useRef<string | null>(null);
 
@@ -2762,6 +2854,20 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                           {formatUZS(displayLoss)}
                         </span>
                       </div>
+                      {!hoveredNeighborhood &&
+                        (() => {
+                          const cmp = getCompareStat(activeStat ? activeStat.name : null);
+                          if (!cmp) return null;
+                          return (
+                            <CompareInfoRows
+                              label={compareLabel}
+                              currentCount={displayCount}
+                              compareCount={cmp.count}
+                              currentLoss={Number(displayLoss) || 0}
+                              compareLoss={cmp.totalLoss}
+                            />
+                          );
+                        })()}
                       {!activeStat && !hoveredNeighborhood && unassignedCount > 0 && (
                         <div
                           className="flex justify-between gap-2 text-[10px] text-muted-foreground/80"
@@ -2866,6 +2972,13 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                               />
                               <span className="truncate">{item.name}</span>
                             </span>
+                            {compareStatsMap && (
+                              <CompareDelta
+                                variant="text"
+                                className="ml-auto text-[9.5px]"
+                                delta={computeDelta(count, getCompareStat(item.name)?.count ?? 0)}
+                              />
+                            )}
                             <span
                               className={`shrink-0 min-w-[26px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
                                 count === 0 ? 'bg-muted text-muted-foreground' : ''
@@ -3190,6 +3303,19 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                             {formatUZS(hoveredStat.totalLoss)}
                           </span>
                         </div>
+                        {(() => {
+                          const cmp = getCompareStat(hoveredDistrict);
+                          if (!cmp) return null;
+                          return (
+                            <CompareInfoRows
+                              label={compareLabel}
+                              currentCount={Number(hoveredStat.count) || 0}
+                              compareCount={cmp.count}
+                              currentLoss={Number(hoveredStat.totalLoss) || 0}
+                              compareLoss={cmp.totalLoss}
+                            />
+                          );
+                        })()}
                       </div>
                     </div>
                   );
