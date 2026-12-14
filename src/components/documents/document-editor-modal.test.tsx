@@ -154,4 +154,29 @@ describe('DocumentEditorModal', () => {
     fireEvent.keyDown(window, { key: 's', code: 'KeyS', ctrlKey: true });
     expect(serviceCommandMock).not.toHaveBeenCalled();
   });
+
+  it('uses injected loadConfig / queryKeyPrefix instead of documentsApi (regional summaries)', async () => {
+    const defaultSpy = vi.spyOn(documentsApi, 'getConfig');
+    const loadConfig = vi.fn().mockResolvedValue({
+      title: 'Viloyat svodkasi',
+      document: { permissions: { edit: true } },
+      editorConfig: { mode: 'edit' },
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DocumentEditorModal
+          documentId="sum-1"
+          isOpen
+          onClose={vi.fn()}
+          loadConfig={loadConfig}
+          queryKeyPrefix="regional-summary-config"
+        />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId('mock-onlyoffice-editor');
+    expect(loadConfig).toHaveBeenCalledWith('sum-1');
+    expect(defaultSpy).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(['regional-summary-config', 'sum-1'])).toBeDefined();
+  });
 });

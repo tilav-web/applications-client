@@ -4,7 +4,7 @@ import { Check, ChevronRight, Download, Loader2, Save, X, Zap } from 'lucide-rea
 import { type ComponentProps, useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { documentsApi } from '@/lib/api';
+import { type DocumentEditorConfigResponse, documentsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import type { Application, DetectedCrime } from '@/types/models';
 
@@ -33,6 +33,14 @@ interface DocumentEditorModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaved?: () => void;
+  /** Standart: documentsApi.getConfig. Boshqa modul (masalan, viloyat svodkasi) uchun almashtiriladi */
+  loadConfig?: (id: string) => Promise<DocumentEditorConfigResponse>;
+  /** Standart: documentsApi.getFileUrl */
+  buildDownloadUrl?: (id: string) => string;
+  /** Standart: 'document-config' */
+  queryKeyPrefix?: string;
+  /** Konfiguratsiya keshi muddati (ms). Berilmasa, global standart ishlatiladi */
+  configStaleTime?: number;
 }
 
 export function DocumentEditorModal({
@@ -42,6 +50,10 @@ export function DocumentEditorModal({
   isOpen,
   onClose,
   onSaved,
+  loadConfig = documentsApi.getConfig,
+  buildDownloadUrl = documentsApi.getFileUrl,
+  queryKeyPrefix = 'document-config',
+  configStaleTime,
 }: DocumentEditorModalProps) {
   // Standart holatda yashirin (false) bo'ladi, foydalanuvchi tugmani bosganda sheet ochiladi
   const [showQuickActions, setShowQuickActions] = useState(false);
@@ -61,9 +73,10 @@ export function DocumentEditorModal({
     isError: isConfigError,
     error: configError,
   } = useQuery({
-    queryKey: ['document-config', documentId],
-    queryFn: () => (documentId ? documentsApi.getConfig(documentId) : null),
+    queryKey: [queryKeyPrefix, documentId],
+    queryFn: () => (documentId ? loadConfig(documentId) : null),
     enabled: !!documentId && isOpen,
+    staleTime: configStaleTime,
   });
 
   const isReadOnlyMode =
@@ -208,7 +221,7 @@ export function DocumentEditorModal({
 
   // Faylni to'g'ridan-to'g'ri yuklab olish
   const handleDownload = () => {
-    const downloadUrl = documentsApi.getFileUrl(documentId);
+    const downloadUrl = buildDownloadUrl(documentId);
     window.open(downloadUrl, '_blank', 'noopener,noreferrer');
   };
 

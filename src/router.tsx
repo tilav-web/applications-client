@@ -80,6 +80,9 @@ const ProfilePage = lazy(() =>
 const ReferencesPage = lazy(() =>
   import('@/pages/references-page').then((m) => ({ default: m.ReferencesPage })),
 );
+const RegionalSummariesPage = lazy(() =>
+  import('@/pages/regional-summaries-page').then((m) => ({ default: m.RegionalSummariesPage })),
+);
 const ReportsPage = lazy(() =>
   import('@/pages/reports-page').then((m) => ({ default: m.ReportsPage })),
 );
@@ -264,6 +267,10 @@ export const router = createBrowserRouter([
                 <ReferencesPage />
               </RoleRoute>
             ),
+          },
+          {
+            path: 'regional-summaries',
+            element: <RegionalSummariesPage />,
           },
           {
             path: 'templates',

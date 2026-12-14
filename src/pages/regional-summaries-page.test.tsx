@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { regionalSummariesApi } from '@/lib/api';
+
+import { RegionalSummariesPage } from './regional-summaries-page';
+
+const permissions = { isAdmin: false };
+vi.mock('@/hooks/use-permissions', () => ({
+  usePermissions: () => permissions,
+}));
+
+const LIST = {
+  data: [
+    {
+      id: 's1',
+      title: 'Dekabr svodkasi',
+      summary_date: '2026-12-14',
+      current_version: 3,
+      file_name: 'dekabr.docx',
+      size: 2048,
+      created_by_id: 'u1',
+      uploader_name: 'Valiyev Ali',
+      uploader_district: 'Chilonzor',
+      created_at: '2026-12-14T05:00:00.000Z',
+      updated_at: '2026-12-14T06:00:00.000Z',
+    },
+  ],
+  meta: { total: 1, page: 1, limit: 20, total_pages: 1 },
+};
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <RegionalSummariesPage />
+    </QueryClientProvider>,
+  );
+}
+
+describe('RegionalSummariesPage', () => {
+  beforeEach(() => {
+    permissions.isAdmin = false;
+    vi.spyOn(regionalSummariesApi, 'list').mockResolvedValue(LIST);
+    vi.spyOn(regionalSummariesApi, 'uploaders').mockResolvedValue([
+      { id: 'u1', name: 'Valiyev Ali' },
+    ]);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders the list with uploader, district and version', async () => {
+    renderPage();
+    expect(await screen.findByText('Dekabr svodkasi')).toBeInTheDocument();
+    expect(screen.getByText('14.12.2026')).toBeInTheDocument();
+    expect(screen.getByText('Valiyev Ali')).toBeInTheDocument();
+    expect(screen.getByText('Chilonzor')).toBeInTheDocument();
+    expect(screen.getByText(/v3/)).toBeInTheDocument();
+  });
+
+  it('non-admin does not see the uploader filter and never requests uploaders', async () => {
+    renderPage();
+    await screen.findByText('Dekabr svodkasi');
+    expect(screen.queryByLabelText('Yuklagan xodim')).not.toBeInTheDocument();
+    expect(regionalSummariesApi.uploaders).not.toHaveBeenCalled();
+    const call = vi.mocked(regionalSummariesApi.list).mock.calls[0][0];
+    expect(call.uploader_id).toBeUndefined();
+  });
+
+  it('admin sees the uploader filter and it is sent to the API', async () => {
+    permissions.isAdmin = true;
+    renderPage();
+    const select = await screen.findByLabelText('Yuklagan xodim');
+    await screen.findByRole('option', { name: 'Valiyev Ali' });
+    fireEvent.change(select, { target: { value: 'u1' } });
+    await waitFor(() =>
+      expect(vi.mocked(regionalSummariesApi.list).mock.calls.at(-1)?.[0].uploader_id).toBe('u1'),
+    );
+  });
+
+  it('upload dialog rejects non-docx files and does not call the API', async () => {
+    const upload = vi.spyOn(regionalSummariesApi, 'upload').mockResolvedValue(LIST.data[0]);
+    renderPage();
+    await screen.findByText('Dekabr svodkasi');
+    fireEvent.click(screen.getByRole('button', { name: /Yangi svodka/ }));
+
+    const input = await screen.findByTestId('summary-file-input');
+    const bad = new File(['x'], 'hisobot.pdf', { type: 'application/pdf' });
+    fireEvent.change(input, { target: { files: [bad] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('.docx');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yuklash' }));
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('upload dialog defaults the title to the file name and submits', async () => {
+    const upload = vi.spyOn(regionalSummariesApi, 'upload').mockResolvedValue(LIST.data[0]);
+    renderPage();
+    await screen.findByText('Dekabr svodkasi');
+    fireEvent.click(screen.getByRole('button', { name: /Yangi svodka/ }));
+
+    const input = await screen.findByTestId('summary-file-input');
+    const good = new File(['PK'], 'Haftalik svodka.docx', {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+    fireEvent.change(input, { target: { files: [good] } });
+    expect(await screen.findByLabelText('Sarlavha')).toHaveValue('Haftalik svodka');
+    expect(screen.getByLabelText('Svodka sanasi')).toHaveValue(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date()),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yuklash' }));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    expect(upload.mock.calls[0][0]).toMatchObject({ file: good, title: 'Haftalik svodka' });
+  });
+
+  it('upload dialog rejects files over 25 MB', async () => {
+    renderPage();
+    await screen.findByText('Dekabr svodkasi');
+    fireEvent.click(screen.getByRole('button', { name: /Yangi svodka/ }));
+    const input = await screen.findByTestId('summary-file-input');
+    const big = new File(['x'], 'katta.docx');
+    Object.defineProperty(big, 'size', { value: 26 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('25 MB');
+  });
+});

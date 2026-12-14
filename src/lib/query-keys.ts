@@ -73,6 +73,12 @@ export const queryKeys = {
     rowColorsAll: ['row-colors-all'] as const,
     rowColorsActive: ['row-colors-active'] as const,
   },
+  regionalSummaries: {
+    all: ['regional-summaries'] as const,
+    list: (params: object) => ['regional-summaries', 'list', params] as const,
+    uploaders: ['regional-summaries', 'uploaders'] as const,
+    versions: (id: string | null) => ['regional-summaries', 'versions', id] as const,
+  },
   extensions: {
     mine: ['extensions', 'my'] as const,
     admin: ['extensions', 'admin'] as const,

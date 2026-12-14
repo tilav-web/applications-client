@@ -5,6 +5,7 @@ import {
   BookOpen,
   CreditCard,
   FileCode2,
+  FileStack,
   FileText,
   Gavel,
   GitFork,
@@ -130,6 +131,15 @@ export const navigationConfig: NavItem[] = [
     category: 'operations',
     allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'INSPECTOR', 'STAFF', 'DISTRICT_OFFICER'],
     description: 'Dinamik rasmiy hujjatlar va tushuntirish xatlari shablonlari',
+  },
+  {
+    id: 'regional-summaries',
+    title: 'Viloyat svodkasi',
+    path: '/regional-summaries',
+    icon: FileStack,
+    category: 'operations',
+    allowedRoles: ['*'],
+    description: 'Viloyat svodkalarini yuklash, Word’da tahrirlash va versiyalar tarixi',
   },
   {
     id: 'references',
