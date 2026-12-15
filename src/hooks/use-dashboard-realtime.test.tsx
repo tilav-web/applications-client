@@ -12,6 +12,7 @@ class MockEventSource {
   url: string;
   options: EventSourceInit | undefined;
   closed = false;
+  readyState = 0;
   private listeners = new Map<string, Set<EventListener>>();
 
   constructor(url: string, options?: EventSourceInit) {
@@ -41,6 +42,7 @@ class MockEventSource {
 
   close() {
     this.closed = true;
+    this.readyState = 2;
   }
 }
 
@@ -152,6 +154,62 @@ describe('useDashboardRealtime', () => {
       ['criminal-cases-map-stats'],
       ['criminal-cases-district-report'],
     ]);
+  });
+
+  it('reopens the stream after the browser gives up (CLOSED) and resyncs on open', () => {
+    vi.useFakeTimers();
+    try {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+      renderHarness();
+      const first = MockEventSource.instances[0];
+      act(() => {
+        first.emit('open');
+      });
+
+      act(() => {
+        first.readyState = 2;
+        first.emit('error');
+      });
+      expect(MockEventSource.instances).toHaveLength(1);
+
+      act(() => {
+        vi.advanceTimersByTime(2_000);
+      });
+      expect(MockEventSource.instances).toHaveLength(2);
+      expect(first.closed).toBe(true);
+
+      act(() => {
+        MockEventSource.instances[1].emit('open');
+        vi.advanceTimersByTime(1_000);
+      });
+      const keys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey?.[0]);
+      expect(keys).toContain('dashboard-statistics');
+      expect(keys).toContain('criminal-cases-map-stats');
+      expect(keys).toContain('detected-crimes-map-stats');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refreshes every minute while the live stream is down', () => {
+    vi.useFakeTimers();
+    try {
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+      renderHarness();
+      act(() => {
+        vi.advanceTimersByTime(60_000 + 1_000);
+      });
+      expect(invalidateSpy).toHaveBeenCalled();
+
+      invalidateSpy.mockClear();
+      act(() => {
+        MockEventSource.instances[0].emit('open');
+        vi.advanceTimersByTime(60_000 + 1_000);
+      });
+      expect(invalidateSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not open EventSource when unauthenticated', () => {

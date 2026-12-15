@@ -23,6 +23,13 @@ const DOMAIN_QUERY_KEYS: Record<DashboardStatsDomain, ReadonlyArray<readonly unk
 
 const ALL_DOMAINS: DashboardStatsDomain[] = ['applications', 'criminal_cases', 'detected_crimes'];
 
+/** Jonli ulanish yo'q paytda ko'rinib turgan dashboard shu oraliqda o'zi yangilanadi. */
+export const DASHBOARD_FALLBACK_REFRESH_MS = 60_000;
+const RECONNECT_BASE_MS = 2_000;
+const RECONNECT_MAX_MS = 30_000;
+/** EventSource.CLOSED — brauzer endi o'zi qayta ulanmaydi (masalan 401/502 javobdan keyin). */
+const EVENT_SOURCE_CLOSED = 2;
+
 export interface UseDashboardRealtimeOptions {
   /** Thundering herd oldini olish uchun client-side jitter oralig'i (ms) */
   jitterMinMs?: number;
@@ -41,6 +48,7 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
 
   const [connected, setConnected] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
 
   const jitterMin = options?.jitterMinMs ?? 250;
   const jitterMax = options?.jitterMaxMs ?? 950;
@@ -49,6 +57,8 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
   const pendingDomainsRef = useRef<Set<DashboardStatsDomain>>(new Set());
   const pendingBoundariesRef = useRef(false);
   const flushTimerRef = useRef<number | null>(null);
+  const connectedRef = useRef(false);
+  const reconnectDelayRef = useRef(RECONNECT_BASE_MS);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -133,7 +143,11 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
     const url = applicationsApi.getEventsStreamUrl();
     const es = new EventSource(url, { withCredentials: true });
 
+    let reconnectTimer: number | null = null;
+
     const handleOpen = () => {
+      connectedRef.current = true;
+      reconnectDelayRef.current = RECONNECT_BASE_MS;
       setConnected(true);
       if (hadDisconnectRef.current) {
         hadDisconnectRef.current = false;
@@ -142,9 +156,28 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
     };
 
     const handleError = () => {
+      connectedRef.current = false;
       setConnected(false);
       hadDisconnectRef.current = true;
+      // Brauzer CLOSED holatda o'zi qayta ulanmaydi — o'zimiz ortib boruvchi kechikish bilan ochamiz
+      if (
+        (es as { readyState?: number }).readyState === EVENT_SOURCE_CLOSED &&
+        reconnectTimer === null
+      ) {
+        const delay = reconnectDelayRef.current;
+        reconnectDelayRef.current = Math.min(delay * 2, RECONNECT_MAX_MS);
+        reconnectTimer = window.setTimeout(() => {
+          reconnectTimer = null;
+          setConnectionAttempt((n) => n + 1);
+        }, delay);
+      }
     };
+
+    // Zaxira: jonli ulanish bo'lmasa, ko'rinib turgan dashboard daqiqada bir marta yangilanadi
+    const fallbackTimer = window.setInterval(() => {
+      if (connectedRef.current) return;
+      scheduleDomains(ALL_DOMAINS);
+    }, DASHBOARD_FALLBACK_REFRESH_MS);
 
     const handleStatsUpdated = (event: MessageEvent<string>) => {
       try {
@@ -171,6 +204,11 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
       es.removeEventListener('error', handleError);
       es.removeEventListener('stats_updated', handleStatsUpdated as EventListener);
       es.close();
+      connectedRef.current = false;
+      window.clearInterval(fallbackTimer);
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+      }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
@@ -180,7 +218,7 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
       }
       pendingDomains.clear();
     };
-  }, [isAuthenticated, jitterMax, jitterMin, queryClient]);
+  }, [isAuthenticated, jitterMax, jitterMin, queryClient, connectionAttempt]);
 
   return {
     isLiveConnected: isAuthenticated && connected,
