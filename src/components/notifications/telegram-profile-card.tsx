@@ -306,7 +306,7 @@ export function TelegramProfileCard() {
               <div className="space-y-2.5 pt-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Telegramga yuboriladigan xabar turlari
+                    Bildirishnoma turlari (tizim va Telegram)
                   </span>
                   <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
                     <input
@@ -326,12 +326,12 @@ export function TelegramProfileCard() {
                     <label
                       key={item.key}
                       className={`flex items-start gap-2.5 p-2.5 rounded-lg border border-border/70 bg-background/60 transition-colors cursor-pointer ${
-                        !prefs.telegram_enabled ? 'opacity-50' : 'hover:border-primary/40'
+                        updatePrefsMut.isPending ? 'opacity-70' : 'hover:border-primary/40'
                       }`}
                     >
                       <input
                         type="checkbox"
-                        disabled={!prefs.telegram_enabled || updatePrefsMut.isPending}
+                        disabled={updatePrefsMut.isPending}
                         checked={Boolean(prefs[item.key])}
                         onChange={(e) => updatePrefsMut.mutate({ [item.key]: e.target.checked })}
                         className="mt-0.5 rounded border-input accent-primary h-4 w-4"
