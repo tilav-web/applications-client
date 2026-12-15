@@ -1132,7 +1132,11 @@ export const GraphCanvas: React.FC<Props> = ({
         const cardFont = 'bold 11px monospace';
         const bankFont = '9px sans-serif';
         const cardWidth = getTextWidth(ctx, fullCardDisplay, cardFont);
-        const bankDisplay = (node.bankName || '').substring(0, 24);
+        // Karta egasining F.I.O si ma'lum bo'lsa uni, aks holda bank nomini ko'rsatamiz
+        const ownerLabel =
+          isNonCardChannelNode || node.isCluster ? '' : (node.ownerName || '').trim();
+        const subLabel = ownerLabel || (node.bankName || '').trim();
+        const bankDisplay = subLabel.length > 30 ? `${subLabel.substring(0, 29)}…` : subLabel;
         const bankWidth = getTextWidth(ctx, bankDisplay, bankFont);
         const badgeW = Math.max(cardWidth, bankWidth) + 16;
         const badgeH = 28;
