@@ -345,6 +345,8 @@ export function executeAgentAction(
         'status_id',
         'date_from',
         'date_to',
+        'min_amount',
+        'max_amount',
       ]) {
         const val = params[key]?.trim();
         if (val) apiFilterParams[key] = val;

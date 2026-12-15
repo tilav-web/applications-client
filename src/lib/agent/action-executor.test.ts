@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { applicationsApi } from '@/lib/api';
+
 import { executeAgentAction, isSafeInternalAgentRoute } from './action-executor';
 import { registerAgentPageController } from './page-registry';
 import type { AgentCommandResponse } from './site-manifest';
@@ -23,6 +25,41 @@ function makeResponse(overrides: Partial<AgentCommandResponse> = {}): AgentComma
 }
 
 describe('client agent action-executor', () => {
+  it('passes the loss threshold (min_amount / max_amount) to the Excel export', () => {
+    const exportSpy = vi
+      .spyOn(applicationsApi, 'exportExcel')
+      .mockReturnValue(new Promise<Blob>(() => {}));
+
+    executeAgentAction(
+      makeResponse({
+        domain_id: 'reports_templates',
+        tool_id: 'ui.export_excel',
+        action: 'ui_action',
+        route: null,
+        params: {
+          resource: 'applications',
+          date_from: '2026-12-08',
+          date_to: '2026-12-15',
+          min_amount: '1000000',
+          filter_label: 'Zarar',
+        },
+      }),
+      {
+        isAuthenticated: true,
+        userRole: 'SUPER_ADMIN',
+        navigate: vi.fn(),
+        openGlobalSearch: vi.fn(),
+      },
+    );
+
+    expect(exportSpy).toHaveBeenCalledWith({
+      date_from: '2026-12-08',
+      date_to: '2026-12-15',
+      min_amount: '1000000',
+    });
+    exportSpy.mockRestore();
+  });
+
   it('redirects unauthenticated users to /login instead of executing actions', () => {
     const navigate = vi.fn();
     const openGlobalSearch = vi.fn();
