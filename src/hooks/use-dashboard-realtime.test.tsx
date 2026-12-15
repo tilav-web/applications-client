@@ -191,22 +191,24 @@ describe('useDashboardRealtime', () => {
     }
   });
 
-  it('refreshes every minute while the live stream is down', () => {
+  it('refreshes once a minute as a safety net, but not while the tab is hidden', () => {
     vi.useFakeTimers();
     try {
       const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
       renderHarness();
       act(() => {
+        MockEventSource.instances[0].emit('open');
         vi.advanceTimersByTime(60_000 + 1_000);
       });
       expect(invalidateSpy).toHaveBeenCalled();
 
       invalidateSpy.mockClear();
+      setDocumentVisibility('hidden');
       act(() => {
-        MockEventSource.instances[0].emit('open');
         vi.advanceTimersByTime(60_000 + 1_000);
       });
       expect(invalidateSpy).not.toHaveBeenCalled();
+      setDocumentVisibility('visible');
     } finally {
       vi.useRealTimers();
     }

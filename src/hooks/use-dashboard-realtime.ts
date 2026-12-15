@@ -23,7 +23,7 @@ const DOMAIN_QUERY_KEYS: Record<DashboardStatsDomain, ReadonlyArray<readonly unk
 
 const ALL_DOMAINS: DashboardStatsDomain[] = ['applications', 'criminal_cases', 'detected_crimes'];
 
-/** Jonli ulanish yo'q paytda ko'rinib turgan dashboard shu oraliqda o'zi yangilanadi. */
+/** Zaxira: SSE hodisasi qandaydir sabab bilan kelmasa ham ko'rinib turgan dashboard shu oraliqda yangilanadi. */
 export const DASHBOARD_FALLBACK_REFRESH_MS = 60_000;
 const RECONNECT_BASE_MS = 2_000;
 const RECONNECT_MAX_MS = 30_000;
@@ -173,9 +173,9 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
       }
     };
 
-    // Zaxira: jonli ulanish bo'lmasa, ko'rinib turgan dashboard daqiqada bir marta yangilanadi
+    // Zaxira: SSE uzilgan yoki hodisa yo'qolgan bo'lsa ham dashboard daqiqada bir marta yangilanadi
+    // (server statistikasi versiyali Redis keshdan beriladi, shuning uchun so'rov arzon)
     const fallbackTimer = window.setInterval(() => {
-      if (connectedRef.current) return;
       scheduleDomains(ALL_DOMAINS);
     }, DASHBOARD_FALLBACK_REFRESH_MS);
 
