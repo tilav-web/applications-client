@@ -46,6 +46,8 @@ import {
   useAgentHudStore,
 } from '@/store/use-agent-hud-store';
 
+import { AgentSpeakButton } from './agent-speak-button';
+
 function dispatchAgentVoicePrompt(): void {
   window.dispatchEvent(new Event('app:open-agent-command'));
 }
@@ -231,6 +233,12 @@ const ChatTurn = memo(function ChatTurn({
               {entry.summary && (
                 <div className="text-xs leading-relaxed text-foreground/95">
                   {entry.summary}
+                  {!entry.aiLoading && (
+                    <AgentSpeakButton
+                      text={[entry.summary, ...entry.highlights].join('. ')}
+                      className="ml-1 -my-1"
+                    />
+                  )}
                   {entry.aiLoading && (
                     <span className="inline-flex items-center gap-1 ml-1.5 text-[10px] text-primary">
                       <Loader2 className="h-2.5 w-2.5 animate-spin" />

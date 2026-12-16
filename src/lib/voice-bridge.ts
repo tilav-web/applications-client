@@ -209,6 +209,32 @@ export async function checkVoiceBridgeHealth(
   return (await res.json()) as VoiceBridgeHealth;
 }
 
+/**
+ * Agentning lokal o'zbekcha ovozi (MMS-TTS, agent >= 0.4.4): matn -> WAV.
+ * Xato matni agentdan keladi (masalan, model o'rnatilmagan); 404 — agent eski versiyada.
+ */
+export async function synthesizeVoiceBridgeSpeech(
+  port: number,
+  token: string | undefined,
+  text: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/tts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(token) },
+    body: JSON.stringify({ text }),
+    signal: signal ?? AbortSignal.timeout(60_000),
+  });
+  if (res.status === 404) {
+    throw new Error('Ovoz uchun agentni 0.4.4 yoki yangi versiyaga yangilang');
+  }
+  if (!res.ok) {
+    const message = (await res.text().catch(() => '')).trim();
+    throw new Error(message || `HTTP ${res.status}`);
+  }
+  return res.blob();
+}
+
 export async function getVoiceBridgeDevices(
   port: number,
   token?: string,

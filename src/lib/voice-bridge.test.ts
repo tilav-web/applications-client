@@ -11,12 +11,39 @@ import {
   installVoiceBridgeModels,
   isEditableTextTarget,
   sendVoiceBridgeWsAuth,
+  synthesizeVoiceBridgeSpeech,
   upsertLiveTextInEditable,
 } from './voice-bridge';
 
 describe('voice-bridge helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('posts text to the agent TTS endpoint with bearer auth and returns the WAV blob', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('RIFF', { status: 200 }));
+
+    const blob = await synthesizeVoiceBridgeSpeech(18490, ' tok ', 'Salom');
+
+    expect(await blob.text()).toBe('RIFF');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://127.0.0.1:18490/tts');
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify({ text: 'Salom' }));
+    expect(init?.headers).toMatchObject({ Authorization: 'Bearer tok' });
+  });
+
+  it('explains TTS failures: old agent (404) and agent error text', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(new Response("Ovoz modeli o'rnatilmagan", { status: 503 }));
+
+    await expect(synthesizeVoiceBridgeSpeech(18490, undefined, 'x')).rejects.toThrow('0.4.4');
+    await expect(synthesizeVoiceBridgeSpeech(18490, undefined, 'x')).rejects.toThrow(
+      "Ovoz modeli o'rnatilmagan",
+    );
   });
 
   it('builds HTTP, desktop app, and WebSocket URLs without leaking auth token in query string', () => {
