@@ -277,6 +277,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
     let socket: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let wakeArmedTimer: number | null = null;
+    let stepWatchdog: number | null = null;
     let backoffMs = 5000;
 
     const clearReconnect = () => {
@@ -415,12 +416,26 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
                   return;
                 }
                 const hud = useAgentHudStore.getState();
+                // Progress of a query this tab did not start (another client of the agent):
+                // showing it would leave the HUD "loading" with no card to finish it.
+                if (!hud.entries.some((e) => e.loading || e.aiLoading)) {
+                  return;
+                }
                 hud.setStatus('analyzing');
                 hud.setActiveStep({
                   step: msg.step,
                   maxSteps: msg.max_steps,
                   label: msg.label,
                 });
+                if (stepWatchdog) window.clearTimeout(stepWatchdog);
+                stepWatchdog = window.setTimeout(() => {
+                  stepWatchdog = null;
+                  const cur = useAgentHudStore.getState();
+                  if (cur.activeStep && !cur.entries.some((e) => e.loading || e.aiLoading)) {
+                    cur.setActiveStep(null);
+                    cur.setStatus(cur.connected ? 'ready' : 'offline');
+                  }
+                }, 60_000);
               } else if (msg.type === 'agent_command') {
                 // Single-tab guard: ignore commands addressed to another tab (or received while hidden)
                 if (msg.target_tab_id && msg.target_tab_id !== CLIENT_TAB_ID) {
@@ -489,6 +504,10 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       if (wakeArmedTimer !== null) {
         window.clearTimeout(wakeArmedTimer);
         wakeArmedTimer = null;
+      }
+      if (stepWatchdog !== null) {
+        window.clearTimeout(stepWatchdog);
+        stepWatchdog = null;
       }
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onWindowFocus);
