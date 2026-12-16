@@ -133,6 +133,8 @@ export type VoiceBridgeWsEvent =
       type: 'agent_command';
       command: AgentCommandResponse;
       target_tab_id?: string;
+      /** Agent 0.4.5+: it can say the answer aloud via `POST /speak`. */
+      voice_reply?: boolean;
     }
   | {
       type: 'agent_step';
@@ -233,6 +235,30 @@ export async function synthesizeVoiceBridgeSpeech(
     throw new Error(message || `HTTP ${res.status}`);
   }
   return res.blob();
+}
+
+/**
+ * Asks the desktop agent to say `text` through the PC speakers (Siri-style voice reply).
+ * Best effort: a missing voice model or an older agent simply stays silent.
+ */
+export async function speakViaVoiceBridge(
+  port: number,
+  token: string | undefined,
+  text: string,
+): Promise<boolean> {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  try {
+    const res = await fetch(`${getVoiceBridgeBaseUrl(port)}/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(token) },
+      body: JSON.stringify({ text: trimmed }),
+      signal: AbortSignal.timeout(5000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function getVoiceBridgeDevices(

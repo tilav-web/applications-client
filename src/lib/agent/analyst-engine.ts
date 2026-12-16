@@ -18,6 +18,8 @@ export interface RunAnalystDeps {
   isRoot?: boolean;
   currentRoute: string;
   existingEntryId?: string;
+  /** Called once the card is final (facts, LLM or error) — used to speak voice-command answers. */
+  onSettled?: (entry: AnalystCardEntry) => void;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -263,5 +265,13 @@ export async function runAnalystQuery(
     const cur = useAgentHudStore.getState();
     cur.setActiveStep(null);
     cur.setStatus(cur.connected ? 'ready' : 'offline');
+    const settled = cur.entries.find((e) => e.id === entryId);
+    if (settled && deps.onSettled) {
+      try {
+        deps.onSettled(settled);
+      } catch {
+        // A voice reply must never break the analyst card
+      }
+    }
   }
 }

@@ -25,10 +25,12 @@ import {
   sendAgentCommand,
   syncAgentManifest,
 } from '@/lib/agent/site-manifest';
+import { buildSpokenAnswer } from '@/lib/agent/spoken-answer';
 import {
   checkVoiceBridgeHealth,
   getVoiceBridgeWsUrl,
   sendVoiceBridgeWsAuth,
+  speakViaVoiceBridge,
   type VoiceBridgeWsEvent,
 } from '@/lib/voice-bridge';
 import {
@@ -80,7 +82,9 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   const wakeActiveRef = useRef(false);
   const finalVoicePartsRef = useRef<string[]>([]);
   const autoRunTimerRef = useRef<number | null>(null);
-  const applyResponseRef = useRef<(res: AgentCommandResponse) => void>(() => {});
+  const applyResponseRef = useRef<(res: AgentCommandResponse, voiceReply?: boolean) => void>(
+    () => {},
+  );
   const passiveWsRef = useRef<WebSocket | null>(null);
   const prevAuthRef = useRef(isAuthenticated);
   const tokenRef = useRef(token);
@@ -145,7 +149,11 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
   }, []);
 
   const applyResponse = useCallback(
-    (res: AgentCommandResponse) => {
+    (res: AgentCommandResponse, voiceReply = false) => {
+      // Voice command (Siri-style): the agent says the outcome aloud through the PC speakers.
+      const say = (text: string) => {
+        if (voiceReply) void speakViaVoiceBridge(port, tokenRef.current || token, text);
+      };
       const exec = executeAgentAction(res, {
         isAuthenticated,
         userRole,
@@ -165,6 +173,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             userRole,
             isRoot,
             currentRoute: location.pathname,
+            onSettled: voiceReply ? (entry) => say(buildSpokenAnswer(entry)) : undefined,
           });
         },
         onProposeAction: (proposal) => {
@@ -177,6 +186,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         setCandidates(EMPTY_CANDIDATES);
         if (res.action !== 'analyze') {
           toast.success(exec.message);
+          say(exec.message);
         }
         setOpen(false);
         setCommandText('');
@@ -184,7 +194,9 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         setLastError(exec.message);
         setCandidates(EMPTY_CANDIDATES);
         toast.error(exec.message);
+        say(`Kechirasiz, ${exec.message}`);
       } else if (exec.reason === 'disambiguate') {
+        say('Bir nechta variant topildi, ekrandan tanlang.');
         setLastError(null);
         setCandidates(res.candidates ?? EMPTY_CANDIDATES);
         setOpen(true);
@@ -410,7 +422,7 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
                 setWakeMode(false);
                 setRunning(false);
                 setListening(false);
-                applyResponseRef.current(msg.command);
+                applyResponseRef.current(msg.command, msg.voice_reply === true);
               }
             } catch {
               // Ignore malformed frame
