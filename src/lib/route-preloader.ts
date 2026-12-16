@@ -54,6 +54,7 @@ const routePreloaders: Array<{ test: (p: string) => boolean; load: () => Promise
   },
   { test: (p) => p === '/users', load: () => import('@/pages/users-page') },
   { test: (p) => p === '/audit', load: () => import('@/pages/audit-page') },
+  { test: (p) => p === '/admin/agent-logs', load: () => import('@/pages/agent-logs-page') },
   { test: (p) => p === '/map-settings', load: () => import('@/pages/map-settings-page') },
   { test: (p) => p.startsWith('/profile'), load: () => import('@/pages/profile-page') },
 ];

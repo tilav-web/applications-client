@@ -73,6 +73,72 @@ export interface AgentFeedbackStatsResponse {
   top_misfired_tools: Array<{ tool_id: string; count: number }>;
 }
 
+export interface AgentTurnLogUser {
+  id: string;
+  full_name: string;
+  role: string;
+}
+
+export interface AgentTurnLogItem {
+  id: string;
+  created_at: string;
+  user: AgentTurnLogUser | null;
+  question: string;
+  routed_question: string | null;
+  action: string;
+  tool_id: string | null;
+  ok: boolean;
+  error: string | null;
+  topic: string | null;
+  summary: string | null;
+  latency_ms: number | null;
+  source: 'voice' | 'text' | null;
+  agent_version: string | null;
+}
+
+export interface AgentTurnLogDetail extends AgentTurnLogItem {
+  params: Record<string, unknown> | null;
+  kpis: Array<{ label: string; value: string | number }> | null;
+  highlights: string[] | null;
+}
+
+export interface AgentTurnLogListResponse {
+  items: AgentTurnLogItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface AgentTurnLogPayload {
+  question: string;
+  routed_question?: string;
+  action: string;
+  tool_id?: string;
+  params?: Record<string, string>;
+  current_route?: string;
+  ok: boolean;
+  error?: string;
+  topic?: string;
+  summary?: string;
+  kpis?: Array<{ label: string; value: string }>;
+  highlights?: string[];
+  latency_ms?: number;
+  agent_version?: string;
+  source?: 'voice' | 'text';
+}
+
+export interface AgentTurnLogQuery {
+  page: number;
+  limit: number;
+  user_id?: string;
+  tool_id?: string;
+  action?: string;
+  ok?: 'true' | 'false';
+  date_from?: string;
+  date_to?: string;
+  q?: string;
+}
+
 export const agentApi = {
   createToken: async (): Promise<AgentTokenResponse> => {
     const res = await apiClient.post<AgentTokenResponse>('/auth/agent-token');
@@ -178,6 +244,26 @@ export const agentApi = {
     const res = await apiClient.get<{ total: number; items: AgentFeedbackQueueItem[] }>(
       '/agent/feedback/queue',
       { params: { status, limit } },
+    );
+    return res.data;
+  },
+
+  /** Audit log of one agent task (SUPER_ADMIN page "Agent topshiriqlari logi"). */
+  postTurnLog: async (payload: AgentTurnLogPayload): Promise<{ id: string }> => {
+    const res = await apiClient.post<{ id: string }>('/agent/turn-logs', payload);
+    return res.data;
+  },
+
+  getTurnLogs: async (query: AgentTurnLogQuery): Promise<AgentTurnLogListResponse> => {
+    const res = await apiClient.get<AgentTurnLogListResponse>('/agent/turn-logs', {
+      params: query,
+    });
+    return res.data;
+  },
+
+  getTurnLog: async (id: string): Promise<AgentTurnLogDetail> => {
+    const res = await apiClient.get<AgentTurnLogDetail>(
+      `/agent/turn-logs/${encodeURIComponent(id)}`,
     );
     return res.data;
   },

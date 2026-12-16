@@ -27,6 +27,7 @@ import {
   syncAgentManifest,
 } from '@/lib/agent/site-manifest';
 import { buildSpokenAnswer } from '@/lib/agent/spoken-answer';
+import { buildTurnLog, sendTurnLog } from '@/lib/agent/turn-log';
 import {
   checkVoiceBridgeHealth,
   getVoiceBridgeWsUrl,
@@ -175,6 +176,15 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             isRoot,
             currentRoute: location.pathname,
             onSettled: (entry) => {
+              if (isAuthenticated) {
+                sendTurnLog(
+                  buildTurnLog(analyzeRes, {
+                    currentRoute: location.pathname,
+                    voice: voiceReply,
+                    entry,
+                  }),
+                );
+              }
               // "…tushganini och": open the matching application or the filtered list.
               const question = analyzeRes.params?.question || '';
               const target = asksToOpen(question) ? pickOpenTarget(entry) : null;
@@ -196,6 +206,16 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
         },
       });
 
+      if (isAuthenticated && res.action !== 'analyze') {
+        sendTurnLog(
+          buildTurnLog(res, {
+            currentRoute: location.pathname,
+            voice: voiceReply,
+            message: exec.message,
+            executed: exec.executed,
+          }),
+        );
+      }
       if (exec.executed) {
         setLastError(null);
         setCandidates(EMPTY_CANDIDATES);

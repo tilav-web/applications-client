@@ -8,6 +8,9 @@ import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { RouteErrorBoundary } from '@/components/ui/route-error-boundary';
 
 // Code-splitting (har bir sahifa alohida yengil chunk sifatida yuklanadi — tez sahifa almashishi + skeleton)
+const AgentLogsPage = lazy(() =>
+  import('@/pages/agent-logs-page').then((m) => ({ default: m.AgentLogsPage })),
+);
 const ApplicationCreatePage = lazy(() =>
   import('@/pages/application-create-page').then((m) => ({ default: m.ApplicationCreatePage })),
 );
@@ -296,6 +299,14 @@ export const router = createBrowserRouter([
             element: (
               <RoleRoute allowedRoles={['SUPER_ADMIN']} requiresRoot>
                 <UsersPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'admin/agent-logs',
+            element: (
+              <RoleRoute allowedRoles={['SUPER_ADMIN']}>
+                <AgentLogsPage />
               </RoleRoute>
             ),
           },
