@@ -16,6 +16,7 @@ import {
   CLIENT_TAB_ID,
   refreshActiveAgentQueries,
 } from '@/lib/agent/context-builder';
+import { asksToOpen, pickOpenTarget } from '@/lib/agent/open-intent';
 import { subscribeAgentPageChange } from '@/lib/agent/page-registry';
 import {
   type AgentCommandResponse,
@@ -173,7 +174,21 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
             userRole,
             isRoot,
             currentRoute: location.pathname,
-            onSettled: voiceReply ? (entry) => say(buildSpokenAnswer(entry)) : undefined,
+            onSettled: (entry) => {
+              // "…tushganini och": open the matching application or the filtered list.
+              const question = analyzeRes.params?.question || '';
+              const target = asksToOpen(question) ? pickOpenTarget(entry) : null;
+              if (target) {
+                void navigate(target);
+                say(
+                  target.includes('?')
+                    ? `${buildSpokenAnswer({ ...entry, highlights: [] })} Ro‘yxatni ochdim.`
+                    : 'Arizani ochdim.',
+                );
+                return;
+              }
+              say(buildSpokenAnswer(entry));
+            },
           });
         },
         onProposeAction: (proposal) => {
