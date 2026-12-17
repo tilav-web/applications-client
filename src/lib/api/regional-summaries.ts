@@ -52,6 +52,15 @@ export interface RegionalSummaryEnrichStats {
   notFound: number;
 }
 
+function parseEnrichStats(raw: unknown): RegionalSummaryEnrichStats | null {
+  if (typeof raw !== 'string') return null;
+  try {
+    return JSON.parse(raw) as RegionalSummaryEnrichStats;
+  } catch {
+    return null;
+  }
+}
+
 export const MAX_SUMMARY_FILE_BYTES = 25 * 1024 * 1024;
 
 export const regionalSummariesApi = {
@@ -114,16 +123,15 @@ export const regionalSummariesApi = {
       `/regional-summaries/${encodeURIComponent(id)}/enriched`,
       { params: { script }, responseType: 'blob' },
     );
-    let stats: RegionalSummaryEnrichStats | null = null;
-    const raw = res.headers?.['x-enrich-stats'];
-    if (typeof raw === 'string') {
-      try {
-        stats = JSON.parse(raw) as RegionalSummaryEnrichStats;
-      } catch {
-        stats = null;
-      }
-    }
-    return { blob: res.data, stats };
+    return { blob: res.data, stats: parseEnrichStats(res.headers?.['x-enrich-stats']) };
+  },
+  /** Sanaga yuklangan svodkaning IT murojaatlari bo'limi (tizim ma'lumotlari bilan) */
+  downloadAppeals: async (date: string, script: 'krill' | 'lotin') => {
+    const res = await apiClient.get<Blob>('/regional-summaries/appeals', {
+      params: { date, script },
+      responseType: 'blob',
+    });
+    return { blob: res.data, stats: parseEnrichStats(res.headers?.['x-enrich-stats']) };
   },
   downloadVersion: async (id: string, version: number) => {
     const res = await apiClient.get<Blob>(
