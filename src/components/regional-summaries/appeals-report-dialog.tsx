@@ -48,7 +48,7 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
           <DialogTitle>Murojaatlar hisoboti</DialogTitle>
           <DialogDescription>
             Tanlangan sanadagi arizalar tizimdagi ma’lumotlar asosida tuman bo‘yicha Word faylga
-            yig‘iladi: zarar, usul, kasb, ish joyi, izoh, jinoyat ishi va targ‘ibot.
+            yig‘iladi: zarar, usul, kasb, ish joyi, izoh va targ‘ibot.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
