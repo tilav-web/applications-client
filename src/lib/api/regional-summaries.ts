@@ -45,6 +45,13 @@ export interface RegionalSummaryUploader {
   name: string;
 }
 
+export interface RegionalSummaryEnrichStats {
+  total: number;
+  matched: number;
+  nameMismatch: number;
+  notFound: number;
+}
+
 export const MAX_SUMMARY_FILE_BYTES = 25 * 1024 * 1024;
 
 export const regionalSummariesApi = {
@@ -97,6 +104,26 @@ export const regionalSummariesApi = {
   getFileUrl: (id: string) => {
     const base = apiClient.defaults.baseURL || '';
     return `${base}/regional-summaries/${encodeURIComponent(id)}/file`;
+  },
+  /**
+   * Kengaytirilgan svodka: IT murojaatlari ostiga tizimdagi ariza maydonlari qo'shilgan.
+   * `stats` — nechta E-raqam bog'langani (server `X-Enrich-Stats` sarlavhasi).
+   */
+  downloadEnriched: async (id: string, script: 'krill' | 'lotin') => {
+    const res = await apiClient.get<Blob>(
+      `/regional-summaries/${encodeURIComponent(id)}/enriched`,
+      { params: { script }, responseType: 'blob' },
+    );
+    let stats: RegionalSummaryEnrichStats | null = null;
+    const raw = res.headers?.['x-enrich-stats'];
+    if (typeof raw === 'string') {
+      try {
+        stats = JSON.parse(raw) as RegionalSummaryEnrichStats;
+      } catch {
+        stats = null;
+      }
+    }
+    return { blob: res.data, stats };
   },
   downloadVersion: async (id: string, version: number) => {
     const res = await apiClient.get<Blob>(

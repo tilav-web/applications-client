@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Download,
+  FileCheck2,
   FileStack,
   FileText,
   History,
@@ -16,6 +17,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { AppealsReportDialog } from '@/components/regional-summaries/appeals-report-dialog';
 import { SummaryEditDialog } from '@/components/regional-summaries/summary-edit-dialog';
+import { SummaryEnrichDialog } from '@/components/regional-summaries/summary-enrich-dialog';
 import { SummaryUploadDialog } from '@/components/regional-summaries/summary-upload-dialog';
 import { formatFileSize, saveBlob } from '@/components/regional-summaries/summary-utils';
 import { SummaryVersionsDialog } from '@/components/regional-summaries/summary-versions-dialog';
@@ -86,6 +88,7 @@ export function RegionalSummariesPage() {
   const [editFor, setEditFor] = useState<RegionalSummaryItem | null>(null);
   const [deleteFor, setDeleteFor] = useState<RegionalSummaryItem | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [enrichFor, setEnrichFor] = useState<RegionalSummaryItem | null>(null);
   const delayedRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const params = useMemo(
@@ -410,6 +413,17 @@ export function RegionalSummariesPage() {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="h-8 w-8 text-primary hover:text-primary"
+                        title="Kengaytirilgan svodka (IT murojaatlari tizim ma’lumotlari bilan)"
+                        aria-label="Kengaytirilgan svodka"
+                        onClick={() => setEnrichFor(item)}
+                      >
+                        <FileCheck2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
                         className="h-8 w-8"
                         title="Sarlavha va sanani o‘zgartirish"
                         aria-label="Ma’lumotlarni o‘zgartirish"
@@ -451,6 +465,7 @@ export function RegionalSummariesPage() {
         <SummaryUploadDialog onClose={() => setUploadOpen(false)} onSubmit={handleUpload} />
       )}
       {reportOpen && <AppealsReportDialog onClose={() => setReportOpen(false)} />}
+      {enrichFor && <SummaryEnrichDialog summary={enrichFor} onClose={() => setEnrichFor(null)} />}
       {versionsFor && (
         <SummaryVersionsDialog summary={versionsFor} onClose={() => setVersionsFor(null)} />
       )}
