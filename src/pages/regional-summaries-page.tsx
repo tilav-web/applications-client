@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   Download,
   FileStack,
+  FileText,
   History,
   Loader2,
   Pencil,
@@ -13,6 +14,7 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { AppealsReportDialog } from '@/components/regional-summaries/appeals-report-dialog';
 import { SummaryEditDialog } from '@/components/regional-summaries/summary-edit-dialog';
 import { SummaryUploadDialog } from '@/components/regional-summaries/summary-upload-dialog';
 import { formatFileSize, saveBlob } from '@/components/regional-summaries/summary-utils';
@@ -60,6 +62,7 @@ export function RegionalSummariesPage() {
   const debouncedSearch = useDebounce(search, 300);
 
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   // Ochiq hujjat URL'da (?doc=<id>): reload'da qayta ochiladi, brauzer "orqaga" tugmasi
   // bosh sahifaga emas, svodkalar ro'yxatiga qaytaradi.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -227,10 +230,21 @@ export function RegionalSummariesPage() {
               : 'Siz yuklagan svodkalar. Har bir saqlash yangi versiya sifatida saqlanadi.'}
           </p>
         </div>
-        <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Yangi svodka
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() => setReportOpen(true)}
+          >
+            <FileText className="h-4 w-4" />
+            Murojaatlar hisoboti
+          </Button>
+          <Button size="sm" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+            <Plus className="h-4 w-4" />
+            Yangi svodka
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -436,6 +450,7 @@ export function RegionalSummariesPage() {
       {uploadOpen && (
         <SummaryUploadDialog onClose={() => setUploadOpen(false)} onSubmit={handleUpload} />
       )}
+      {reportOpen && <AppealsReportDialog onClose={() => setReportOpen(false)} />}
       {versionsFor && (
         <SummaryVersionsDialog summary={versionsFor} onClose={() => setVersionsFor(null)} />
       )}
