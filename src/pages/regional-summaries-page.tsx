@@ -414,8 +414,8 @@ export function RegionalSummariesPage() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-primary hover:text-primary"
-                        title="Kengaytirilgan svodka (IT murojaatlari tizim ma’lumotlari bilan)"
-                        aria-label="Kengaytirilgan svodka"
+                        title="Svodkadan bo‘lim yuklash (arizalar tizim ma’lumotlari bilan)"
+                        aria-label="Svodkadan bo‘lim yuklash"
                         onClick={() => setEnrichFor(item)}
                       >
                         <FileCheck2 className="h-4 w-4" />

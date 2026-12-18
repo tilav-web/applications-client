@@ -45,6 +45,9 @@ export interface RegionalSummaryUploader {
   name: string;
 }
 
+/** Svodkaning qaysi qismi yuklanadi: 'appeals' — faqat IT murojaatlari bo'limi */
+export type RegionalSummaryEnrichPart = 'appeals' | 'full';
+
 export interface RegionalSummaryEnrichStats {
   total: number;
   matched: number;
@@ -118,10 +121,14 @@ export const regionalSummariesApi = {
    * Kengaytirilgan svodka: IT murojaatlari ostiga tizimdagi ariza maydonlari qo'shilgan.
    * `stats` — nechta E-raqam bog'langani (server `X-Enrich-Stats` sarlavhasi).
    */
-  downloadEnriched: async (id: string, script: 'krill' | 'lotin') => {
+  downloadEnriched: async (
+    id: string,
+    script: 'krill' | 'lotin',
+    part: RegionalSummaryEnrichPart = 'full',
+  ) => {
     const res = await apiClient.get<Blob>(
       `/regional-summaries/${encodeURIComponent(id)}/enriched`,
-      { params: { script }, responseType: 'blob' },
+      { params: { script, part }, responseType: 'blob' },
     );
     return { blob: res.data, stats: parseEnrichStats(res.headers?.['x-enrich-stats']) };
   },
