@@ -6,6 +6,7 @@
  *   --cs  asosiy rang to'yinganlik koeffitsienti (chroma scale)
  *   --nh  neytral (fon/chegara) tusi
  *   --nk  neytral to'yinganlik koeffitsienti (sirt uslubi)
+ *   --bl  fon yorug'ligi siljishi (fon/karta/chegara L qiymatiga qo'shiladi)
  *   --pl / --pd        primary yorug'ligi (light / dark rejim)
  *   --pfg-l / --pfg-d  primary ustidagi matn rangi
  * Tailwind `blue|indigo|sky` palitralari ham `--h` ga bog'langan, shuning uchun
@@ -50,6 +51,32 @@ export const ACCENT_PRESETS: readonly AccentPreset[] = [
 export const DEFAULT_ACCENT: AccentId = 'blue';
 export const DEFAULT_CUSTOM_HUE = 262;
 export const DEFAULT_SURFACE: SurfaceStyle = 'tinted';
+/** `null` — fon tusi asosiy rangga ergashadi. */
+export const DEFAULT_BG_HUE: number | null = null;
+export const DEFAULT_BG_SHADE = 0;
+export const BG_SHADE_MIN = -3;
+export const BG_SHADE_MAX = 3;
+const BG_SHADE_STEP = 0.02;
+
+export interface BgPreset {
+  id: string;
+  label: string;
+  /** `null` — asosiy rangga mos */
+  hue: number | null;
+}
+
+export const BG_PRESETS: readonly BgPreset[] = [
+  { id: 'auto', label: 'Mos', hue: null },
+  { id: 'navy', label: "To'q ko'k", hue: 255 },
+  { id: 'slate', label: 'Po‘lat', hue: 220 },
+  { id: 'teal', label: 'Firuza', hue: 190 },
+  { id: 'green', label: 'Yashil', hue: 150 },
+  { id: 'olive', label: 'Zaytun', hue: 110 },
+  { id: 'sepia', label: 'Qahva', hue: 60 },
+  { id: 'wine', label: 'Bordo', hue: 10 },
+  { id: 'plum', label: 'Olxo‘ri', hue: 320 },
+  { id: 'purple', label: 'Binafsha', hue: 290 },
+] as const;
 
 const SURFACE_NEUTRAL_CHROMA: Record<SurfaceStyle, number> = {
   neutral: 0.2,
@@ -63,6 +90,15 @@ export interface AppearanceInput {
   accent: AccentId;
   customHue: number;
   surface: SurfaceStyle;
+  /** Fon tusi; `null`/yo'q — asosiy rang tusi ishlatiladi. */
+  bgHue?: number | null;
+  /** Fon yorug'ligi: manfiy — to'qroq, musbat — ochroq. */
+  bgShade?: number;
+}
+
+export function clampBgShade(n: number): number {
+  if (!Number.isFinite(n)) return DEFAULT_BG_SHADE;
+  return Math.max(BG_SHADE_MIN, Math.min(BG_SHADE_MAX, Math.round(n)));
 }
 
 /** CSS o'zgaruvchilari — `<html>` style'iga yoziladi va index.html dagi erta skript ham shuni qo'llaydi. */
@@ -83,8 +119,9 @@ export function computeAppearanceVars(input: AppearanceInput): Record<string, st
   return {
     '--h': String(round(hue)),
     '--cs': String(chroma),
-    '--nh': String(round(hue)),
+    '--nh': String(round(input.bgHue == null ? hue : clampHue(input.bgHue))),
     '--nk': String(SURFACE_NEUTRAL_CHROMA[input.surface] ?? 1),
+    '--bl': String(round(clampBgShade(input.bgShade ?? 0) * BG_SHADE_STEP)),
     '--pl': String(lightL),
     '--pd': String(darkL),
     '--pfg-l': darkTextLight ? darkText : WHITE_TEXT,
@@ -131,6 +168,17 @@ export function previewSwatch(
   const v = computeAppearanceVars({ ...input, surface: 'tinted' });
   const l = mode === 'dark' ? v['--pd'] : v['--pl'];
   return `oklch(${l} ${round(0.2 * Number(v['--cs']))} ${v['--h']})`;
+}
+
+/** Fon namunasi rangi (panel uchun). */
+export function previewBackground(input: AppearanceInput, mode: ThemeMode): string {
+  const v = computeAppearanceVars(input);
+  const nk = Number(v['--nk']);
+  const bl = Number(v['--bl']);
+  const l = mode === 'dark' ? 0.145 + bl : 0.972 + bl;
+  // Namunada tus ko'rinishi uchun to'yinganlik biroz oshiriladi
+  const lc = Math.min(1, Math.max(0, l)).toFixed(3);
+  return `oklch(${lc} ${(0.03 * Math.max(nk, 0.6)).toFixed(3)} ${v['--nh']})`;
 }
 
 function clampHue(h: number): number {

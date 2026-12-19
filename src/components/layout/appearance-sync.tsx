@@ -6,7 +6,14 @@ import { type AppearanceSlice, useAppStore } from '@/store';
 const SAVE_DEBOUNCE_MS = 800;
 
 function snapshot(s: AppearanceSlice): string {
-  return JSON.stringify([s.themePreference, s.accent, Math.round(s.customHue), s.surface]);
+  return JSON.stringify([
+    s.themePreference,
+    s.accent,
+    Math.round(s.customHue),
+    s.surface,
+    s.bgHue == null ? null : Math.round(s.bgHue),
+    s.bgShade,
+  ]);
 }
 
 function currentSlice(): AppearanceSlice {
@@ -16,6 +23,8 @@ function currentSlice(): AppearanceSlice {
     accent: s.accent,
     customHue: s.customHue,
     surface: s.surface,
+    bgHue: s.bgHue,
+    bgShade: s.bgShade,
   };
 }
 
@@ -25,6 +34,8 @@ function toServer(s: AppearanceSlice): ServerUiPreferences {
     accent: s.accent,
     custom_hue: Math.round(s.customHue),
     surface: s.surface,
+    bg_hue: s.bgHue == null ? null : Math.round(s.bgHue),
+    bg_shade: s.bgShade,
   };
 }
 
@@ -65,7 +76,9 @@ export function AppearanceSync() {
         state.themePreference === prev.themePreference &&
         state.accent === prev.accent &&
         state.customHue === prev.customHue &&
-        state.surface === prev.surface
+        state.surface === prev.surface &&
+        state.bgHue === prev.bgHue &&
+        state.bgShade === prev.bgShade
       ) {
         return;
       }

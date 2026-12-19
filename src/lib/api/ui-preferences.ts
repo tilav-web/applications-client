@@ -1,5 +1,5 @@
 import type { AccentId, SurfaceStyle, ThemePreference } from '@/lib/appearance';
-import { ACCENT_PRESETS } from '@/lib/appearance';
+import { ACCENT_PRESETS, clampBgShade } from '@/lib/appearance';
 import type { AppearanceSlice } from '@/store/use-app-store';
 
 import { apiClient } from '../axios';
@@ -10,6 +10,9 @@ export interface ServerUiPreferences {
   accent?: AccentId;
   custom_hue?: number;
   surface?: SurfaceStyle;
+  /** `null` — asosiy rangga mos */
+  bg_hue?: number | null;
+  bg_shade?: number;
 }
 
 export const uiPreferencesApi = {
@@ -38,5 +41,10 @@ export function fromServer(p: ServerUiPreferences): Partial<AppearanceSlice> {
     out.customHue = p.custom_hue;
   }
   if (p.surface && SURFACES.includes(p.surface)) out.surface = p.surface;
+  if (p.bg_hue === null) out.bgHue = null;
+  else if (typeof p.bg_hue === 'number' && Number.isFinite(p.bg_hue)) out.bgHue = p.bg_hue;
+  if (typeof p.bg_shade === 'number' && Number.isFinite(p.bg_shade)) {
+    out.bgShade = clampBgShade(p.bg_shade);
+  }
   return out;
 }

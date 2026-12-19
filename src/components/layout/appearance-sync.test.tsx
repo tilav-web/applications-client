@@ -67,6 +67,8 @@ describe('AppearanceSync', () => {
       accent: 'blue',
       custom_hue: 262,
       surface: 'tinted',
+      bg_hue: null,
+      bg_shade: 0,
     });
   });
 

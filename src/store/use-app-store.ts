@@ -6,6 +6,8 @@ import {
   applyAppearance,
   computeAppearanceVars,
   DEFAULT_ACCENT,
+  DEFAULT_BG_HUE,
+  DEFAULT_BG_SHADE,
   DEFAULT_CUSTOM_HUE,
   DEFAULT_SURFACE,
   resolveThemeMode,
@@ -24,6 +26,10 @@ interface AppState {
   accent: AccentId;
   customHue: number;
   surface: SurfaceStyle;
+  /** Fon tusi (`null` — asosiy rangga mos). */
+  bgHue: number | null;
+  /** Fon yorug'ligi (-3 … +3). */
+  bgShade: number;
   /** index.html dagi erta skript uchun (sahifa yuklanishida rang "miltillamasligi"). */
   appearanceVars: Record<string, string>;
   toggleTheme: () => void;
@@ -32,6 +38,8 @@ interface AppState {
   setAccent: (accent: AccentId) => void;
   setCustomHue: (hue: number) => void;
   setSurface: (surface: SurfaceStyle) => void;
+  setBgHue: (hue: number | null) => void;
+  setBgShade: (shade: number) => void;
   /** OS rejimi o'zgarganda ('system' tanlangan bo'lsa) chaqiriladi. */
   syncSystemTheme: () => void;
   resetAppearance: () => void;
@@ -41,7 +49,7 @@ interface AppState {
 
 export type AppearanceSlice = Pick<
   AppState,
-  'themePreference' | 'accent' | 'customHue' | 'surface'
+  'themePreference' | 'accent' | 'customHue' | 'surface' | 'bgHue' | 'bgShade'
 >;
 
 const DEFAULTS: AppearanceSlice = {
@@ -49,11 +57,23 @@ const DEFAULTS: AppearanceSlice = {
   accent: DEFAULT_ACCENT,
   customHue: DEFAULT_CUSTOM_HUE,
   surface: DEFAULT_SURFACE,
+  bgHue: DEFAULT_BG_HUE,
+  bgShade: DEFAULT_BG_SHADE,
 };
+
+export function appearanceInput(slice: AppearanceSlice) {
+  return {
+    accent: slice.accent,
+    customHue: slice.customHue,
+    surface: slice.surface,
+    bgHue: slice.bgHue ?? null,
+    bgShade: slice.bgShade ?? 0,
+  };
+}
 
 function derive(slice: AppearanceSlice, animate: boolean) {
   const theme = resolveThemeMode(slice.themePreference);
-  const input = { accent: slice.accent, customHue: slice.customHue, surface: slice.surface };
+  const input = appearanceInput(slice);
   applyAppearance(theme, input, { animate });
   return { theme, appearanceVars: computeAppearanceVars(input) };
 }
@@ -68,6 +88,8 @@ export const useAppStore = create<AppState>()(
           accent: patch.accent ?? s.accent,
           customHue: patch.customHue ?? s.customHue,
           surface: patch.surface ?? s.surface,
+          bgHue: patch.bgHue !== undefined ? patch.bgHue : s.bgHue,
+          bgShade: patch.bgShade ?? s.bgShade,
         };
         set({ ...next, ...derive(next, animate) });
       };
@@ -83,6 +105,8 @@ export const useAppStore = create<AppState>()(
         // Slayder sudralganda har kadrda animatsiya kerak emas
         setCustomHue: (customHue) => update({ accent: 'custom', customHue }, false),
         setSurface: (surface) => update({ surface }),
+        setBgHue: (bgHue) => update({ bgHue }, bgHue === null),
+        setBgShade: (bgShade) => update({ bgShade }, false),
         syncSystemTheme: () => {
           if (get().themePreference === 'system') update({}, true);
         },
@@ -98,6 +122,8 @@ export const useAppStore = create<AppState>()(
         accent: s.accent,
         customHue: s.customHue,
         surface: s.surface,
+        bgHue: s.bgHue,
+        bgShade: s.bgShade,
         theme: s.theme,
         appearanceVars: s.appearanceVars,
       }),
@@ -116,6 +142,8 @@ export const useAppStore = create<AppState>()(
               accent: state.accent,
               customHue: state.customHue,
               surface: state.surface,
+              bgHue: state.bgHue ?? DEFAULT_BG_HUE,
+              bgShade: state.bgShade ?? DEFAULT_BG_SHADE,
             }
           : DEFAULTS;
         const derived = derive(slice, false);
@@ -129,5 +157,5 @@ export const useAppStore = create<AppState>()(
 /** Joriy holatni `<html>` ga qayta qo'llaydi (rejim klassi + rang o'zgaruvchilari). */
 export function syncThemeClass(_theme?: ThemeMode) {
   const s = useAppStore.getState();
-  applyAppearance(s.theme, { accent: s.accent, customHue: s.customHue, surface: s.surface });
+  applyAppearance(s.theme, appearanceInput(s));
 }

@@ -7,6 +7,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import {
   ACCENT_PRESETS,
   type AccentId,
+  BG_PRESETS,
+  BG_SHADE_MAX,
+  BG_SHADE_MIN,
+  previewBackground,
   previewSwatch,
   type SurfaceStyle,
   type ThemePreference,
@@ -58,7 +62,11 @@ export const AppearanceMenu = memo(function AppearanceMenu() {
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-[320px] p-0">
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        className="w-[320px] max-h-[calc(100vh-80px)] overflow-y-auto p-0"
+      >
         <AppearancePanel />
       </PopoverContent>
     </Popover>
@@ -73,6 +81,10 @@ export function AppearancePanel({ className }: { className?: string }) {
       accent: st.accent,
       customHue: st.customHue,
       surface: st.surface,
+      bgHue: st.bgHue,
+      bgShade: st.bgShade,
+      setBgHue: st.setBgHue,
+      setBgShade: st.setBgShade,
       setThemePreference: st.setThemePreference,
       setAccent: st.setAccent,
       setCustomHue: st.setCustomHue,
@@ -80,10 +92,22 @@ export function AppearancePanel({ className }: { className?: string }) {
       resetAppearance: st.resetAppearance,
     })),
   );
-  const { setCustomHue } = s;
+  const { setCustomHue, setBgHue, setBgShade } = s;
   const onHue = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => setCustomHue(Number(e.target.value)),
     [setCustomHue],
+  );
+  const onBgHue = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => setBgHue(Number(e.target.value)),
+    [setBgHue],
+  );
+  const onBgShade = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => setBgShade(Number(e.target.value)),
+    [setBgShade],
+  );
+  const bgBase = { accent: s.accent, customHue: s.customHue, surface: s.surface };
+  const bgPresetActive = BG_PRESETS.some((p) =>
+    p.hue === null ? s.bgHue == null : s.bgHue != null && Math.round(s.bgHue) === p.hue,
   );
 
   return (
@@ -161,6 +185,92 @@ export function AppearancePanel({ className }: { className?: string }) {
             className="appearance-hue-slider h-3 w-full cursor-pointer"
             style={{ background: HUE_TRACK }}
           />
+        </div>
+      </Section>
+
+      <Section title="Fon rangi">
+        <div role="radiogroup" aria-label="Fon rangi" className="grid grid-cols-5 gap-1.5">
+          {BG_PRESETS.map((p) => {
+            const active =
+              p.hue === null ? s.bgHue == null : s.bgHue != null && Math.round(s.bgHue) === p.hue;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={p.label}
+                title={p.hue === null ? 'Asosiy rangga mos' : p.label}
+                onClick={() => s.setBgHue(p.hue)}
+                className={cn(
+                  'group flex flex-col items-center gap-1 p-0.5 text-[10px] transition-colors',
+                  active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-7 w-full items-center justify-center border border-border ring-offset-2 ring-offset-popover transition-shadow',
+                    active
+                      ? 'ring-2 ring-foreground/70'
+                      : 'group-hover:ring-1 group-hover:ring-border',
+                  )}
+                  style={{
+                    background: previewBackground(
+                      { ...bgBase, bgHue: p.hue, bgShade: s.bgShade },
+                      s.theme,
+                    ),
+                  }}
+                >
+                  {active && <Check className="h-3.5 w-3.5 text-foreground" />}
+                </span>
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>Boshqa fon tusi</span>
+            {s.bgHue != null && !bgPresetActive && (
+              <span className="font-mono text-foreground">{Math.round(s.bgHue)}°</span>
+            )}
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={359}
+            step={1}
+            value={Math.round(s.bgHue ?? s.customHue)}
+            onChange={onBgHue}
+            aria-label="Fon tusi"
+            className="appearance-hue-slider h-3 w-full cursor-pointer"
+            style={{ background: HUE_TRACK }}
+          />
+        </div>
+        <div className="mt-3">
+          <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <span>Fon yorug'ligi</span>
+            <span className="font-mono text-foreground">
+              {s.bgShade > 0 ? `+${s.bgShade}` : s.bgShade}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={BG_SHADE_MIN}
+            max={BG_SHADE_MAX}
+            step={1}
+            value={s.bgShade}
+            onChange={onBgShade}
+            aria-label="Fon yorug'ligi"
+            className="appearance-hue-slider h-3 w-full cursor-pointer"
+            style={{
+              background: `linear-gradient(90deg, ${previewBackground({ ...bgBase, bgHue: s.bgHue, bgShade: BG_SHADE_MIN }, s.theme)}, ${previewBackground({ ...bgBase, bgHue: s.bgHue, bgShade: BG_SHADE_MAX }, s.theme)})`,
+            }}
+          />
+          <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+            <span>To'qroq</span>
+            <span>Ochroq</span>
+          </div>
         </div>
       </Section>
 
