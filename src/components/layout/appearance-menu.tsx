@@ -1,5 +1,5 @@
-import { Check, Contrast, Monitor, Moon, Palette, RotateCcw, Sun } from 'lucide-react';
-import { memo, useCallback } from 'react';
+import { Check, ChevronDown, Contrast, Monitor, Moon, Palette, RotateCcw, Sun } from 'lucide-react';
+import { memo, useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { Button } from '@/components/ui/button';
@@ -106,6 +106,19 @@ export function AppearancePanel({ className }: { className?: string }) {
     [setBgShade],
   );
   const bgBase = { accent: s.accent, customHue: s.customHue, surface: s.surface };
+  // Accordion: bir vaqtda bitta bo'lim ochiq (yopiqlari DOM'ga chizilmaydi)
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const toggle = useCallback((id: string) => setOpenSection((cur) => (cur === id ? null : id)), []);
+  const accentLabel =
+    s.accent === 'custom'
+      ? `Boshqa · ${Math.round(s.customHue)}°`
+      : (ACCENT_PRESETS.find((p) => p.id === s.accent)?.label ?? '');
+  const bgLabel =
+    s.bgHue == null
+      ? 'Mos'
+      : (BG_PRESETS.find((p) => p.hue === Math.round(s.bgHue ?? -1))?.label ??
+        `${Math.round(s.bgHue)}°`);
+  const shadeLabel = s.bgShade ? ` · ${s.bgShade > 0 ? '+' : ''}${s.bgShade}` : '';
   const bgPresetActive = BG_PRESETS.some((p) =>
     p.hue === null ? s.bgHue == null : s.bgHue != null && Math.round(s.bgHue) === p.hue,
   );
@@ -154,7 +167,18 @@ export function AppearancePanel({ className }: { className?: string }) {
         </div>
       </Section>
 
-      <Section title="Asosiy rang">
+      <Section
+        title="Asosiy rang"
+        id="accent"
+        open={openSection === 'accent'}
+        onToggle={toggle}
+        summary={
+          <SummaryChip
+            color={previewSwatch({ accent: s.accent, customHue: s.customHue }, s.theme)}
+            label={accentLabel}
+          />
+        }
+      >
         <div role="radiogroup" aria-label="Asosiy rang" className="grid grid-cols-4 gap-2">
           {ACCENT_PRESETS.map((p) => (
             <Swatch
@@ -188,7 +212,19 @@ export function AppearancePanel({ className }: { className?: string }) {
         </div>
       </Section>
 
-      <Section title="Fon rangi">
+      <Section
+        title="Fon rangi"
+        id="bg"
+        open={openSection === 'bg'}
+        onToggle={toggle}
+        summary={
+          <SummaryChip
+            color={previewBackground({ ...bgBase, bgHue: s.bgHue, bgShade: s.bgShade }, s.theme)}
+            label={bgLabel + shadeLabel}
+            bordered
+          />
+        }
+      >
         <div role="radiogroup" aria-label="Fon rangi" className="grid grid-cols-5 gap-1.5">
           {BG_PRESETS.map((p) => {
             const active =
@@ -274,7 +310,18 @@ export function AppearancePanel({ className }: { className?: string }) {
         </div>
       </Section>
 
-      <Section title="Sirt uslubi" last>
+      <Section
+        title="Sirt uslubi"
+        id="surface"
+        open={openSection === 'surface'}
+        onToggle={toggle}
+        summary={
+          <span className="text-[11px] normal-case tracking-normal text-foreground">
+            {SURFACE_OPTIONS.find((o) => o.value === s.surface)?.label}
+          </span>
+        }
+        last
+      >
         <div role="radiogroup" aria-label="Sirt uslubi" className="grid grid-cols-3 gap-1.5">
           {SURFACE_OPTIONS.map(({ value, label, hint }) => {
             const active = s.surface === value;
@@ -311,18 +358,80 @@ function Section({
   title,
   children,
   last,
+  id,
+  open,
+  onToggle,
+  summary,
 }: {
   title: string;
   children: React.ReactNode;
   last?: boolean;
+  /** Berilsa — bo'lim accordion bo'ladi */
+  id?: string;
+  open?: boolean;
+  onToggle?: (id: string) => void;
+  summary?: React.ReactNode;
+}) {
+  if (!id || !onToggle) {
+    return (
+      <div className={cn('px-4 py-3', !last && 'border-b border-border')}>
+        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {title}
+        </div>
+        {children}
+      </div>
+    );
+  }
+  const panelId = `appearance-section-${id}`;
+  return (
+    <div className={cn(!last && 'border-b border-border')}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => onToggle(id)}
+        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-muted/50 transition-colors"
+      >
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {title}
+        </span>
+        <span className="flex min-w-0 items-center gap-2">
+          {!open && summary}
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
+              open && 'rotate-180',
+            )}
+          />
+        </span>
+      </button>
+      {open && (
+        <div id={panelId} className="px-4 pb-3">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SummaryChip({
+  color,
+  label,
+  bordered,
+}: {
+  color: string;
+  label: string;
+  bordered?: boolean;
 }) {
   return (
-    <div className={cn('px-4 py-3', !last && 'border-b border-border')}>
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {title}
-      </div>
-      {children}
-    </div>
+    <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-foreground">
+      <span
+        aria-hidden
+        className={cn('h-3.5 w-3.5 shrink-0', bordered && 'border border-border')}
+        style={{ background: color }}
+      />
+      <span className="truncate">{label}</span>
+    </span>
   );
 }
 
