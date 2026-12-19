@@ -230,13 +230,13 @@ export function GlobalImportTracker() {
                     {active ? (
                       <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" />
                     ) : job.status === 'COMPLETED' ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
                     ) : (
-                      <XCircle className="h-4 w-4 text-red-500 shrink-0" />
+                      <XCircle className="h-4 w-4 text-danger shrink-0" />
                     )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <FileSpreadsheet className="h-3 w-3 text-emerald-500 shrink-0" />
+                        <FileSpreadsheet className="h-3 w-3 text-success shrink-0" />
                         <span className="text-xs font-bold text-foreground truncate">
                           {job.fileName}
                         </span>
@@ -282,9 +282,9 @@ export function GlobalImportTracker() {
                   <div
                     className={
                       job.status === 'FAILED'
-                        ? 'h-full bg-red-500 rounded-full'
+                        ? 'h-full bg-danger rounded-full'
                         : job.status === 'COMPLETED'
-                          ? 'h-full bg-emerald-500 rounded-full'
+                          ? 'h-full bg-success rounded-full'
                           : 'h-full bg-primary rounded-full transition-all duration-500'
                     }
                     style={{ width: `${Math.max(4, job.percent)}%` }}

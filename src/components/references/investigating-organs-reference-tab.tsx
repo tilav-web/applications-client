@@ -166,7 +166,7 @@ export function InvestigatingOrgansReferenceTab() {
                       variant="outline"
                       className={
                         item.is_active !== false
-                          ? 'text-[10px] border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
+                          ? 'text-[10px] border-success/30 text-success bg-success/10'
                           : 'text-[10px] text-muted-foreground'
                       }
                     >

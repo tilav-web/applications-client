@@ -167,12 +167,12 @@ export const TableFilterPanel: React.FC<TableFilterPanelProps> = ({
               size="sm"
               onClick={onExportExcel}
               disabled={isExporting}
-              className="h-8 text-xs gap-1.5 font-medium border-emerald-500/35 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/50 cursor-pointer shadow-2xs"
+              className="h-8 text-xs gap-1.5 font-medium border-success/35 text-success hover:bg-success/10 hover:border-success/50 cursor-pointer shadow-2xs"
             >
               {isExporting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-success" />
               ) : (
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
               )}
               <span className="hidden sm:inline">{exportLabel}</span>
             </Button>

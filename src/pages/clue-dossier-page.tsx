@@ -146,9 +146,9 @@ export function ClueDossierPage() {
           onBack={goBack}
           onBreadcrumbClick={goToBreadcrumb}
         />
-        <Card className="border-rose-500/30 bg-rose-500/5">
+        <Card className="border-danger/30 bg-danger/5">
           <CardContent className="p-6 text-center space-y-2">
-            <AlertTriangle className="h-9 w-9 text-rose-500 mx-auto" />
+            <AlertTriangle className="h-9 w-9 text-danger mx-auto" />
             <p className="text-sm font-semibold">{getErrorMessage(error)}</p>
           </CardContent>
         </Card>
@@ -190,7 +190,7 @@ export function ClueDossierPage() {
               size="sm"
               onClick={() => handleExport('excel')}
               disabled={exportingFormat !== null}
-              className="h-8 text-xs gap-1.5 border-emerald-500/40 text-emerald-600 cursor-pointer"
+              className="h-8 text-xs gap-1.5 border-success/40 text-success cursor-pointer"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               Excel
@@ -264,7 +264,7 @@ export function ClueDossierPage() {
             </span>
             <span>
               Bogʻliq zarar:{' '}
-              <strong className="font-mono text-rose-600 dark:text-rose-400">
+              <strong className="font-mono text-danger">
                 {formatDossierMoney(stats.totalLossInLinkedApps)}
               </strong>
             </span>
@@ -346,7 +346,7 @@ export function ClueDossierPage() {
                             </Badge>
                           </TableCell>
                           <TableCell>{app.district_name || '—'}</TableCell>
-                          <TableCell className="font-mono font-bold text-rose-500 whitespace-nowrap">
+                          <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                             {formatDossierMoney(app.transfer_amount, app.currency)}
                           </TableCell>
                           <TableCell className="font-mono text-muted-foreground whitespace-nowrap">

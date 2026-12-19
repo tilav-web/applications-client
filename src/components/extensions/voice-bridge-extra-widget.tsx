@@ -164,15 +164,12 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {health ? (
-        <Badge className="gap-1 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[11px]">
+        <Badge className="gap-1 bg-success/15 text-success border-success/30 text-[11px]">
           <CheckCircle2 className="h-3 w-3" />
           Ulangan (v{health.version})
         </Badge>
       ) : (
-        <Badge
-          variant="outline"
-          className="gap-1 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[11px]"
-        >
+        <Badge variant="outline" className="gap-1 text-warning border-warning/40 text-[11px]">
           <WifiOff className="h-3 w-3" />
           .exe ishga tushmagan
         </Badge>
@@ -212,7 +209,7 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
       {modelsMissing && (
         <Badge
           variant="outline"
-          className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px]"
+          className="gap-1 border-warning/40 bg-warning/10 text-warning text-[11px]"
         >
           <AlertTriangle className="h-3 w-3" />
           Modellar yuklanmagan
@@ -224,7 +221,7 @@ export const VoiceBridgeCardBadge = memo(function VoiceBridgeCardBadge({
           type="button"
           size="sm"
           onClick={handleOpenUpdateInAgent}
-          className="h-6 gap-1 px-2 text-[11px] bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+          className="h-6 gap-1 px-2 text-[11px] bg-success text-success-foreground hover:bg-success/85 cursor-pointer"
         >
           <ArrowUpCircle className="h-3 w-3" />
           Yangilash (v{targetLatestVersion})
@@ -493,12 +490,12 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {health ? (
-            <Badge className="gap-1.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+            <Badge className="gap-1.5 bg-success/15 text-success border-success/30">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Lokal agent ulangan (v{health.version})
             </Badge>
           ) : (
-            <Badge variant="outline" className="gap-1.5 text-amber-500 border-amber-500/40">
+            <Badge variant="outline" className="gap-1.5 text-warning border-warning/40">
               <WifiOff className="h-3.5 w-3.5" />
               Lokal agent ishga tushmagan
             </Badge>
@@ -513,10 +510,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             </Badge>
           )}
           {health && !isProtected && !voiceReady && !isDownloading && (
-            <Badge
-              variant="outline"
-              className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-            >
+            <Badge variant="outline" className="gap-1 border-warning/40 bg-warning/10 text-warning">
               <AlertTriangle className="h-3 w-3" />
               Ovoz modellari yuklanmagan
             </Badge>
@@ -550,8 +544,8 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       </div>
 
       {hasNewerVersion && health && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
-          <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-300 font-medium">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 text-success font-medium">
             <ArrowUpCircle className="h-4 w-4 shrink-0" />
             <span>
               Yangi versiya mavjud (v{targetLatestVersion}) — sizda v{health.version}.
@@ -561,7 +555,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
             type="button"
             size="sm"
             onClick={handleApplyUpdate}
-            className="h-7 gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+            className="h-7 gap-1.5 bg-success text-success-foreground hover:bg-success/85 cursor-pointer"
           >
             <ArrowUpCircle className="h-3.5 w-3.5" />
             Lokal agentda yangilash
@@ -578,7 +572,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
       )}
 
       {checkError && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-200">
+        <div className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
           {checkError}
         </div>
       )}
@@ -593,14 +587,14 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
               {voiceReady ? (
                 <Badge
                   variant="outline"
-                  className="text-[10px] border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  className="text-[10px] border-success/35 bg-success/10 text-success"
                 >
                   Tayyor
                 </Badge>
               ) : (
                 <Badge
                   variant="outline"
-                  className="text-[10px] border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                  className="text-[10px] border-warning/40 bg-warning/10 text-warning"
                 >
                   Yuklab olish kerak
                 </Badge>
@@ -683,7 +677,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                         {getModelKindLabel(model.kind)}
                       </Badge>
                       {isInstalled ? (
-                        <Badge className="text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+                        <Badge className="text-[10px] bg-success/15 text-success border-success/30">
                           {isEmbedded ? 'Ichki' : "O'rnatilgan"}
                         </Badge>
                       ) : (
@@ -747,7 +741,7 @@ export const VoiceBridgeExtraWidget = memo(function VoiceBridgeExtraWidget({
                   variant="outline"
                   className={
                     wakeEnabledDraft
-                      ? 'text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      ? 'text-[10px] border-success/40 bg-success/10 text-success'
                       : 'text-[10px]'
                   }
                 >

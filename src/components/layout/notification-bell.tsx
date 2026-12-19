@@ -257,13 +257,11 @@ export function NotificationBell() {
         )}
         title="Bildirishnomalar"
       >
-        <Bell
-          className={`h-4 w-4 ${hasUnreadAssignedAlert ? 'text-amber-600 dark:text-amber-400' : ''}`}
-        />
+        <Bell className={`h-4 w-4 ${hasUnreadAssignedAlert ? 'text-warning ' : ''}`} />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-danger-foreground text-[10px] font-bold flex items-center justify-center shadow-sm">
             {hasUnreadAssignedAlert && (
-              <span className="absolute inset-0 rounded-full bg-red-500 animate-ping opacity-60 pointer-events-none" />
+              <span className="absolute inset-0 rounded-full bg-danger animate-ping opacity-60 pointer-events-none" />
             )}
             <span className="relative">{unreadCount > 99 ? '99+' : unreadCount}</span>
           </span>
@@ -305,7 +303,7 @@ export function NotificationBell() {
                       <Bell className="h-4 w-4" />
                     </div>
                     {unreadCount > 0 ? (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-500/12 text-red-600 dark:text-red-400 font-mono whitespace-nowrap">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-danger/12 text-danger font-mono whitespace-nowrap">
                         {unreadCount} ta yangi
                       </span>
                     ) : (
@@ -413,9 +411,9 @@ export function NotificationBell() {
                     {sheetItems.map((item) => {
                       const dotClass =
                         item.priority === 'CRITICAL'
-                          ? 'bg-red-500'
+                          ? 'bg-danger'
                           : item.priority === 'WARNING'
-                            ? 'bg-amber-500'
+                            ? 'bg-warning'
                             : 'bg-blue-500';
                       const isDailyDigest = item.type === 'DAILY_DIGEST';
                       const isAssignedMethod = item.type === 'CRIME_METHOD_ASSIGNED';
@@ -436,15 +434,15 @@ export function NotificationBell() {
                           className={`w-full text-left px-4 py-3 transition-colors hover:bg-muted/60 cursor-pointer flex items-start gap-2.5 ${
                             isAssignedMethod
                               ? !item.is_read
-                                ? 'border-l-4 border-l-amber-500 bg-amber-500/[0.09]'
-                                : 'border-l-4 border-l-amber-500/40'
+                                ? 'border-l-4 border-l-warning bg-warning/[0.09]'
+                                : 'border-l-4 border-l-warning/40'
                               : !item.is_read
                                 ? 'bg-primary/[0.04]'
                                 : ''
                           }`}
                         >
                           {isAssignedMethod ? (
-                            <BellRing className="mt-0.5 h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <BellRing className="mt-0.5 h-3.5 w-3.5 text-warning shrink-0" />
                           ) : (
                             <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
                           )}
@@ -452,7 +450,7 @@ export function NotificationBell() {
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 {isAssignedMethod && (
-                                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0">
+                                  <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-warning/20 text-warning shrink-0">
                                     Yo‘nalishingiz
                                   </span>
                                 )}
@@ -493,7 +491,7 @@ export function NotificationBell() {
                                   type="button"
                                   disabled={isDownloading}
                                   onClick={(e) => void handleDownloadDigestExcel(e, item)}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-success/10 hover:bg-success/20 text-success border border-success/30 text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                                 >
                                   {isDownloading ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />

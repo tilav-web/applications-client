@@ -496,7 +496,7 @@ export function CardsPage() {
                   onClick={() => setQuickPreviewId(selection.singleSelected!.id)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
-                  <Eye className="h-3.5 w-3.5 text-amber-500" />
+                  <Eye className="h-3.5 w-3.5 text-warning" />
                   <span>Tezkor ko‘rish</span>
                   <TableShortcutKbd>V</TableShortcutKbd>
                 </DropdownMenuItem>
@@ -722,10 +722,10 @@ export function CardsPage() {
                             className={cn(
                               'text-[10px] font-sans font-semibold',
                               card.card_status === 'ACTIVE'
-                                ? 'text-emerald-600'
+                                ? 'text-success'
                                 : card.card_status === 'BLOCKED' || card.card_status === 'ARRESTED'
-                                  ? 'text-rose-600'
-                                  : 'text-amber-600',
+                                  ? 'text-danger'
+                                  : 'text-warning',
                             )}
                           >
                             {card.card_status === 'ACTIVE'
@@ -763,7 +763,7 @@ export function CardsPage() {
                             <span
                               className={cn(
                                 'h-1.5 w-1.5 rounded-full shrink-0',
-                                activePhoneLink.is_active ? 'bg-emerald-500' : 'bg-slate-400',
+                                activePhoneLink.is_active ? 'bg-success' : 'bg-slate-400',
                               )}
                               title={activePhoneLink.is_active ? 'Faol raqam' : 'Nofaol raqam'}
                             />
@@ -968,7 +968,7 @@ export function CardsPage() {
               size="default"
               onClick={() => deleteMutation.mutate()}
               loading={deleteMutation.isPending}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20"
             >
               {deleteMutation.isPending ? 'O‘chirilmoqda...' : 'Ha, o‘chirish'}
             </Button>
@@ -1043,7 +1043,7 @@ export function CardsPage() {
                   }}
                   pill={
                     stats && stats.total > 0 ? (
-                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-success/12 text-success">
                         {Math.round((stats.attachedCount / stats.total) * 100)}%
                       </span>
                     ) : null
@@ -1101,8 +1101,8 @@ export function CardsPage() {
                     key: 'humo',
                     label: 'Humo',
                     count: stats?.humoCount ?? 0,
-                    colorClass: 'bg-emerald-500',
-                    dotColorClass: 'bg-emerald-500',
+                    colorClass: 'bg-success',
+                    dotColorClass: 'bg-success',
                   },
                   {
                     key: 'visamc',

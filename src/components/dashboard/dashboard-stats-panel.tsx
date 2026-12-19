@@ -163,8 +163,8 @@ export function DashboardStatsPanel({
                         variant="outline"
                         className={`text-[10px] py-0 px-1.5 font-mono ${
                           stats.totalPercentChange > 0
-                            ? 'border-emerald-500/30 text-emerald-500 bg-emerald-500/10'
-                            : 'border-rose-500/30 text-rose-500 bg-rose-500/10'
+                            ? 'border-success/30 text-success bg-success/10'
+                            : 'border-danger/30 text-danger bg-danger/10'
                         }`}
                       >
                         {stats.totalPercentChange > 0 ? (
@@ -184,11 +184,11 @@ export function DashboardStatsPanel({
                 </p>
                 {(stats.primaryCount > 0 || stats.repeatCount > 0) && (
                   <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success font-semibold">
                       Birlamchi: {formatNumber(stats.primaryCount)}
                     </span>
                     {stats.repeatCount > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning font-semibold">
                         Takroriy: {formatNumber(stats.repeatCount)}
                       </span>
                     )}
@@ -257,7 +257,7 @@ export function DashboardStatsPanel({
           <Card
             onClick={() => openCriminalCases({ linkState: 'unlinked' })}
             title="Arizalarga bog‘lanmagan jinoyat ishlarini ko‘rish"
-            className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-amber-500/40 transition cursor-pointer flex flex-col justify-center"
+            className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-warning/40 transition cursor-pointer flex flex-col justify-center"
           >
             <CardContent className="p-4 flex items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
@@ -265,10 +265,10 @@ export function DashboardStatsPanel({
                   Bog‘liq Bo‘lmagan J/I
                 </p>
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <h3 className="text-2xl font-black tracking-tight text-amber-600 dark:text-amber-400 font-mono">
+                  <h3 className="text-2xl font-black tracking-tight text-warning font-mono">
                     {formatNumber(stats.ccUnlinkedCount)}
                   </h3>
-                  <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[10px] font-mono">
+                  <Badge className="bg-warning/10 text-warning border-warning/30 text-[10px] font-mono">
                     {stats.ccUnlinkedPercent}% J/I dan
                   </Badge>
                 </div>
@@ -292,27 +292,27 @@ export function DashboardStatsPanel({
                       e.stopPropagation();
                       openCriminalCases({ isSolved: 'true' });
                     }}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success font-semibold hover:underline cursor-pointer"
                   >
                     Fosh etilgan: {formatNumber(stats.ccSolvedCount)} ({stats.ccSolvedRate}%)
                   </button>
                 </div>
               </div>
-              <div className="h-11 w-11 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
+              <div className="h-11 w-11 rounded-2xl bg-warning/10 border border-warning/20 flex items-center justify-center text-warning shrink-0">
                 <ShieldAlert className="h-5 w-5" />
               </div>
             </CardContent>
           </Card>
 
           {/* Card 4: Yetkazilgan zarar */}
-          <Card className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-rose-500/40 transition flex flex-col justify-center">
+          <Card className="border-border/80 bg-card/75 backdrop-blur-sm shadow-sm hover:border-danger/40 transition flex flex-col justify-center">
             <CardContent className="p-4 flex items-center justify-between gap-2">
               <div className="space-y-1 min-w-0">
                 <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   Yetkazilgan Zarar
                 </p>
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <h3 className="text-lg sm:text-xl font-black tracking-tight text-rose-500 font-mono break-words">
+                  <h3 className="text-lg sm:text-xl font-black tracking-tight text-danger font-mono break-words">
                     {formatCurrency(stats.totalLoss)}
                   </h3>
                   {!stats.isDistrictScoped && stats.lossPercentChange !== 0 && (
@@ -320,8 +320,8 @@ export function DashboardStatsPanel({
                       variant="outline"
                       className={`text-[10px] py-0 px-1.5 font-mono ${
                         stats.lossPercentChange > 0
-                          ? 'border-rose-500/30 text-rose-500 bg-rose-500/10'
-                          : 'border-emerald-500/30 text-emerald-500 bg-emerald-500/10'
+                          ? 'border-danger/30 text-danger bg-danger/10'
+                          : 'border-success/30 text-success bg-success/10'
                       }`}
                     >
                       {stats.lossPercentChange > 0 ? (
@@ -338,13 +338,13 @@ export function DashboardStatsPanel({
                 </p>
                 {stats.ccTotalLoss > 0 && (
                   <div className="pt-0.5">
-                    <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold font-mono">
+                    <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-danger/10 text-danger font-semibold font-mono">
                       J/I zarari: {formatCurrency(stats.ccTotalLoss)}
                     </span>
                   </div>
                 )}
               </div>
-              <div className="h-11 w-11 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-500 shrink-0">
+              <div className="h-11 w-11 rounded-2xl bg-danger/10 border border-danger/20 flex items-center justify-center text-danger shrink-0">
                 <Wallet className="h-5 w-5" />
               </div>
             </CardContent>

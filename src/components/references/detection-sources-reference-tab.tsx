@@ -128,7 +128,7 @@ export function DetectionSourcesReferenceTab() {
               (items || []).map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="text-xs font-semibold flex items-center gap-2">
-                    <Radar className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                    <Radar className="h-3.5 w-3.5 text-danger shrink-0" />
                     {item.name}
                   </TableCell>
                   <TableCell>

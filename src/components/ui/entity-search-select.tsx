@@ -133,7 +133,7 @@ export function EntitySearchSelect({
             <>
               {showLinkedBadge && (
                 <span title="Bazadagi ma'lumot biriktirildi" className="inline-flex shrink-0">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                 </span>
               )}
               <span className="text-foreground truncate">{selected.label}</span>
@@ -279,7 +279,7 @@ export function EntitySearchSelect({
           </div>
 
           {onQuickCreate && search.trim().length >= 2 && !exactExists && (
-            <div className="border-t border-border/70 bg-emerald-500/5 p-1.5">
+            <div className="border-t border-border/70 bg-success/5 p-1.5">
               <button
                 type="button"
                 disabled={isCreating}
@@ -289,7 +289,7 @@ export function EntitySearchSelect({
                   setSearch('');
                   void onQuickCreate(q);
                 }}
-                className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/15 transition-colors cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-success hover:bg-success/15 transition-colors cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">

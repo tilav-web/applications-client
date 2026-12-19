@@ -199,8 +199,8 @@ export function ApplicationsStatsPanel({
                       className={cn(
                         'inline-flex items-center text-[10px] font-mono font-bold px-1 py-0.5',
                         summary.comparison.totalPercentChange > 0
-                          ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-rose-500/12 text-rose-600 dark:text-rose-400',
+                          ? 'bg-success/12 text-success'
+                          : 'bg-danger/12 text-danger',
                       )}
                     >
                       {summary.comparison.totalPercentChange > 0 ? (
@@ -221,7 +221,7 @@ export function ApplicationsStatsPanel({
                 accent="emerald"
                 icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                 pill={
-                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-success/12 text-success">
                     {summary.resolutionRate}%
                   </span>
                 }
@@ -274,15 +274,15 @@ export function ApplicationsStatsPanel({
                     key: 'primary',
                     label: 'Birlamchi',
                     count: repeat.primary,
-                    colorClass: 'bg-emerald-500',
-                    dotColorClass: 'bg-emerald-500',
+                    colorClass: 'bg-success',
+                    dotColorClass: 'bg-success',
                   },
                   {
                     key: 'repeat',
                     label: 'Takroriy',
                     count: repeat.repeat,
-                    colorClass: 'bg-amber-500',
-                    dotColorClass: 'bg-amber-500',
+                    colorClass: 'bg-warning',
+                    dotColorClass: 'bg-warning',
                   },
                   {
                     key: 'duplicate',

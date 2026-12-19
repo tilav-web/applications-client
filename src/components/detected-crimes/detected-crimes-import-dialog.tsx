@@ -51,7 +51,7 @@ interface DetectedCrimesImportDialogProps {
 const ACTION_META: Record<DetectedCrimeImportAction, { label: string; cls: string }> = {
   NEW: {
     label: 'Yangi yozuv',
-    cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+    cls: 'bg-success/15 text-success border-success/30',
   },
   UPDATE_JI: {
     label: 'JI raqami yangilanadi',
@@ -59,7 +59,7 @@ const ACTION_META: Record<DetectedCrimeImportAction, { label: string; cls: strin
   },
   UPDATE_META: {
     label: 'Ma’lumot yangilanadi',
-    cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
+    cls: 'bg-warning/15 text-warning border-warning/30',
   },
   UNCHANGED: {
     label: 'O‘zgarishsiz mavjud',
@@ -67,7 +67,7 @@ const ACTION_META: Record<DetectedCrimeImportAction, { label: string; cls: strin
   },
   ERROR: {
     label: 'Xatolik',
-    cls: 'bg-rose-500/15 text-rose-600 border-rose-500/30',
+    cls: 'bg-danger/15 text-danger border-danger/30',
   },
 };
 
@@ -190,7 +190,7 @@ export function DetectedCrimesImportDialog({
       <DialogContent className="sm:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden p-0">
         <DialogHeader className="px-6 pt-5 pb-3 border-b border-border/70 shrink-0">
           <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-bold">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-600 shrink-0" />
+            <FileSpreadsheet className="h-5 w-5 text-success shrink-0" />
             <span>Aniqlangan Jinoyatlarni Excel Orqali Yuklash va JI Raqamini Yangilash</span>
           </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
@@ -216,7 +216,7 @@ export function DetectedCrimesImportDialog({
               }}
             />
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
+              <div className="h-10 w-10 rounded-xl bg-success/15 text-success flex items-center justify-center shrink-0">
                 <Upload className="h-5 w-5" />
               </div>
               <div className="min-w-0">
@@ -281,9 +281,9 @@ export function DetectedCrimesImportDialog({
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isPreviewing || isCommitting}
-                className="h-9 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold cursor-pointer"
+                className="h-9 text-xs gap-1.5 border-success/40 text-success hover:bg-success/10 font-semibold cursor-pointer"
               >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                <FileSpreadsheet className="h-4 w-4 text-success" />
                 {selectedFile ? 'Boshqa fayl tanlash' : 'Faylni tanlash'}
               </Button>
             </div>
@@ -318,8 +318,8 @@ export function DetectedCrimesImportDialog({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              <div className="rounded-xl border border-success/25 bg-success/5 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-success">
                   <RefreshCw className="h-4 w-4 shrink-0" />
                   <span>3. Tahliliy hisobot va Ommaviy JI yangilash</span>
                 </div>
@@ -343,15 +343,15 @@ export function DetectedCrimesImportDialog({
 
           {/* SAQLASH NATIJASI (COMMIT SUMMARY) */}
           {commitResult && (
-            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-3">
-              <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
+            <div className="rounded-xl border border-success/40 bg-success/10 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-success font-bold text-sm">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
                 <span>Amaliyot muvaffaqiyatli yakunlandi!</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                 <div className="rounded-lg bg-background/80 p-2.5 border border-border/60">
                   <span className="text-muted-foreground block text-[10px]">Yangi qo‘shildi</span>
-                  <span className="font-mono font-bold text-base text-emerald-600">
+                  <span className="font-mono font-bold text-base text-success">
                     +{commitResult.createdCount}
                   </span>
                 </div>
@@ -367,7 +367,7 @@ export function DetectedCrimesImportDialog({
                   <span className="text-muted-foreground block text-[10px]">
                     Rekvizit yangilandi
                   </span>
-                  <span className="font-mono font-bold text-base text-amber-600">
+                  <span className="font-mono font-bold text-base text-warning">
                     {commitResult.updatedMetaCount}
                   </span>
                 </div>
@@ -379,7 +379,7 @@ export function DetectedCrimesImportDialog({
                 </div>
                 <div className="rounded-lg bg-background/80 p-2.5 border border-border/60">
                   <span className="text-muted-foreground block text-[10px]">Xatolik</span>
-                  <span className="font-mono font-bold text-base text-rose-600">
+                  <span className="font-mono font-bold text-base text-danger">
                     {commitResult.failedCount}
                   </span>
                 </div>
@@ -406,12 +406,12 @@ export function DetectedCrimesImportDialog({
                     </Badge>
                   )}
                   {(commitResult.linkedMeasuresCount || 0) > 0 && (
-                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-600">
+                    <Badge variant="outline" className="border-success/40 text-success">
                       +{commitResult.linkedMeasuresCount} ta chora
                     </Badge>
                   )}
                   {(commitResult.linkedEvidencesCount || 0) > 0 && (
-                    <Badge variant="outline" className="border-amber-500/40 text-amber-600">
+                    <Badge variant="outline" className="border-warning/40 text-warning">
                       +{commitResult.linkedEvidencesCount} ta ashyoviy dalil
                     </Badge>
                   )}
@@ -477,14 +477,14 @@ export function DetectedCrimesImportDialog({
                   onClick={() => setFilterAction('NEW')}
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     filterAction === 'NEW'
-                      ? 'border-emerald-500 bg-emerald-500/15 ring-1 ring-emerald-500'
+                      ? 'border-success bg-success/15 ring-1 ring-success'
                       : 'border-border bg-card hover:bg-muted/40'
                   }`}
                 >
-                  <span className="text-[10px] uppercase font-bold text-emerald-600 block">
+                  <span className="text-[10px] uppercase font-bold text-success block">
                     Yangi qo‘shiladi
                   </span>
-                  <span className="text-base font-mono font-extrabold text-emerald-600">
+                  <span className="text-base font-mono font-extrabold text-success">
                     {preview.newCount}
                   </span>
                 </button>
@@ -511,14 +511,14 @@ export function DetectedCrimesImportDialog({
                   onClick={() => setFilterAction('UPDATE_META')}
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     filterAction === 'UPDATE_META'
-                      ? 'border-amber-500 bg-amber-500/15 ring-1 ring-amber-500'
+                      ? 'border-warning bg-warning/15 ring-1 ring-warning'
                       : 'border-border bg-card hover:bg-muted/40'
                   }`}
                 >
-                  <span className="text-[10px] uppercase font-bold text-amber-600 block">
+                  <span className="text-[10px] uppercase font-bold text-warning block">
                     Rekvizit yangilanadi
                   </span>
-                  <span className="text-base font-mono font-extrabold text-amber-600">
+                  <span className="text-base font-mono font-extrabold text-warning">
                     {preview.updateMetaCount}
                   </span>
                 </button>
@@ -545,20 +545,20 @@ export function DetectedCrimesImportDialog({
                   onClick={() => setFilterAction('ERROR')}
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     filterAction === 'ERROR'
-                      ? 'border-rose-500 bg-rose-500/15 ring-1 ring-rose-500'
+                      ? 'border-danger bg-danger/15 ring-1 ring-danger'
                       : 'border-border bg-card hover:bg-muted/40'
                   }`}
                 >
-                  <span className="text-[10px] uppercase font-bold text-rose-600 block">
+                  <span className="text-[10px] uppercase font-bold text-danger block">
                     Xatoliklar
                   </span>
-                  <span className="text-base font-mono font-extrabold text-rose-600">
+                  <span className="text-base font-mono font-extrabold text-danger">
                     {preview.errorCount}
                   </span>
                 </button>
               </div>
               {(preview.warningCount ?? 0) > 0 && (
-                <div className="text-[11px] text-amber-600 font-medium">
+                <div className="text-[11px] text-warning font-medium">
                   Ogohlantirishlar: {preview.warningCount} ta qatorda ma'lumot o'qilmadi (qator
                   baribir import qilinadi, tegishli maydon bo'sh qoladi).
                 </div>
@@ -566,14 +566,14 @@ export function DetectedCrimesImportDialog({
 
               {/* Qo'shimcha tab bog'lanish ogohlantirishlari */}
               {orphanErrors.length > 0 && (
-                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-warning">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     <span>
                       Qo‘shimcha tablarda {orphanErrors.length} ta bog‘lanmagan qator aniqlandi:
                     </span>
                   </div>
-                  <div className="max-h-24 overflow-y-auto space-y-0.5 text-[11px] text-amber-800 dark:text-amber-200">
+                  <div className="max-h-24 overflow-y-auto space-y-0.5 text-[11px] text-warning">
                     {orphanErrors.map((oe, i) => (
                       <div key={i}>
                         • <strong>{oe.sheet}</strong> (#{oe.rowNumber}
@@ -678,7 +678,7 @@ export function DetectedCrimesImportDialog({
                                       </span>
                                     )}
                                     {(row.measuresCount || 0) + (row.evidencesCount || 0) > 0 && (
-                                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 text-[10px] font-medium">
+                                      <span className="px-1.5 py-0.5 rounded bg-success/10 text-success text-[10px] font-medium">
                                         +{(row.measuresCount || 0) + (row.evidencesCount || 0)}{' '}
                                         chora/dalil
                                       </span>
@@ -699,7 +699,7 @@ export function DetectedCrimesImportDialog({
                               </TableCell>
                               <TableCell className="text-xs max-w-[280px]">
                                 {row.errors.length > 0 ? (
-                                  <div className="space-y-0.5 text-rose-600">
+                                  <div className="space-y-0.5 text-danger">
                                     {row.errors.map((e, idx) => (
                                       <div key={idx} className="flex items-start gap-1 text-[11px]">
                                         <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -708,7 +708,7 @@ export function DetectedCrimesImportDialog({
                                     ))}
                                   </div>
                                 ) : (row.warnings?.length ?? 0) > 0 ? (
-                                  <div className="space-y-0.5 text-amber-600">
+                                  <div className="space-y-0.5 text-warning">
                                     {row.warnings!.map((w, idx) => (
                                       <div key={idx} className="flex items-start gap-1 text-[11px]">
                                         <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -767,7 +767,7 @@ export function DetectedCrimesImportDialog({
               size="sm"
               disabled={actionableCount === 0 || isCommitting}
               onClick={() => void handleCommit()}
-              className="h-9 text-xs font-bold gap-2 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+              className="h-9 text-xs font-bold gap-2 bg-success hover:bg-success/85 text-success-foreground cursor-pointer"
             >
               {isCommitting ? (
                 <>

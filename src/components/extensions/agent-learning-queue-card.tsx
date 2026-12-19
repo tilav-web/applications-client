@@ -153,7 +153,7 @@ export const AgentLearningQueueCard = memo(function AgentLearningQueueCard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
               <div className="text-[10px] text-muted-foreground">To‘g‘rilik darajasi (👍)</div>
-              <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+              <div className="text-sm font-bold text-success">
                 {stats.positive_rate_pct}% ({stats.up_count}/{stats.total})
               </div>
             </div>
@@ -169,9 +169,7 @@ export const AgentLearningQueueCard = memo(function AgentLearningQueueCard() {
             </div>
             <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
               <div className="text-[10px] text-muted-foreground">Tekshiruv kutilmoqda</div>
-              <div className="text-sm font-bold text-amber-600 dark:text-amber-400">
-                {stats.pending_review_count} ta
-              </div>
+              <div className="text-sm font-bold text-warning">{stats.pending_review_count} ta</div>
             </div>
           </div>
         )}
@@ -200,7 +198,7 @@ export const AgentLearningQueueCard = memo(function AgentLearningQueueCard() {
                         <span className="font-medium">{toolLabelOf(row.routed_tool_id)}</span>
                       </div>
                       {row.masked_user_note && (
-                        <div className="text-[11px] text-amber-700 dark:text-amber-400">
+                        <div className="text-[11px] text-warning">
                           Hodim izohi: “{row.masked_user_note}”
                         </div>
                       )}

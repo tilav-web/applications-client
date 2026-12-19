@@ -145,7 +145,7 @@ export const AppHeader = memo(function AppHeader() {
                     {user?.role || '—'}
                   </Badge>
                   {user?.is_root && (
-                    <Badge className="text-[9px] px-1 py-0 bg-amber-500/20 text-amber-600 dark:text-amber-400 border-0 font-mono">
+                    <Badge className="text-[9px] px-1 py-0 bg-warning/20 text-warning border-0 font-mono">
                       ROOT
                     </Badge>
                   )}

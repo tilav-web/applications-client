@@ -117,8 +117,8 @@ export function SectionTitle({ title, count, subtitle, icon, action }: SectionTi
  */
 export function InlineRoleBadge({ verdict }: { verdict: RoleVerdict }) {
   const styles = {
-    critical: 'bg-rose-600 text-white border-rose-600 font-bold',
-    danger: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 font-bold',
+    critical: 'bg-danger text-danger-foreground border-danger font-bold',
+    danger: 'bg-danger/15 text-danger border-danger/35 font-bold',
     victim: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30 font-semibold',
     neutral: 'bg-muted text-muted-foreground border-border font-medium',
   }[verdict.tone];
@@ -136,11 +136,11 @@ export function InlineRoleBadge({ verdict }: { verdict: RoleVerdict }) {
  */
 export function CompactDangerAlert({ title, message }: { title: string; message?: string }) {
   return (
-    <div className="rounded-lg border border-rose-500/40 bg-rose-500/8 px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
-      <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+    <div className="rounded-lg border border-danger/40 bg-danger/8 px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
+      <ShieldAlert className="h-4 w-4 text-danger shrink-0 mt-0.5" />
       <div className="min-w-0">
-        <span className="font-bold text-rose-700 dark:text-rose-300">{title}</span>
-        {message && <span className="text-rose-700/85 dark:text-rose-300/85"> — {message}</span>}
+        <span className="font-bold text-danger">{title}</span>
+        {message && <span className="text-danger/85"> — {message}</span>}
       </div>
     </div>
   );

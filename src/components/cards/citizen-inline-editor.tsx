@@ -152,14 +152,14 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
             {title}
           </span>
           {value.citizenId ? (
-            <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 text-[10.5px] gap-1 shadow-none">
+            <Badge className="bg-success/10 text-success border border-success/30 text-[10.5px] gap-1 shadow-none">
               <CheckCircle2 className="h-3 w-3" />
               Bazadagi fuqaro biriktirildi
             </Badge>
           ) : hasAnyCitizenField(value.fields) ? (
             <Badge
               variant="outline"
-              className="text-[10.5px] border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-300"
+              className="text-[10.5px] border-warning/30 text-warning bg-warning/10"
             >
               Yangi fuqaro profili yaratiladi
             </Badge>
@@ -255,7 +255,7 @@ export const CitizenInlineEditor: React.FC<CitizenInlineEditorProps> = ({
                             {cit.full_name || 'Ismsiz fuqaro'}
                           </span>
                           {isCrossScriptMatch(debouncedSearch, cit.full_name) && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 shrink-0">
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-warning/10 text-warning border-warning/30 shrink-0">
                               Bazada mavjud (boshqa alifboda)
                             </span>
                           )}

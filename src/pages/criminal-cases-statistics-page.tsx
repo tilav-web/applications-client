@@ -494,7 +494,7 @@ export function CriminalCasesStatisticsPage() {
               size="sm"
               onClick={handleExportExcel}
               disabled={isExporting || isLoading}
-              className="h-8 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+              className="h-8 gap-1.5 text-xs border-success/40 text-success hover:bg-success/10 cursor-pointer"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -672,14 +672,14 @@ export function CriminalCasesStatisticsPage() {
 
                   <th
                     colSpan={6}
-                    className="border-r border-border bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 py-1.5 px-2 whitespace-nowrap"
+                    className="border-r border-border bg-success/10 text-success py-1.5 px-2 whitespace-nowrap"
                   >
                     Ijro va Bog‘lanish
                   </th>
 
                   <th
                     colSpan={3}
-                    className="bg-rose-500/10 text-rose-700 dark:text-rose-300 py-1.5 px-2 whitespace-nowrap"
+                    className="bg-danger/10 text-danger py-1.5 px-2 whitespace-nowrap"
                   >
                     Moliyaviy Zarar (UZS)
                   </th>
@@ -901,7 +901,7 @@ export function CriminalCasesStatisticsPage() {
                                     isSolved: 'true',
                                   })
                                 }
-                                className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                                className="text-success hover:underline cursor-pointer"
                               >
                                 {formatNumber(row.solvedCount)}
                               </button>
@@ -914,9 +914,9 @@ export function CriminalCasesStatisticsPage() {
                               className={cn(
                                 'px-1.5 py-0.5 rounded text-[10px] font-semibold',
                                 row.solvedRate >= 50
-                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                  ? 'bg-success/12 text-success'
                                   : row.solvedRate > 0
-                                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
+                                    ? 'bg-warning/12 text-warning'
                                     : 'text-muted-foreground/60',
                               )}
                             >
@@ -951,7 +951,7 @@ export function CriminalCasesStatisticsPage() {
                                     proceduralStage: 'IN_INVESTIGATION',
                                   })
                                 }
-                                className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
+                                className="text-warning font-semibold hover:underline cursor-pointer"
                               >
                                 {formatNumber(row.inInvestigationCount)}
                               </button>
@@ -997,10 +997,10 @@ export function CriminalCasesStatisticsPage() {
                           </td>
 
                           {/* Moliyaviy zarar */}
-                          <td className="border-r border-border px-3 py-2 font-mono font-semibold text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
+                          <td className="border-r border-border px-3 py-2 font-mono font-semibold text-danger text-right whitespace-nowrap">
                             {row.totalLoss > 0 ? formatNumber(row.totalLoss) : '0'}
                           </td>
-                          <td className="border-r border-border px-3 py-2 font-mono text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
+                          <td className="border-r border-border px-3 py-2 font-mono text-success text-right whitespace-nowrap">
                             {row.resolvedLoss > 0 ? formatNumber(row.resolvedLoss) : '0'}
                           </td>
                           <td className="px-3 py-2 font-mono text-muted-foreground text-right whitespace-nowrap">
@@ -1060,7 +1060,7 @@ export function CriminalCasesStatisticsPage() {
                       </td>
                     )}
 
-                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-emerald-600 dark:text-emerald-400">
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-success">
                       {formatNumber(summary.solvedCount)}
                     </td>
                     <td className="border-r border-border px-2 py-2.5 font-mono">
@@ -1069,7 +1069,7 @@ export function CriminalCasesStatisticsPage() {
                     <td className="border-r border-border px-2.5 py-2.5 font-mono text-blue-600 dark:text-blue-400">
                       {formatNumber(summary.sentToCourtCount)}
                     </td>
-                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-amber-600 dark:text-amber-400">
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-warning">
                       {formatNumber(summary.inInvestigationCount)}
                     </td>
                     <td className="border-r border-border px-2.5 py-2.5 font-mono">
@@ -1079,10 +1079,10 @@ export function CriminalCasesStatisticsPage() {
                       {formatNumber(summary.linkedCount)}
                     </td>
 
-                    <td className="border-r border-border px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
+                    <td className="border-r border-border px-3 py-2.5 font-mono text-danger text-right whitespace-nowrap">
                       {formatNumber(summary.totalLoss)}
                     </td>
-                    <td className="border-r border-border px-3 py-2.5 font-mono text-emerald-600 dark:text-emerald-400 text-right whitespace-nowrap">
+                    <td className="border-r border-border px-3 py-2.5 font-mono text-success text-right whitespace-nowrap">
                       {formatNumber(summary.resolvedLoss)}
                     </td>
                     <td className="px-3 py-2.5 font-mono text-right whitespace-nowrap">

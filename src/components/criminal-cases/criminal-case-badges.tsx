@@ -8,7 +8,7 @@ export const PROCEDURAL_STAGE_META: Record<
     label: 'Sudga yuborildi',
     shortLabel: 'Sudga',
     colorHex: '#10b981',
-    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    badgeClass: 'bg-success/15 text-success border-success/30',
   },
   TERMINATED: {
     label: 'Tugatilgan / Yarashuv',

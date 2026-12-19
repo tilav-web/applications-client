@@ -359,9 +359,9 @@ export function CitizenDossierPage() {
           onBack={goBack}
           onBreadcrumbClick={goToBreadcrumb}
         />
-        <Card className="border-rose-500/30 bg-rose-500/5">
+        <Card className="border-danger/30 bg-danger/5">
           <CardContent className="p-6 text-center space-y-2">
-            <AlertTriangle className="h-9 w-9 text-rose-500 mx-auto" />
+            <AlertTriangle className="h-9 w-9 text-danger mx-auto" />
             <p className="text-sm font-semibold">{getErrorMessage(error)}</p>
           </CardContent>
         </Card>
@@ -401,7 +401,7 @@ export function CitizenDossierPage() {
               size="sm"
               onClick={() => handleExport('excel')}
               disabled={exportingFormat !== null}
-              className="h-8 text-xs gap-1.5 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+              className="h-8 text-xs gap-1.5 border-success/40 text-success cursor-pointer"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               Excel
@@ -435,7 +435,7 @@ export function CitizenDossierPage() {
               <div
                 className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 border ${
                   verdict.tone === 'critical' || verdict.tone === 'danger'
-                    ? 'bg-rose-500/12 border-rose-500/40 text-rose-600'
+                    ? 'bg-danger/12 border-danger/40 text-danger'
                     : 'bg-primary/10 border-primary/30 text-primary'
                 }`}
               >
@@ -509,7 +509,7 @@ export function CitizenDossierPage() {
                   onClick={() => setAddCardOpen(true)}
                   className="h-7 px-2.5 text-xs gap-1 cursor-pointer"
                 >
-                  <CreditCard className="h-3.5 w-3.5 text-amber-500" />+ Karta
+                  <CreditCard className="h-3.5 w-3.5 text-warning" />+ Karta
                 </Button>
                 <Button
                   size="sm"
@@ -517,7 +517,7 @@ export function CitizenDossierPage() {
                   onClick={() => setAddPhoneOpen(true)}
                   className="h-7 px-2.5 text-xs gap-1 cursor-pointer"
                 >
-                  <Phone className="h-3.5 w-3.5 text-emerald-500" />+ Telefon
+                  <Phone className="h-3.5 w-3.5 text-success" />+ Telefon
                 </Button>
                 <Button
                   size="sm"
@@ -545,19 +545,19 @@ export function CitizenDossierPage() {
             </span>
             <span>
               Zarar:{' '}
-              <strong className="font-mono text-rose-600 dark:text-rose-400">
+              <strong className="font-mono text-danger">
                 {formatDossierMoney(stats.totalLossInLinkedApps)}
               </strong>
             </span>
             <span>
               Kirim:{' '}
-              <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+              <strong className="font-mono text-success">
                 {formatDossierMoney(stats.totalIncomingAmount)}
               </strong>
             </span>
             <span>
               Chiqim:{' '}
-              <strong className="font-mono text-rose-600 dark:text-rose-400">
+              <strong className="font-mono text-danger">
                 {formatDossierMoney(stats.totalOutgoingAmount)}
               </strong>
             </span>
@@ -573,9 +573,9 @@ export function CitizenDossierPage() {
       <CitizenVictimCasesCard citizenId={cit.id} />
 
       {dossier.probableMatches.length > 0 && (
-        <Card className="py-0 gap-0 border-amber-500/40 bg-amber-500/5 overflow-hidden">
+        <Card className="py-0 gap-0 border-warning/40 bg-warning/5 overflow-hidden">
           <CardHeader className="px-4 py-3 pb-2">
-            <CardTitle className="text-xs font-bold flex items-center gap-2 text-amber-700 dark:text-amber-400">
+            <CardTitle className="text-xs font-bold flex items-center gap-2 text-warning">
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
               Ehtimoliy mosliklar ({dossier.probableMatches.length} ta — tasdiqlash kutilmoqda)
             </CardTitle>
@@ -584,7 +584,7 @@ export function CitizenDossierPage() {
             {dossier.probableMatches.map((pm) => (
               <div
                 key={pm.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-amber-500/30 bg-background/80 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-warning/30 bg-background/80 text-xs"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -596,7 +596,7 @@ export function CitizenDossierPage() {
                     >
                       {pm.title}
                     </button>
-                    <Badge className="bg-amber-500/20 text-amber-700 border-amber-500/30 text-[10px]">
+                    <Badge className="bg-warning/20 text-warning border-warning/30 text-[10px]">
                       {pm.confidence}% moslik
                     </Badge>
                   </div>
@@ -759,7 +759,7 @@ export function CitizenDossierPage() {
                           <TableCell className="whitespace-nowrap">
                             {app.district_name || '—'}
                           </TableCell>
-                          <TableCell className="font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                          <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                             {app.transfer_amount
                               ? formatDossierMoney(app.transfer_amount, app.currency)
                               : '—'}
@@ -804,7 +804,7 @@ export function CitizenDossierPage() {
               <SectionTitle
                 title="Bilvosita (2–3 qadamli) zanjirli arizalar"
                 count={dossier.multiHopChains.length}
-                icon={<GitBranch className="h-4 w-4 text-amber-500" />}
+                icon={<GitBranch className="h-4 w-4 text-warning" />}
               />
               {dossier.multiHopChains.map((chain, idx) => (
                 <Card
@@ -812,7 +812,7 @@ export function CitizenDossierPage() {
                   onClick={() =>
                     setDrawerTarget({ type: 'application', id: chain.target_application.id })
                   }
-                  className="py-0 gap-0 border-l-4 border-l-amber-500 border-border/80 hover:bg-muted/20 cursor-pointer"
+                  className="py-0 gap-0 border-l-4 border-l-warning border-border/80 hover:bg-muted/20 cursor-pointer"
                 >
                   <CardContent className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
@@ -822,12 +822,12 @@ export function CitizenDossierPage() {
                             {step}
                           </span>
                           {sIdx < chain.chain_steps.length - 1 && (
-                            <ArrowRight className="h-3 w-3 text-amber-500 shrink-0" />
+                            <ArrowRight className="h-3 w-3 text-warning shrink-0" />
                           )}
                         </span>
                       ))}
                     </div>
-                    <span className="font-mono text-xs font-bold text-rose-500 shrink-0">
+                    <span className="font-mono text-xs font-bold text-danger shrink-0">
                       {formatDossierMoney(chain.target_application.transfer_amount)}
                     </span>
                   </CardContent>
@@ -919,7 +919,7 @@ export function CitizenDossierPage() {
             <Card className="py-0 gap-0 border-border/80 bg-card overflow-hidden">
               <CardHeader className="px-4 py-3 pb-2">
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Phone className="h-4 w-4 text-emerald-500" />
+                  <Phone className="h-4 w-4 text-success" />
                   Telefon raqamlar ({dossier.ownedPhones.length})
                 </CardTitle>
               </CardHeader>
@@ -969,7 +969,7 @@ export function CitizenDossierPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => removePhoneMut.mutate(p.id)}
-                            className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-500 cursor-pointer"
+                            className="h-7 w-7 p-0 text-muted-foreground hover:text-danger cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -1027,7 +1027,7 @@ export function CitizenDossierPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => removeIdentMut.mutate(ident.id)}
-                            className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-500 cursor-pointer"
+                            className="h-7 w-7 p-0 text-muted-foreground hover:text-danger cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>

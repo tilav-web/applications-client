@@ -314,9 +314,9 @@ export function TemplateGeneratorModal({
                         {isBlank ? (
                           <FilePlus2 className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
                         ) : isSanksiya ? (
-                          <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                          <ShieldAlert className="h-4 w-4 text-warning shrink-0 mt-0.5" />
                         ) : isBayonnoma ? (
-                          <BookOpen className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                          <BookOpen className="h-4 w-4 text-success shrink-0 mt-0.5" />
                         ) : (
                           <FileText className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
                         )}
@@ -382,9 +382,9 @@ export function TemplateGeneratorModal({
                   </Badge>
                 </div>
               ) : (
-                <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-xs shrink-0">
+                <div className="flex items-center justify-between p-3 rounded-xl border border-success/30 bg-success/10 text-success text-xs shrink-0">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
                     <span>
                       Bazadagi barcha bog‘langan ma’lumotlar Word hujjatga avtomatik
                       joylashtiriladi.
@@ -392,7 +392,7 @@ export function TemplateGeneratorModal({
                   </div>
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/40 text-[10px] bg-emerald-500/15 font-semibold px-1.5 py-0.5 shrink-0"
+                    className="border-success/40 text-[10px] bg-success/15 font-semibold px-1.5 py-0.5 shrink-0"
                   >
                     Avto-to‘ldirish
                   </Badge>
@@ -472,7 +472,7 @@ export function TemplateGeneratorModal({
                           >
                             <div className="flex items-center justify-between text-xs">
                               <label className="font-semibold text-foreground text-[11px] sm:text-xs">
-                                {f.label} {f.required && <span className="text-red-500">*</span>}
+                                {f.label} {f.required && <span className="text-danger">*</span>}
                               </label>
                               <span className="text-[10px] text-muted-foreground font-mono">
                                 ixtiyoriy
@@ -495,8 +495,8 @@ export function TemplateGeneratorModal({
               {/* Pure Auto-Tag Dynamic Summary */}
               {!isBlankDoc && !hasEditableFields && (
                 <div className="flex-1 overflow-hidden flex flex-col pt-1 min-h-0">
-                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-emerald-500/5 rounded-xl border border-dashed border-emerald-500/30">
-                    <div className="h-12 w-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mb-3">
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-success/5 rounded-xl border border-dashed border-success/30">
+                    <div className="h-12 w-12 rounded-2xl bg-success/15 text-success flex items-center justify-center mb-3">
                       <Sparkles className="h-6 w-6" />
                     </div>
                     <h4 className="text-sm font-bold text-foreground">Universal Dinamik Shablon</h4>

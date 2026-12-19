@@ -138,7 +138,7 @@ export function ReferenceLocationTabs({
                         variant="ghost"
                         size="sm"
                         onClick={() => openDeleteModal(region)}
-                        className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                        className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -256,7 +256,7 @@ export function ReferenceLocationTabs({
                         variant="ghost"
                         size="sm"
                         onClick={() => openDeleteModal(district)}
-                        className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                        className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -353,7 +353,7 @@ export function ReferenceLocationTabs({
                         variant="ghost"
                         size="sm"
                         onClick={() => openDeleteModal(neighborhood)}
-                        className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                        className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

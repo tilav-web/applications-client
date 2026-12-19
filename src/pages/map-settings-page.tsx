@@ -193,8 +193,8 @@ export function MapSettingsPage() {
 
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="text-xs font-mono px-2.5 py-1">
-            Chizilgan: <strong className="ml-1 text-emerald-600">{stats.drawn}</strong> /{' '}
-            {stats.total} ({stats.percent}%)
+            Chizilgan: <strong className="ml-1 text-success">{stats.drawn}</strong> / {stats.total}{' '}
+            ({stats.percent}%)
           </Badge>
         </div>
       </div>
@@ -229,7 +229,7 @@ export function MapSettingsPage() {
               </div>
               <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  className="h-full rounded-full bg-success transition-all duration-300"
                   style={{ width: `${stats.percent}%` }}
                 />
               </div>
@@ -300,7 +300,7 @@ export function MapSettingsPage() {
                       {hasBoundary ? (
                         <CheckCircle2
                           className={`h-3.5 w-3.5 shrink-0 ${
-                            isSelected ? 'text-primary-foreground' : 'text-emerald-500'
+                            isSelected ? 'text-primary-foreground' : 'text-success'
                           }`}
                         />
                       ) : (

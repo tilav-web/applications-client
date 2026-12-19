@@ -888,10 +888,10 @@ export const GlobalAgentCommand = memo(function GlobalAgentCommand() {
       {lastError && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="mt-3 max-w-md space-y-2 border border-red-400/35 bg-red-950/75 px-4 py-2 text-xs text-red-100"
+          className="mt-3 max-w-md space-y-2 border border-danger/35 bg-danger/15 px-4 py-2 text-xs text-danger"
         >
           <div className="flex items-center gap-2">
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-red-300" />
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-danger" />
             <span>{lastError}</span>
           </div>
           {isAuthError && (

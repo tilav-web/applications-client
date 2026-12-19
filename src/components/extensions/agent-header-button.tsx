@@ -56,9 +56,9 @@ export const AgentHeaderButton = memo(function AgentHeaderButton() {
           isArmed
             ? 'bg-destructive'
             : isAnalyzing
-              ? 'bg-amber-500 animate-pulse'
+              ? 'bg-warning animate-pulse'
               : connected
-                ? 'bg-emerald-500'
+                ? 'bg-success'
                 : 'bg-muted-foreground/40',
         )}
       />

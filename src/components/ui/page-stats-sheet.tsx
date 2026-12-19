@@ -180,22 +180,22 @@ const TILE_ACCENT_STYLES: Record<
     activeBg: 'bg-primary/12 border-primary/50',
   },
   emerald: {
-    border: 'border-l-emerald-500',
-    value: 'text-emerald-600 dark:text-emerald-400',
-    icon: 'text-emerald-500',
-    activeBg: 'bg-emerald-500/12 border-emerald-500/50',
+    border: 'border-l-success',
+    value: 'text-success',
+    icon: 'text-success',
+    activeBg: 'bg-success/12 border-success/50',
   },
   amber: {
-    border: 'border-l-amber-500',
-    value: 'text-amber-600 dark:text-amber-400',
-    icon: 'text-amber-500',
-    activeBg: 'bg-amber-500/12 border-amber-500/50',
+    border: 'border-l-warning',
+    value: 'text-warning',
+    icon: 'text-warning',
+    activeBg: 'bg-warning/12 border-warning/50',
   },
   rose: {
-    border: 'border-l-rose-500',
-    value: 'text-rose-600 dark:text-rose-400',
-    icon: 'text-rose-500',
-    activeBg: 'bg-rose-500/12 border-rose-500/50',
+    border: 'border-l-danger',
+    value: 'text-danger',
+    icon: 'text-danger',
+    activeBg: 'bg-danger/12 border-danger/50',
   },
   blue: {
     border: 'border-l-blue-500',
@@ -297,9 +297,9 @@ export function StatsHeroBanner({
   accent?: 'rose' | 'primary' | 'emerald' | 'blue';
 }) {
   const accentMap = {
-    rose: 'border-rose-500/25 bg-rose-500/[0.06] text-rose-600 dark:text-rose-400',
+    rose: 'border-danger/25 bg-danger/[0.06] text-danger',
     primary: 'border-primary/25 bg-primary/[0.06] text-primary',
-    emerald: 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-600 dark:text-emerald-400',
+    emerald: 'border-success/25 bg-success/[0.06] text-success',
     blue: 'border-blue-500/25 bg-blue-500/[0.06] text-blue-600 dark:text-blue-400',
   };
 

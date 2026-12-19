@@ -103,13 +103,10 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
   }, [allBanks, allProviders]);
 
   return (
-    <div
-      ref={containerRef}
-      className="p-5 sm:p-6 space-y-5 bg-amber-50/70 dark:bg-amber-950/15 transition-colors"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/70 dark:border-amber-800/40 pb-3">
+    <div ref={containerRef} className="p-5 sm:p-6 space-y-5 bg-warning/7 transition-colors">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-warning/24 pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+          <div className="p-1.5 rounded-lg bg-warning/15 text-warning">
             <Landmark className="h-4 w-4" />
           </div>
           <div>
@@ -133,8 +130,8 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
             role="switch"
             aria-checked={hasNonCardDamage}
             onClick={() => setHasNonCardDamage(!hasNonCardDamage)}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 ${
-              hasNonCardDamage ? 'bg-amber-600' : 'bg-muted-foreground/30'
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-warning focus:ring-offset-2 ${
+              hasNonCardDamage ? 'bg-warning' : 'bg-muted-foreground/30'
             }`}
           >
             <span
@@ -148,9 +145,9 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
       </div>
 
       {!hasNonCardDamage ? (
-        <div className="p-4 rounded-xl border border-dashed border-amber-300/80 dark:border-amber-800/50 bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
+        <div className="p-4 rounded-xl border border-dashed border-warning/28 bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <AlertCircle className="h-4 w-4 text-warning shrink-0" />
             <span>
               Kartadan pul yechilmasdan, fuqaro nomiga onlayn kredit, nasiya (Uzum Nasiya, Alif,
               Open) yoki boshqa moddiy zarar yetkazilgan bo‘lsa — bir yoki bir nechta band qilib
@@ -162,7 +159,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
             variant="outline"
             size="sm"
             onClick={() => setHasNonCardDamage(true)}
-            className="h-8 text-xs shrink-0 gap-1.5 border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+            className="h-8 text-xs shrink-0 gap-1.5 border-warning/40 text-warning hover:bg-warning/10 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Kredit / Nasiya zararini kiritish
@@ -180,11 +177,11 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
             return (
               <div
                 key={entry.clientId}
-                className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-card p-4 shadow-xs space-y-4"
+                className="rounded-xl border border-warning/32 bg-card p-4 shadow-xs space-y-4"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-warning/15 text-warning text-xs font-bold">
                       {idx + 1}
                     </span>
                     <span className="text-xs font-bold text-foreground">
@@ -192,10 +189,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                         ? 'Asosiy kartasiz zarar bandi'
                         : `Qo‘shimcha zarar bandi #${idx + 1}`}
                     </span>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] border-amber-500/35 text-amber-700 dark:text-amber-300"
-                    >
+                    <Badge variant="outline" className="text-[10px] border-warning/35 text-warning">
                       {APPLICATION_DAMAGE_TYPE_LABELS[entry.damageType]}
                     </Badge>
                   </div>
@@ -206,7 +200,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                       variant="ghost"
                       size="sm"
                       onClick={() => onRemoveDamageEntry(idx)}
-                      className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-500/10 gap-1 cursor-pointer"
+                      className="h-7 px-2 text-xs text-danger hover:text-danger/80 hover:bg-danger/10 gap-1 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       O‘chirish
@@ -218,7 +212,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                   {/* 1. Zarar turi */}
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
-                      <ShoppingBag className="h-3.5 w-3.5 text-amber-600" />
+                      <ShoppingBag className="h-3.5 w-3.5 text-warning" />
                       Zarar turi *
                     </label>
                     <select
@@ -228,7 +222,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                           damageType: e.target.value as ApplicationDamageType,
                         })
                       }
-                      className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-xs font-medium shadow-xs focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      className="flex h-9 w-full rounded-lg border border-input bg-background px-3 py-1 text-xs font-medium shadow-xs focus:outline-none focus:ring-1 focus:ring-warning"
                     >
                       {(
                         Object.entries(APPLICATION_DAMAGE_TYPE_LABELS) as Array<
@@ -245,7 +239,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                   {/* 2. Tashkilot / Platforma */}
                   <div className="space-y-1.5 relative">
                     <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
-                      <Building2 className="h-3.5 w-3.5 text-amber-600" />
+                      <Building2 className="h-3.5 w-3.5 text-warning" />
                       Bank / Platforma / Tashkilot
                     </label>
                     <div className="relative">
@@ -340,7 +334,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                             onUpdateDamageEntry(idx, { organizationName: plat });
                             setOpenOrgDropdownIdx(null);
                           }}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 text-muted-foreground transition-colors cursor-pointer"
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-warning/15 hover:text-warning text-muted-foreground transition-colors cursor-pointer"
                         >
                           {plat}
                         </button>
@@ -351,7 +345,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                   {/* 3. Zarar summasi va valyuta */}
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
-                      <Banknote className="h-3.5 w-3.5 text-amber-600" />
+                      <Banknote className="h-3.5 w-3.5 text-warning" />
                       Zarar miqdori *
                     </label>
                     <div className="flex gap-1.5">
@@ -368,7 +362,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                       <select
                         value={entry.currency}
                         onChange={(e) => onUpdateDamageEntry(idx, { currency: e.target.value })}
-                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-warning"
                       >
                         <option value="UZS">UZS</option>
                         <option value="USD">USD</option>
@@ -377,7 +371,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                       </select>
                     </div>
                     {numericAmount > 0 && entry.currency === 'UZS' && (
-                      <p className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">
+                      <p className="text-[10px] text-warning font-medium">
                         {formatAmountWords(numericAmount)}
                       </p>
                     )}
@@ -442,7 +436,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
                             `${entry.organizationName || 'Kartasiz zarar'} oluvchisi`,
                           )
                         }
-                        className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                        className="text-[10px] font-semibold text-danger hover:underline cursor-pointer"
                       >
                         + Gumonlanuvchi belgisiga o‘tkazish
                       </button>
@@ -462,9 +456,9 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
           <div className="space-y-3 pt-1">
             {totalNonCardUzs > 0 && (
               <div className="flex justify-end">
-                <div className="text-xs font-semibold text-foreground bg-card border border-amber-500/30 rounded-lg px-3.5 py-2 shadow-2xs">
+                <div className="text-xs font-semibold text-foreground bg-card border border-warning/30 rounded-lg px-3.5 py-2 shadow-2xs">
                   Kartasiz zararlar jami:{' '}
-                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400">
+                  <span className="font-mono font-bold text-warning">
                     {new Intl.NumberFormat('uz-UZ').format(Math.round(totalNonCardUzs))} UZS
                   </span>
                 </div>
@@ -475,7 +469,7 @@ export const NonCardDamagesSection = memo(function NonCardDamagesSection({
               type="button"
               variant="outline"
               onClick={onAddDamageEntry}
-              className="w-full border-dashed py-5 text-xs font-semibold gap-2 border-amber-500/50 hover:border-amber-600 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 transition-all shadow-sm cursor-pointer"
+              className="w-full border-dashed py-5 text-xs font-semibold gap-2 border-warning/50 hover:border-warning text-warning hover:bg-warning/10 transition-all shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               Yana kredit / nasiya / zarar bandi qo‘shish

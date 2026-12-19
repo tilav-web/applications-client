@@ -249,7 +249,7 @@ export function DocumentEditorModal({
 
             <div className="hidden md:flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium">
               <span>—</span>
-              <span className="flex items-center gap-1 text-emerald-600">
+              <span className="flex items-center gap-1 text-success">
                 <Check className="h-3 w-3" />
                 {isEditorReady ? 'Tayyor' : 'Ulanmoqda...'}
               </span>
@@ -310,8 +310,8 @@ export function DocumentEditorModal({
               ) : isModified ? (
                 <>
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-warning/30 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-warning"></span>
                   </span>
                   <Save className="h-3.5 w-3.5 text-white" />
                   <span>Saqlash</span>
@@ -321,7 +321,7 @@ export function DocumentEditorModal({
                 </>
               ) : (
                 <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                   <span className="hidden sm:inline font-medium text-slate-600 dark:text-slate-300">
                     Saqlangan
                   </span>
@@ -352,7 +352,7 @@ export function DocumentEditorModal({
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="h-8 w-8 p-0 text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md"
+            className="h-8 w-8 p-0 text-slate-500 dark:text-slate-400 hover:text-danger hover:bg-danger/10 rounded-md"
             title="Hujjatni yopish va arizaga qaytish"
           >
             <X className="h-4 w-4" />
@@ -377,7 +377,7 @@ export function DocumentEditorModal({
         {/* XATOLIK HOLATI */}
         {isConfigError && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white p-6 text-center z-20">
-            <div className="h-12 w-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-full bg-danger/15 text-danger flex items-center justify-center">
               <X className="h-6 w-6" />
             </div>
             <h3 className="text-sm font-bold text-slate-900">Hujjatni yuklab bo‘lmadi</h3>

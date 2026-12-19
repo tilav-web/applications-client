@@ -74,7 +74,7 @@ export function LoginPage() {
           className="rounded-lg text-muted-foreground hover:text-foreground"
         >
           {theme === 'dark' ? (
-            <Sun className="h-4 w-4 text-amber-300" />
+            <Sun className="h-4 w-4 text-warning" />
           ) : (
             <Moon className="h-4 w-4 text-primary" />
           )}

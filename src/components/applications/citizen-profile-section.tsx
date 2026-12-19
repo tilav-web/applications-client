@@ -85,12 +85,12 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
   return (
     <div
       data-agent-section="citizen"
-      className="p-5 sm:p-6 space-y-4 bg-red-50 dark:bg-red-950/20 transition-colors"
+      className="p-5 sm:p-6 space-y-4 bg-danger/10 transition-colors"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-red-200/70 dark:border-red-800/40 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-danger/24 pb-3">
         <div className="flex flex-wrap items-center gap-3 flex-1">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+            <div className="p-1.5 rounded-lg bg-danger/15 text-danger">
               <User className="h-4 w-4" />
             </div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
@@ -117,7 +117,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
             className={`${
               isEditMode
                 ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
-                : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                : 'bg-success/10 text-success border-success/30'
             } gap-1.5 text-xs py-1 px-2.5 shrink-0`}
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -181,13 +181,11 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
           <div className="space-y-1.5">
             <label
               className={`text-xs font-semibold flex items-center justify-between ${
-                showRequiredRed && !citizenForm.gender
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-foreground'
+                showRequiredRed && !citizenForm.gender ? 'text-danger ' : 'text-foreground'
               }`}
             >
               <span>
-                Jinsi <span className="text-red-500">*</span>
+                Jinsi <span className="text-danger">*</span>
               </span>
             </label>
             <div className="grid grid-cols-2 gap-2 h-10">
@@ -203,7 +201,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
                   citizenForm.gender === 'male'
                     ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                     : showRequiredRed && !citizenForm.gender
-                      ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-1 ring-red-500/25 hover:bg-red-100/60'
+                      ? 'border-danger bg-danger/5 text-danger ring-1 ring-danger/25 hover:bg-danger/9'
                       : 'bg-background hover:bg-muted text-foreground border-input'
                 }`}
               >
@@ -221,7 +219,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
                   citizenForm.gender === 'female'
                     ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
                     : showRequiredRed && !citizenForm.gender
-                      ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-1 ring-red-500/25 hover:bg-red-100/60'
+                      ? 'border-danger bg-danger/5 text-danger ring-1 ring-danger/25 hover:bg-danger/9'
                       : 'bg-background hover:bg-muted text-foreground border-input'
                 }`}
               >
@@ -295,22 +293,20 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
             <div className="flex items-center justify-between">
               <label
                 className={`text-xs font-semibold flex items-center gap-1.5 ${
-                  showRequiredRed && !citizenDistrictId
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-foreground'
+                  showRequiredRed && !citizenDistrictId ? 'text-danger ' : 'text-foreground'
                 }`}
               >
                 <MapPin
                   className={`h-3.5 w-3.5 ${
-                    showRequiredRed && !citizenDistrictId ? 'text-red-500' : 'text-primary'
+                    showRequiredRed && !citizenDistrictId ? 'text-danger' : 'text-primary'
                   }`}
                 />
                 <span>
-                  Yashash Tumani <span className="text-red-500">*</span>
+                  Yashash Tumani <span className="text-danger">*</span>
                 </span>
               </label>
               {citizenDistrictId && (
-                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   Tanlandi
                 </Badge>
@@ -340,23 +336,21 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
             <div className="flex items-center justify-between gap-2">
               <label
                 className={`text-xs font-semibold flex items-center gap-1.5 ${
-                  showRequiredRed && !citizenMahallaId
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-foreground'
+                  showRequiredRed && !citizenMahallaId ? 'text-danger ' : 'text-foreground'
                 }`}
               >
                 <Building2
                   className={`h-3.5 w-3.5 ${
-                    showRequiredRed && !citizenMahallaId ? 'text-red-500' : 'text-primary'
+                    showRequiredRed && !citizenMahallaId ? 'text-danger' : 'text-primary'
                   }`}
                 />
                 <span>
-                  Yashash Mahallasi <span className="text-red-500">*</span>
+                  Yashash Mahallasi <span className="text-danger">*</span>
                 </span>
               </label>
               <div className="flex items-center gap-2">
                 {citizenMahallaId && (
-                  <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                  <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                     <CheckCircle2 className="h-3 w-3" />
                     Tanlandi
                   </Badge>
@@ -444,7 +438,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
                       {c.full_name?.trim() || 'Ismsiz fuqaro'}
                     </span>
                     {isCrossScriptMatch(debouncedCitizenFullName, c.full_name) ? (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-warning/10 text-warning border-warning/30">
                         Bazada mavjud (boshqa alifboda)
                       </span>
                     ) : null}

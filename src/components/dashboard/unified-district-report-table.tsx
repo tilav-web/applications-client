@@ -317,7 +317,7 @@ export function UnifiedDistrictReportTable({
 
                 <th
                   colSpan={4}
-                  className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 py-1.5 px-2 whitespace-nowrap"
+                  className="bg-success/10 text-success py-1.5 px-2 whitespace-nowrap"
                 >
                   Qo‘zg‘atilgan Jinoyatlar va Zarar
                 </th>
@@ -602,7 +602,7 @@ export function UnifiedDistrictReportTable({
                                 })
                               }
                               title="Jinoyat ishi qo‘zg‘atilgan, lekin arizalarga bog‘lanmagan ishlar"
-                              className="text-amber-600 dark:text-amber-400 font-semibold hover:underline cursor-pointer"
+                              className="text-warning font-semibold hover:underline cursor-pointer"
                             >
                               {formatNumber(cc?.unlinkedCount)}
                             </button>
@@ -621,7 +621,7 @@ export function UnifiedDistrictReportTable({
                                   isSolved: 'true',
                                 })
                               }
-                              className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-success font-semibold hover:underline cursor-pointer"
                             >
                               <span>{formatNumber(cc?.solvedCount)}</span>
                               <span className="text-[10px] opacity-80">
@@ -633,7 +633,7 @@ export function UnifiedDistrictReportTable({
                           )}
                         </td>
 
-                        <td className="px-3 py-2 font-mono font-semibold text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
+                        <td className="px-3 py-2 font-mono font-semibold text-danger text-right whitespace-nowrap">
                           {(app?.totalLoss || 0) > 0 ? formatNumber(app?.totalLoss) : '0'}
                         </td>
                       </tr>
@@ -729,13 +729,13 @@ export function UnifiedDistrictReportTable({
                   <td className="border-r border-border px-2.5 py-2.5 font-mono">
                     {formatNumber(ccSummary?.totalCount || 0)}
                   </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-amber-600 dark:text-amber-400">
+                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-warning">
                     {formatNumber(ccSummary?.unlinkedCount || 0)}
                   </td>
-                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                  <td className="border-r border-border px-2.5 py-2.5 font-mono text-success whitespace-nowrap">
                     {formatNumber(ccSummary?.solvedCount || 0)} ({ccSummary?.solvedRate || 0}%)
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-rose-600 dark:text-rose-400 text-right whitespace-nowrap">
+                  <td className="px-3 py-2.5 font-mono text-danger text-right whitespace-nowrap">
                     {formatNumber(appSummary?.totalLoss || 0)}
                   </td>
                 </tr>

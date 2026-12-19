@@ -275,7 +275,7 @@ const BackendModelRow = memo(function BackendModelRow({
           {hasServerHash && (
             <Badge
               variant="outline"
-              className="text-[10px] h-4.5 px-1.5 gap-0.5 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+              className="text-[10px] h-4.5 px-1.5 gap-0.5 border-success/30 text-success"
               title={`SHA-256: ${model.sha256}`}
             >
               <CheckCircle2 className="h-2.5 w-2.5" />
@@ -595,7 +595,7 @@ export function ExtensionsSettingsPanel() {
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground pt-0.5">
                   {configSummary && <span>{configSummary}</span>}
                   {release?.sha256 && (
-                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 text-success">
                       <ShieldCheck className="h-3 w-3" />
                       SHA-256 tekshirilgan
                     </span>
@@ -651,7 +651,7 @@ export function ExtensionsSettingsPanel() {
           </div>
 
           {!myAgent && !isSuperAdmin && (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>Sizning rolingiz uchun Desktop Agent ruxsati hali yoqilmagan.</span>
             </div>

@@ -61,10 +61,10 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
           className={cn(
             'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold transition-all cursor-pointer shrink-0 shadow-2xs',
             isDangerous
-              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/40 hover:bg-rose-500/25 animate-pulse'
+              ? 'bg-danger/15 text-danger border-danger/40 hover:bg-danger/25 animate-pulse'
               : hasApps
                 ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30 hover:bg-blue-500/20'
-                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/25',
+                : 'bg-success/15 text-success border-success/40 hover:bg-success/25',
             className,
           )}
           title="Bazadagi firibgar / tergov kesishmalarini ko'rish uchun bosing"
@@ -88,7 +88,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
               <Radar
-                className={cn('h-4 w-4 shrink-0', isDangerous ? 'text-rose-500' : 'text-primary')}
+                className={cn('h-4 w-4 shrink-0', isDangerous ? 'text-danger' : 'text-primary')}
               />
               <span>Jonli Radar Maʼlumoti</span>
             </div>
@@ -101,7 +101,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
           </div>
 
           {isDangerous ? (
-            <Badge className="bg-rose-500/15 text-rose-600 border-rose-500/30 text-[10px]">
+            <Badge className="bg-danger/15 text-danger border-danger/30 text-[10px]">
               Xavfli ({data.suspectCount + detectedCrimesCount})
             </Badge>
           ) : (
@@ -129,8 +129,8 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
         )}
 
         {data.detectedCrimes && data.detectedCrimes.length > 0 && (
-          <div className="space-y-1.5 pt-1 border-t border-rose-500/30">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+          <div className="space-y-1.5 pt-1 border-t border-danger/30">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-danger">
               Aniqlangan jinoyatlar ({detectedCrimesCount}):
             </span>
             <div className="space-y-1 max-h-28 overflow-y-auto">
@@ -139,9 +139,9 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
                   key={dc.id}
                   data-nav-to={`/detected-crimes/${dc.id}`}
                   onClick={() => navigate(`/detected-crimes/${dc.id}`)}
-                  className="flex flex-col text-xs p-1.5 rounded-md bg-rose-500/8 border border-rose-500/20 hover:bg-rose-500/15 cursor-pointer"
+                  className="flex flex-col text-xs p-1.5 rounded-md bg-danger/8 border border-danger/20 hover:bg-danger/15 cursor-pointer"
                 >
-                  <span className="font-bold text-rose-700 dark:text-rose-300 truncate">
+                  <span className="font-bold text-danger truncate">
                     {dc.case_number ? `№ ${dc.case_number} · ` : ''}
                     {dc.title}
                   </span>
@@ -157,7 +157,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
         {data.totalLoss > 0 && (
           <div className="flex items-center justify-between text-xs px-1">
             <span className="text-muted-foreground">Jami bogʻliq zarar:</span>
-            <span className="font-mono font-bold text-rose-500 flex items-center gap-1">
+            <span className="font-mono font-bold text-danger flex items-center gap-1">
               <TrendingUp className="h-3.5 w-3.5" />
               {formatMoney(data.totalLoss)}
             </span>

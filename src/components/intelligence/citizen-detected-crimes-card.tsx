@@ -18,9 +18,9 @@ export function CitizenDetectedCrimesCard({ citizenId }: { citizenId: string }) 
   if (!items || items.length === 0) return null;
 
   return (
-    <Card className="border-rose-500/35 bg-rose-500/5">
+    <Card className="border-danger/35 bg-danger/5">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-bold flex items-center gap-2 text-rose-600">
+        <CardTitle className="text-sm font-bold flex items-center gap-2 text-danger">
           <Radar className="h-4 w-4" />
           Aniqlangan Jinoyatlar / MJTK Tarixi ({items.length})
         </CardTitle>
@@ -31,7 +31,7 @@ export function CitizenDetectedCrimesCard({ citizenId }: { citizenId: string }) 
             key={item.id}
             data-nav-to={`/detected-crimes/${item.id}`}
             onClick={() => navigate(`/detected-crimes/${item.id}`)}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/20 bg-background/80 px-3 py-2 hover:bg-muted/50 cursor-pointer transition-colors"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/20 bg-background/80 px-3 py-2 hover:bg-muted/50 cursor-pointer transition-colors"
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs font-bold">

@@ -146,20 +146,14 @@ function formatDateTime(iso: string) {
 function getSeverityBadge(severity: AuditLogItem['severity']) {
   if (severity === 'CRITICAL') {
     return (
-      <Badge
-        variant="outline"
-        className="bg-rose-500/15 text-rose-600 border-rose-500/30 text-[11px]"
-      >
+      <Badge variant="outline" className="bg-danger/15 text-danger border-danger/30 text-[11px]">
         Kritik
       </Badge>
     );
   }
   if (severity === 'WARNING') {
     return (
-      <Badge
-        variant="outline"
-        className="bg-amber-500/15 text-amber-600 border-amber-500/30 text-[11px]"
-      >
+      <Badge variant="outline" className="bg-warning/15 text-warning border-warning/30 text-[11px]">
         Diqqat
       </Badge>
     );
@@ -385,7 +379,7 @@ export function AuditPage() {
   if (!canViewChanges) {
     return (
       <div className="p-8 text-center space-y-2">
-        <ShieldAlert className="h-10 w-10 text-rose-500 mx-auto" />
+        <ShieldAlert className="h-10 w-10 text-danger mx-auto" />
         <h2 className="text-lg font-bold">Kirish taqiqlangan</h2>
         <p className="text-sm text-muted-foreground">
           Ushbu bo‘lim faqat Super Admin yoki Admin uchun mo‘ljallangan.
@@ -423,7 +417,7 @@ export function AuditPage() {
                 })
               }
             >
-              <FileSpreadsheet className="h-4 w-4 mr-1.5 text-emerald-600" />
+              <FileSpreadsheet className="h-4 w-4 mr-1.5 text-success" />
               Excel eksport
             </Button>
           </div>
@@ -676,8 +670,8 @@ export function AuditPage() {
                           <span
                             className={
                               item.status_code >= 400
-                                ? 'font-mono font-bold text-rose-600'
-                                : 'font-mono font-semibold text-emerald-600'
+                                ? 'font-mono font-bold text-danger'
+                                : 'font-mono font-semibold text-success'
                             }
                           >
                             {item.status_code}
@@ -757,24 +751,24 @@ export function AuditPage() {
             </Card>
             <Card>
               <CardContent className="p-3">
-                <p className="text-[11px] text-emerald-600">Muvaffaqiyatli (2xx)</p>
-                <p className="text-lg font-bold text-emerald-600">
+                <p className="text-[11px] text-success">Muvaffaqiyatli (2xx)</p>
+                <p className="text-lg font-bold text-success">
                   {traffic?.status_breakdown['2xx'] ?? 0}
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-3">
-                <p className="text-[11px] text-amber-600">Auth xato (401)</p>
-                <p className="text-lg font-bold text-amber-600">
+                <p className="text-[11px] text-warning">Auth xato (401)</p>
+                <p className="text-lg font-bold text-warning">
                   {traffic?.status_breakdown['401'] ?? 0}
                 </p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-3">
-                <p className="text-[11px] text-rose-600">Taqiqlangan (403)</p>
-                <p className="text-lg font-bold text-rose-600">
+                <p className="text-[11px] text-danger">Taqiqlangan (403)</p>
+                <p className="text-lg font-bold text-danger">
                   {traffic?.status_breakdown['403'] ?? 0}
                 </p>
               </CardContent>
@@ -789,8 +783,8 @@ export function AuditPage() {
             </Card>
             <Card>
               <CardContent className="p-3">
-                <p className="text-[11px] text-rose-700">Server xato (5xx)</p>
-                <p className="text-lg font-bold text-rose-700">
+                <p className="text-[11px] text-danger">Server xato (5xx)</p>
+                <p className="text-lg font-bold text-danger">
                   {traffic?.status_breakdown['5xx'] ?? 0}
                 </p>
               </CardContent>
@@ -834,17 +828,11 @@ export function AuditPage() {
                   CrowdSec Avtomatik Himoya (IDS/IPS)
                 </CardTitle>
                 {traffic?.crowdsec.connected ? (
-                  <Badge
-                    className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30"
-                    variant="outline"
-                  >
+                  <Badge className="bg-success/15 text-success border-success/30" variant="outline">
                     <CheckCircle2 className="h-3 w-3 mr-1" /> Faol
                   </Badge>
                 ) : (
-                  <Badge
-                    className="bg-amber-500/15 text-amber-600 border-amber-500/30"
-                    variant="outline"
-                  >
+                  <Badge className="bg-warning/15 text-warning border-warning/30" variant="outline">
                     Ulanmagan
                   </Badge>
                 )}
@@ -855,7 +843,7 @@ export function AuditPage() {
                     CrowdSec LAPI holati: {traffic?.crowdsec.error || 'ulanish kutilmoqda'}
                   </p>
                 ) : traffic.crowdsec.decisions.length === 0 ? (
-                  <p className="text-emerald-600 flex items-center gap-1.5">
+                  <p className="text-success flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4" />
                     Hozircha CrowdSec tomonidan bloklangan hujumchi IP lar yo‘q — trafik tinch.
                   </p>
@@ -864,10 +852,10 @@ export function AuditPage() {
                     {traffic.crowdsec.decisions.map((d, idx) => (
                       <div
                         key={d.id ?? idx}
-                        className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/5 flex items-center justify-between"
+                        className="p-2.5 rounded-lg border border-danger/30 bg-danger/5 flex items-center justify-between"
                       >
                         <div>
-                          <p className="font-mono font-bold text-rose-600">{d.value}</p>
+                          <p className="font-mono font-bold text-danger">{d.value}</p>
                           <p className="text-[11px] text-muted-foreground">{d.scenario}</p>
                         </div>
                         <Badge variant="outline" className="text-[10px]">
@@ -928,7 +916,7 @@ export function AuditPage() {
                       className="p-2 rounded-md border bg-muted/30 flex items-center justify-between gap-2"
                     >
                       <div>
-                        <span className="font-mono font-bold text-rose-600">{b.ip}</span>
+                        <span className="font-mono font-bold text-danger">{b.ip}</span>
                         <span className="text-muted-foreground ml-2">{b.reason}</span>
                       </div>
                       <Button
@@ -974,7 +962,7 @@ export function AuditPage() {
                         <tr key={row.ip}>
                           <td className="px-3 py-2 font-mono">{row.ip}</td>
                           <td className="px-3 py-2 text-right font-semibold">{row.requests}</td>
-                          <td className="px-3 py-2 text-right font-mono text-rose-600">
+                          <td className="px-3 py-2 text-right font-mono text-danger">
                             {row.errors}
                           </td>
                           <td className="px-3 py-2 text-right">
@@ -993,7 +981,7 @@ export function AuditPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-6 px-2 text-[11px] text-rose-600 hover:text-rose-700"
+                                className="h-6 px-2 text-[11px] text-danger hover:text-danger/80"
                                 onClick={() =>
                                   blockIpMutation.mutate({
                                     ip: row.ip,
@@ -1219,15 +1207,15 @@ export function AuditPage() {
                     key: 'failed',
                     label: 'Xato / Auth',
                     count: stats?.failed_auth_24h ?? 0,
-                    colorClass: 'bg-amber-500',
-                    dotColorClass: 'bg-amber-500',
+                    colorClass: 'bg-warning',
+                    dotColorClass: 'bg-warning',
                   },
                   {
                     key: 'deletes',
                     label: 'O‘chirishlar',
                     count: stats?.deletes_24h ?? 0,
-                    colorClass: 'bg-rose-500',
-                    dotColorClass: 'bg-rose-500',
+                    colorClass: 'bg-danger',
+                    dotColorClass: 'bg-danger',
                   },
                   {
                     key: 'critical',

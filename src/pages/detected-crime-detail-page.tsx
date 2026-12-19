@@ -237,15 +237,15 @@ export function DetectedCrimeDetailPage() {
 
     if (color.includes('amber') || color.includes('yellow')) {
       return (
-        <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 inline-block" />
+        <Badge className="bg-warning/10 text-warning border-warning/30 gap-1 text-xs py-1 px-3 font-semibold">
+          <span className="h-1.5 w-1.5 rounded-full bg-warning inline-block" />
           {label}
         </Badge>
       );
     }
     if (color.includes('emerald') || color.includes('green')) {
       return (
-        <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 gap-1 text-xs py-1 px-3 font-semibold">
+        <Badge className="bg-success/10 text-success border-success/30 gap-1 text-xs py-1 px-3 font-semibold">
           <CheckCircle2 className="h-3 w-3" />
           {label}
         </Badge>
@@ -253,8 +253,8 @@ export function DetectedCrimeDetailPage() {
     }
     if (color.includes('red') || color.includes('rose')) {
       return (
-        <Badge className="bg-rose-500/10 text-rose-600 border-rose-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 inline-block" />
+        <Badge className="bg-danger/10 text-danger border-danger/30 gap-1 text-xs py-1 px-3 font-semibold">
+          <span className="h-1.5 w-1.5 rounded-full bg-danger inline-block" />
           {label}
         </Badge>
       );
@@ -389,7 +389,7 @@ export function DetectedCrimeDetailPage() {
               onClick={() => setDeadlineOpen(true)}
               className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted cursor-pointer"
             >
-              <CalendarClock className="h-3.5 w-3.5 text-amber-600" />
+              <CalendarClock className="h-3.5 w-3.5 text-warning" />
               <span>Muddat (SLA)</span>
             </Button>
           )}
@@ -435,7 +435,7 @@ export function DetectedCrimeDetailPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setDeleteOpen(true)}
-                className="h-9 w-9 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
+                className="h-9 w-9 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
                 title="O‘chirish"
               >
                 <Trash2 className="h-4 w-4" />
@@ -495,7 +495,7 @@ export function DetectedCrimeDetailPage() {
               <>
                 {' '}
                 &bull; Muddat (SLA):{' '}
-                <span className="font-mono font-bold text-amber-600">
+                <span className="font-mono font-bold text-warning">
                   {formatDate(item.deadline_at)}
                 </span>
               </>
@@ -506,13 +506,13 @@ export function DetectedCrimeDetailPage() {
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
           {getStatusBadge(item.crime_status)}
           {item.is_solved === true ? (
-            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-xs py-1 px-3">
+            <Badge className="bg-success/15 text-success border-success/30 text-xs py-1 px-3">
               Fosh etilgan (Ha)
             </Badge>
           ) : item.is_solved === false ? (
             <Badge
               variant="outline"
-              className="border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 text-xs py-1 px-3"
+              className="border-warning/40 text-warning bg-warning/10 text-xs py-1 px-3"
             >
               Fosh etilmagan (Yo‘q)
             </Badge>
@@ -552,7 +552,7 @@ export function DetectedCrimeDetailPage() {
               >
                 <div className="space-y-0.5">
                   <div className="font-bold text-foreground flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
                     <span>{m.title}</span>
                   </div>
                   {(m.reference_number || m.notes) && (
@@ -583,12 +583,12 @@ export function DetectedCrimeDetailPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20 shrink-0">
+            <div className="p-2.5 rounded-xl bg-danger/10 text-danger border border-danger/20 shrink-0">
               <TrendingUp className="h-5 w-5" />
             </div>
             <div className="overflow-hidden">
               <span className="text-xs text-muted-foreground block">Aylanma / Zarar</span>
-              <span className="text-sm sm:text-base font-bold text-red-600 dark:text-red-400 font-mono truncate block">
+              <span className="text-sm sm:text-base font-bold text-danger font-mono truncate block">
                 {formatCurrency(item.estimated_damage)}
               </span>
             </div>
@@ -597,7 +597,7 @@ export function DetectedCrimeDetailPage() {
 
         <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shrink-0">
+            <div className="p-2.5 rounded-xl bg-warning/10 text-warning border border-warning/20 shrink-0">
               <Users className="h-5 w-5" />
             </div>
             <div className="overflow-hidden">
@@ -625,7 +625,7 @@ export function DetectedCrimeDetailPage() {
 
         <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 shrink-0">
+            <div className="p-2.5 rounded-xl bg-success/10 text-success border border-success/20 shrink-0">
               <HardDrive className="h-5 w-5" />
             </div>
             <div className="overflow-hidden">
@@ -645,7 +645,7 @@ export function DetectedCrimeDetailPage() {
         {/* Karta 1: Hudud, Vaqt, Bildirgi va 1-Shakl Rekvizitlari */}
         <Card className="py-0 gap-0 border-border/80 shadow-2xs flex flex-col min-w-0 overflow-hidden">
           <CardHeader className="p-4 sm:p-5 border-b border-border/60">
-            <div className="flex items-center gap-2.5 text-rose-600">
+            <div className="flex items-center gap-2.5 text-danger">
               <Radar className="h-5 w-5 shrink-0" />
               <CardTitle className="text-base font-bold text-foreground">
                 Hudud, Vaqt va Bildirgi Rekvizitlari
@@ -871,7 +871,7 @@ export function DetectedCrimeDetailPage() {
                       {s.citizen?.full_name?.trim() || 'Fuqaro'}
                     </span>
                     {s.is_repeat_offender && (
-                      <Badge className="bg-rose-500/15 text-rose-600 border-rose-500/30 text-[10px] gap-1">
+                      <Badge className="bg-danger/15 text-danger border-danger/30 text-[10px] gap-1">
                         <AlertTriangle className="h-3 w-3" />
                         Takroriy shaxs
                       </Badge>
@@ -1057,7 +1057,7 @@ export function DetectedCrimeDetailPage() {
                         onClick={() =>
                           setDocToDelete({ id: doc.id, title: doc.title || doc.file_name })
                         }
-                        className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
+                        className="h-7 w-7 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
                         title="O‘chirish"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1143,7 +1143,7 @@ export function DetectedCrimeDetailPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base flex items-center gap-2">
-              <CalendarClock className="h-4 w-4 text-amber-600" />
+              <CalendarClock className="h-4 w-4 text-warning" />
               Protsessual muddatni belgilash / uzaytirish
             </DialogTitle>
             <DialogDescription className="text-xs">

@@ -38,7 +38,7 @@ const REPEAT_TYPE_OPTIONS: {
   {
     value: 'REPEAT',
     label: 'Takroriy',
-    activeClass: 'bg-amber-600 text-white border-amber-600 shadow-xs',
+    activeClass: 'bg-warning text-warning-foreground border-warning shadow-xs',
   },
   {
     value: 'DUPLICATE',
@@ -175,7 +175,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
             variant="outline"
             className={
               repeatType === 'REPEAT'
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px]'
+                ? 'border-warning/40 bg-warning/10 text-warning text-[11px]'
                 : repeatType === 'DUPLICATE'
                   ? 'border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[11px]'
                   : 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px]'
@@ -193,14 +193,14 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
 
       {/* AVTOMATIK ANIQLASH BANNERI: Fuqaroning avvalgi arizalari topilganda */}
       {showAutoDetectBanner && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2.5">
+        <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 space-y-2.5">
           <div className="flex items-start gap-2">
-            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
             <div className="text-xs space-y-0.5">
-              <p className="font-bold text-amber-800 dark:text-amber-300">
+              <p className="font-bold text-warning">
                 Ushbu fuqaro nomidan bazada avvalgi {citizenPrevApps.length} ta murojaat mavjud!
               </p>
-              <p className="text-[11px] text-amber-700/90 dark:text-amber-300/80">
+              <p className="text-[11px] text-warning/90">
                 Agar bu murojaat avvalgisining davomi yoki nusxasi bo‘lsa, quyidan 1 bosishda
                 bog‘lab qo‘ying:
               </p>
@@ -211,7 +211,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
             {citizenPrevApps.slice(0, 4).map((prev) => (
               <div
                 key={prev.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-background/85 px-2.5 py-1.5 text-[11px]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/25 bg-background/85 px-2.5 py-1.5 text-[11px]"
               >
                 <div className="min-w-0">
                   <span className="font-mono font-bold text-foreground">
@@ -237,7 +237,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                       onParentApplicationChange(prev.id, prev);
                       onCopyFromParent?.(prev.id);
                     }}
-                    className="px-2 py-1 rounded-md bg-amber-600 text-white hover:bg-amber-700 font-semibold cursor-pointer transition-colors"
+                    className="px-2 py-1 rounded-md bg-warning text-warning-foreground hover:bg-warning/85 font-semibold cursor-pointer transition-colors"
                   >
                     Takroriy
                   </button>
@@ -550,9 +550,9 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                   type="checkbox"
                   checked={isReviewTerminated}
                   onChange={(e) => onIsReviewTerminatedChange(e.target.checked)}
-                  className="rounded border-input h-4 w-4 accent-rose-600"
+                  className="rounded border-input h-4 w-4 accent-danger"
                 />
-                <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
+                <ShieldAlert className="h-3.5 w-3.5 text-danger" />
                 <span>
                   O‘RQ-445 30-moddaga asosan takroriy murojaatlarni ko‘rib chiqish tugatilgan
                 </span>
@@ -562,7 +562,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                   value={terminationNote}
                   onChange={(e) => onTerminationNoteChange(e.target.value)}
                   placeholder="Ko‘rib chiqishni tugatish qarori raqami, sanasi va asosi..."
-                  className="h-9 text-xs bg-background border-rose-500/40"
+                  className="h-9 text-xs bg-background border-danger/40"
                 />
               )}
             </div>

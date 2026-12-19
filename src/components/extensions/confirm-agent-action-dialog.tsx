@@ -72,7 +72,7 @@ function getMutationMeta(proposal: ActionProposal): {
     return {
       label: "STATUS O'ZGARTIRISH",
       confirmLabel: "O'zgarishni tasdiqlash",
-      badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/35',
+      badgeClass: 'bg-warning/15 text-warning border-warning/35',
       isDestructive: false,
       isHighRisk,
     };
@@ -89,7 +89,7 @@ function getMutationMeta(proposal: ActionProposal): {
   return {
     label: 'TAHRIRLASH',
     confirmLabel: "O'zgarishni tasdiqlash",
-    badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/35',
+    badgeClass: 'bg-warning/15 text-warning border-warning/35',
     isDestructive: false,
     isHighRisk,
   };
@@ -255,7 +255,7 @@ export const ConfirmAgentActionDialog = memo(function ConfirmAgentActionDialog()
                         'rounded px-1.5 py-0.5 text-[11px] font-medium',
                         meta.isDestructive
                           ? 'bg-destructive/15 text-destructive'
-                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+                          : 'bg-success/15 text-success',
                       )}
                     >
                       {row.after ?? "O'chiriladi"}

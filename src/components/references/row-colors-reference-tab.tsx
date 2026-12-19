@@ -184,7 +184,7 @@ export function RowColorsReferenceTab() {
                     {item.is_active !== false ? (
                       <Badge
                         variant="outline"
-                        className="text-[10px] border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        className="text-[10px] border-success/30 text-success"
                       >
                         Faol
                       </Badge>
@@ -210,7 +210,7 @@ export function RowColorsReferenceTab() {
                           variant="ghost"
                           size="sm"
                           onClick={() => setDeleteTarget(item)}
-                          className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                          className="h-7 w-7 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
                           title="O‘chirish"
                         >
                           <Trash2 className="h-3.5 w-3.5" />

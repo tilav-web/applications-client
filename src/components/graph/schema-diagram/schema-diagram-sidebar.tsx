@@ -225,10 +225,10 @@ export const SchemaDiagramSidebar: React.FC<SchemaDiagramSidebarProps> = ({
           <span className="h-2 w-2 rounded-full bg-blue-500 shrink-0" /> Jabrlanuvchi
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" /> Tranzit
+          <span className="h-2 w-2 rounded-full bg-warning shrink-0" /> Tranzit
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" /> Dropper
+          <span className="h-2 w-2 rounded-full bg-danger shrink-0" /> Dropper
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-violet-500 shrink-0" /> Kripto / ATM

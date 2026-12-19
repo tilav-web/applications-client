@@ -1119,7 +1119,7 @@ export function ReferencesPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openDeleteModal(crime)}
-                              className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                              className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -1220,7 +1220,7 @@ export function ReferencesPage() {
                             ) : (
                               <Badge
                                 variant="outline"
-                                className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                className="text-[10px] bg-success/10 text-success border-success/20"
                               >
                                 Umumiy (barchasi)
                               </Badge>
@@ -1264,7 +1264,7 @@ export function ReferencesPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openDeleteModal(method)}
-                              className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                              className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -1362,11 +1362,11 @@ export function ReferencesPage() {
                               <span
                                 className={`h-2.5 w-2.5 rounded-full ${
                                   st.color === 'emerald'
-                                    ? 'bg-emerald-500'
+                                    ? 'bg-success'
                                     : st.color === 'amber'
-                                      ? 'bg-amber-500'
+                                      ? 'bg-warning'
                                       : st.color === 'rose' || st.color === 'red'
-                                        ? 'bg-rose-500'
+                                        ? 'bg-danger'
                                         : st.color === 'purple'
                                           ? 'bg-purple-500'
                                           : 'bg-blue-500'
@@ -1385,7 +1385,7 @@ export function ReferencesPage() {
                           </TableCell>
                           <TableCell>
                             {st.is_default ? (
-                              <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[11px]">
+                              <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[11px]">
                                 <CheckCircle2 className="h-3 w-3" />
                                 Birlamchi
                               </Badge>
@@ -1413,7 +1413,7 @@ export function ReferencesPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openDeleteModal(st)}
-                              className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                              className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                               title="O‘chirish"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1515,7 +1515,7 @@ export function ReferencesPage() {
                                   Faqat izoh
                                 </Badge>
                               ) : (
-                                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 text-[10px]">
+                                <Badge className="bg-success/10 text-success border-success/25 text-[10px]">
                                   Bog‘lanadi
                                 </Badge>
                               )}
@@ -1544,7 +1544,7 @@ export function ReferencesPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => openDeleteModal(field)}
-                              className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                              className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                               title="O‘chirish"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1675,7 +1675,7 @@ export function ReferencesPage() {
                                   variant="outline"
                                   className={
                                     cat.is_active !== false
-                                      ? 'border-emerald-500/30 text-emerald-500 bg-emerald-500/10 text-[10px]'
+                                      ? 'border-success/30 text-success bg-success/10 text-[10px]'
                                       : 'border-slate-500/30 text-slate-500 bg-slate-500/10 text-[10px]'
                                   }
                                 >
@@ -1695,7 +1695,7 @@ export function ReferencesPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => openDeleteModal(cat)}
-                                  className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                  className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
@@ -1752,7 +1752,7 @@ export function ReferencesPage() {
                                   variant="outline"
                                   className={
                                     occup.is_active !== false
-                                      ? 'border-emerald-500/30 text-emerald-500 bg-emerald-500/10 text-[10px]'
+                                      ? 'border-success/30 text-success bg-success/10 text-[10px]'
                                       : 'border-slate-500/30 text-slate-500 bg-slate-500/10 text-[10px]'
                                   }
                                 >
@@ -1772,7 +1772,7 @@ export function ReferencesPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => openDeleteModal(occup)}
-                                  className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                                  className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>

@@ -151,17 +151,17 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: 
   JARAYONDA: {
     label: 'Jarayonda',
     color: '#f59e0b',
-    badgeClass: 'bg-amber-500/10 text-amber-500 border-amber-500/30',
+    badgeClass: 'bg-warning/10 text-warning border-warning/30',
   },
   HAL_QILINDI: {
     label: 'Hal qilindi',
     color: '#10b981',
-    badgeClass: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30',
+    badgeClass: 'bg-success/10 text-success border-success/30',
   },
   RAD_ETILDI: {
     label: 'Rad etildi',
     color: '#ef4444',
-    badgeClass: 'bg-rose-500/10 text-rose-500 border-rose-500/30',
+    badgeClass: 'bg-danger/10 text-danger border-danger/30',
   },
 };
 
@@ -572,7 +572,7 @@ export function DashboardPage() {
             onClick={() => setMapTab('criminal_cases')}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               mapTab === 'criminal_cases'
-                ? 'bg-amber-600 text-white shadow-sm'
+                ? 'bg-warning text-warning-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
             }`}
           >
@@ -593,7 +593,7 @@ export function DashboardPage() {
             onClick={() => setMapTab('detected_crimes')}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
               mapTab === 'detected_crimes'
-                ? 'bg-rose-600 text-white shadow-sm'
+                ? 'bg-danger text-danger-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
             }`}
           >
@@ -1238,7 +1238,7 @@ export function DashboardPage() {
               <CardHeader className="p-5 pb-3 border-b border-border/40">
                 <CardTitle className="text-sm font-bold flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-amber-400" />
+                    <ShieldAlert className="h-4 w-4 text-warning" />
                     <span>Jinoyat Turlari</span>
                   </span>
                   <div className="flex items-center gap-2">
@@ -1308,7 +1308,7 @@ export function DashboardPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-amber-500 whitespace-nowrap">
+                            <td className="py-2 px-3 text-right font-mono font-bold text-warning whitespace-nowrap">
                               {c.count} ta
                             </td>
                             <td className="py-2 px-4 text-right font-mono text-muted-foreground">
@@ -1329,11 +1329,11 @@ export function DashboardPage() {
                           </span>
                           {c.article}
                         </span>
-                        <span className="font-mono font-bold text-amber-400">{c.count} ta</span>
+                        <span className="font-mono font-bold text-warning">{c.count} ta</span>
                       </div>
                       <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-amber-400 h-full rounded-full transition-all duration-500"
+                          className="bg-warning h-full rounded-full transition-all duration-500"
                           style={{ width: `${Math.min(c.percent || 10, 100)}%` }}
                         />
                       </div>
@@ -1354,7 +1354,7 @@ export function DashboardPage() {
               <CardHeader className="p-5 pb-3 border-b border-border/40">
                 <CardTitle className="text-sm font-bold flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4 text-rose-400" />
+                    <CreditCard className="h-4 w-4 text-danger" />
                     <span>To‘lov Tizimlari / Ilovalar Zarari</span>
                   </span>
                   <div className="flex items-center gap-2">
@@ -1427,7 +1427,7 @@ export function DashboardPage() {
                             <td className="py-2 px-3 text-right font-mono text-muted-foreground">
                               {p.percent}%
                             </td>
-                            <td className="py-2 px-4 text-right font-mono text-[11px] font-bold text-rose-500 whitespace-nowrap">
+                            <td className="py-2 px-4 text-right font-mono text-[11px] font-bold text-danger whitespace-nowrap">
                               {formatCurrency(p.totalAmount)}
                             </td>
                           </tr>
@@ -1447,13 +1447,13 @@ export function DashboardPage() {
                       </div>
                       <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-rose-400 h-full rounded-full transition-all duration-500"
+                          className="bg-danger h-full rounded-full transition-all duration-500"
                           style={{ width: `${Math.min(p.percent || 10, 100)}%` }}
                         />
                       </div>
                       <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
                         <span>{p.percent}% jami zarardan</span>
-                        <span className="text-rose-400 font-bold">
+                        <span className="text-danger font-bold">
                           {formatCurrency(p.totalAmount)}
                         </span>
                       </div>
@@ -1482,11 +1482,11 @@ export function DashboardPage() {
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-mono text-[11px]">
+                    <Badge className="bg-success/10 text-success border-success/30 font-mono text-[11px]">
                       Targ‘ibot qilingan: {data.byAwarenessStatus.informedCount} ta (
                       {data.byAwarenessStatus.informedPercent}%)
                     </Badge>
-                    <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 font-mono text-[11px]">
+                    <Badge className="bg-warning/10 text-warning border-warning/30 font-mono text-[11px]">
                       Qilinmagan: {data.byAwarenessStatus.notInformedCount} ta
                     </Badge>
                     {data.byAwarenessStatus.unspecifiedCount > 0 && (
@@ -1523,7 +1523,7 @@ export function DashboardPage() {
                           </div>
                           <span
                             className={`font-mono font-bold whitespace-nowrap ${
-                              item.is_informed ? 'text-emerald-500' : 'text-amber-500'
+                              item.is_informed ? 'text-success' : 'text-warning'
                             }`}
                           >
                             {item.count} ta ({item.percent}%)
@@ -1532,7 +1532,7 @@ export function DashboardPage() {
                         <div className="w-full bg-muted/50 h-1.5 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
-                              item.is_informed ? 'bg-emerald-500' : 'bg-amber-500'
+                              item.is_informed ? 'bg-success' : 'bg-warning'
                             }`}
                             style={{ width: `${Math.min(item.percent || 4, 100)}%` }}
                           />
@@ -1624,7 +1624,7 @@ export function DashboardPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="px-4 py-3 font-mono font-bold text-rose-400">
+                            <td className="px-4 py-3 font-mono font-bold text-danger">
                               {app.amount ? formatCurrency(app.amount) : '—'}
                             </td>
                             <td className="px-4 py-3">

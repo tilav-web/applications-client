@@ -44,11 +44,10 @@ export function getRoleVisualConfig(node: IGraphNode): RoleVisualConfig {
       label: 'Naqdlashtirish (ATM)',
       shortLabel: 'ATM',
       accentColor: '#10b981',
-      headerBgClass: 'bg-emerald-50/90 dark:bg-emerald-950/45',
-      headerBorderClass: 'border-emerald-200/80 dark:border-emerald-800/60',
-      badgeClass:
-        'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-      dotClass: 'bg-emerald-500',
+      headerBgClass: 'bg-success/9',
+      headerBorderClass: 'border-success/28',
+      badgeClass: 'bg-success/10 text-success border-success/30',
+      dotClass: 'bg-success',
       edgeStroke: '#10b981',
     };
   }
@@ -100,11 +99,10 @@ export function getRoleVisualConfig(node: IGraphNode): RoleVisualConfig {
       label: 'Firibgar / Dropper',
       shortLabel: 'Dropper',
       accentColor: '#ef4444',
-      headerBgClass: 'bg-rose-50/90 dark:bg-rose-950/45',
-      headerBorderClass: 'border-rose-200/80 dark:border-rose-800/60',
-      badgeClass:
-        'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
-      dotClass: 'bg-rose-500',
+      headerBgClass: 'bg-danger/9',
+      headerBorderClass: 'border-danger/28',
+      badgeClass: 'bg-danger/10 text-danger border-danger/30',
+      dotClass: 'bg-danger',
       edgeStroke: '#ef4444',
     };
   }
@@ -113,11 +111,10 @@ export function getRoleVisualConfig(node: IGraphNode): RoleVisualConfig {
       label: 'Tranzit Vositachi',
       shortLabel: 'Tranzit',
       accentColor: '#f59e0b',
-      headerBgClass: 'bg-amber-50/90 dark:bg-amber-950/45',
-      headerBorderClass: 'border-amber-200/80 dark:border-amber-800/60',
-      badgeClass:
-        'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-      dotClass: 'bg-amber-500',
+      headerBgClass: 'bg-warning/9',
+      headerBorderClass: 'border-warning/28',
+      badgeClass: 'bg-warning/10 text-warning border-warning/30',
+      dotClass: 'bg-warning',
       edgeStroke: '#f59e0b',
     };
   }

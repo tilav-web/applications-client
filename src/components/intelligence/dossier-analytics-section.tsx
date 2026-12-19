@@ -69,7 +69,7 @@ export function DossierAnalyticsSection({
         <Card className="py-0 gap-0 border-border/80 bg-card/60 min-w-0 overflow-hidden">
           <CardContent className="p-4 space-y-1 min-w-0">
             <span className="text-[11px] font-semibold uppercase text-muted-foreground flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+              <Calendar className="h-3.5 w-3.5 text-warning shrink-0" />
               <span className="break-words">Oxirgi faollik sanasi (Last Seen)</span>
             </span>
             <p className="text-lg font-extrabold font-mono text-foreground break-words">
@@ -81,7 +81,7 @@ export function DossierAnalyticsSection({
         <Card className="py-0 gap-0 border-border/80 bg-card/60 min-w-0 overflow-hidden">
           <CardContent className="p-4 space-y-1 min-w-0">
             <span className="text-[11px] font-semibold uppercase text-muted-foreground flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+              <Clock className="h-3.5 w-3.5 text-success shrink-0" />
               <span className="break-words">Faollik davomiyligi & Oʻrtacha chek</span>
             </span>
             <p className="text-base sm:text-lg font-extrabold font-mono text-foreground break-words">
@@ -131,7 +131,7 @@ export function DossierAnalyticsSection({
           <Card className="py-0 gap-0 border-border/80 bg-card/60 min-w-0 overflow-hidden">
             <CardHeader className="p-4 pb-2">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-rose-500 shrink-0" />
+                <MapPin className="h-4 w-4 text-danger shrink-0" />
                 <span className="break-words">Hududlar (Tumanlar) kesimida bogʻliq arizalar</span>
               </CardTitle>
             </CardHeader>
@@ -150,7 +150,7 @@ export function DossierAnalyticsSection({
                         <Badge variant="secondary" className="text-[10px]">
                           {d.count} ta ish
                         </Badge>
-                        <span className="font-mono font-bold text-rose-500">
+                        <span className="font-mono font-bold text-danger">
                           {formatMoney(d.loss)}
                         </span>
                       </div>
@@ -164,7 +164,7 @@ export function DossierAnalyticsSection({
           <Card className="py-0 gap-0 border-border/80 bg-card/60 min-w-0 overflow-hidden">
             <CardHeader className="p-4 pb-2">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />
+                <Wallet className="h-4 w-4 text-success shrink-0" />
                 <span className="break-words">Toʻlov tizimlari va JK Moddalari</span>
               </CardTitle>
             </CardHeader>
@@ -267,7 +267,7 @@ export function DossierAnalyticsSection({
         <Card className="border-border/80 bg-card/60">
           <CardHeader className="p-4 pb-2">
             <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <FileImage className="h-4 w-4 text-amber-500" />
+              <FileImage className="h-4 w-4 text-warning" />
               Bogʻliq arizalardagi chek va dalil fayllar ({evidenceFiles.length})
             </CardTitle>
           </CardHeader>

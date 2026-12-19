@@ -512,7 +512,7 @@ export function CitizensPage() {
                   onClick={() => setQuickPreviewId(selection.singleSelected!.id)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
-                  <Eye className="h-3.5 w-3.5 text-amber-500" />
+                  <Eye className="h-3.5 w-3.5 text-warning" />
                   <span>Tezkor ko‘rish</span>
                   <TableShortcutKbd>V</TableShortcutKbd>
                 </DropdownMenuItem>
@@ -802,7 +802,7 @@ export function CitizensPage() {
                             {appsCount > 0 ? (
                               <Badge
                                 variant="outline"
-                                className="gap-1 border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px]"
+                                className="gap-1 border-warning/30 text-warning text-[11px]"
                               >
                                 <FileText className="h-3 w-3" />
                                 {appsCount} ariza
@@ -1057,7 +1057,7 @@ export function CitizensPage() {
               size="default"
               onClick={() => deleteMutation.mutate()}
               loading={deleteMutation.isPending}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20"
             >
               {deleteMutation.isPending ? 'O‘chirilmoqda...' : 'Ha, o‘chirish'}
             </Button>
@@ -1127,7 +1127,7 @@ export function CitizensPage() {
                   icon={<CreditCard className="h-3.5 w-3.5" />}
                   pill={
                     stats && stats.total > 0 ? (
-                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-success/12 text-success">
                         {Math.round((stats.withCardsCount / stats.total) * 100)}%
                       </span>
                     ) : null

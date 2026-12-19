@@ -2020,15 +2020,13 @@ export function ApplicationsPage() {
     const color = (item?.color || '').toLowerCase();
 
     if (color.includes('amber') || color.includes('yellow') || status === 'JARAYONDA') {
-      return <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/30">{label}</Badge>;
+      return <Badge className="bg-warning/10 text-warning border-warning/30">{label}</Badge>;
     }
     if (color.includes('emerald') || color.includes('green') || status === 'HAL_QILINDI') {
-      return (
-        <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30">{label}</Badge>
-      );
+      return <Badge className="bg-success/10 text-success border-success/30">{label}</Badge>;
     }
     if (color.includes('red') || color.includes('rose') || status === 'RAD_ETILDI') {
-      return <Badge className="bg-red-500/10 text-red-400 border-red-500/30">{label}</Badge>;
+      return <Badge className="bg-danger/10 text-danger border-danger/30">{label}</Badge>;
     }
     if (color.includes('purple')) {
       return (
@@ -2148,7 +2146,7 @@ export function ApplicationsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => openImportDialogFor('APPLICATIONS')}
-                className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
+                className="h-8 px-2.5 text-xs gap-1.5 border-success/40 text-success hover:bg-success/10 cursor-pointer font-medium"
                 title="To'ldirilgan Excel (.xlsx) faylini navbat orqali bazaga yuklash"
               >
                 <Upload className="h-3.5 w-3.5" />
@@ -2308,7 +2306,7 @@ export function ApplicationsPage() {
                   }
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
-                  <Link2 className="h-3.5 w-3.5 text-amber-500" />
+                  <Link2 className="h-3.5 w-3.5 text-warning" />
                   <span>
                     Firibgar bog‘liqliklari
                     {(selection.singleSelected.relations_summary?.total || 0) +
@@ -2352,9 +2350,9 @@ export function ApplicationsPage() {
                 <DropdownMenuItem
                   disabled={isExportingCyberControl}
                   onClick={() => handleExportCyberControl([selection.singleSelected!.id])}
-                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-emerald-600 dark:text-emerald-400"
+                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
                   <span>CyberControl shablonida yuklash (.xlsx)</span>
                   <TableShortcutKbd>X</TableShortcutKbd>
                 </DropdownMenuItem>
@@ -2459,9 +2457,9 @@ export function ApplicationsPage() {
                   <DropdownMenuItem
                     disabled={isExportingCyberControl}
                     onClick={() => handleExportCyberControl(selection.selectedIds)}
-                    className="gap-2 cursor-pointer text-xs py-2 font-semibold text-emerald-600 dark:text-emerald-400"
+                    className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
                   >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
                     <span>CyberControl shablonida yuklash ({selection.selectedIds.length} ta)</span>
                     <TableShortcutKbd>X</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -2741,7 +2739,7 @@ export function ApplicationsPage() {
                                 (app.chain_count && app.chain_count > 1) ? (
                                   <div className="flex flex-wrap items-center gap-1">
                                     {app.repeat_type === 'REPEAT' && (
-                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-warning/15 text-warning border border-warning/30">
                                         Takroriy #{app.repeat_sequence || 2}
                                       </span>
                                     )}
@@ -2758,7 +2756,7 @@ export function ApplicationsPage() {
                                     {(!app.repeat_type || app.repeat_type === 'PRIMARY') &&
                                       app.chain_count &&
                                       app.chain_count > 1 && (
-                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-success/15 text-success border border-success/30">
                                           Zanjir: {app.chain_count} ta
                                         </span>
                                       )}
@@ -2782,15 +2780,15 @@ export function ApplicationsPage() {
                                     <span
                                       className={`inline-flex items-center px-2 py-0.5 rounded-md font-mono text-xs font-bold ${
                                         total >= 50_000_000
-                                          ? 'bg-red-500/12 text-red-600 dark:text-red-400 border border-red-500/25'
-                                          : 'bg-rose-500/8 text-rose-600 dark:text-rose-400'
+                                          ? 'bg-danger/12 text-danger border border-danger/25'
+                                          : 'bg-danger/8 text-danger '
                                       }`}
                                     >
                                       {new Intl.NumberFormat('uz-UZ').format(Math.round(total))}{' '}
                                       {currency}
                                     </span>
                                     {nonCardCount > 0 && (
-                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-warning/12 text-warning border border-warning/25">
                                         Kredit/Nasiya: {nonCardCount} ta
                                       </span>
                                     )}
@@ -2883,8 +2881,8 @@ export function ApplicationsPage() {
                                     onClick={() => navigate(`/applications/${app.id}/relations`)}
                                     className={`h-7 px-2.5 text-[11px] font-semibold gap-1.5 rounded-full cursor-pointer transition-all ${
                                       isCritical
-                                        ? 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/20 shadow-2xs animate-pulse'
-                                        : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 shadow-2xs'
+                                        ? 'bg-danger/10 text-danger border border-danger/30 hover:bg-danger/20 shadow-2xs animate-pulse'
+                                        : 'bg-warning/10 text-warning border border-warning/30 hover:bg-warning/20 shadow-2xs'
                                     }`}
                                     title={`Firibgar bog‘liqliklari: ${tooltipParts.join(', ')}`}
                                   >
@@ -2985,7 +2983,7 @@ export function ApplicationsPage() {
                                     </div>
                                   )}
                                   {receiverCard && (
-                                    <div className="text-rose-600 dark:text-rose-400 font-semibold whitespace-nowrap">
+                                    <div className="text-danger font-semibold whitespace-nowrap">
                                       <span className="text-muted-foreground font-normal mr-1">
                                         Tushdi:
                                       </span>
@@ -3069,8 +3067,8 @@ export function ApplicationsPage() {
                                   className={cn(
                                     'text-[10px] font-semibold',
                                     app.awareness_status.is_informed
-                                      ? 'border-emerald-500/35 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10'
-                                      : 'border-amber-500/35 text-amber-700 dark:text-amber-400 bg-amber-500/10',
+                                      ? 'border-success/35 text-success bg-success/10'
+                                      : 'border-warning/35 text-warning bg-warning/10',
                                   )}
                                 >
                                   {app.awareness_status.name}

@@ -99,7 +99,7 @@ export function SlaBadge({
     return (
       <Badge
         variant="outline"
-        className="text-[10px] gap-1 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 font-medium"
+        className="text-[10px] gap-1 border-success/30 bg-success/10 text-success font-medium"
       >
         <CheckCircle2 className="h-3 w-3" />
         {state.label}
@@ -123,7 +123,7 @@ export function SlaBadge({
     return (
       <Badge
         variant="outline"
-        className="text-[10px] gap-1 border-rose-500/40 bg-rose-500/15 text-rose-600 font-bold animate-pulse"
+        className="text-[10px] gap-1 border-danger/40 bg-danger/15 text-danger font-bold animate-pulse"
       >
         <ShieldAlert className="h-3 w-3" />
         {state.label}
@@ -147,7 +147,7 @@ export function SlaBadge({
     return (
       <Badge
         variant="outline"
-        className="text-[10px] gap-1 border-amber-500/40 bg-amber-500/15 text-amber-700 font-medium"
+        className="text-[10px] gap-1 border-warning/40 bg-warning/15 text-warning font-medium"
       >
         <Clock className="h-3 w-3" />
         {state.label}
@@ -186,7 +186,7 @@ export function SlaDashboardWidget() {
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-danger/15 text-danger">
               <CalendarClock className="h-5 w-5" />
             </div>
             <div>
@@ -217,10 +217,10 @@ export function SlaDashboardWidget() {
             type="button"
             data-nav-to="/applications?sla_filter=overdue"
             onClick={() => navigate('/applications?sla_filter=overdue')}
-            className="text-left rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 hover:bg-rose-500/15 transition-colors cursor-pointer"
+            className="text-left rounded-xl border border-danger/30 bg-danger/10 p-3 hover:bg-danger/15 transition-colors cursor-pointer"
           >
-            <div className="text-[11px] font-medium text-rose-600">Muddati o‘tganlar</div>
-            <div className="text-2xl font-bold text-rose-600 mt-0.5">{data.overdueCount}</div>
+            <div className="text-[11px] font-medium text-danger">Muddati o‘tganlar</div>
+            <div className="text-2xl font-bold text-danger mt-0.5">{data.overdueCount}</div>
           </button>
 
           <button
@@ -237,10 +237,10 @@ export function SlaDashboardWidget() {
             type="button"
             data-nav-to="/applications?sla_filter=due_72h"
             onClick={() => navigate('/applications?sla_filter=due_72h')}
-            className="text-left rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 hover:bg-amber-500/15 transition-colors cursor-pointer"
+            className="text-left rounded-xl border border-warning/30 bg-warning/10 p-3 hover:bg-warning/15 transition-colors cursor-pointer"
           >
-            <div className="text-[11px] font-medium text-amber-700">3 kun ichida</div>
-            <div className="text-2xl font-bold text-amber-700 mt-0.5">{data.due72hCount}</div>
+            <div className="text-[11px] font-medium text-warning">3 kun ichida</div>
+            <div className="text-2xl font-bold text-warning mt-0.5">{data.due72hCount}</div>
           </button>
 
           <button
@@ -288,8 +288,8 @@ export function SlaDashboardWidget() {
                       variant="outline"
                       className={
                         isOverdue
-                          ? 'shrink-0 text-[10px] border-rose-500/40 bg-rose-500/15 text-rose-600 font-bold'
-                          : 'shrink-0 text-[10px] border-amber-500/40 bg-amber-500/15 text-amber-700 font-semibold'
+                          ? 'shrink-0 text-[10px] border-danger/40 bg-danger/15 text-danger font-bold'
+                          : 'shrink-0 text-[10px] border-warning/40 bg-warning/15 text-warning font-semibold'
                       }
                     >
                       {isOverdue ? `${label} kechikdi` : `${label} qoldi`}
@@ -352,13 +352,13 @@ export function SlaProgressCard({ app, canEdit }: { app: Application; canEdit: b
 
   const barColor =
     state.kind === 'overdue'
-      ? 'bg-rose-500'
+      ? 'bg-danger'
       : state.kind === 'urgent'
         ? 'bg-orange-500'
         : state.kind === 'warning'
-          ? 'bg-amber-500'
+          ? 'bg-warning'
           : state.kind === 'closed'
-            ? 'bg-emerald-500'
+            ? 'bg-success'
             : 'bg-sky-500';
 
   return (

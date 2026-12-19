@@ -475,7 +475,7 @@ describe('MissingFieldsWarningDialog component', () => {
 
     // All 5 required fields are now filled even with applicationNumber empty!
     expect(document.body.textContent).not.toContain('Majburiy qoldi');
-    expect(sourceSelect.className).not.toContain('border-red-500');
+    expect(sourceSelect.className).not.toContain('border-danger');
 
     const submitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
       (b.textContent || '').includes('Shu holatda saqlash va yaratish'),

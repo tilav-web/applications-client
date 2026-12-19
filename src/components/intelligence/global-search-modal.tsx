@@ -48,9 +48,9 @@ function getCategoryIcon(category: GlobalSearchResultItem['category']) {
     case 'citizens':
       return <User className="h-4 w-4 text-blue-500" />;
     case 'cards':
-      return <CreditCard className="h-4 w-4 text-amber-500" />;
+      return <CreditCard className="h-4 w-4 text-warning" />;
     case 'phones':
-      return <Phone className="h-4 w-4 text-emerald-500" />;
+      return <Phone className="h-4 w-4 text-success" />;
     case 'identifiers':
       return <Fingerprint className="h-4 w-4 text-purple-500" />;
     case 'applications':
@@ -173,10 +173,10 @@ export function GlobalSearchModal() {
 
   const renderBadge = (item: GlobalSearchResultItem) => {
     const styles: Record<GlobalSearchResultItem['badgeVariant'], string> = {
-      danger: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 font-bold',
-      warning: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+      danger: 'bg-danger/15 text-danger border-danger/30 font-bold',
+      warning: 'bg-warning/15 text-warning border-warning/30',
       info: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
-      success: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+      success: 'bg-success/15 text-success border-success/30',
       neutral: 'bg-muted text-muted-foreground border-border',
     };
     return (
@@ -277,7 +277,7 @@ export function GlobalSearchModal() {
                       setRecentSearches([]);
                       localStorage.removeItem(RECENT_SEARCHES_KEY);
                     }}
-                    className="text-[11px] hover:text-rose-500 cursor-pointer"
+                    className="text-[11px] hover:text-danger cursor-pointer"
                   >
                     Tozalash
                   </button>
@@ -355,7 +355,7 @@ export function GlobalSearchModal() {
                           </span>
                         )}
                         {formattedAmount && (
-                          <span className="text-[11px] font-mono font-bold text-rose-500 flex items-center justify-end gap-0.5">
+                          <span className="text-[11px] font-mono font-bold text-danger flex items-center justify-end gap-0.5">
                             <TrendingUp className="h-3 w-3" />
                             {formattedAmount}
                           </span>

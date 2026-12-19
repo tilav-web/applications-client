@@ -95,13 +95,13 @@ function OwnerTriggerButton({
       aria-label={title}
       className={`relative h-9 w-9 shrink-0 rounded-md border flex items-center justify-center font-extrabold text-sm transition-all cursor-pointer shadow-2xs ${
         filled
-          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-          : 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500'
+          ? 'border-success/60 bg-success/15 text-success hover:bg-success/25'
+          : 'border-warning/50 bg-warning/10 text-warning hover:bg-warning/20 hover:border-warning'
       }`}
     >
       <span className="leading-none font-mono font-black text-base">!</span>
       {filled && (
-        <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+        <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-background" />
       )}
     </button>
   );
@@ -279,7 +279,7 @@ function TransferBlockBody({
   return (
     <div className="p-3 space-y-3 border-t border-border/40">
       {isSameCardError && (
-        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-600 dark:text-red-400 flex items-center gap-2">
+        <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs font-medium text-danger flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>Jo‘natuvchi va qabul qiluvchi karta raqami bir xil bo‘lishi mumkin emas.</span>
         </div>
@@ -289,13 +289,13 @@ function TransferBlockBody({
         {/* 1. JABRLANUVCHI KARTASI */}
         <div
           className={`p-4 rounded-xl border shadow-sm space-y-3 relative ${
-            isTransit ? 'border-amber-500/30 bg-muted/10' : 'border-border bg-muted/10'
+            isTransit ? 'border-warning/30 bg-muted/10' : 'border-border bg-muted/10'
           }`}
         >
           <div className="flex items-center justify-between border-b border-border/40 pb-2 gap-1.5">
             <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
               <CreditCard
-                className={`h-4 w-4 shrink-0 ${isTransit ? 'text-amber-500' : 'text-primary'}`}
+                className={`h-4 w-4 shrink-0 ${isTransit ? 'text-warning' : 'text-primary'}`}
               />
               {isTransit ? 'Jo‘natuvchi (Firibgar / Tranzit)' : 'Jabrlanuvchi Bank Kartasi'}
             </span>
@@ -306,7 +306,7 @@ function TransferBlockBody({
                 onClick={() => onCopyVictimDown(index)}
               />
               {entry.victimCardId ? (
-                <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   Bazadagi karta
                   <button
@@ -328,7 +328,7 @@ function TransferBlockBody({
           </div>
 
           {isTransit && parentStepLabel && (
-            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 px-2.5 py-1.5 text-[10px] text-amber-800 dark:text-amber-300">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-warning/10 border border-warning/25 px-2.5 py-1.5 text-[10px] text-warning">
               <span>
                 {entry.senderManuallyEdited
                   ? 'Jo‘natuvchi karta qo‘lda tahrirlangan'
@@ -338,7 +338,7 @@ function TransferBlockBody({
                 <button
                   type="button"
                   onClick={() => onSyncTransitSenderFromParent(index)}
-                  className="inline-flex items-center gap-1 font-semibold underline hover:text-amber-600 cursor-pointer"
+                  className="inline-flex items-center gap-1 font-semibold underline hover:text-warning cursor-pointer"
                 >
                   <RefreshCw className="h-2.5 w-2.5" />
                   Qayta olish
@@ -379,15 +379,13 @@ function TransferBlockBody({
               />
             </div>
             {isMaskedCardInput(entry.victimCardNumber) && (
-              <p className="text-[10.5px] font-medium text-amber-700 dark:text-amber-400">
-                {MASKED_CARD_HINT}
-              </p>
+              <p className="text-[10.5px] font-medium text-warning">{MASKED_CARD_HINT}</p>
             )}
             {isOwnerValueFilled(entry.victimCardOwner) && (
               <button
                 type="button"
                 onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'card-owner' })}
-                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-success hover:underline cursor-pointer max-w-full truncate"
               >
                 <User className="h-3 w-3 shrink-0" />
                 <span className="truncate">
@@ -530,7 +528,7 @@ function TransferBlockBody({
               <button
                 type="button"
                 onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'phone-owner' })}
-                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-success hover:underline cursor-pointer max-w-full truncate"
               >
                 <User className="h-3 w-3 shrink-0" />
                 <span className="truncate">
@@ -570,11 +568,11 @@ function TransferBlockBody({
                     amount: formatAmountInput(e.target.value),
                   })
                 }
-                className="h-9 text-xs font-mono font-bold text-emerald-400 bg-background"
+                className="h-9 text-xs font-mono font-bold text-success bg-background"
               />
               {entry.amount && (
-                <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 pt-0.5">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <div className="text-[11px] font-semibold text-success flex items-center gap-1.5 pt-0.5">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
                   <span>{formatAmountWords(entry.amount, entry.currency)}</span>
                 </div>
               )}
@@ -713,9 +711,9 @@ function TransferBlockBody({
         </div>
 
         {/* 3. QABUL QILUVCHI */}
-        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 shadow-sm space-y-3 relative">
-          <div className="flex items-center justify-between border-b border-rose-500/20 pb-2 gap-1.5">
-            <span className="text-xs font-bold text-rose-500 flex items-center gap-1.5">
+        <div className="p-4 rounded-xl border border-danger/30 bg-danger/5 shadow-sm space-y-3 relative">
+          <div className="flex items-center justify-between border-b border-danger/20 pb-2 gap-1.5">
+            <span className="text-xs font-bold text-danger flex items-center gap-1.5">
               <ShieldAlert className="h-4 w-4 shrink-0" />
               Qabul Qiluvchi (Firibgar)
             </span>
@@ -727,7 +725,7 @@ function TransferBlockBody({
               />
               {activeDestType === 'CARD' &&
                 (entry.receiverCardId ? (
-                  <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                  <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                     <CheckCircle2 className="h-3 w-3" />
                     Bazadagi karta
                     <button
@@ -773,8 +771,8 @@ function TransferBlockBody({
                   }
                   className={`px-2 py-1 rounded-md text-[10.5px] font-semibold border transition-all cursor-pointer ${
                     selected
-                      ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                      : 'bg-background/80 text-muted-foreground border-border hover:text-foreground hover:border-rose-400/50'
+                      ? 'bg-danger text-danger-foreground border-danger shadow-2xs'
+                      : 'bg-background/80 text-muted-foreground border-border hover:text-foreground hover:border-danger/50'
                   }`}
                 >
                   {opt.label}
@@ -822,9 +820,7 @@ function TransferBlockBody({
                   />
                 </div>
                 {isMaskedCardInput(entry.receiverCardNumber) && (
-                  <p className="text-[10.5px] font-medium text-amber-700 dark:text-amber-400">
-                    {MASKED_CARD_HINT}
-                  </p>
+                  <p className="text-[10.5px] font-medium text-warning">{MASKED_CARD_HINT}</p>
                 )}
                 {isOwnerValueFilled(entry.receiverCardOwner) && (
                   <button
@@ -836,7 +832,7 @@ function TransferBlockBody({
                         mode: 'card-owner',
                       })
                     }
-                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-success hover:underline cursor-pointer max-w-full truncate"
                   >
                     <User className="h-3 w-3 shrink-0" />
                     <span className="truncate">
@@ -878,7 +874,7 @@ function TransferBlockBody({
                           }}
                           className="w-full text-left px-2.5 py-2 rounded hover:bg-muted flex items-center justify-between cursor-pointer"
                         >
-                          <span className="font-mono font-bold text-rose-500">
+                          <span className="font-mono font-bold text-danger">
                             {formatCardNumberDisplay(c.card_number || c.masked_number)}
                           </span>
                           <span className="text-[11px] text-muted-foreground truncate ml-2">
@@ -939,7 +935,7 @@ function TransferBlockBody({
 
               <div className="space-y-1">
                 <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
-                  <Phone className="h-3 w-3 text-rose-500" /> Kartaga bog‘langan telefon raqam
+                  <Phone className="h-3 w-3 text-danger" /> Kartaga bog‘langan telefon raqam
                 </label>
                 <div className="flex items-center gap-1.5">
                   <PhoneInput
@@ -973,7 +969,7 @@ function TransferBlockBody({
                         mode: 'phone-owner',
                       })
                     }
-                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                    className="inline-flex items-center gap-1 text-[10.5px] font-medium text-success hover:underline cursor-pointer max-w-full truncate"
                   >
                     <User className="h-3 w-3 shrink-0" />
                     <span className="truncate">
@@ -1006,7 +1002,7 @@ function TransferBlockBody({
                         key={p}
                         type="button"
                         onClick={() => onUpdateTransferEntry(index, { destinationPlatform: p })}
-                        className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-rose-500/15 hover:text-rose-600 text-muted-foreground cursor-pointer"
+                        className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-danger/15 hover:text-danger text-muted-foreground cursor-pointer"
                       >
                         {p}
                       </button>
@@ -1052,7 +1048,7 @@ function TransferBlockBody({
             size="sm"
             onClick={() => onAddTransitStep(entry.clientId)}
             title="Pul ushbu qabul qiluvchi kartadan keyingi kartaga o‘tgan bo‘lsa"
-            className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-amber-500/45 text-amber-700 dark:text-amber-300 bg-amber-500/5 hover:bg-amber-500/15 cursor-pointer"
+            className="h-7 text-[11px] font-semibold gap-1.5 px-2.5 border-warning/45 text-warning bg-warning/5 hover:bg-warning/15 cursor-pointer"
           >
             <CornerDownRight className="h-3 w-3" />
             Oqim davomi
@@ -1089,20 +1085,18 @@ const TransferBlock = memo(function TransferBlock(props: TransferBlockProps) {
     : '';
   const indentClass =
     depth === 1
-      ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
+      ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-warning/60'
       : depth === 2
-        ? 'ml-6 sm:ml-12 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
+        ? 'ml-6 sm:ml-12 pl-3 sm:pl-4 border-l-2 border-warning/60'
         : depth >= 3
-          ? 'ml-8 sm:ml-16 pl-3 sm:pl-4 border-l-2 border-amber-500/60'
+          ? 'ml-8 sm:ml-16 pl-3 sm:pl-4 border-l-2 border-warning/60'
           : '';
 
   return (
     <div className={indentClass} data-transfer-id={entry.clientId}>
       <div
         className={`rounded-xl border shadow-2xs overflow-hidden ${
-          isTransit
-            ? 'border-amber-500/40 bg-amber-500/[0.04]'
-            : 'border-border/80 bg-background/70'
+          isTransit ? 'border-warning/40 bg-warning/[0.04]' : 'border-border/80 bg-background/70'
         }`}
       >
         <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/20 hover:bg-muted/35 transition-colors">
@@ -1119,15 +1113,13 @@ const TransferBlock = memo(function TransferBlock(props: TransferBlockProps) {
             )}
             <span
               className={`inline-flex h-5 min-w-5 px-1.5 items-center justify-center rounded-md text-[11px] font-mono font-bold shrink-0 ${
-                isTransit
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'bg-primary/10 text-primary'
+                isTransit ? 'bg-warning/15 text-warning ' : 'bg-primary/10 text-primary'
               }`}
             >
               {stepLabel}
             </span>
             {isTransit && (
-              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px] gap-1 shrink-0">
+              <Badge className="bg-warning/15 text-warning border-warning/35 text-[10px] gap-1 shrink-0">
                 <GitBranch className="h-3 w-3" />
                 Tranzit{parentStepLabel ? ` (${parentStepLabel}-o‘tkazmadan davomi)` : ''}
               </Badge>
@@ -1159,7 +1151,7 @@ const TransferBlock = memo(function TransferBlock(props: TransferBlockProps) {
               size="sm"
               onClick={() => onRemoveTransferEntry(index)}
               title="O‘tkazmani o‘chirish"
-              className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10 shrink-0 cursor-pointer"
+              className="h-7 w-7 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 shrink-0 cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
@@ -1314,10 +1306,10 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
   }, [financialTransfers]);
 
   return (
-    <div className="p-5 sm:p-6 space-y-5 bg-emerald-50 dark:bg-emerald-950/20 transition-colors">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-emerald-200/70 dark:border-emerald-800/40 pb-3">
+    <div className="p-5 sm:p-6 space-y-5 bg-success/10 transition-colors">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-success/24 pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+          <div className="p-1.5 rounded-lg bg-success/15 text-success">
             <CreditCard className="h-4 w-4" />
           </div>
           <div>

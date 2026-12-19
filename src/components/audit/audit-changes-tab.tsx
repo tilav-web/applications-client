@@ -179,14 +179,14 @@ function AuditChangesTab() {
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-amber-600">{exportNote}</p>
+        <p className="text-xs text-warning">{exportNote}</p>
         <Button
           size="sm"
           variant="outline"
           disabled={exporting}
           onClick={() => void handleExport()}
         >
-          <FileSpreadsheet className="h-4 w-4 mr-1.5 text-emerald-600" />
+          <FileSpreadsheet className="h-4 w-4 mr-1.5 text-success" />
           Excel (maks. 50 000 qator)
         </Button>
       </div>

@@ -117,7 +117,7 @@ export function ReferenceFinanceTabs({
                         variant="outline"
                         className={
                           bank.is_active
-                            ? 'border-emerald-500/40 text-emerald-400'
+                            ? 'border-success/40 text-success'
                             : 'text-muted-foreground'
                         }
                       >
@@ -137,7 +137,7 @@ export function ReferenceFinanceTabs({
                         variant="ghost"
                         size="sm"
                         onClick={() => openDeleteModal(bank)}
-                        className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                        className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -226,7 +226,7 @@ export function ReferenceFinanceTabs({
                         variant="ghost"
                         size="sm"
                         onClick={() => openDeleteModal(prov)}
-                        className="h-8 w-8 p-0 text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                        className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -333,7 +333,7 @@ export function ReferenceFinanceTabs({
                             className="h-7 w-7 hover:text-destructive cursor-pointer"
                             onClick={() => openDeleteModal(ch)}
                           >
-                            <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                            <Trash2 className="h-3.5 w-3.5 text-danger" />
                           </Button>
                         )}
                       </div>

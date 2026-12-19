@@ -108,7 +108,7 @@ function ExtraCitizenAutocompleteInput({
           To‘liq F.I.SH. (Familiya Ism Otasining ismi) *
         </label>
         {citizenId && (
-          <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-[10px] py-0">
+          <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px] py-0">
             <CheckCircle2 className="h-2.5 w-2.5" />
             Bazadagi fuqaro
             <button
@@ -154,7 +154,7 @@ function ExtraCitizenAutocompleteInput({
                   {c.full_name || 'Ism kiritilmagan'}
                 </span>
                 {isCrossScriptMatch(debounced, c.full_name) && (
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 shrink-0">
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-warning/10 text-warning border-warning/30 shrink-0">
                     Bazada mavjud (boshqa alifboda)
                   </span>
                 )}
@@ -284,9 +284,9 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
   const citizenFields = customFields.filter((cf) => cf.type === 'CITIZEN');
 
   return (
-    <div className="p-5 sm:p-6 space-y-6 bg-amber-50 dark:bg-amber-950/20 transition-colors">
-      <div className="flex items-center gap-2.5 border-b border-amber-200/70 dark:border-amber-800/40 pb-3">
-        <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+    <div className="p-5 sm:p-6 space-y-6 bg-warning/10 transition-colors">
+      <div className="flex items-center gap-2.5 border-b border-warning/24 pb-3">
+        <div className="p-1.5 rounded-lg bg-warning/15 text-warning">
           <Paperclip className="h-4 w-4" />
         </div>
         <div>
@@ -429,7 +429,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                     <button
                       type="button"
                       onClick={() => onRemoveEvidenceFile(idx)}
-                      className="h-7 w-7 flex items-center justify-center rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition"
+                      className="h-7 w-7 flex items-center justify-center rounded-lg text-muted-foreground hover:text-danger hover:bg-danger/10 transition"
                       title="O‘chirish"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -480,7 +480,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                 type="button"
                 size="sm"
                 onClick={() => onOpenTemplateModal()}
-                className="h-8 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs"
+                className="h-8 text-xs gap-1.5 font-semibold bg-success hover:bg-success/85 text-success-foreground cursor-pointer shadow-xs"
                 title="Rasmiy tergov shablonlari (Tushuntirish xati, Bayonnoma, Sanksiya) asosida avtomatik to‘ldirib yaratish"
               >
                 <Sparkles className="h-3.5 w-3.5" />
@@ -578,7 +578,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                       onClick={() =>
                         onRequestDeleteDocument({ id: doc.id, title: doc.title || doc.file_name })
                       }
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
+                      className="h-7 w-7 p-0 text-muted-foreground hover:text-danger hover:bg-danger/10 cursor-pointer"
                       title="O‘chirish"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -628,7 +628,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                 <div
                   key={cf.clientId}
                   className={`p-4 rounded-xl border bg-card shadow-sm space-y-3.5 ${
-                    isFraudRole ? 'border-rose-500/35' : 'border-border'
+                    isFraudRole ? 'border-danger/35' : 'border-border'
                   }`}
                 >
                   {/* Karta sarlavhasi: Aniq Protsessual Rol + Izoh + O'chirish */}
@@ -637,7 +637,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                       <div
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
                           isFraudRole
-                            ? 'bg-rose-500/10 text-rose-600 border-rose-500/25'
+                            ? 'bg-danger/10 text-danger border-danger/25'
                             : 'bg-primary/10 text-primary border-primary/20'
                         }`}
                       >
@@ -656,7 +656,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                         }}
                         className={`h-9 rounded-md border px-2.5 text-xs font-bold shadow-xs focus:outline-none focus:ring-1 cursor-pointer ${
                           isFraudRole
-                            ? 'border-rose-500/40 bg-rose-500/8 text-rose-700 dark:text-rose-300 focus:ring-rose-500'
+                            ? 'border-danger/40 bg-danger/8 text-danger focus:ring-danger'
                             : 'border-input bg-background text-foreground focus:ring-primary'
                         }`}
                       >
@@ -689,7 +689,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                       variant="ghost"
                       size="sm"
                       onClick={() => onRemoveCustomFieldItem(cf.clientId)}
-                      className="h-8 w-8 p-0 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 shrink-0 self-end sm:self-center"
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-danger hover:bg-danger/10 shrink-0 self-end sm:self-center"
                       title="Fuqaroni ro‘yxatdan o‘chirish"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -942,7 +942,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                             Yashash Tumani
                           </label>
                           {citDistId && (
-                            <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px] py-0 px-1.5">
+                            <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px] py-0 px-1.5">
                               <CheckCircle2 className="h-2.5 w-2.5" />
                               Tanlandi
                             </Badge>
@@ -993,7 +993,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                           </label>
                           <div className="flex items-center gap-2">
                             {citMahId && (
-                              <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px] py-0 px-1.5">
+                              <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px] py-0 px-1.5">
                                 <CheckCircle2 className="h-2.5 w-2.5" />
                                 Tanlandi
                               </Badge>

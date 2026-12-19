@@ -90,11 +90,11 @@ const BulkTemplateGeneratorModal = lazy(() =>
 const QUAL_LABELS: Record<DetectedCrimeQualification, { label: string; cls: string }> = {
   CRIMINAL: {
     label: 'Jinoyat (JK)',
-    cls: 'bg-rose-500/15 text-rose-600 border-rose-500/30',
+    cls: 'bg-danger/15 text-danger border-danger/30',
   },
   ADMINISTRATIVE: {
     label: 'Ma’muriy (MJTK)',
-    cls: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
+    cls: 'bg-warning/15 text-warning border-warning/30',
   },
   PRE_INVESTIGATION: {
     label: 'Tekshiruvda',
@@ -479,7 +479,7 @@ export function DetectedCrimesPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-rose-500/15 text-rose-600 flex items-center justify-center">
+          <div className="h-10 w-10 rounded-xl bg-danger/15 text-danger flex items-center justify-center">
             <Radar className="h-5 w-5" />
           </div>
           <div>
@@ -610,7 +610,7 @@ export function DetectedCrimesPage() {
                       solved: true,
                     })
                   }
-                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-emerald-600 dark:text-emerald-400"
+                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-success"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>
@@ -630,7 +630,7 @@ export function DetectedCrimesPage() {
                   }
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
-                  <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                  <ShieldOff className="h-3.5 w-3.5 text-warning" />
                   <span>
                     Fosh etilmagan deb belgilash (
                     {selection.effectiveSelectedCount.toLocaleString()} ta)
@@ -690,7 +690,7 @@ export function DetectedCrimesPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => openImportDialogFor('DETECTED_CRIMES')}
-                className="h-9 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer font-medium"
+                className="h-9 gap-1.5 text-xs border-success/40 text-success hover:bg-success/10 cursor-pointer font-medium"
               >
                 <FileSpreadsheet className="h-4 w-4" />
                 Excel yuklash / JI yangilash
@@ -1110,13 +1110,13 @@ export function DetectedCrimesPage() {
                     <TableCell>
                       <div className="space-y-1">
                         {item.is_solved === true ? (
-                          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px]">
+                          <Badge className="bg-success/15 text-success border-success/30 text-[10px]">
                             Fosh etilgan (Ha)
                           </Badge>
                         ) : item.is_solved === false ? (
                           <Badge
                             variant="outline"
-                            className="border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 text-[10px]"
+                            className="border-warning/40 text-warning bg-warning/10 text-[10px]"
                           >
                             Fosh etilmagan (Yo‘q)
                           </Badge>
@@ -1135,7 +1135,7 @@ export function DetectedCrimesPage() {
                                 {s.is_repeat_offender && (
                                   <Badge
                                     variant="outline"
-                                    className="text-[9px] px-1 py-0 border-rose-500/40 bg-rose-500/10 text-rose-600"
+                                    className="text-[9px] px-1 py-0 border-danger/40 bg-danger/10 text-danger"
                                   >
                                     Takroriy
                                   </Badge>
@@ -1166,7 +1166,7 @@ export function DetectedCrimesPage() {
                           </span>
                         )}
                         {Array.isArray(item.measures) && item.measures.length > 0 && (
-                          <span className="text-[10px] text-emerald-600 font-medium">
+                          <span className="text-[10px] text-success font-medium">
                             {item.measures.length} ta chora ko‘rilgan
                           </span>
                         )}
@@ -1338,8 +1338,8 @@ export function DetectedCrimesPage() {
                     key: 'criminal',
                     label: 'Jinoyat (JK)',
                     count: stats?.criminalCount ?? 0,
-                    colorClass: 'bg-rose-500',
-                    dotColorClass: 'bg-rose-500',
+                    colorClass: 'bg-danger',
+                    dotColorClass: 'bg-danger',
                     active: qualType === 'CRIMINAL',
                     onClick: () => {
                       setQualType(qualType === 'CRIMINAL' ? '' : 'CRIMINAL');
@@ -1350,8 +1350,8 @@ export function DetectedCrimesPage() {
                     key: 'admin',
                     label: 'Ma’muriy (MJTK)',
                     count: stats?.adminCount ?? 0,
-                    colorClass: 'bg-amber-500',
-                    dotColorClass: 'bg-amber-500',
+                    colorClass: 'bg-warning',
+                    dotColorClass: 'bg-warning',
                     active: qualType === 'ADMINISTRATIVE',
                     onClick: () => {
                       setQualType(qualType === 'ADMINISTRATIVE' ? '' : 'ADMINISTRATIVE');

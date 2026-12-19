@@ -347,19 +347,19 @@ function EndpointPartyCard({
       : 'border-blue-500/35 bg-blue-500/[0.03]'
     : isCrypto
       ? 'border-purple-500/40 bg-purple-500/[0.03]'
-      : 'border-rose-500/35 bg-rose-500/[0.03]';
+      : 'border-danger/35 bg-danger/[0.03]';
 
   const stepBadgeTone = isSource
     ? 'bg-blue-600 text-white'
     : isCrypto
       ? 'bg-purple-600 text-white'
-      : 'bg-rose-600 text-white';
+      : 'bg-danger text-danger-foreground';
 
   const activePillTone = isSource
     ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
     : isCrypto
       ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
-      : 'bg-rose-600 text-white border-rose-600 shadow-2xs';
+      : 'bg-danger text-danger-foreground border-danger shadow-2xs';
 
   const presets =
     activeChannel.presets && activeChannel.presets.length > 0
@@ -383,7 +383,7 @@ function EndpointPartyCard({
               {isSource ? (
                 <ArrowUpRight className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               ) : (
-                <ArrowDownLeft className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                <ArrowDownLeft className="h-3.5 w-3.5 text-danger shrink-0" />
               )}
               <span className="truncate">{isSource ? 'Qayerdan chiqdi' : 'Qayerga tushdi'}</span>
             </div>
@@ -392,7 +392,7 @@ function EndpointPartyCard({
 
         {isCard ? (
           party.cardId ? (
-            <Badge className="bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-[10px] shrink-0">
+            <Badge className="bg-success/12 text-success border-success/30 gap-1 text-[10px] shrink-0">
               <CheckCircle2 className="h-3 w-3" />
               Bazadagi karta
               <button
@@ -489,7 +489,7 @@ function EndpointPartyCard({
                   }}
                   className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      ? 'bg-success text-success-foreground border-success'
                       : 'bg-background border-border hover:border-primary text-foreground'
                   }`}
                 >
@@ -536,13 +536,13 @@ function EndpointPartyCard({
                 aria-label="Karta raqami egasining ma‘lumotlarini kiritish"
                 className={`relative h-10 w-10 shrink-0 rounded-md border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
                   isOwnerValueFilled(party.cardOwner)
-                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                    : 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500'
+                    ? 'border-success/60 bg-success/15 text-success hover:bg-success/25'
+                    : 'border-warning/50 bg-warning/10 text-warning hover:bg-warning/20 hover:border-warning'
                 }`}
               >
                 <span className="leading-none font-mono font-black text-base">!</span>
                 {isOwnerValueFilled(party.cardOwner) && (
-                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-background" />
                 )}
               </button>
             </div>
@@ -550,7 +550,7 @@ function EndpointPartyCard({
               <button
                 type="button"
                 onClick={() => onOpenOwnerDialog('card-owner')}
-                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-success hover:underline cursor-pointer max-w-full truncate"
               >
                 <User className="h-3 w-3 shrink-0" />
                 <span className="truncate">
@@ -670,13 +670,13 @@ function EndpointPartyCard({
                 aria-label="Telefon raqamga tegishli fuqaro ma‘lumotlarini kiritish"
                 className={`relative h-10 w-10 shrink-0 rounded-md border flex items-center justify-center transition-all cursor-pointer shadow-2xs ${
                   isOwnerValueFilled(party.cardPhoneOwner)
-                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                    : 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500'
+                    ? 'border-success/60 bg-success/15 text-success hover:bg-success/25'
+                    : 'border-warning/50 bg-warning/10 text-warning hover:bg-warning/20 hover:border-warning'
                 }`}
               >
                 <span className="leading-none font-mono font-black text-base">!</span>
                 {isOwnerValueFilled(party.cardPhoneOwner) && (
-                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
+                  <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-background" />
                 )}
               </button>
             </div>
@@ -684,7 +684,7 @@ function EndpointPartyCard({
               <button
                 type="button"
                 onClick={() => onOpenOwnerDialog('phone-owner')}
-                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer max-w-full truncate"
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-success hover:underline cursor-pointer max-w-full truncate"
               >
                 <User className="h-3 w-3 shrink-0" />
                 <span className="truncate">
@@ -1083,7 +1083,7 @@ function TransitTransferDialogBody({
               <div
                 className={`px-3 py-1 rounded-full border text-xs font-mono font-extrabold whitespace-nowrap ${
                   parsedAmount > 0
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                    ? 'bg-success/12 text-success border-success/35'
                     : 'bg-background text-muted-foreground border-border'
                 }`}
               >
@@ -1091,8 +1091,8 @@ function TransitTransferDialogBody({
               </div>
 
               <div className="hidden md:flex items-center gap-1 text-primary w-32 justify-center">
-                <span className="h-[2px] flex-1 bg-gradient-to-r from-blue-500 via-primary to-rose-500 rounded-full" />
-                <ArrowRight className="h-4 w-4 text-rose-500 shrink-0 -ml-1.5" />
+                <span className="h-[2px] flex-1 bg-gradient-to-r from-blue-500 via-primary to-danger rounded-full" />
+                <ArrowRight className="h-4 w-4 text-danger shrink-0 -ml-1.5" />
               </div>
 
               <button
@@ -1112,7 +1112,7 @@ function TransitTransferDialogBody({
                 destPreview.filled
                   ? destChannel.category === 'CRYPTO'
                     ? 'border-purple-500/40 bg-purple-500/[0.07]'
-                    : 'border-rose-500/40 bg-rose-500/[0.07]'
+                    : 'border-danger/40 bg-danger/[0.07]'
                   : 'border-dashed border-border bg-background/60'
               }`}
             >
@@ -1120,7 +1120,7 @@ function TransitTransferDialogBody({
                 className={`flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider ${
                   destChannel.category === 'CRYPTO'
                     ? 'text-purple-600 dark:text-purple-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    : 'text-danger '
                 }`}
               >
                 <span className="inline-flex items-center gap-1">
@@ -1200,7 +1200,7 @@ function TransitTransferDialogBody({
                       placeholder={currency === 'UZS' ? '15 000 000' : '500'}
                       value={amount}
                       onChange={(e) => setAmount(formatFlexibleAmountInput(e.target.value))}
-                      className="h-10 text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-background"
+                      className="h-10 text-sm font-mono font-bold text-success bg-background"
                     />
                   </div>
                   <div className="space-y-1">
@@ -1230,7 +1230,7 @@ function TransitTransferDialogBody({
                         onClick={() => setCurrency(cur)}
                         className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border transition-colors cursor-pointer ${
                           currency === cur
-                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            ? 'bg-success text-success-foreground border-success'
                             : 'bg-background border-border text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -1241,8 +1241,8 @@ function TransitTransferDialogBody({
                 )}
 
                 {parsedAmount > 0 && (
-                  <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 pt-0.5">
-                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <div className="text-[11px] font-semibold text-success flex items-center gap-1.5 pt-0.5">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-success shrink-0" />
                     <span>{formatAmountWords(parsedAmount, currency)}</span>
                   </div>
                 )}
@@ -1331,7 +1331,7 @@ function TransitTransferDialogBody({
 
           {/* YO'NALISH O'QI 2 */}
           <div className="hidden lg:flex items-center justify-center">
-            <div className="h-7 w-7 rounded-full border border-border bg-card shadow-xs flex items-center justify-center text-rose-500">
+            <div className="h-7 w-7 rounded-full border border-border bg-card shadow-xs flex items-center justify-center text-danger">
               <ArrowRight className="h-4 w-4" />
             </div>
           </div>
@@ -1349,7 +1349,7 @@ function TransitTransferDialogBody({
         </div>
 
         {isSameCard && (
-          <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+          <div className="flex items-center gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2 text-xs font-semibold text-danger">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>Jo‘natuvchi va qabul qiluvchi plastik karta bir xil bo‘lishi mumkin emas.</span>
           </div>
@@ -1362,7 +1362,7 @@ function TransitTransferDialogBody({
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${
               sourceValid
-                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                ? 'bg-success/12 text-success border-success/30'
                 : 'bg-muted/60 text-muted-foreground border-border'
             }`}
           >
@@ -1373,7 +1373,7 @@ function TransitTransferDialogBody({
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${
               parsedAmount > 0
-                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                ? 'bg-success/12 text-success border-success/30'
                 : 'bg-muted/60 text-muted-foreground border-border'
             }`}
           >
@@ -1384,7 +1384,7 @@ function TransitTransferDialogBody({
           <span
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${
               destValid && !isSameCard
-                ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                ? 'bg-success/12 text-success border-success/30'
                 : 'bg-muted/60 text-muted-foreground border-border'
             }`}
           >

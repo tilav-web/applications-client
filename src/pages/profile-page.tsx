@@ -154,7 +154,7 @@ function PersonalInfoForm({ user, isSyncing, onSync, onSuccess }: ProfileEditPro
 
       <CardContent className="space-y-6">
         {successMsg && (
-          <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs flex items-center gap-2.5 animate-in fade-in">
+          <div className="p-3.5 rounded-xl border border-success/30 bg-success/10 text-success text-xs flex items-center gap-2.5 animate-in fade-in">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -345,7 +345,7 @@ function PasswordChangeForm({ onSuccess }: { onSuccess: (updated: AuthUser) => v
 
       <CardContent className="space-y-6">
         {successMsg && (
-          <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs flex items-center gap-2.5 animate-in fade-in">
+          <div className="p-3.5 rounded-xl border border-success/30 bg-success/10 text-success text-xs flex items-center gap-2.5 animate-in fade-in">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{successMsg}</span>
           </div>

@@ -397,11 +397,11 @@ export function UsersPage() {
       case 'SUPER_ADMIN':
         return (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge className="bg-rose-500/10 text-rose-600 border border-rose-200 dark:border-rose-900/50 text-[10px] font-mono">
+            <Badge className="bg-danger/10 text-danger border border-danger/30 text-[10px] font-mono">
               SUPER ADMIN
             </Badge>
             {isRoot && (
-              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-300/60 dark:border-amber-800 text-[10px] font-mono gap-1">
+              <Badge className="bg-warning/15 text-warning border border-warning/21 text-[10px] font-mono gap-1">
                 <Crown className="h-2.5 w-2.5" />
                 ROOT
               </Badge>
@@ -410,7 +410,7 @@ export function UsersPage() {
         );
       case 'BOSS':
         return (
-          <Badge className="bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900/50 text-[10px] font-mono">
+          <Badge className="bg-warning/10 text-warning border border-warning/30 text-[10px] font-mono">
             RAHBAR (READ-ONLY)
           </Badge>
         );
@@ -423,7 +423,7 @@ export function UsersPage() {
       case 'DISTRICT_OFFICER':
         return (
           <div className="space-y-1">
-            <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-200 dark:border-emerald-900/50 text-[10px] font-mono">
+            <Badge className="bg-success/10 text-success border border-success/30 text-[10px] font-mono">
               HUDUDIY HODIM
             </Badge>
             {assignedDistricts && assignedDistricts.length > 0 ? (
@@ -438,13 +438,13 @@ export function UsersPage() {
                 ))}
               </div>
             ) : (
-              <div className="text-[10px] text-amber-600 font-medium">Tuman biriktirilmagan</div>
+              <div className="text-[10px] text-warning font-medium">Tuman biriktirilmagan</div>
             )}
           </div>
         );
       case 'ADMIN':
         return (
-          <Badge className="bg-amber-500/10 text-amber-600 border border-amber-200 dark:border-amber-900/50 text-[10px] font-mono">
+          <Badge className="bg-warning/10 text-warning border border-warning/30 text-[10px] font-mono">
             ADMIN
           </Badge>
         );
@@ -798,7 +798,7 @@ export function UsersPage() {
                             <Badge
                               key={method.id}
                               variant="outline"
-                              className="text-[10px] font-medium bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30 py-0.5 px-1.5"
+                              className="text-[10px] font-medium bg-warning/10 text-warning border-warning/30 py-0.5 px-1.5"
                               title={method.name}
                             >
                               <BellRing className="h-2.5 w-2.5 mr-1 shrink-0" />
@@ -979,7 +979,7 @@ export function UsersPage() {
                     </option>
                   </select>
                   {editingUser?.is_root && (
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                    <p className="text-[11px] text-warning font-medium">
                       Asosiy (Root) Super Admin roli o‘zgartirilmaydi
                     </p>
                   )}
@@ -1062,7 +1062,7 @@ export function UsersPage() {
                     })}
                   </div>
                   {formData.assigned_district_ids.length === 0 && (
-                    <p className="text-[11px] text-rose-500 font-medium">
+                    <p className="text-[11px] text-danger font-medium">
                       Diqqat: Kamida bitta tuman biriktirilishi lozim, aks holda xodim arizalarni
                       ko‘ra olmaydi!
                     </p>
@@ -1071,10 +1071,10 @@ export function UsersPage() {
               )}
 
               {/* Biriktirilgan jinoyat usullari (faqat bildirishnomalar uchun, barcha arizalar ko'rinadi) */}
-              <div className="space-y-2.5 border border-amber-500/30 rounded-xl p-3.5 bg-amber-500/[0.04]">
+              <div className="space-y-2.5 border border-warning/30 rounded-xl p-3.5 bg-warning/[0.04]">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <BellRing className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <BellRing className="h-3.5 w-3.5 text-warning" />
                     Biriktirilgan Jinoyat Usullari ({formData.assigned_crime_method_ids.length} ta
                     tanlandi)
                   </label>
@@ -1112,7 +1112,7 @@ export function UsersPage() {
                               key={method.id}
                               className={`flex items-start gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
                                 isChecked
-                                  ? 'bg-amber-500/15 border-amber-500/50 text-foreground font-semibold'
+                                  ? 'bg-warning/15 border-warning/50 text-foreground font-semibold'
                                   : 'bg-background hover:bg-muted border-input text-foreground'
                               }`}
                             >
@@ -1138,7 +1138,7 @@ export function UsersPage() {
                                     });
                                   }
                                 }}
-                                className="mt-0.5 rounded border-input text-amber-600 focus:ring-amber-500 h-3.5 w-3.5 shrink-0"
+                                className="mt-0.5 rounded border-input text-warning focus:ring-warning h-3.5 w-3.5 shrink-0"
                               />
                               <span className="leading-snug">{method.name}</span>
                             </label>
@@ -1170,7 +1170,7 @@ export function UsersPage() {
                                 key={method.id}
                                 className={`flex items-start gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
                                   isChecked
-                                    ? 'bg-amber-500/15 border-amber-500/50 text-foreground font-semibold'
+                                    ? 'bg-warning/15 border-warning/50 text-foreground font-semibold'
                                     : 'bg-background hover:bg-muted border-input text-foreground'
                                 }`}
                               >
@@ -1196,7 +1196,7 @@ export function UsersPage() {
                                       });
                                     }
                                   }}
-                                  className="mt-0.5 rounded border-input text-amber-600 focus:ring-amber-500 h-3.5 w-3.5 shrink-0"
+                                  className="mt-0.5 rounded border-input text-warning focus:ring-warning h-3.5 w-3.5 shrink-0"
                                 />
                                 <span className="leading-snug">{method.name}</span>
                               </label>
@@ -1267,7 +1267,7 @@ export function UsersPage() {
               size="default"
               onClick={() => deleteTargetId && deleteMutation.mutate(deleteTargetId)}
               disabled={deleteMutation.isPending}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20 gap-2"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20 gap-2"
             >
               {deleteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>Ha, o‘chirish</span>
@@ -1336,7 +1336,7 @@ export function UsersPage() {
                   setIsBulkDeleting(false);
                 }
               }}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20 gap-2"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20 gap-2"
             >
               {isBulkDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>Ha, o‘chirish</span>

@@ -158,8 +158,8 @@ export function TelegramAdminSettingsPanel() {
                 <Badge
                   className={
                     bot.enabled
-                      ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30 gap-1'
-                      : 'bg-amber-500/15 text-amber-600 border-amber-500/30'
+                      ? 'bg-success/15 text-success border-success/30 gap-1'
+                      : 'bg-warning/15 text-warning border-warning/30'
                   }
                 >
                   <CheckCircle2 className="h-3 w-3" />
@@ -274,7 +274,7 @@ export function TelegramAdminSettingsPanel() {
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning/15 text-warning">
                 <Bell className="h-5 w-5" />
               </div>
               <div>
@@ -305,7 +305,7 @@ export function TelegramAdminSettingsPanel() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold flex items-center gap-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5 text-red-500" />
+                  <ShieldAlert className="h-3.5 w-3.5 text-danger" />
                   Yirik zarar chegarasi (UZS)
                 </label>
                 <Input
@@ -426,8 +426,8 @@ export function TelegramAdminSettingsPanel() {
                   <Badge
                     className={
                       data.queue.connected
-                        ? 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30'
-                        : 'bg-rose-500/15 text-rose-600 border-rose-500/30'
+                        ? 'bg-success/15 text-success border-success/30'
+                        : 'bg-danger/15 text-danger border-danger/30'
                     }
                   >
                     BullMQ + Redis: {data.queue.connected ? 'Faol' : 'Ulanmagan'}

@@ -67,9 +67,9 @@ function kpiToneClass(tone: AnalystKpiItem['tone']): string {
     case 'danger':
       return 'border-destructive/30 bg-destructive/5 text-destructive';
     case 'warning':
-      return 'border-amber-500/30 bg-amber-500/5 text-amber-600 dark:text-amber-400';
+      return 'border-warning/30 bg-warning/5 text-warning';
     case 'success':
-      return 'border-emerald-500/30 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400';
+      return 'border-success/30 bg-success/5 text-success';
     default:
       return 'border-border/70 bg-muted/30 text-foreground';
   }
@@ -159,7 +159,7 @@ const ChatTurn = memo(function ChatTurn({
                 className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer shrink-0"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -175,7 +175,7 @@ const ChatTurn = memo(function ChatTurn({
                 className="absolute top-2 right-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/80 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -313,7 +313,7 @@ const ChatTurn = memo(function ChatTurn({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       {entry.feedbackState === 'up' ? (
-                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[10px] font-medium text-success">
                           Rahmat! Fikringiz saqlandi.
                         </span>
                       ) : entry.feedbackState === 'down' && !showCorrection ? (
@@ -330,7 +330,7 @@ const ChatTurn = memo(function ChatTurn({
                             }}
                             title="To‘g‘ri bajarildi"
                             aria-label="To‘g‘ri bajarildi"
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-success hover:bg-success/10 transition-colors cursor-pointer"
                           >
                             <ThumbsUp className="h-3 w-3" />
                             <span>To‘g‘ri</span>
@@ -343,8 +343,8 @@ const ChatTurn = memo(function ChatTurn({
                             className={cn(
                               'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] transition-colors cursor-pointer',
                               showCorrection
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                                : 'text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10',
+                                ? 'bg-warning/15 text-warning'
+                                : 'text-muted-foreground hover:text-warning hover:bg-warning/10',
                             )}
                           >
                             <ThumbsDown className="h-3 w-3" />
@@ -362,7 +362,7 @@ const ChatTurn = memo(function ChatTurn({
                   </div>
 
                   {showCorrection && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 space-y-2">
+                    <div className="rounded-lg border border-warning/30 bg-warning/5 p-2 space-y-2">
                       <div className="text-[11px] font-medium text-foreground">
                         Qaysi birini nazarda tutgan edingiz?
                       </div>
@@ -774,7 +774,7 @@ export const AgentAnalystHud = memo(function AgentAnalystHud() {
             <span
               className={cn(
                 'h-2.5 w-2.5 rounded-full shrink-0',
-                status === 'armed' ? 'bg-destructive animate-pulse' : 'bg-emerald-500',
+                status === 'armed' ? 'bg-destructive animate-pulse' : 'bg-success',
               )}
             />
           )}

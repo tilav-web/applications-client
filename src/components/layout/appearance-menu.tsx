@@ -53,9 +53,7 @@ export const AppearanceMenu = memo(function AppearanceMenu() {
           title="Ko'rinish: rejim va ranglar"
           aria-label="Ko'rinish sozlamalari"
         >
-          <ModeIcon
-            className={cn('h-4 w-4', theme === 'dark' ? 'text-amber-300' : 'text-primary')}
-          />
+          <ModeIcon className={cn('h-4 w-4', theme === 'dark' ? 'text-warning' : 'text-primary')} />
           <span
             aria-hidden
             className="absolute bottom-1.5 right-1.5 h-1.5 w-1.5 bg-primary ring-2 ring-background"

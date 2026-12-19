@@ -967,7 +967,7 @@ export function CriminalCasesPage() {
               {item.has_data_quality_warning && (
                 <span
                   title={item.data_quality_notes || 'Takroriy karta / ma’lumot sifati tekshiruvi'}
-                  className="inline-flex items-center text-amber-600 dark:text-amber-400"
+                  className="inline-flex items-center text-warning"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
                 </span>
@@ -980,7 +980,7 @@ export function CriminalCasesPage() {
             )}
             {prevNumbers.length > 0 && (
               <div
-                className="mt-1 inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-700 dark:text-amber-300"
+                className="mt-1 inline-flex items-center gap-1 rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-mono text-warning"
                 title={`Avvalgi raqamlar: ${prevNumbers.map((p) => p.number).join(', ')}`}
               >
                 <History className="h-2.5 w-2.5" />
@@ -1107,14 +1107,14 @@ export function CriminalCasesPage() {
         return (
           <TableCell key={colId} className="px-3 py-2.5 align-top whitespace-nowrap">
             {appsCount > 0 ? (
-              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 gap-1 font-semibold text-[11px]">
+              <Badge className="bg-success/15 text-success border-success/30 gap-1 font-semibold text-[11px]">
                 <Link2 className="h-3 w-3" />
                 <span>{appsCount} ta ariza</span>
               </Badge>
             ) : (
               <Badge
                 variant="outline"
-                className="border-amber-500/40 text-amber-700 dark:text-amber-300 bg-amber-500/5 gap-1 text-[11px]"
+                className="border-warning/40 text-warning bg-warning/5 gap-1 text-[11px]"
               >
                 <AlertCircle className="h-3 w-3" />
                 <span>Biriktirilmagan</span>
@@ -1245,7 +1245,7 @@ export function CriminalCasesPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => openImportDialogFor('CRIMINAL_CASES')}
-                className="h-8 px-2.5 text-xs gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer font-medium"
+                className="h-8 px-2.5 text-xs gap-1.5 border-success/40 text-success hover:bg-success/10 cursor-pointer font-medium"
                 title="Qo‘zg‘atilgan jinoyatlar Excel (.xlsx) faylini navbat orqali bazaga yuklash"
               >
                 <Upload className="h-3.5 w-3.5" />
@@ -1352,7 +1352,7 @@ export function CriminalCasesPage() {
                   <>
                     <DropdownMenuItem
                       onClick={() => setLinkTargetCase(selection.singleSelected)}
-                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-emerald-600 dark:text-emerald-400"
+                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
                     >
                       <Link2 className="h-3.5 w-3.5" />
                       <span>Ariza biriktirish...</span>
@@ -1385,7 +1385,7 @@ export function CriminalCasesPage() {
                     >
                       {selection.singleSelected.is_solved ? (
                         <>
-                          <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                          <ShieldOff className="h-3.5 w-3.5 text-warning" />
                           <span>Fosh etilmagan deb belgilash</span>
                         </>
                       ) : (
@@ -1440,7 +1440,7 @@ export function CriminalCasesPage() {
                   }
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
-                  <ShieldOff className="h-3.5 w-3.5 text-amber-500" />
+                  <ShieldOff className="h-3.5 w-3.5 text-warning" />
                   <span>
                     Fosh etilmagan deb belgilash (
                     {selection.effectiveSelectedCount.toLocaleString()} ta)

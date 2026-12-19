@@ -259,7 +259,7 @@ function CardEditForm({ card }: { card: Card }) {
                 title="Karta raqamini nusxalash"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -269,10 +269,10 @@ function CardEditForm({ card }: { card: Card }) {
                   variant="outline"
                   className={
                     card.card_status === 'ACTIVE'
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]'
+                      ? 'bg-success/10 text-success border-success/30 text-[10px]'
                       : card.card_status === 'ARRESTED' || card.card_status === 'BLOCKED'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200 text-[10px]'
-                        : 'bg-amber-50 text-amber-700 border-amber-200 text-[10px]'
+                        ? 'bg-danger/10 text-danger border-danger/30 text-[10px]'
+                        : 'bg-warning/10 text-warning border-warning/30 text-[10px]'
                   }
                 >
                   {card.card_status === 'ACTIVE'

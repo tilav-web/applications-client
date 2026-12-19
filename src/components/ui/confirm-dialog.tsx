@@ -66,7 +66,7 @@ export function ConfirmDialog({
               className={cn(
                 'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-xs',
                 isDestructive
-                  ? 'bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400'
+                  ? 'bg-danger/10 text-danger'
                   : 'bg-primary/10 text-primary dark:bg-primary/20',
               )}
             >
@@ -89,10 +89,10 @@ export function ConfirmDialog({
         </AlertDialogHeader>
 
         {expected && (
-          <div className="mt-1 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/20 p-3 space-y-2">
-            <p className="text-xs text-red-800 dark:text-red-300 leading-relaxed">
+          <div className="mt-1 rounded-xl border border-danger/30 bg-danger/7 p-3 space-y-2">
+            <p className="text-xs text-danger leading-relaxed">
               Ommaviy amalni tasdiqlash uchun quyidagi maydonga{' '}
-              <strong className="font-mono font-bold select-all px-1 py-0.5 rounded bg-red-100 dark:bg-red-900/50">
+              <strong className="font-mono font-bold select-all px-1 py-0.5 rounded bg-danger/15">
                 {expected}
               </strong>{' '}
               qiymatini aynan kiriting:

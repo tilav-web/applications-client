@@ -123,22 +123,22 @@ const getStatusTone = (
   const color = (statusItem?.color || '').toLowerCase();
   if (color.includes('amber') || color.includes('yellow') || status === 'JARAYONDA') {
     return {
-      pill: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/35',
-      dot: 'bg-amber-500',
+      pill: 'bg-warning/10 text-warning border-warning/35',
+      dot: 'bg-warning',
       icon: 'dot' as const,
     };
   }
   if (color.includes('emerald') || color.includes('green') || status === 'HAL_QILINDI') {
     return {
-      pill: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/35',
-      dot: 'bg-emerald-500',
+      pill: 'bg-success/10 text-success border-success/35',
+      dot: 'bg-success',
       icon: 'check' as const,
     };
   }
   if (color.includes('red') || color.includes('rose') || status === 'RAD_ETILDI') {
     return {
-      pill: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/35',
-      dot: 'bg-red-500',
+      pill: 'bg-danger/10 text-danger border-danger/35',
+      dot: 'bg-danger',
       icon: 'x' as const,
     };
   }
@@ -703,7 +703,7 @@ export function ApplicationDetailPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsDeleteModalOpen(true)}
-                className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
+                className="h-8 w-8 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
                 title="Arizani o‘chirish"
               >
                 <Trash2 className="h-4 w-4" />
@@ -731,7 +731,7 @@ export function ApplicationDetailPage() {
                 {app.repeat_type === 'REPEAT' && (
                   <Badge
                     variant="outline"
-                    className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold text-xs py-0.5 px-2"
+                    className="border-warning/40 bg-warning/15 text-warning font-bold text-xs py-0.5 px-2"
                   >
                     Takroriy #{app.repeat_sequence || 2}
                   </Badge>
@@ -782,9 +782,9 @@ export function ApplicationDetailPage() {
             {/* O'ng: Yagona holat boshqaruvi va jami zarar */}
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               {totalCalculatedLoss > 0 && (
-                <div className="flex items-center gap-2 rounded-lg border border-red-500/25 bg-red-500/[0.06] px-3 py-1.5">
+                <div className="flex items-center gap-2 rounded-lg border border-danger/25 bg-danger/[0.06] px-3 py-1.5">
                   <span className="text-[11px] font-medium text-muted-foreground">Zarar:</span>
-                  <span className="font-mono text-sm font-extrabold text-red-600 dark:text-red-400">
+                  <span className="font-mono text-sm font-extrabold text-danger">
                     {formatCurrency(totalCalculatedLoss)}
                   </span>
                 </div>
@@ -891,7 +891,7 @@ export function ApplicationDetailPage() {
               onClick={() => scrollToSection('section-finance')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
             >
-              <CreditCard className="h-3.5 w-3.5 text-amber-600" />
+              <CreditCard className="h-3.5 w-3.5 text-warning" />
               <span>O‘tkazmalar va zarar</span>
               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
                 {financialCount}
@@ -913,7 +913,7 @@ export function ApplicationDetailPage() {
               onClick={() => scrollToSection('section-evidence')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
             >
-              <Paperclip className="h-3.5 w-3.5 text-emerald-600" />
+              <Paperclip className="h-3.5 w-3.5 text-success" />
               <span>Dalillar</span>
               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
                 {evidenceFiles.length}
@@ -937,18 +937,18 @@ export function ApplicationDetailPage() {
 
       {/* SHARTLI MUHIM XABARLAR: QO'ZG'ATILGAN JINOYAT ISHI */}
       {app.criminal_case && (
-        <Card className="py-0 gap-0 border-emerald-500/40 bg-emerald-500/[0.04] shadow-2xs overflow-hidden">
+        <Card className="py-0 gap-0 border-success/40 bg-success/[0.04] shadow-2xs overflow-hidden">
           <CardContent className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="h-9 w-9 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg bg-success/15 text-success flex items-center justify-center shrink-0">
                 <Gavel className="h-4.5 w-4.5" />
               </div>
               <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="text-xs font-bold text-success">
                     Qo‘zg‘atilgan jinoyat ishi biriktirilgan
                   </span>
-                  <Badge className="bg-emerald-600 text-white font-mono text-xs">
+                  <Badge className="bg-success text-success-foreground font-mono text-xs">
                     ЖИ № {app.criminal_case.case_number || app.criminal_case.external_stat_id}
                   </Badge>
                   {app.criminal_case.is_solved && (
@@ -1002,7 +1002,7 @@ export function ApplicationDetailPage() {
               variant="outline"
               data-nav-to={`/criminal-cases/${app.criminal_case.id}`}
               onClick={() => navigate(`/criminal-cases/${app.criminal_case!.id}`)}
-              className="shrink-0 h-8 gap-1.5 text-xs border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer print:hidden"
+              className="shrink-0 h-8 gap-1.5 text-xs border-success/40 text-success hover:bg-success/10 cursor-pointer print:hidden"
             >
               <span>Jinoyat ishini ochish</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -1013,7 +1013,7 @@ export function ApplicationDetailPage() {
 
       {/* SHARTLI MUHIM XABARLAR: KO'RIB CHIQISH TUGATILGAN (O'RQ-445) */}
       {app.is_review_terminated && (
-        <div className="rounded-lg border border-rose-500/35 bg-rose-500/[0.06] px-4 py-2.5 flex items-start gap-2.5 text-xs text-rose-700 dark:text-rose-300">
+        <div className="rounded-lg border border-danger/35 bg-danger/[0.06] px-4 py-2.5 flex items-start gap-2.5 text-xs text-danger">
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <span className="font-bold">O‘RQ-445 30-modda: ko‘rib chiqish tugatilgan.</span>{' '}
@@ -1127,15 +1127,13 @@ export function ApplicationDetailPage() {
                         <span
                           className={cn(
                             'mt-1.5 h-2 w-2 rounded-full shrink-0',
-                            app.awareness_status.is_informed ? 'bg-emerald-500' : 'bg-amber-500',
+                            app.awareness_status.is_informed ? 'bg-success' : 'bg-warning',
                           )}
                         />
                         <span
                           className={cn(
                             'text-xs font-semibold leading-snug break-words',
-                            app.awareness_status.is_informed
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400',
+                            app.awareness_status.is_informed ? 'text-success' : 'text-warning',
                           )}
                         >
                           {app.awareness_status.name}
@@ -1229,7 +1227,7 @@ export function ApplicationDetailPage() {
           >
             <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <CreditCard className="h-4.5 w-4.5 text-amber-600 shrink-0" />
+                <CreditCard className="h-4.5 w-4.5 text-warning shrink-0" />
                 <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
                   Pul O‘tkazmalari va Moddiy Zararlar
                 </h2>
@@ -1245,7 +1243,7 @@ export function ApplicationDetailPage() {
               {totalCalculatedLoss > 0 && (
                 <div className="text-xs text-muted-foreground">
                   Jami zarar:{' '}
-                  <strong className="font-mono text-sm text-red-600 dark:text-red-400">
+                  <strong className="font-mono text-sm text-danger">
                     {formatCurrency(totalCalculatedLoss)}
                   </strong>
                 </div>
@@ -1261,7 +1259,7 @@ export function ApplicationDetailPage() {
                       className={cn(
                         'p-3.5 rounded-lg border space-y-3',
                         tf.isTransit
-                          ? 'ml-3 sm:ml-6 border-amber-500/40 bg-amber-500/[0.04]'
+                          ? 'ml-3 sm:ml-6 border-warning/40 bg-warning/[0.04]'
                           : 'border-border/80 bg-muted/15',
                       )}
                     >
@@ -1271,7 +1269,7 @@ export function ApplicationDetailPage() {
                             className={cn(
                               'flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold',
                               tf.isTransit
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                ? 'bg-warning/15 text-warning'
                                 : 'bg-primary/10 text-primary',
                             )}
                           >
@@ -1279,7 +1277,7 @@ export function ApplicationDetailPage() {
                           </span>
                           <span>{tf.title}</span>
                           {tf.isTransit && (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px]">
+                            <Badge className="bg-warning/15 text-warning border-warning/35 text-[10px]">
                               Tranzit
                             </Badge>
                           )}
@@ -1305,9 +1303,7 @@ export function ApplicationDetailPage() {
                           <span
                             className={cn(
                               'text-[10px] uppercase font-bold block',
-                              tf.isTransit
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-blue-600 dark:text-blue-400',
+                              tf.isTransit ? 'text-warning' : 'text-blue-600 dark:text-blue-400',
                             )}
                           >
                             {tf.isTransit ? 'Jo‘natuvchi (Tranzit)' : 'Jo‘natuvchi (Jabrlanuvchi)'}
@@ -1338,9 +1334,7 @@ export function ApplicationDetailPage() {
                           <span
                             className={cn(
                               'font-mono font-black text-sm sm:text-base whitespace-nowrap',
-                              tf.isTransit
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-red-600 dark:text-red-400',
+                              tf.isTransit ? 'text-warning' : 'text-danger',
                             )}
                           >
                             {formatCurrency(tf.amount, tf.currency)}
@@ -1349,9 +1343,9 @@ export function ApplicationDetailPage() {
                         </div>
 
                         {/* Qabul qiluvchi karta / chiqish kanali */}
-                        <div className="p-3 rounded-lg bg-card border border-red-500/30 space-y-1 min-w-0">
+                        <div className="p-3 rounded-lg bg-card border border-danger/30 space-y-1 min-w-0">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-[10px] uppercase font-bold text-red-600 dark:text-red-400">
+                            <span className="text-[10px] uppercase font-bold text-danger">
                               {tf.isTransit
                                 ? 'Keyingi qabul qiluvchi'
                                 : 'Qabul qiluvchi (Firibgar)'}
@@ -1360,8 +1354,8 @@ export function ApplicationDetailPage() {
                               className={cn(
                                 'text-[9px] py-0 px-1.5 shrink-0',
                                 tf.isTransit
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
-                                  : 'bg-red-500/10 text-red-500 border-red-500/20',
+                                  ? 'bg-warning/15 text-warning border-warning/30'
+                                  : 'bg-danger/10 text-danger border-danger/20',
                               )}
                             >
                               {tf.isTransit ? 'Tranzit' : 'Dropper'}
@@ -1421,11 +1415,11 @@ export function ApplicationDetailPage() {
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <div className="flex items-center gap-2 text-xs font-bold text-warning">
                       <Landmark className="h-4 w-4 shrink-0" />
                       <span>Kartasiz moddiy zararlar (Kredit / Nasiya / Mulk)</span>
                     </div>
-                    <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
+                    <span className="font-mono text-xs font-bold text-warning">
                       Jami: {formatCurrency(damagesSubtotal)}
                     </span>
                   </div>
@@ -1434,13 +1428,13 @@ export function ApplicationDetailPage() {
                     {app.damages.map((dmg, idx) => (
                       <div
                         key={dmg.id || idx}
-                        className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/[0.03] space-y-2.5"
+                        className="p-3.5 rounded-lg border border-warning/30 bg-warning/[0.03] space-y-2.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge
                               variant="secondary"
-                              className="text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25"
+                              className="text-[11px] font-bold bg-warning/15 text-warning border border-warning/25"
                             >
                               #{idx + 1}{' '}
                               {APPLICATION_DAMAGE_TYPE_LABELS[dmg.damage_type] || dmg.damage_type}
@@ -1455,7 +1449,7 @@ export function ApplicationDetailPage() {
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-sm font-extrabold text-red-600 dark:text-red-400">
+                          <span className="font-mono text-sm font-extrabold text-danger">
                             {formatCurrency(dmg.amount, dmg.currency || 'UZS')}
                           </span>
                         </div>
@@ -1543,7 +1537,7 @@ export function ApplicationDetailPage() {
                       type="button"
                       size="sm"
                       onClick={() => setTemplateModalState({ isOpen: true })}
-                      className="h-7 px-2.5 text-xs gap-1 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      className="h-7 px-2.5 text-xs gap-1 font-semibold bg-success hover:bg-success/85 text-success-foreground cursor-pointer"
                       title="Rasmiy tergov shablonlari asosida avtomatik to‘ldirib yaratish"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
@@ -1655,7 +1649,7 @@ export function ApplicationDetailPage() {
                             onClick={() =>
                               setDocToDelete({ id: doc.id, title: doc.title || doc.file_name })
                             }
-                            className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-500/10 cursor-pointer"
+                            className="h-7 w-7 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
                             title="O‘chirish"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1682,7 +1676,7 @@ export function ApplicationDetailPage() {
           >
             <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Paperclip className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
+                <Paperclip className="h-4.5 w-4.5 text-success shrink-0" />
                 <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
                   Tergov Dalillari va Ilovalar
                 </h2>
@@ -1972,7 +1966,7 @@ export function ApplicationDetailPage() {
                       className={cn(
                         'rounded-md border px-2.5 py-2 flex items-center justify-between gap-2 transition-colors',
                         isEntered
-                          ? 'bg-emerald-500/[0.08] border-emerald-500/35'
+                          ? 'bg-success/[0.08] border-success/35'
                           : 'bg-muted/20 border-border/70',
                       )}
                       title={sys.description || sys.name}
@@ -2004,7 +1998,7 @@ export function ApplicationDetailPage() {
                             className={cn(
                               'px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer',
                               isEntered
-                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                ? 'bg-success text-success-foreground shadow-2xs'
                                 : 'text-muted-foreground hover:text-foreground',
                             )}
                           >
@@ -2038,7 +2032,7 @@ export function ApplicationDetailPage() {
                           className={cn(
                             'text-[10px] shrink-0',
                             isEntered
-                              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              ? 'border-success/40 bg-success/15 text-success'
                               : 'text-muted-foreground',
                           )}
                         >

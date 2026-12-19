@@ -88,6 +88,15 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  /* Holat ranglari — generator (lib/theme/build-theme.ts) har fon uchun kontrastni kafolatlaydi */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -163,6 +172,14 @@
   --sidebar-accent-foreground: oklch(0.34 calc(0.14 * var(--cs)) var(--h));
   --sidebar-border: oklch(calc(0.9 + var(--bl)) calc(0.015 * var(--nk)) var(--nh));
   --sidebar-ring: var(--primary);
+  --success: oklch(0.52 0.16 152);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.55 0.16 70);
+  --warning-foreground: oklch(0.99 0 0);
+  --danger: oklch(0.52 0.2 25);
+  --danger-foreground: oklch(0.99 0 0);
+  --info: oklch(0.52 0.14 235);
+  --info-foreground: oklch(0.99 0 0);
   /* Sahifa fonidagi yumshoq rangli nur */
   --app-glow: color-mix(in oklch, var(--primary) 7%, transparent);
 }
@@ -202,6 +219,14 @@
   --sidebar-accent-foreground: oklch(0.96 calc(0.04 * var(--cs)) var(--h));
   --sidebar-border: oklch(calc(0.25 + var(--bl)) calc(0.016 * var(--nk)) var(--nh));
   --sidebar-ring: var(--primary);
+  --success: oklch(0.72 0.16 152);
+  --success-foreground: oklch(0.18 0.03 152);
+  --warning: oklch(0.72 0.16 70);
+  --warning-foreground: oklch(0.18 0.03 70);
+  --danger: oklch(0.72 0.2 25);
+  --danger-foreground: oklch(0.18 0.03 25);
+  --info: oklch(0.72 0.14 235);
+  --info-foreground: oklch(0.18 0.03 235);
   --app-glow: color-mix(in oklch, var(--primary) 11%, transparent);
 }
 

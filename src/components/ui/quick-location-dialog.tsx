@@ -304,7 +304,7 @@ function QuickLocationBody({
               autoFocus
             />
             {matchedExistingRegion && (
-              <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+              <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                 <CheckCircle2 className="h-3 w-3" />
                 Bazada mavjud — «{matchedExistingRegion.name}» biriktiriladi
               </Badge>
@@ -371,7 +371,7 @@ function QuickLocationBody({
               className="h-9 text-xs"
             />
             {matchedExistingDistrict && (
-              <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+              <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                 <CheckCircle2 className="h-3 w-3" />
                 Bazada mavjud — «{matchedExistingDistrict.name}» biriktiriladi
               </Badge>

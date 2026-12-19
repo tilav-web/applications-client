@@ -95,9 +95,9 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
           <div
             className={`h-9 w-9 rounded flex items-center justify-center shrink-0 ${
               isDropper
-                ? 'bg-red-50 text-red-600 border border-red-200'
+                ? 'bg-danger/10 text-danger border border-danger/30'
                 : isTransit
-                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                  ? 'bg-warning/10 text-warning border border-warning/30'
                   : 'bg-primary/10 text-primary border border-primary/25'
             }`}
           >
@@ -153,11 +153,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                 className="h-7 px-2.5 gap-1 text-xs cursor-pointer bg-card border-border text-foreground/85 hover:bg-muted"
                 title="Nusxa olish"
               >
-                {copied ? (
-                  <Check className="h-3 w-3 text-emerald-600" />
-                ) : (
-                  <Copy className="h-3 w-3" />
-                )}
+                {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
                 <span>{copied ? 'Nusxalandi' : 'Nusxa'}</span>
               </Button>
             </div>
@@ -175,12 +171,12 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
             )}
 
             {isDropper ? (
-              <Badge className="bg-red-50 text-red-600 border border-red-200 text-xs font-bold gap-1 shadow-none">
+              <Badge className="bg-danger/10 text-danger border border-danger/30 text-xs font-bold gap-1 shadow-none">
                 <ShieldAlert className="h-3 w-3" />
                 Firibgar / Dropper
               </Badge>
             ) : isTransit ? (
-              <Badge className="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold shadow-none">
+              <Badge className="bg-warning/10 text-warning border border-warning/30 text-xs font-semibold shadow-none">
                 Tranzit Vositachi
               </Badge>
             ) : isVictim ? (
@@ -192,7 +188,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
             {node.isUnknownDestination && (
               <Badge
                 variant="secondary"
-                className="text-xs text-amber-700 bg-amber-50 border border-amber-200"
+                className="text-xs text-warning bg-warning/10 border border-warning/30"
               >
                 ❓ Noaniq manzil
               </Badge>
@@ -245,20 +241,20 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
         <div className="grid grid-cols-2 gap-3">
           <div className="border border-border bg-card p-3 space-y-1">
             <span className="text-[10px] uppercase font-medium text-muted-foreground flex items-center gap-1">
-              <ArrowDownLeft className="h-3 w-3 text-emerald-600" />
+              <ArrowDownLeft className="h-3 w-3 text-success" />
               Kiruvchi (Total In)
             </span>
-            <span className="font-mono text-sm font-bold text-emerald-700 block">
+            <span className="font-mono text-sm font-bold text-success block">
               {formatCurrency(node.totalIn)}
             </span>
           </div>
 
           <div className="border border-border bg-card p-3 space-y-1">
             <span className="text-[10px] uppercase font-medium text-muted-foreground flex items-center gap-1">
-              <ArrowUpRight className="h-3 w-3 text-rose-600" />
+              <ArrowUpRight className="h-3 w-3 text-danger" />
               Chiquvchi (Total Out)
             </span>
-            <span className="font-mono text-sm font-bold text-rose-600 block">
+            <span className="font-mono text-sm font-bold text-danger block">
               {formatCurrency(node.totalOut)}
             </span>
           </div>
@@ -299,7 +295,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                         variant="outline"
                         className={`text-[10px] px-1.5 py-0 ${
                           isItemReceiver
-                            ? 'bg-red-50 text-red-600 border-red-200'
+                            ? 'bg-danger/10 text-danger border-danger/30'
                             : 'bg-primary/10 text-primary border-primary/25'
                         }`}
                       >
@@ -329,7 +325,7 @@ export const NodeDetailsDrawer: React.FC<Props> = ({ node, onClose }) => {
                       <div className="text-right">
                         {appItem.transfer_amount !== undefined &&
                           appItem.transfer_amount !== null && (
-                            <span className="font-mono font-bold text-rose-600 text-xs block">
+                            <span className="font-mono font-bold text-danger text-xs block">
                               {formatCurrency(appItem.transfer_amount, appItem.currency)}
                             </span>
                           )}

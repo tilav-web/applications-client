@@ -219,7 +219,7 @@ export function UnifiedExcelImportDialog() {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-500 shrink-0" />
+            <FileSpreadsheet className="h-5 w-5 text-success shrink-0" />
             <span>{config.title}</span>
           </DialogTitle>
           <DialogDescription>{config.description}</DialogDescription>
@@ -238,9 +238,9 @@ export function UnifiedExcelImportDialog() {
                   className={cn(
                     'rounded-lg border px-2 py-1.5 text-center text-[11px] font-semibold transition-all',
                     failedStep
-                      ? 'border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400'
+                      ? 'border-danger/40 bg-danger/10 text-danger'
                       : done
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        ? 'border-success/40 bg-success/10 text-success'
                         : active
                           ? 'border-primary/50 bg-primary/10 text-primary animate-pulse'
                           : 'border-border/60 bg-muted/30 text-muted-foreground',
@@ -285,7 +285,7 @@ export function UnifiedExcelImportDialog() {
                   e.target.value = '';
                 }}
               />
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-success/10 text-success">
                 <Upload className="h-6 w-6" />
               </div>
               {selectedFile ? (
@@ -370,7 +370,7 @@ export function UnifiedExcelImportDialog() {
             <div className="space-y-1.5">
               <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary via-blue-500 to-emerald-500 transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-primary via-blue-500 to-success transition-all duration-500"
                   style={{ width: `${Math.max(3, activeJob.percent)}%` }}
                 />
               </div>
@@ -401,8 +401,8 @@ export function UnifiedExcelImportDialog() {
                   : 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
               }
             >
-              <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+              <div className="rounded-lg border border-success/25 bg-success/5 p-2.5 text-center">
+                <div className="text-lg font-extrabold font-mono text-success">
                   {activeJob.createdCount}
                 </div>
                 <div className="text-[11px] text-muted-foreground">Yangi qo‘shildi</div>
@@ -418,15 +418,15 @@ export function UnifiedExcelImportDialog() {
                 </div>
               </div>
               {effectiveType !== 'APPLICATIONS' && (
-                <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
-                  <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
+                <div className="rounded-lg border border-warning/25 bg-warning/5 p-2.5 text-center">
+                  <div className="text-lg font-extrabold font-mono text-warning">
                     {activeJob.caseNumberChangedCount}
                   </div>
                   <div className="text-[11px] text-muted-foreground">{config.thirdLabel}</div>
                 </div>
               )}
-              <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold font-mono text-red-600 dark:text-red-400">
+              <div className="rounded-lg border border-danger/25 bg-danger/5 p-2.5 text-center">
+                <div className="text-lg font-extrabold font-mono text-danger">
                   {activeJob.errorCount}
                 </div>
                 <div className="text-[11px] text-muted-foreground">Xatoliklar</div>
@@ -450,9 +450,9 @@ export function UnifiedExcelImportDialog() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm font-bold text-foreground">
                 {isCompleted ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
                 ) : (
-                  <XCircle className="h-5 w-5 text-red-500 shrink-0" />
+                  <XCircle className="h-5 w-5 text-danger shrink-0" />
                 )}
                 <span>
                   {isCompleted
@@ -466,7 +466,7 @@ export function UnifiedExcelImportDialog() {
             </div>
 
             {isFailed && activeJob.errorMessage && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
+              <div className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
                 {activeJob.errorMessage}
               </div>
             )}
@@ -480,8 +480,8 @@ export function UnifiedExcelImportDialog() {
                       : 'grid grid-cols-2 sm:grid-cols-4 gap-2.5'
                   }
                 >
-                  <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 text-center">
-                    <div className="text-lg font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+                  <div className="rounded-lg border border-success/25 bg-success/5 p-2.5 text-center">
+                    <div className="text-lg font-extrabold font-mono text-success">
                       {activeJob.createdCount}
                     </div>
                     <div className="text-[11px] text-muted-foreground">Yangi qo‘shildi</div>
@@ -499,15 +499,15 @@ export function UnifiedExcelImportDialog() {
                     </div>
                   </div>
                   {effectiveType !== 'APPLICATIONS' && (
-                    <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
-                      <div className="text-lg font-extrabold font-mono text-amber-600 dark:text-amber-400">
+                    <div className="rounded-lg border border-warning/25 bg-warning/5 p-2.5 text-center">
+                      <div className="text-lg font-extrabold font-mono text-warning">
                         {activeJob.caseNumberChangedCount}
                       </div>
                       <div className="text-[11px] text-muted-foreground">{config.thirdLabel}</div>
                     </div>
                   )}
-                  <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 text-center">
-                    <div className="text-lg font-extrabold font-mono text-red-600 dark:text-red-400">
+                  <div className="rounded-lg border border-danger/25 bg-danger/5 p-2.5 text-center">
+                    <div className="text-lg font-extrabold font-mono text-danger">
                       {activeJob.errorCount}
                     </div>
                     <div className="text-[11px] text-muted-foreground">Xatoliklar</div>
@@ -515,8 +515,8 @@ export function UnifiedExcelImportDialog() {
                 </div>
 
                 {activeJob.details?.errorReportBase64 && activeJob.details?.errorReportFileName && (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-xs">
-                    <span className="text-amber-800 dark:text-amber-200">
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2.5 text-xs">
+                    <span className="text-warning">
                       Xatoli qatorlar qizil fon bilan belgilangan Excel faylida tayyorlandi.
                     </span>
                     <Button
@@ -539,7 +539,7 @@ export function UnifiedExcelImportDialog() {
 
                 {activeJob.details?.changedCases && activeJob.details.changedCases.length > 0 && (
                   <div className="space-y-1.5 pt-1">
-                    <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                    <p className="text-xs font-semibold text-warning">
                       Rasmiy ЖИ рақамига o‘tgan jinoyatlar ({activeJob.details.changedCases.length}{' '}
                       ta):
                     </p>
@@ -553,7 +553,7 @@ export function UnifiedExcelImportDialog() {
                             <span className="text-muted-foreground line-through">
                               {item.old_case_number || '—'}
                             </span>
-                            <ArrowRight className="h-3 w-3 text-amber-500" />
+                            <ArrowRight className="h-3 w-3 text-warning" />
                             <span className="font-bold text-foreground">
                               {item.new_case_number}
                             </span>
@@ -571,11 +571,11 @@ export function UnifiedExcelImportDialog() {
 
                 {activeJob.details?.errors && activeJob.details.errors.length > 0 && (
                   <div className="space-y-1.5 pt-1">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-danger">
                       <AlertCircle className="h-3.5 w-3.5" />
                       Xatolik chiqqan qatorlar ({activeJob.details.errors.length} ta):
                     </p>
-                    <div className="max-h-32 overflow-y-auto space-y-1 rounded-lg border border-red-500/30 bg-red-500/5 p-2 text-xs text-red-700 dark:text-red-300">
+                    <div className="max-h-32 overflow-y-auto space-y-1 rounded-lg border border-danger/30 bg-danger/5 p-2 text-xs text-danger">
                       {activeJob.details.errors.map((e, idx) => (
                         <div key={`${e.rowNumber}-${idx}`}>
                           <span className="font-mono font-semibold">{e.rowNumber}-qator</span>

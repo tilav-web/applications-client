@@ -349,14 +349,14 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
 
           {/* Total Flow */}
           <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2">
-            <div className="p-1.5 bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
+            <div className="p-1.5 bg-success/10 text-success border border-success/30 shrink-0">
               <TrendingUp className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
               <span className="text-[9.5px] text-muted-foreground block leading-tight">
                 Umumiy Oqim
               </span>
-              <span className="text-xs sm:text-sm font-bold text-emerald-700 font-mono truncate block">
+              <span className="text-xs sm:text-sm font-bold text-success font-mono truncate block">
                 {formatSum(summary.totalFlowAmount)}
               </span>
             </div>
@@ -364,14 +364,14 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
 
           {/* Droppers Count */}
           <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2">
-            <div className="p-1.5 bg-red-50 text-red-600 border border-red-200 shrink-0">
+            <div className="p-1.5 bg-danger/10 text-danger border border-danger/30 shrink-0">
               <AlertOctagon className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
               <span className="text-[9.5px] text-muted-foreground block leading-tight">
                 Dropper Kartalar
               </span>
-              <span className="text-xs sm:text-sm font-bold text-red-600 font-mono">
+              <span className="text-xs sm:text-sm font-bold text-danger font-mono">
                 {summary.droppersCount}
               </span>
             </div>
@@ -394,14 +394,14 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
 
           {/* Blacklisted / Suspicious Cards */}
           <div className="bg-card border border-border p-1.5 shadow-xs flex items-center gap-2 col-span-2 sm:col-span-1">
-            <div className="p-1.5 bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+            <div className="p-1.5 bg-danger/10 text-danger border border-danger/30 shrink-0">
               <ShieldCheck className="w-3.5 h-3.5" />
             </div>
             <div className="overflow-hidden">
               <span className="text-[9.5px] text-muted-foreground block leading-tight">
                 Xavfli Kartalar
               </span>
-              <span className="text-xs sm:text-sm font-bold text-rose-700 font-mono">
+              <span className="text-xs sm:text-sm font-bold text-danger font-mono">
                 {summary.blacklistedCount}
               </span>
             </div>
@@ -446,8 +446,8 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
             <span className="font-medium">Moliyaviy tarmoq xaritasi shakllantirilmoqda...</span>
           </div>
         ) : isError ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-red-500 p-6 text-center">
-            <ShieldAlert className="w-8 h-8 text-red-500" />
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-danger p-6 text-center">
+            <ShieldAlert className="w-8 h-8 text-danger" />
             <span className="font-medium">
               {(error as Error)?.message || 'Graf ma‘lumotlarini yuklashda xatolik yuz berdi'}
             </span>
@@ -455,7 +455,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
               variant="outline"
               size="sm"
               onClick={() => refetch()}
-              className="mt-2 text-xs border-red-300 text-red-600 hover:bg-red-50"
+              className="mt-2 text-xs border-danger/30 text-danger hover:bg-danger/10"
             >
               Qayta urinish
             </Button>

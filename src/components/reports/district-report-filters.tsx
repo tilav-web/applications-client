@@ -194,7 +194,7 @@ export const DistrictReportFiltersBar = memo(function DistrictReportFiltersBar({
                 setDraftMax('');
                 onClearAll();
               }}
-              className="h-7 px-2 text-[11px] text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 gap-1 cursor-pointer"
+              className="h-7 px-2 text-[11px] text-danger hover:text-danger/80 hover:bg-danger/10 gap-1 cursor-pointer"
             >
               <X className="h-3 w-3" />
               <span>Tozalash</span>

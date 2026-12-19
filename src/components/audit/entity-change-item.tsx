@@ -57,11 +57,11 @@ export const EntityChangeRow = memo(function EntityChangeRow({
           {visible.map(([field, change]) => (
             <li key={field} className="flex flex-wrap items-baseline gap-1.5">
               <span className="text-muted-foreground">{changeFieldLabel(field)}:</span>
-              <span className="line-through decoration-rose-400/60 text-rose-600/90 break-all">
+              <span className="line-through decoration-danger/60 text-danger/90 break-all">
                 {formatChangeValue(change.old)}
               </span>
               <span aria-hidden="true">→</span>
-              <span className="font-medium text-emerald-700 break-all">
+              <span className="font-medium text-success break-all">
                 {formatChangeValue(change.new)}
               </span>
             </li>

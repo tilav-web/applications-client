@@ -234,7 +234,7 @@ export interface MissingFieldsWarningDialogProps {
 function FieldStatusPill({ filled, required = false }: { filled: boolean; required?: boolean }) {
   if (filled) {
     return (
-      <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-[10px] py-0 px-1.5 font-semibold">
+      <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px] py-0 px-1.5 font-semibold">
         <CheckCircle2 className="h-3 w-3" />
         Kiritildi
       </Badge>
@@ -244,7 +244,7 @@ function FieldStatusPill({ filled, required = false }: { filled: boolean; requir
     return (
       <Badge
         variant="outline"
-        className="border-red-500 bg-red-500/15 text-red-600 dark:text-red-400 text-[10px] py-0 px-1.5 font-bold"
+        className="border-danger bg-danger/15 text-danger text-[10px] py-0 px-1.5 font-bold"
       >
         Majburiy *
       </Badge>
@@ -253,7 +253,7 @@ function FieldStatusPill({ filled, required = false }: { filled: boolean; requir
   return (
     <Badge
       variant="outline"
-      className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] py-0 px-1.5 font-medium"
+      className="border-warning/40 bg-warning/10 text-warning text-[10px] py-0 px-1.5 font-medium"
     >
       Kiritilmagan
     </Badge>
@@ -396,8 +396,8 @@ export function MissingFieldsWarningDialog({
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                   hasUnfilledRequired
-                    ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40'
-                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                    ? 'bg-danger/15 text-danger border-danger/40'
+                    : 'bg-warning/15 text-warning border-warning/30'
                 }`}
               >
                 {hasUnfilledRequired ? (
@@ -417,7 +417,7 @@ export function MissingFieldsWarningDialog({
               {hasUnfilledRequired && (
                 <Badge
                   variant="outline"
-                  className="border-red-500 bg-red-500/15 text-red-600 dark:text-red-400 font-mono text-xs px-2.5 py-0.5 font-bold"
+                  className="border-danger bg-danger/15 text-danger font-mono text-xs px-2.5 py-0.5 font-bold"
                 >
                   Majburiy qoldi: {unfilledRequiredKeys.length} ta
                 </Badge>
@@ -426,8 +426,8 @@ export function MissingFieldsWarningDialog({
                 variant="outline"
                 className={
                   allNowFilled
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono text-xs px-2.5 py-0.5'
-                    : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-xs px-2.5 py-0.5'
+                    ? 'border-success/40 bg-success/10 text-success font-mono text-xs px-2.5 py-0.5'
+                    : 'border-warning/40 bg-warning/10 text-warning font-mono text-xs px-2.5 py-0.5'
                 }
               >
                 {filledCount} / {totalMissingCount} to‘ldirildi
@@ -437,9 +437,7 @@ export function MissingFieldsWarningDialog({
 
           <DialogDescription
             className={`text-xs sm:text-sm leading-relaxed ${
-              hasUnfilledRequired
-                ? 'text-red-600 dark:text-red-400 font-medium'
-                : 'text-muted-foreground'
+              hasUnfilledRequired ? 'text-danger font-medium' : 'text-muted-foreground'
             }`}
           >
             {hasUnfilledRequired
@@ -466,16 +464,16 @@ export function MissingFieldsWarningDialog({
                       <label
                         htmlFor="warning-source-select"
                         className={`text-xs font-semibold flex items-center gap-1.5 ${
-                          !isSourceFilled ? 'text-red-600 dark:text-red-400' : 'text-foreground'
+                          !isSourceFilled ? 'text-danger ' : 'text-foreground'
                         }`}
                       >
                         <Radio
                           className={`h-3.5 w-3.5 ${
-                            !isSourceFilled ? 'text-red-500' : 'text-primary'
+                            !isSourceFilled ? 'text-danger' : 'text-primary'
                           }`}
                         />
                         <span>
-                          Murojaat manbasi <span className="text-red-500">*</span>
+                          Murojaat manbasi <span className="text-danger">*</span>
                         </span>
                       </label>
                       <FieldStatusPill filled={isSourceFilled} required />
@@ -486,7 +484,7 @@ export function MissingFieldsWarningDialog({
                       onChange={(e) => onSourceChange(e.target.value || null)}
                       className={`h-10 w-full rounded-md border px-3 py-2 text-xs font-semibold shadow-xs focus:outline-none focus:ring-2 cursor-pointer transition-colors ${
                         !isSourceFilled
-                          ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 text-red-700 dark:text-red-300 ring-2 ring-red-500/20 focus:ring-red-500'
+                          ? 'border-danger bg-danger/5 text-danger ring-2 ring-danger/20 focus:ring-danger'
                           : 'border-input bg-background text-foreground focus:ring-ring'
                       }`}
                     >
@@ -498,7 +496,7 @@ export function MissingFieldsWarningDialog({
                       ))}
                     </select>
                     {!isSourceFilled && (
-                      <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                      <p className="text-[11px] font-semibold text-danger">
                         Murojaat manbasini tanlash majburiy
                       </p>
                     )}
@@ -534,17 +532,17 @@ export function MissingFieldsWarningDialog({
 
           {/* 2-GURUH: FUQARO SHAXSIY VA YASHASH MA'LUMOTLARI */}
           {hasCitizenGroup && (
-            <div className="rounded-xl border border-red-200/70 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/15 p-4 space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-200/60 dark:border-red-900/40 pb-2">
+            <div className="rounded-xl border border-danger/24 bg-danger/5 p-4 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-danger/21 pb-2">
                 <div className="flex items-center gap-2">
-                  <User className="h-4 w-4 text-red-600 dark:text-red-400 shrink-0" />
+                  <User className="h-4 w-4 text-danger shrink-0" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
                     Fuqaro shaxsiy va yashash ma’lumotlari
                   </h3>
                 </div>
 
                 {selectedCitizenId && (
-                  <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1.5 text-[11px] py-0.5 px-2">
+                  <Badge className="bg-success/10 text-success border-success/30 gap-1.5 text-[11px] py-0.5 px-2">
                     <CheckCircle2 className="h-3 w-3" />
                     Bazadagi fuqaro biriktirildi
                     <button
@@ -569,10 +567,10 @@ export function MissingFieldsWarningDialog({
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-xs font-semibold ${
-                            !isGenderFilled ? 'text-red-600 dark:text-red-400' : 'text-foreground'
+                            !isGenderFilled ? 'text-danger ' : 'text-foreground'
                           }`}
                         >
-                          Jinsi <span className="text-red-500">*</span>
+                          Jinsi <span className="text-danger">*</span>
                         </span>
                         <FieldStatusPill filled={isGenderFilled} required />
                       </div>
@@ -589,7 +587,7 @@ export function MissingFieldsWarningDialog({
                             citizenForm.gender === 'male'
                               ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                               : !isGenderFilled
-                                ? 'border-red-500 bg-red-50/60 dark:bg-red-950/30 text-red-700 dark:text-red-300 ring-2 ring-red-500/20 hover:bg-red-100/70'
+                                ? 'border-danger bg-danger/6 text-danger ring-2 ring-danger/20 hover:bg-danger/10'
                                 : 'bg-background hover:bg-muted text-foreground border-input'
                           }`}
                         >
@@ -607,7 +605,7 @@ export function MissingFieldsWarningDialog({
                             citizenForm.gender === 'female'
                               ? 'bg-pink-600 text-white border-pink-600 shadow-xs'
                               : !isGenderFilled
-                                ? 'border-red-500 bg-red-50/60 dark:bg-red-950/30 text-red-700 dark:text-red-300 ring-2 ring-red-500/20 hover:bg-red-100/70'
+                                ? 'border-danger bg-danger/6 text-danger ring-2 ring-danger/20 hover:bg-danger/10'
                                 : 'bg-background hover:bg-muted text-foreground border-input'
                           }`}
                         >
@@ -615,7 +613,7 @@ export function MissingFieldsWarningDialog({
                         </button>
                       </div>
                       {!isGenderFilled && (
-                        <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                        <p className="text-[11px] font-semibold text-danger">
                           Jinsini tanlash majburiy
                         </p>
                       )}
@@ -752,18 +750,16 @@ export function MissingFieldsWarningDialog({
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-xs font-semibold flex items-center gap-1.5 ${
-                            !isCitizenDistrictFilled
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-foreground'
+                            !isCitizenDistrictFilled ? 'text-danger ' : 'text-foreground'
                           }`}
                         >
                           <MapPin
                             className={`h-3.5 w-3.5 ${
-                              !isCitizenDistrictFilled ? 'text-red-500' : 'text-primary'
+                              !isCitizenDistrictFilled ? 'text-danger' : 'text-primary'
                             }`}
                           />
                           <span>
-                            Yashash tumani <span className="text-red-500">*</span>
+                            Yashash tumani <span className="text-danger">*</span>
                           </span>
                         </span>
                         <FieldStatusPill filled={isCitizenDistrictFilled} required />
@@ -787,7 +783,7 @@ export function MissingFieldsWarningDialog({
                         searchPlaceholder="Tuman yoki viloyat nomini qidiring..."
                       />
                       {!isCitizenDistrictFilled && (
-                        <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                        <p className="text-[11px] font-semibold text-danger">
                           Yashash tumanini tanlash majburiy
                         </p>
                       )}
@@ -799,14 +795,12 @@ export function MissingFieldsWarningDialog({
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`text-xs font-semibold flex items-center gap-1.5 min-w-0 ${
-                            !isCitizenMahallaFilled
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-foreground'
+                            !isCitizenMahallaFilled ? 'text-danger ' : 'text-foreground'
                           }`}
                         >
                           <Building2
                             className={`h-3.5 w-3.5 shrink-0 ${
-                              !isCitizenMahallaFilled ? 'text-red-500' : 'text-primary'
+                              !isCitizenMahallaFilled ? 'text-danger' : 'text-primary'
                             }`}
                           />
                           <span className="truncate">
@@ -814,7 +808,7 @@ export function MissingFieldsWarningDialog({
                             {!missingSet.has('citizenDistrict') && currentCitizenDistrict?.name
                               ? ` (${currentCitizenDistrict.name})`
                               : ''}{' '}
-                            <span className="text-red-500">*</span>
+                            <span className="text-danger">*</span>
                           </span>
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -859,7 +853,7 @@ export function MissingFieldsWarningDialog({
                         searchPlaceholder="Mahalla nomini qidiring..."
                       />
                       {!isCitizenMahallaFilled && (
-                        <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                        <p className="text-[11px] font-semibold text-danger">
                           Yashash mahallasini tanlash majburiy
                         </p>
                       )}
@@ -917,18 +911,16 @@ export function MissingFieldsWarningDialog({
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`text-xs font-semibold flex items-center gap-1.5 ${
-                          !isTargetDistrictFilled
-                            ? 'text-red-600 dark:text-red-400'
-                            : 'text-foreground'
+                          !isTargetDistrictFilled ? 'text-danger ' : 'text-foreground'
                         }`}
                       >
                         <MapPin
                           className={`h-3.5 w-3.5 ${
-                            !isTargetDistrictFilled ? 'text-red-500' : 'text-primary'
+                            !isTargetDistrictFilled ? 'text-danger' : 'text-primary'
                           }`}
                         />
                         <span>
-                          Ariza yo‘naltirilgan tuman <span className="text-red-500">*</span>
+                          Ariza yo‘naltirilgan tuman <span className="text-danger">*</span>
                         </span>
                       </span>
                       <FieldStatusPill filled={isTargetDistrictFilled} required />
@@ -944,7 +936,7 @@ export function MissingFieldsWarningDialog({
                       searchPlaceholder="Qashqadaryo tumanini qidiring..."
                     />
                     {!isTargetDistrictFilled && (
-                      <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                      <p className="text-[11px] font-semibold text-danger">
                         Ariza yo‘naltirilgan tumanni tanlash majburiy
                       </p>
                     )}
@@ -1049,7 +1041,7 @@ export function MissingFieldsWarningDialog({
                         >
                           <label className="text-xs font-medium text-foreground">
                             {mf.label}
-                            {mf.is_required && <span className="text-rose-500 ml-0.5">*</span>}
+                            {mf.is_required && <span className="text-danger ml-0.5">*</span>}
                           </label>
                           {mf.field_type === 'SELECT' &&
                           Array.isArray(mf.options) &&
@@ -1118,7 +1110,7 @@ export function MissingFieldsWarningDialog({
             disabled={isSubmitting}
             className={`h-10 text-xs font-bold px-6 gap-2 shadow-md cursor-pointer w-full sm:w-auto ${
               hasUnfilledRequired
-                ? 'bg-red-600 hover:bg-red-700 text-white shadow-red-500/20'
+                ? 'bg-danger hover:bg-danger/85 text-danger-foreground shadow-danger/20'
                 : 'bg-primary hover:bg-primary/90 text-primary-foreground'
             }`}
           >

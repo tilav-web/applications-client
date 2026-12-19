@@ -182,7 +182,7 @@ export function ExternalSystemsReferenceTab() {
                     {item.is_active !== false ? (
                       <Badge
                         variant="outline"
-                        className="text-[10px] border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        className="text-[10px] border-success/30 text-success"
                       >
                         Faol
                       </Badge>

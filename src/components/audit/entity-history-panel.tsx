@@ -32,7 +32,7 @@ function EntityHistoryPanel({ entityType, entityId }: EntityHistoryPanelProps) {
     return <p className="text-xs text-muted-foreground py-3">Tarix yuklanmoqda...</p>;
   }
   if (isError) {
-    return <p className="text-xs text-rose-600 py-3">Tarixni yuklab bo‘lmadi</p>;
+    return <p className="text-xs text-danger py-3">Tarixni yuklab bo‘lmadi</p>;
   }
   if (items.length === 0) {
     return <p className="text-xs text-muted-foreground py-3">Hozircha o‘zgarishlar tarixi yo‘q</p>;

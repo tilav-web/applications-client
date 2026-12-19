@@ -234,10 +234,10 @@ function getCategoryIcon(key: string, category?: string | null, className = 'w-3
     k.includes('whatsapp') ||
     c.includes('aloqa')
   ) {
-    return <Phone className={cn('text-emerald-500', className)} />;
+    return <Phone className={cn('text-success', className)} />;
   }
   if (k.includes('card') || k.includes('karta') || k.includes('bank_account')) {
-    return <CreditCard className={cn('text-amber-500', className)} />;
+    return <CreditCard className={cn('text-warning', className)} />;
   }
   if (
     k.includes('crypto') ||
@@ -482,7 +482,7 @@ export function SuspectTreeBuilder({
     return (
       <div className="space-y-2.5 w-full min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
+          <ShieldAlert className="w-4 h-4 text-danger shrink-0" />
           <span className="text-xs font-bold tracking-wider uppercase text-foreground">
             Firibgar / Gumonlanuvchi maʼlumotlari
           </span>
@@ -550,7 +550,7 @@ export function SuspectTreeBuilder({
       {/* Sarlavha paneli */}
       <div className="flex items-center justify-between pb-1">
         <div className="flex items-center gap-2">
-          <div className="p-1 rounded-md bg-rose-500/10 text-rose-500">
+          <div className="p-1 rounded-md bg-danger/10 text-danger">
             <ShieldAlert className="w-3.5 h-3.5" />
           </div>
           <span className="text-xs font-bold tracking-wider uppercase text-foreground">
@@ -569,7 +569,7 @@ export function SuspectTreeBuilder({
             variant="ghost"
             size="sm"
             onClick={() => setIsClearConfirmOpen(true)}
-            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 gap-1 cursor-pointer"
+            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-danger hover:bg-danger/10 gap-1 cursor-pointer"
           >
             <Trash2 className="w-3 h-3" />
             Tozalash
@@ -698,7 +698,7 @@ export function SuspectTreeBuilder({
                       type="button"
                       disabled={isSinglePristineRow}
                       onClick={() => handleRemoveRow(row.id)}
-                      className="h-8 w-8 xl:h-7 xl:w-7 rounded-md border border-transparent hover:border-rose-500/30 hover:bg-rose-500/10 text-muted-foreground/60 hover:text-rose-500 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:border-transparent disabled:hover:bg-transparent disabled:hover:text-muted-foreground/60 flex items-center justify-center transition-all cursor-pointer"
+                      className="h-8 w-8 xl:h-7 xl:w-7 rounded-md border border-transparent hover:border-danger/30 hover:bg-danger/10 text-muted-foreground/60 hover:text-danger disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:border-transparent disabled:hover:bg-transparent disabled:hover:text-muted-foreground/60 flex items-center justify-center transition-all cursor-pointer"
                       title={displayItems.length === 1 ? 'Qatorni tozalash' : 'Qatorni o‘chirish'}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

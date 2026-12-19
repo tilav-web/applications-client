@@ -1537,11 +1537,11 @@ export const GraphCanvas: React.FC<Props> = ({
       {/* Legend Badge Bar */}
       <div className="absolute top-4 right-4 z-20 hidden md:flex flex-wrap items-center gap-3 bg-card border border-border px-3.5 py-1.5 text-[11px] shadow-sm font-medium text-foreground/85">
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-red-500/30"></span>
+          <span className="h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-danger/30"></span>
           Firibgar / Dropper
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+          <span className="h-2.5 w-2.5 rounded-full bg-warning"></span>
           Tranzit
         </span>
         <span className="flex items-center gap-1.5">
@@ -1553,7 +1553,7 @@ export const GraphCanvas: React.FC<Props> = ({
           Kripto / Birja
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
+          <span className="h-2.5 w-2.5 rounded-full bg-success"></span>
           Naqd (ATM)
         </span>
         <span className="flex items-center gap-1.5">

@@ -309,7 +309,7 @@ export function DossierQuickDrawer({
                           key={`${clue.path}-${clue.value}-${i}`}
                           className={`px-3 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
                             isRepeated
-                              ? 'border-rose-500/45 bg-rose-500/8'
+                              ? 'border-danger/45 bg-danger/8'
                               : 'border-border/80 bg-muted/20'
                           }`}
                         >
@@ -322,7 +322,7 @@ export function DossierQuickDrawer({
                             </span>
                           </div>
                           {isRepeated && (
-                            <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 text-[10px] font-bold gap-1 shrink-0">
+                            <Badge className="bg-danger/15 text-danger border-danger/35 text-[10px] font-bold gap-1 shrink-0">
                               <ShieldAlert className="h-3 w-3" />
                               Takrorlangan
                             </Badge>
@@ -350,7 +350,7 @@ export function DossierQuickDrawer({
                           {formatDossierDate(tr.transfer_date)}{' '}
                           {tr.payment_provider?.name ? `· ${tr.payment_provider.name}` : ''}
                         </span>
-                        <span className="font-mono font-extrabold text-rose-600 dark:text-rose-400">
+                        <span className="font-mono font-extrabold text-danger">
                           {formatDossierMoney(tr.amount, tr.currency || 'UZS')}
                         </span>
                       </div>
@@ -380,10 +380,10 @@ export function DossierQuickDrawer({
                           <button
                             type="button"
                             onClick={() => pushTarget({ type: 'card', id: tr.receiver_card!.id })}
-                            className="w-full px-2.5 py-1.5 rounded border border-rose-500/35 bg-rose-500/5 hover:border-rose-500 text-left cursor-pointer flex items-center justify-between gap-2"
+                            className="w-full px-2.5 py-1.5 rounded border border-danger/35 bg-danger/5 hover:border-danger text-left cursor-pointer flex items-center justify-between gap-2"
                           >
                             <div className="min-w-0">
-                              <span className="text-[10px] text-rose-600 font-bold block">
+                              <span className="text-[10px] text-danger font-bold block">
                                 Qabul qiluvchi (Firibgar / Dropper)
                               </span>
                               <span className="font-mono font-bold">
@@ -393,7 +393,7 @@ export function DossierQuickDrawer({
                                 )}
                               </span>
                             </div>
-                            <ArrowRight className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                            <ArrowRight className="h-3.5 w-3.5 text-danger shrink-0" />
                           </button>
                         )}
                       </div>
@@ -473,17 +473,17 @@ export function DossierQuickDrawer({
                 <div className="grid grid-cols-2 gap-2">
                   <div className="p-2.5 rounded-lg border border-border bg-muted/15">
                     <span className="text-[10px] uppercase text-muted-foreground flex items-center gap-1">
-                      <ArrowDownLeft className="h-3 w-3 text-emerald-500" /> Kirim
+                      <ArrowDownLeft className="h-3 w-3 text-success" /> Kirim
                     </span>
-                    <span className="font-mono text-xs font-bold text-emerald-600 block mt-0.5">
+                    <span className="font-mono text-xs font-bold text-success block mt-0.5">
                       {formatDossierMoney(dossier.stats.totalIncomingAmount)}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-lg border border-border bg-muted/15">
                     <span className="text-[10px] uppercase text-muted-foreground flex items-center gap-1">
-                      <ArrowUpRight className="h-3 w-3 text-rose-500" /> Chiqim
+                      <ArrowUpRight className="h-3 w-3 text-danger" /> Chiqim
                     </span>
-                    <span className="font-mono text-xs font-bold text-rose-500 block mt-0.5">
+                    <span className="font-mono text-xs font-bold text-danger block mt-0.5">
                       {formatDossierMoney(dossier.stats.totalOutgoingAmount)}
                     </span>
                   </div>
@@ -575,7 +575,7 @@ export function DossierQuickDrawer({
                             </p>
                           </div>
                           {app.transfer_amount ? (
-                            <span className="font-mono font-bold text-rose-500 shrink-0">
+                            <span className="font-mono font-bold text-danger shrink-0">
                               {formatDossierMoney(app.transfer_amount, app.currency)}
                             </span>
                           ) : null}
@@ -601,7 +601,7 @@ export function DossierQuickDrawer({
                         <div className="min-w-0">
                           <span
                             className={`text-[10px] font-bold ${
-                              tr.direction === 'INCOMING' ? 'text-emerald-600' : 'text-rose-600'
+                              tr.direction === 'INCOMING' ? 'text-success' : 'text-danger'
                             }`}
                           >
                             {tr.direction === 'INCOMING' ? '↙ Kirim' : '↗ Chiqim'}

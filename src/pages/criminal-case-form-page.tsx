@@ -586,9 +586,9 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
 
       {/* 2. RAQAMLI IZLAR (Telegram ID, Username, Havola, Telefon, ...) */}
       <Card className="border-border/80 bg-card/80 overflow-hidden">
-        <CardHeader className="p-5 pb-3 border-b border-border/40 bg-rose-500/5">
+        <CardHeader className="p-5 pb-3 border-b border-border/40 bg-danger/5">
           <CardTitle className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-rose-500" />
+            <ShieldAlert className="h-4 w-4 text-danger" />
             <span>2. Raqamli Izlar va Gumonlanuvchi Identifikatorlari</span>
           </CardTitle>
         </CardHeader>

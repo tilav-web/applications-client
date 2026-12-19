@@ -75,7 +75,7 @@ export const EmploymentSectionCard = memo(function EmploymentSectionCard({
             Kasb va Ish Joyi Ma’lumotlari
           </CardTitle>
           {selectedWorkplace && (
-            <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 gap-1 text-[10px]">
+            <Badge className="bg-success/15 text-success border-success/30 gap-1 text-[10px]">
               <CheckCircle2 className="h-3 w-3" />
               Bazadagi tashkilot biriktirildi
             </Badge>
@@ -93,7 +93,7 @@ export const EmploymentSectionCard = memo(function EmploymentSectionCard({
                 Kasbi — toifasi
               </label>
               {occupationCategoryId && (
-                <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 gap-1 text-[10px]">
+                <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   Tanlandi
                 </Badge>
@@ -124,7 +124,7 @@ export const EmploymentSectionCard = memo(function EmploymentSectionCard({
                 Kasbi — turi / mutaxassisligi
               </label>
               {occupationId && (
-                <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 gap-1 text-[10px]">
+                <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   Tanlandi
                 </Badge>
@@ -167,7 +167,7 @@ export const EmploymentSectionCard = memo(function EmploymentSectionCard({
                 Ish joyi / Tashkilot
               </label>
               {selectedWorkplace ? (
-                <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/30 gap-1 text-[10px]">
+                <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   Tanlandi
                 </Badge>
@@ -227,7 +227,7 @@ export const EmploymentSectionCard = memo(function EmploymentSectionCard({
 
             {selectedWorkplace && (
               <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 px-1">
-                <MapPin className="h-3 w-3 text-emerald-500 shrink-0" />
+                <MapPin className="h-3 w-3 text-success shrink-0" />
                 <span className="truncate">
                   {selectedWorkplace.district?.name || 'Tuman belgilanmagan'}
                   {selectedWorkplace.neighborhood?.name

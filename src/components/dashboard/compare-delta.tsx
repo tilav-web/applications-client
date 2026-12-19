@@ -10,15 +10,15 @@ import { cn } from '@/lib/utils';
 function deltaToneClass(delta: Delta, positiveIsGood = false): string {
   if (delta.direction === 'same') return 'text-muted-foreground';
   const good = delta.direction === 'up' ? positiveIsGood : !positiveIsGood;
-  return good ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+  return good ? 'text-success' : 'text-danger';
 }
 
 function deltaChipClass(delta: Delta, positiveIsGood = false): string {
   if (delta.direction === 'same') return 'bg-muted text-muted-foreground border-border';
   const good = delta.direction === 'up' ? positiveIsGood : !positiveIsGood;
   return good
-    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-    : 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30';
+    ? 'bg-success/12 text-success border-success/30'
+    : 'bg-danger/12 text-danger border-danger/30';
 }
 
 export function CompareDelta({

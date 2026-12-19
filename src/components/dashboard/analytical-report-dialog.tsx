@@ -67,7 +67,7 @@ function NumberField({
     <label className="space-y-1 block">
       <span className="text-[11px] font-semibold text-muted-foreground">
         {label}
-        {optional && <span className="ml-1 font-normal text-amber-600">(qo‘lda)</span>}
+        {optional && <span className="ml-1 font-normal text-warning">(qo‘lda)</span>}
       </span>
       <Input
         inputMode="numeric"
@@ -130,7 +130,7 @@ function CountListField({
           <button
             type="button"
             onClick={() => onChange(items.filter((_, i) => i !== idx))}
-            className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md text-red-500 hover:bg-red-500/10 cursor-pointer"
+            className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md text-danger hover:bg-danger/10 cursor-pointer"
             aria-label="Qatorni o‘chirish"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -430,12 +430,10 @@ export default function AnalyticalReportDialog({
           {isFetching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground mb-2" />}
         </div>
         {!isValid && (
-          <p className="text-xs text-red-500">
-            Sanalarni to‘g‘ri kiriting (boshlanishi ≤ tugashi).
-          </p>
+          <p className="text-xs text-danger">Sanalarni to‘g‘ri kiriting (boshlanishi ≤ tugashi).</p>
         )}
         {isError && (
-          <p className="text-xs text-red-500">
+          <p className="text-xs text-danger">
             Ko‘rsatkichlarni olishda xatolik: {getErrorMessage(error)}
           </p>
         )}

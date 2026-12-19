@@ -22,8 +22,18 @@ describe('computeAppearanceVars', () => {
   it("har bir preset uchun barcha o'zgaruvchilar hosil bo'ladi", () => {
     for (const p of ACCENT_PRESETS) {
       const v = computeAppearanceVars({ accent: p.id, customHue: 0, surface: 'neutral' });
-      expect(Object.keys(v).sort()).toEqual(
-        ['--bl', '--cs', '--h', '--nh', '--nk', '--pd', '--pfg-d', '--pfg-l', '--pl'].sort(),
+      expect(Object.keys(v)).toEqual(
+        expect.arrayContaining([
+          '--cs',
+          '--h',
+          '--nh',
+          '--nk',
+          '--pd',
+          '--pl',
+          '--background',
+          '--primary',
+          '--success',
+        ]),
       );
       expect(Number(v['--h'])).toBeCloseTo(p.hue, 1);
     }
@@ -56,24 +66,13 @@ describe('computeAppearanceVars', () => {
   });
 
   it("fon tusi va yorug'ligi alohida boshqariladi", () => {
-    const auto = computeAppearanceVars({ accent: 'violet', customHue: 0, surface: 'tinted' });
+    const base = { accent: 'violet' as const, customHue: 0, surface: 'tinted' as const };
+    const auto = computeAppearanceVars({ ...base, mode: 'dark' });
     expect(auto['--nh']).toBe('300');
-    expect(auto['--bl']).toBe('0');
-    const v = computeAppearanceVars({
-      accent: 'violet',
-      customHue: 0,
-      surface: 'tinted',
-      bgHue: 150,
-      bgShade: -2,
-    });
+    const v = computeAppearanceVars({ ...base, mode: 'dark', bgHue: 150, bgShade: -2 });
     expect(v['--h']).toBe('300');
     expect(v['--nh']).toBe('150');
-    expect(v['--bl']).toBe('-0.04');
-    expect(
-      computeAppearanceVars({ accent: 'blue', customHue: 0, surface: 'tinted', bgShade: 99 })[
-        '--bl'
-      ],
-    ).toBe('0.06');
+    expect(v['--background']).toBe('oklch(0.105 0.014 150)');
   });
 });
 
@@ -94,7 +93,7 @@ describe('aniq HEX ranglar', () => {
       bgColor: '#3D0F1E',
     });
     expect(dark['--background']).toMatch(/^oklch\(/);
-    expect(dark['--foreground']).toMatch(/^oklch\(0\.97/);
+    expect(dark['--foreground']).toMatch(/^oklch\(0\.9/);
     expect(modeForBgColor('#3D0F1E')).toBe('dark');
 
     const light = computeAppearanceVars({
@@ -107,7 +106,7 @@ describe('aniq HEX ranglar', () => {
     expect(modeForBgColor('#F5EEDC')).toBe('light');
     expect(
       computeAppearanceVars({ accent: 'blue', customHue: 0, surface: 'tinted' })['--background'],
-    ).toBeUndefined();
+    ).toBe('oklch(0.145 0.014 262.88)');
   });
 
   it('asosiy rang uchun aniq HEX ishlatiladi', () => {

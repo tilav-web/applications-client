@@ -2773,31 +2773,27 @@ export function ApplicationCreatePage() {
             <div
               className={`flex items-center gap-2 border rounded-lg px-3 py-1.5 shadow-sm transition-colors ${
                 showRequiredRed && !sourceId
-                  ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 ring-1 ring-red-500/30'
+                  ? 'border-danger bg-danger/5 ring-1 ring-danger/30'
                   : 'bg-background border-input'
               }`}
             >
               <Radio
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  showRequiredRed && !sourceId ? 'text-red-500' : 'text-primary'
+                  showRequiredRed && !sourceId ? 'text-danger' : 'text-primary'
                 }`}
               />
               <span
                 className={`text-[11px] font-semibold whitespace-nowrap ${
-                  showRequiredRed && !sourceId
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-muted-foreground'
+                  showRequiredRed && !sourceId ? 'text-danger ' : 'text-muted-foreground'
                 }`}
               >
-                Manba <span className="text-red-500">*</span>:
+                Manba <span className="text-danger">*</span>:
               </span>
               <select
                 value={sourceId || ''}
                 onChange={(e) => setSourceId(e.target.value || null)}
                 className={`h-7 border-0 p-0 text-xs font-semibold bg-transparent focus:outline-none cursor-pointer ${
-                  showRequiredRed && !sourceId
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-foreground'
+                  showRequiredRed && !sourceId ? 'text-danger ' : 'text-foreground'
                 }`}
               >
                 <option value="">-- MANBANI TANLANG --</option>
@@ -3027,7 +3023,7 @@ export function ApplicationCreatePage() {
                   Yo‘naltirilgan Tuman / Biriktirilgan Bo‘lim *
                 </label>
                 {selectedDistrictId && (
-                  <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                  <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                     <CheckCircle2 className="h-3 w-3" />
                     Biriktirildi
                     <button
@@ -3092,7 +3088,7 @@ export function ApplicationCreatePage() {
                   })()}
                 </label>
                 {selectedCrimeId && (
-                  <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                  <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                     <CheckCircle2 className="h-3 w-3" />
                     Tanlandi
                     <button
@@ -3166,7 +3162,7 @@ export function ApplicationCreatePage() {
                   })()}
                 </label>
                 {selectedCrimeMethodId && (
-                  <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30 gap-1 text-[10px]">
+                  <Badge className="bg-success/10 text-success border-success/30 gap-1 text-[10px]">
                     <CheckCircle2 className="h-3 w-3" />
                     Tanlandi
                     <button
@@ -3221,7 +3217,7 @@ export function ApplicationCreatePage() {
                       >
                         <label className="text-xs font-medium text-foreground">
                           {mf.label}
-                          {mf.is_required && <span className="text-rose-500 ml-0.5">*</span>}
+                          {mf.is_required && <span className="text-danger ml-0.5">*</span>}
                         </label>
                         {mf.field_type === 'SELECT' &&
                         Array.isArray(mf.options) &&
@@ -3297,8 +3293,8 @@ export function ApplicationCreatePage() {
                     <Badge
                       className={
                         selectedAwarenessStatus.is_informed
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] gap-1'
+                          ? 'bg-success/10 text-success border-success/30 text-[10px] gap-1'
+                          : 'bg-warning/10 text-warning border-warning/30 text-[10px] gap-1'
                       }
                     >
                       <CheckCircle2 className="h-3 w-3" />
@@ -3331,7 +3327,7 @@ export function ApplicationCreatePage() {
                   }}
                   className={`h-10 rounded-lg border px-3 text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                     isNotInformedSelected
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                      ? 'bg-warning text-warning-foreground border-warning shadow-xs'
                       : 'bg-background hover:bg-muted text-foreground border-input'
                   }`}
                 >
@@ -3348,7 +3344,7 @@ export function ApplicationCreatePage() {
                   }}
                   className={`h-10 rounded-lg border px-3 text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                     isInformedModeActive
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                      ? 'bg-success text-success-foreground border-success shadow-xs'
                       : 'bg-background hover:bg-muted text-foreground border-input'
                   }`}
                 >
@@ -3429,7 +3425,7 @@ export function ApplicationCreatePage() {
                         key={sys.id}
                         className={`rounded-lg border p-2.5 transition-all flex items-center justify-between gap-2 ${
                           isChecked
-                            ? 'bg-emerald-500/10 border-emerald-500/40 shadow-2xs'
+                            ? 'bg-success/10 border-success/40 shadow-2xs'
                             : 'bg-background/80 border-border hover:border-border/80'
                         }`}
                         title={sys.description || sys.name}
@@ -3449,7 +3445,7 @@ export function ApplicationCreatePage() {
                             onClick={() => toggleExternalSystemSelection(sys.id, true)}
                             className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
                               isChecked
-                                ? 'bg-emerald-600 text-white shadow-2xs'
+                                ? 'bg-success text-success-foreground shadow-2xs'
                                 : 'text-muted-foreground hover:text-foreground'
                             }`}
                           >
@@ -3527,14 +3523,14 @@ export function ApplicationCreatePage() {
 
             {/* Rad Etish Sababi (Agar ariza rad etilgan bo'lsa) */}
             {(status === 'RAD_ETILDI' || rejectionReasonId) && (
-              <div className="md:col-span-2 space-y-1.5 p-3.5 rounded-xl border border-rose-300 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/30 animate-in fade-in-50">
+              <div className="md:col-span-2 space-y-1.5 p-3.5 rounded-xl border border-danger/30 bg-danger/7 animate-in fade-in-50">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
-                    <AlertOctagon className="h-4 w-4 text-rose-600" />
+                  <label className="text-xs font-bold text-danger flex items-center gap-1.5">
+                    <AlertOctagon className="h-4 w-4 text-danger" />
                     Arizani Rad Etish Sababi *
                   </label>
                   {rejectionReasonId && (
-                    <Badge className="bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-400/40 gap-1 text-[10px]">
+                    <Badge className="bg-danger/20 text-danger border-danger/40 gap-1 text-[10px]">
                       <CheckCircle2 className="h-3 w-3" />
                       Sabab biriktirildi
                     </Badge>
@@ -3543,7 +3539,7 @@ export function ApplicationCreatePage() {
                 <select
                   value={rejectionReasonId || ''}
                   onChange={(e) => setRejectionReasonId(e.target.value || null)}
-                  className="h-10 w-full rounded-md border border-rose-300 bg-background px-3 py-2 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer"
+                  className="h-10 w-full rounded-md border border-danger/30 bg-background px-3 py-2 text-xs font-semibold uppercase shadow-xs focus:outline-none focus:ring-2 focus:ring-danger cursor-pointer"
                 >
                   <option value="">-- RAD ETISH SABABINI TANLANG --</option>
                   {allRejectionReasons.map((rr) => (
@@ -3725,7 +3721,7 @@ export function ApplicationCreatePage() {
                 size="default"
                 onClick={() => setIsDeleteModalOpen(true)}
                 disabled={deleteMutation.isPending || saveMutation.isPending}
-                className="h-10 text-xs font-semibold px-4 gap-2 border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300 transition cursor-pointer"
+                className="h-10 text-xs font-semibold px-4 gap-2 border-danger/30 text-danger hover:bg-danger/10 hover:text-danger/80 transition cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />
                 Bekor qilish / O‘chirish
@@ -3832,7 +3828,7 @@ export function ApplicationCreatePage() {
               size="default"
               onClick={() => deleteMutation.mutate()}
               disabled={deleteMutation.isPending}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20 gap-2"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20 gap-2"
             >
               <Trash2 className="h-4 w-4" />
               {deleteMutation.isPending ? 'O‘chirilmoqda...' : 'Ha, butunlay o‘chirish'}

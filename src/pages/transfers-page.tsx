@@ -430,18 +430,12 @@ export function TransfersPage() {
     switch (status) {
       case 'MUVAFFAQIYATLI':
         return (
-          <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
-            Muvaffaqiyatli
-          </Badge>
+          <Badge className="bg-success/10 text-success border-success/30">Muvaffaqiyatli</Badge>
         );
       case 'BEKOR_QILINDI':
-        return (
-          <Badge className="bg-red-500/10 text-red-400 border-red-500/30">Bekor qilingan</Badge>
-        );
+        return <Badge className="bg-danger/10 text-danger border-danger/30">Bekor qilingan</Badge>;
       default:
-        return (
-          <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/30">Kutilmoqda</Badge>
-        );
+        return <Badge className="bg-warning/10 text-warning border-warning/30">Kutilmoqda</Badge>;
     }
   };
 
@@ -540,7 +534,7 @@ export function TransfersPage() {
                     onClick={() => navigate(`/cards/${selection.singleSelected!.receiver_card_id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-rose-500" />
+                    <ExternalLink className="h-3.5 w-3.5 text-danger" />
                     <span>Qabul qiluvchi karta 360°</span>
                     <TableShortcutKbd>R</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -794,7 +788,7 @@ export function TransfersPage() {
                               transfer.destination_type === 'CRYPTO'
                                 ? 'bg-violet-500/10 text-violet-600 border-violet-500/30'
                                 : transfer.destination_type === 'CASH'
-                                  ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                                  ? 'bg-success/10 text-success border-success/30'
                                   : transfer.destination_type === 'PLATFORM'
                                     ? 'bg-cyan-500/10 text-cyan-600 border-cyan-500/30'
                                     : 'bg-slate-500/10 text-slate-600 border-slate-500/30',
@@ -839,7 +833,7 @@ export function TransfersPage() {
                           onClick={() => navigate(`/cards/${transfer.receiver_card_id}`)}
                           className="text-foreground hover:text-primary hover:underline flex items-center gap-1 cursor-pointer"
                         >
-                          <ArrowRight className="h-3 w-3 text-red-400" />
+                          <ArrowRight className="h-3 w-3 text-danger" />
                           {transfer.receiver_card.masked_number ||
                             transfer.receiver_card.card_number}
                         </button>
@@ -1130,7 +1124,7 @@ export function TransfersPage() {
               size="default"
               onClick={() => deleteMutation.mutate()}
               disabled={deleteMutation.isPending}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20"
             >
               {deleteMutation.isPending ? 'O‘chirilmoqda...' : 'Ha, o‘chirish'}
             </Button>
@@ -1265,8 +1259,8 @@ export function TransfersPage() {
                     key: 'other',
                     label: 'Naqd / Boshqa',
                     count: stats?.otherChannelCount ?? 0,
-                    colorClass: 'bg-emerald-500',
-                    dotColorClass: 'bg-emerald-500',
+                    colorClass: 'bg-success',
+                    dotColorClass: 'bg-success',
                   },
                 ]}
               />

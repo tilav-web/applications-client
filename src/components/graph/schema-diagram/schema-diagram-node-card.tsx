@@ -330,20 +330,20 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
 
               <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
                 <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                  <ArrowDownLeft className="h-3 w-3 text-emerald-600" />
+                  <ArrowDownLeft className="h-3 w-3 text-success" />
                   Kirim ({node.inDegree})
                 </span>
-                <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                <span className="font-mono font-semibold text-success truncate">
                   {node.totalIn > 0 ? `+${formatFullSum(node.totalIn)}` : '0 UZS'}
                 </span>
               </div>
 
               <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
                 <span className="text-muted-foreground flex items-center gap-1 shrink-0">
-                  <ArrowUpRight className="h-3 w-3 text-rose-600" />
+                  <ArrowUpRight className="h-3 w-3 text-danger" />
                   Chiqim ({node.outDegree})
                 </span>
-                <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 truncate">
+                <span className="font-mono font-semibold text-danger truncate">
                   {node.totalOut > 0 ? `-${formatFullSum(node.totalOut)}` : '0 UZS'}
                 </span>
               </div>
@@ -392,7 +392,7 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
                             className={cn(
                               'text-[9.5px] px-1 py-0 rounded-xs border shrink-0 font-medium',
                               isReceiver
-                                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                                ? 'bg-danger/10 text-danger border-danger/30'
                                 : isSender
                                   ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
                                   : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
@@ -443,11 +443,7 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
                 className="inline-flex items-center gap-1 px-1.5 py-1 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-background rounded-xs transition-colors cursor-pointer"
                 title="Karta raqamini nusxalash"
               >
-                {copied ? (
-                  <Check className="h-3 w-3 text-emerald-600" />
-                ) : (
-                  <Copy className="h-3 w-3" />
-                )}
+                {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
                 <span>{copied ? 'Nusxalandi' : 'Nusxa'}</span>
               </button>
 

@@ -61,26 +61,26 @@ function getCrimeTheme(article: string) {
   if (lower.includes("o'g'r") || lower.includes("o'g'ir") || lower.includes('o‘g‘r')) {
     return {
       subtitle: 'JK 169-modda',
-      cardBg: 'bg-rose-500/[0.06] dark:bg-rose-500/[0.09]',
-      cardBorder: 'border-rose-500/25 hover:border-rose-500/50',
-      activeRing: 'ring-2 ring-rose-500/40 border-rose-500',
-      textAccent: 'text-rose-700 dark:text-rose-400',
-      barBg: 'bg-rose-500',
-      barTrack: 'bg-rose-500/15',
-      badgeCls: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
-      dotCls: 'bg-rose-500',
+      cardBg: 'bg-danger/[0.06]',
+      cardBorder: 'border-danger/25 hover:border-danger/50',
+      activeRing: 'ring-2 ring-danger/40 border-danger',
+      textAccent: 'text-danger',
+      barBg: 'bg-danger',
+      barTrack: 'bg-danger/15',
+      badgeCls: 'bg-danger/15 text-danger border-danger/30',
+      dotCls: 'bg-danger',
     };
   }
   return {
     subtitle: 'Umumiy va boshqa usullar',
-    cardBg: 'bg-emerald-500/[0.06] dark:bg-emerald-500/[0.09]',
-    cardBorder: 'border-emerald-500/25 hover:border-emerald-500/50',
-    activeRing: 'ring-2 ring-emerald-500/40 border-emerald-500',
-    textAccent: 'text-emerald-700 dark:text-emerald-400',
-    barBg: 'bg-emerald-500',
-    barTrack: 'bg-emerald-500/15',
-    badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-    dotCls: 'bg-emerald-500',
+    cardBg: 'bg-success/[0.06]',
+    cardBorder: 'border-success/25 hover:border-success/50',
+    activeRing: 'ring-2 ring-success/40 border-success',
+    textAccent: 'text-success',
+    barBg: 'bg-success',
+    barTrack: 'bg-success/15',
+    badgeCls: 'bg-success/15 text-success border-success/30',
+    dotCls: 'bg-success',
   };
 }
 

@@ -108,7 +108,7 @@ export function PaginationBar({
                 Yana {Math.min(INFINITE_PAGE_SIZE, Math.max(1, total - effectiveLoaded))} ta yuklash
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+              <span className="inline-flex items-center gap-1.5 text-success font-medium">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Barcha {total.toLocaleString()} ta yozuv yuklandi
               </span>

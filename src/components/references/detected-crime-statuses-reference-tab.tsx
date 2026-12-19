@@ -163,7 +163,7 @@ export function DetectedCrimeStatusesReferenceTab() {
                   </TableCell>
                   <TableCell>
                     {item.is_final ? (
-                      <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 text-[10px] gap-1">
+                      <Badge className="bg-success/15 text-success border-success/30 text-[10px] gap-1">
                         <CheckCircle2 className="h-3 w-3" />
                         Yakuniy holat
                       </Badge>

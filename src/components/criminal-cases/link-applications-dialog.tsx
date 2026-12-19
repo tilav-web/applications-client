@@ -168,7 +168,7 @@ export function LinkApplicationsDialog({
               {reasons.map((r, i) => (
                 <Badge
                   key={i}
-                  className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[10px] font-medium"
+                  className="bg-success/15 text-success border-success/30 text-[10px] font-medium"
                   variant="outline"
                 >
                   {r}
@@ -178,13 +178,13 @@ export function LinkApplicationsDialog({
           )}
 
           {isAlreadyInThisCase && (
-            <div className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            <div className="text-[11px] font-medium text-success">
               Ushbu jinoyat ishiga allaqachon biriktirilgan
             </div>
           )}
 
           {isLinkedToOther && (
-            <div className="flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+            <div className="flex items-center gap-1 text-[11px] font-medium text-warning">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>
                 Boshqa jinoyat ishiga bog‘langan (ЖИ №{' '}

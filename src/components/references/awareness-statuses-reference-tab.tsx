@@ -152,12 +152,12 @@ export function AwarenessStatusesReferenceTab() {
                   </TableCell>
                   <TableCell>
                     {item.is_informed ? (
-                      <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1">
+                      <Badge className="bg-success/10 text-success border-success/30 text-[10px] gap-1">
                         <CheckCircle2 className="h-3 w-3" />
                         Targ‘ibot qilingan
                       </Badge>
                     ) : (
-                      <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] gap-1">
+                      <Badge className="bg-warning/10 text-warning border-warning/30 text-[10px] gap-1">
                         <XCircle className="h-3 w-3" />
                         Qilinmagan
                       </Badge>
@@ -176,7 +176,7 @@ export function AwarenessStatusesReferenceTab() {
                     {item.is_active !== false ? (
                       <Badge
                         variant="outline"
-                        className="text-[10px] border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        className="text-[10px] border-success/30 text-success"
                       >
                         Faol
                       </Badge>
@@ -250,7 +250,7 @@ export function AwarenessStatusesReferenceTab() {
                   onClick={() => setIsInformed(true)}
                   className={`h-9 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                     isInformed
-                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      ? 'bg-success text-success-foreground border-success'
                       : 'bg-background text-foreground border-input hover:bg-muted'
                   }`}
                 >
@@ -261,7 +261,7 @@ export function AwarenessStatusesReferenceTab() {
                   onClick={() => setIsInformed(false)}
                   className={`h-9 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                     !isInformed
-                      ? 'bg-amber-600 text-white border-amber-600'
+                      ? 'bg-warning text-warning-foreground border-warning'
                       : 'bg-background text-foreground border-input hover:bg-muted'
                   }`}
                 >

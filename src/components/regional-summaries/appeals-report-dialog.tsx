@@ -114,11 +114,11 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
             <div>
               Svodkadagi raqamlar: <b>{stats.total}</b>
             </div>
-            <div className="text-emerald-700 dark:text-emerald-400">
+            <div className="text-success">
               Tizimda aniq topildi: <b>{stats.matched}</b>
             </div>
             {stats.nameMismatch > 0 && (
-              <div className="text-amber-700 dark:text-amber-400">
+              <div className="text-warning">
                 F.I.Sh. mos emas: <b>{stats.nameMismatch}</b>
               </div>
             )}
@@ -131,7 +131,7 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
         )}
 
         {missingFor === date && (
-          <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/30">
+          <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">
             <p>
               Bu sanaga viloyat svodkasi yuklanmagan. Avval svodkani yuklang yoki faqat tizimdagi
               arizalardan tuzilgan hisobotni oling.

@@ -220,13 +220,13 @@ export function DistrictSearchSelect({
         }}
         className={`${heightCls} w-full rounded-md border text-left text-xs font-semibold shadow-sm focus:outline-none focus:ring-2 flex items-center justify-between gap-2 transition-colors ${
           invalid && !selectedDistrict
-            ? 'border-red-500 bg-red-50/50 dark:bg-red-950/25 ring-2 ring-red-500/20 focus:ring-red-500'
+            ? 'border-danger bg-danger/5 ring-2 ring-danger/20 focus:ring-danger'
             : 'border-input bg-background focus:ring-ring'
         } ${
           disabled
             ? 'bg-muted/50 cursor-not-allowed opacity-60 text-muted-foreground'
             : invalid && !selectedDistrict
-              ? 'cursor-pointer hover:border-red-600'
+              ? 'cursor-pointer hover:border-danger'
               : 'cursor-pointer hover:border-primary/50'
         }`}
       >
@@ -244,9 +244,7 @@ export function DistrictSearchSelect({
             </>
           ) : (
             <span
-              className={`uppercase ${
-                invalid ? 'text-red-600 dark:text-red-400 font-bold' : 'text-muted-foreground'
-              }`}
+              className={`uppercase ${invalid ? 'text-danger font-bold' : 'text-muted-foreground'}`}
             >
               {placeholder}
             </span>

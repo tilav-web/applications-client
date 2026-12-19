@@ -79,7 +79,7 @@ export function SummaryVersionsDialog({ summary, onClose }: SummaryVersionsDialo
                     <td className="px-3 py-2 font-medium">
                       v{v.version}
                       {v.is_current && (
-                        <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                        <span className="ml-1.5 rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-semibold text-success">
                           joriy
                         </span>
                       )}

@@ -522,7 +522,7 @@ export function ReferenceDialogs({
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="h-8 w-8 p-0 text-rose-500 sm:col-span-1"
+                                className="h-8 w-8 p-0 text-danger sm:col-span-1"
                                 onClick={() => {
                                   const next = (
                                     formData.fields as Array<Record<string, unknown>>
@@ -1157,7 +1157,7 @@ export function ReferenceDialogs({
               size="default"
               onClick={onDelete}
               loading={isDeleting}
-              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-red-500/20"
+              className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer shadow-md shadow-danger/20"
             >
               {isDeleting ? 'O‘chirilmoqda...' : 'Ha, o‘chirish'}
             </Button>

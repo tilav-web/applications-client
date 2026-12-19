@@ -61,9 +61,9 @@ export const AgentFloatingButton = memo(function AgentFloatingButton() {
           isArmed
             ? 'bg-destructive'
             : isAnalyzing
-              ? 'bg-amber-400 animate-pulse'
+              ? 'bg-warning animate-pulse'
               : connected
-                ? 'bg-emerald-500'
+                ? 'bg-success'
                 : 'bg-slate-400',
         )}
       />

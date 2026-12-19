@@ -95,7 +95,7 @@ function derive(slice: AppearanceSlice, animate: boolean) {
   const theme = modeForBgColor(slice.bgColor) ?? resolveThemeMode(slice.themePreference);
   const input = appearanceInput(slice);
   applyAppearance(theme, input, { animate });
-  return { theme, appearanceVars: computeAppearanceVars(input) };
+  return { theme, appearanceVars: computeAppearanceVars({ ...input, mode: theme }) };
 }
 
 export const useAppStore = create<AppState>()(

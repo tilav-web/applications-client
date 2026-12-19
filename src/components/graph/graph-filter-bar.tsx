@@ -85,7 +85,7 @@ export const GraphFilterBar: React.FC<Props> = ({
                   className={`px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                     searchMatchCount > 0
                       ? 'bg-primary/10 text-primary border border-primary/25'
-                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                      : 'bg-warning/10 text-warning border border-warning/30'
                   }`}
                 >
                   {searchMatchCount > 0 ? `${searchMatchCount} ta` : 'Topilmadi'}

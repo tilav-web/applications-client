@@ -924,7 +924,7 @@ export function MahallaPolygonEditorMap({
             onClick={() => setAutoTraceEnabled((p) => !p)}
             className={`h-8 text-xs gap-1.5 cursor-pointer ${
               autoTraceEnabled && snapEnabled
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
+                ? 'bg-success/15 text-success border border-success/40'
                 : ''
             }`}
             title="2 ta nuqta bitta qo‘shni chegaraga tutashsa oraliq egri nuqtalarni avtomatik nusxalash"
@@ -991,7 +991,7 @@ export function MahallaPolygonEditorMap({
               variant="outline"
               disabled={isSaving}
               onClick={() => void onDeleteBoundary(selectedNeighborhood.id)}
-              className="h-8 text-xs gap-1 text-rose-600 hover:bg-rose-500/10 border-rose-500/30 cursor-pointer"
+              className="h-8 text-xs gap-1 text-danger hover:bg-danger/10 border-danger/30 cursor-pointer"
               title="Bazadagi saqlangan chegarani o‘chirish"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -1005,8 +1005,8 @@ export function MahallaPolygonEditorMap({
             onClick={() => void handleSave()}
             className={`h-8 text-xs gap-1.5 font-semibold cursor-pointer ${
               confirmOverlapSave
-                ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                ? 'bg-warning hover:bg-warning/85 text-success-foreground'
+                : 'bg-success hover:bg-success/85 text-success-foreground'
             }`}
           >
             <Save className="h-3.5 w-3.5" />
@@ -1029,7 +1029,7 @@ export function MahallaPolygonEditorMap({
         {mapLoadError && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/90 p-6 text-center">
             <div className="space-y-2 max-w-sm">
-              <AlertTriangle className="h-8 w-8 text-amber-500 mx-auto" />
+              <AlertTriangle className="h-8 w-8 text-warning mx-auto" />
               <p className="text-sm font-medium">{mapLoadError}</p>
             </div>
           </div>
@@ -1148,17 +1148,17 @@ export function MahallaPolygonEditorMap({
               </span>
 
               {selfIntersects ? (
-                <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold">
+                <span className="inline-flex items-center gap-1 text-danger font-semibold">
                   <X className="h-3.5 w-3.5" />
                   Chiziq o‘zini-o‘zi kesmoqda — saqlab bo‘lmaydi
                 </span>
               ) : overlapConflicts.length > 0 ? (
-                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
+                <span className="inline-flex items-center gap-1 text-warning font-semibold">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   Kesishmoqda: {overlapConflicts.map((c) => `«${c.name}»`).join(', ')}
                 </span>
               ) : draftRing.length >= 3 ? (
-                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span className="inline-flex items-center gap-1 text-success font-semibold">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Geometriya toza
                   {hasUnsavedChanges ? ' (saqlanmagan)' : ''}

@@ -261,7 +261,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                     className={cn(
                       'border rounded-md p-3.5 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3',
                       cp.is_active
-                        ? 'border-emerald-300 bg-emerald-50/45 dark:border-emerald-800/80 dark:bg-emerald-950/25 shadow-2xs'
+                        ? 'border-success/30 bg-success/4 shadow-2xs'
                         : 'border-border/80 bg-background hover:border-border',
                     )}
                   >
@@ -273,7 +273,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                         </span>
 
                         {cp.is_active ? (
-                          <Badge className="bg-emerald-600 text-white border-0 text-[10px] font-bold gap-1 px-2 py-0.5 shadow-none">
+                          <Badge className="bg-success text-success-foreground border-0 text-[10px] font-bold gap-1 px-2 py-0.5 shadow-none">
                             <Radio className="h-2.5 w-2.5 animate-pulse" />
                             Faol (Hozirgi)
                           </Badge>
@@ -312,7 +312,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                             </button>
 
                             {isDifferentFromCardOwner && (
-                              <Badge className="bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 text-[10px] shadow-none">
+                              <Badge className="bg-warning/10 text-warning border border-warning/30 text-[10px] shadow-none">
                                 Karta egasidan farqli shaxs
                               </Badge>
                             )}
@@ -357,7 +357,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                           size="sm"
                           disabled={setActiveMutation.isPending}
                           onClick={() => setActiveMutation.mutate(cp)}
-                          className="h-8 px-2.5 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 cursor-pointer"
+                          className="h-8 px-2.5 text-xs gap-1 border-success/30 text-success hover:bg-success/10 cursor-pointer"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Faol qilish</span>
@@ -446,7 +446,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
-                  className="h-4 w-4 accent-emerald-600 cursor-pointer"
+                  className="h-4 w-4 accent-success cursor-pointer"
                 />
                 <span className="text-xs font-semibold text-foreground">
                   Hozirgi faol (Active) raqam sifatida belgilash

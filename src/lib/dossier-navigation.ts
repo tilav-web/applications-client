@@ -93,8 +93,7 @@ export function getRoleMeta(role?: string | null): UzbekRoleMeta {
         label: 'Firibgar / Gumonlanuvchi',
         shortLabel: 'Firibgar',
         tone: 'suspect',
-        badgeClass:
-          'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35 font-bold',
+        badgeClass: 'bg-danger/15 text-danger border border-danger/35 font-bold',
         isDanger: true,
       };
     case 'DROPPER':
@@ -104,8 +103,7 @@ export function getRoleMeta(role?: string | null): UzbekRoleMeta {
         label: 'Dropper (Pul olgan)',
         shortLabel: 'Dropper',
         tone: 'dropper',
-        badgeClass:
-          'bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/35 font-bold',
+        badgeClass: 'bg-danger/15 text-danger border border-danger/35 font-bold',
         isDanger: true,
       };
     case 'TRANSIT':
@@ -113,8 +111,7 @@ export function getRoleMeta(role?: string | null): UzbekRoleMeta {
         label: 'Tranzit vositachi',
         shortLabel: 'Tranzit',
         tone: 'transit',
-        badgeClass:
-          'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35 font-semibold',
+        badgeClass: 'bg-warning/15 text-warning border border-warning/35 font-semibold',
         isDanger: true,
       };
     case 'WITNESS':
@@ -173,8 +170,7 @@ export function buildCitizenVerdict(stats?: DossierMicroStats | null): RoleVerdi
   if (stats.suspectOrDropperAppsCount > 0) {
     pills.push({
       label: `Firibgar / Dropper: ${stats.suspectOrDropperAppsCount} ta ariza`,
-      className:
-        'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35 font-bold',
+      className: 'bg-danger/15 text-danger border border-danger/35 font-bold',
     });
   }
   if (stats.witnessAppsCount > 0) {
@@ -253,8 +249,7 @@ export function buildCardVerdict(
   if (dropperCount > 0) {
     pills.push({
       label: `Firibgar / Pul olgan: ${dropperCount} ta ariza`,
-      className:
-        'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35 font-bold',
+      className: 'bg-danger/15 text-danger border border-danger/35 font-bold',
     });
   }
   if (victimCount > 0) {
@@ -329,8 +324,7 @@ export function buildClueVerdict(
   if (stats.suspectOrDropperAppsCount > 0) {
     pills.push({
       label: `Gumonlanuvchi belgisi: ${stats.suspectOrDropperAppsCount} ta ariza`,
-      className:
-        'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35 font-bold',
+      className: 'bg-danger/15 text-danger border border-danger/35 font-bold',
     });
   }
   if (stats.victimAppsCount > 0) {

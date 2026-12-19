@@ -139,7 +139,7 @@ export function CriminalCaseDetailPage() {
   if (isError || !cc) {
     return (
       <div className="flex flex-col items-center justify-center py-20 space-y-3 text-center">
-        <ShieldAlert className="h-10 w-10 text-red-500/70" />
+        <ShieldAlert className="h-10 w-10 text-danger/70" />
         <p className="text-base font-bold">Qo‘zg‘atilgan jinoyat ishi topilmadi</p>
         <Button variant="outline" onClick={() => navigate('/criminal-cases')} className="gap-2">
           <ArrowLeft className="h-4 w-4" />
@@ -196,7 +196,7 @@ export function CriminalCaseDetailPage() {
                 type="button"
                 size="sm"
                 onClick={() => setIsLinkDialogOpen(true)}
-                className="h-9 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-9 gap-1.5 bg-success hover:bg-success/85 text-success-foreground"
               >
                 <Plus className="h-4 w-4" />
                 <span>Ariza biriktirish</span>
@@ -246,7 +246,7 @@ export function CriminalCaseDetailPage() {
                   <Badge variant="secondary">Fosh etilmagan</Badge>
                 )}
                 {damageText && (
-                  <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 gap-1 font-mono font-bold">
+                  <Badge className="bg-warning/15 text-warning border-warning/30 gap-1 font-mono font-bold">
                     <Banknote className="h-3.5 w-3.5" />
                     {damageText}
                   </Badge>
@@ -279,8 +279,8 @@ export function CriminalCaseDetailPage() {
             <Badge
               className={
                 applications.length > 0
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 px-3 py-1 text-xs font-semibold gap-1.5'
-                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/40 px-3 py-1 text-xs font-semibold gap-1.5'
+                  ? 'bg-success/15 text-success border-success/30 px-3 py-1 text-xs font-semibold gap-1.5'
+                  : 'bg-warning/10 text-warning border-warning/40 px-3 py-1 text-xs font-semibold gap-1.5'
               }
               variant="outline"
             >
@@ -295,7 +295,7 @@ export function CriminalCaseDetailPage() {
 
           {/* Data quality warning */}
           {cc.has_data_quality_warning && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
                 <strong>Ma’lumot sifati ogohlantirishi:</strong>{' '}
@@ -379,11 +379,9 @@ export function CriminalCaseDetailPage() {
 
           {/* Previous case numbers history */}
           {prevNumbers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
-              <History className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="font-semibold text-amber-700 dark:text-amber-300">
-                ЖИ рақами tarixi:
-              </span>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs">
+              <History className="h-4 w-4 text-warning shrink-0" />
+              <span className="font-semibold text-warning">ЖИ рақами tarixi:</span>
               {prevNumbers.map((entry, idx) => (
                 <Badge key={idx} variant="outline" className="font-mono text-[11px]">
                   {entry.number} → {entry.replaced_by} ({formatDate(entry.replaced_at)})
@@ -395,11 +393,11 @@ export function CriminalCaseDetailPage() {
       </Card>
 
       {/* LINKED APPLICATIONS SECTION (1 -> N) */}
-      <Card className="border-emerald-500/30 bg-card/80 shadow-xs">
+      <Card className="border-success/30 bg-card/80 shadow-xs">
         <CardHeader className="p-5 pb-3 border-b border-border/50 flex flex-row items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <FileText className="h-4 w-4 text-emerald-500" />
+              <FileText className="h-4 w-4 text-success" />
               <span>Qaysi arizalar bo‘yicha qo‘zg‘atilgan ({applications.length} ta)</span>
             </CardTitle>
             <CardDescription className="text-xs">
@@ -412,7 +410,7 @@ export function CriminalCaseDetailPage() {
               size="sm"
               variant="outline"
               onClick={() => setIsLinkDialogOpen(true)}
-              className="gap-1.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+              className="gap-1.5 border-success/40 text-success hover:bg-success/10"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Ariza biriktirish</span>
@@ -525,7 +523,7 @@ export function CriminalCaseDetailPage() {
                           size="sm"
                           disabled={unlinkMutation.isPending}
                           onClick={() => unlinkMutation.mutate(app.id)}
-                          className="h-8 text-xs gap-1 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                          className="h-8 text-xs gap-1 text-danger hover:text-danger/80 hover:bg-danger/10"
                           title="Arizani ushbu jinoyat ishidan uzish"
                         >
                           <Unlink className="h-3.5 w-3.5" />

@@ -156,7 +156,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
+            <FileSpreadsheet className="h-5 w-5 text-success" />
             <span>Excel (tahliliy_hisobot.xlsx) Import</span>
           </DialogTitle>
           <DialogDescription>
@@ -195,7 +195,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
             className="hidden"
             onChange={(e) => handleFilePick(e.target.files?.[0])}
           />
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-success/10 text-success">
             <Upload className="h-6 w-6" />
           </div>
           {selectedFile ? (
@@ -230,7 +230,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
           <div className="space-y-3 rounded-xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                <ShieldCheck className="h-4 w-4 text-success" />
                 <span className="text-xs font-bold text-foreground">
                   Aniqlangan jinoyatlarga o‘tkaziladigan moddalarni belgilang
                 </span>
@@ -272,7 +272,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                       key={art.key}
                       className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors ${
                         checked
-                          ? 'border-emerald-500/50 bg-emerald-500/10 text-foreground'
+                          ? 'border-success/50 bg-success/10 text-foreground'
                           : 'border-border/70 bg-muted/20 hover:bg-muted/40 text-foreground/90'
                       }`}
                     >
@@ -281,7 +281,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleDetectedArticle(art.key)}
-                          className="h-4 w-4 rounded border-border accent-emerald-600 cursor-pointer shrink-0"
+                          className="h-4 w-4 rounded border-border accent-success cursor-pointer shrink-0"
                         />
                         <span className="font-medium truncate" title={art.label}>
                           {art.label}
@@ -301,7 +301,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                 Qo‘zg‘atilgan jinoyatlarga:{' '}
                 <strong className="font-mono text-foreground">{criminalRowCount} ta</strong>
               </span>
-              <span className="text-emerald-700 dark:text-emerald-400">
+              <span className="text-success">
                 Aniqlangan jinoyatlarga:{' '}
                 <strong className="font-mono">{detectedRowCount} ta</strong>
               </span>
@@ -314,7 +314,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
           <div className="space-y-3 rounded-xl border border-border bg-card p-4">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-sm font-bold text-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                <CheckCircle2 className="h-4 w-4 text-success" />
                 Import natijasi (Sarlavha: {result.detectedHeaderRow}-qator)
               </span>
               <Badge variant="outline" className="font-mono text-xs">
@@ -323,10 +323,8 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-                  {result.createdCount}
-                </div>
+              <div className="rounded-lg border border-success/25 bg-success/5 p-2.5 text-center">
+                <div className="text-lg font-extrabold text-success">{result.createdCount}</div>
                 <div className="text-[11px] text-muted-foreground">Yangi qo‘shildi</div>
               </div>
               <div className="rounded-lg border border-blue-500/25 bg-blue-500/5 p-2.5 text-center">
@@ -335,28 +333,26 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                 </div>
                 <div className="text-[11px] text-muted-foreground">Yangilandi</div>
               </div>
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold text-amber-600 dark:text-amber-400">
+              <div className="rounded-lg border border-warning/25 bg-warning/5 p-2.5 text-center">
+                <div className="text-lg font-extrabold text-warning">
                   {result.caseNumberChangedCount}
                 </div>
                 <div className="text-[11px] text-muted-foreground">ЖИ raqami o‘zgardi</div>
               </div>
-              <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold text-red-600 dark:text-red-400">
-                  {result.errorCount}
-                </div>
+              <div className="rounded-lg border border-danger/25 bg-danger/5 p-2.5 text-center">
+                <div className="text-lg font-extrabold text-danger">{result.errorCount}</div>
                 <div className="text-[11px] text-muted-foreground">Xatoliklar</div>
               </div>
             </div>
 
             {((result.detectedCreatedCount ?? 0) > 0 || (result.detectedUpdatedCount ?? 0) > 0) && (
-              <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="rounded-lg border border-success/35 bg-success/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
+                  <span className="font-semibold text-success">
                     Aniqlangan jinoyatlarga o‘tkazildi:
                   </span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="font-mono font-bold text-success">
                     {result.detectedCreatedCount ?? 0} ta yangi, {result.detectedUpdatedCount ?? 0}{' '}
                     ta yangilandi
                   </span>
@@ -369,7 +365,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                     disabled={undoDetectedMutation.isPending}
                     onClick={() => setUndoConfirmOpen(true)}
                     title="Faqat shu importda yangi yaratilgan aniqlangan jinoyatlar o‘chiriladi"
-                    className="h-7 text-[11px] font-semibold gap-1 border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                    className="h-7 text-[11px] font-semibold gap-1 border-warning/40 text-warning hover:bg-warning/10 cursor-pointer"
                   >
                     {undoDetectedMutation.isPending ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -383,7 +379,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
             )}
 
             {(result.crossTableConflictCount ?? 0) > 0 && (
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+              <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 flex items-start gap-2 text-xs text-warning">
                 <Info className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   <strong className="font-mono">{result.crossTableConflictCount} ta</strong> qator
@@ -395,7 +391,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
 
             {result.changedCases.length > 0 && (
               <div className="space-y-1.5 pt-1">
-                <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                <p className="text-xs font-semibold text-warning">
                   Rasmiy ЖИ рақамига o‘tgan jinoyatlar ({result.changedCases.length} ta):
                 </p>
                 <div className="max-h-36 overflow-y-auto space-y-1 rounded-lg border border-border/70 bg-muted/30 p-2 text-xs">
@@ -408,7 +404,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
                         <span className="text-muted-foreground line-through">
                           {item.old_case_number}
                         </span>
-                        <ArrowRight className="h-3 w-3 text-amber-500" />
+                        <ArrowRight className="h-3 w-3 text-warning" />
                         <span className="font-bold text-foreground">{item.new_case_number}</span>
                       </div>
                       {item.synced_applications_count > 0 && (
@@ -424,11 +420,11 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
 
             {result.errors.length > 0 && (
               <div className="space-y-1.5 pt-1">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-danger">
                   <AlertCircle className="h-3.5 w-3.5" />
                   Xatolik chiqqan qatorlar:
                 </p>
-                <div className="max-h-32 overflow-y-auto space-y-1 rounded-lg border border-red-500/30 bg-red-500/5 p-2 text-xs text-red-700 dark:text-red-300">
+                <div className="max-h-32 overflow-y-auto space-y-1 rounded-lg border border-danger/30 bg-danger/5 p-2 text-xs text-danger">
                   {result.errors.map((e, idx) => (
                     <div key={`${e.rowNumber}-${idx}`}>
                       <span className="font-mono font-semibold">{e.rowNumber}-qator</span>
@@ -478,7 +474,7 @@ export function CriminalCaseImportDialog({ open, onOpenChange, onImported }: Pro
               {result?.createdDetectedIds?.length ?? 0} ta aniqlangan jinoyat o‘chiriladi.
             </span>
             {(result?.detectedUpdatedCount ?? 0) > 0 && (
-              <span className="block text-amber-700 dark:text-amber-400">
+              <span className="block text-warning">
                 Diqqat: import paytida <strong>yangilangan</strong> {result?.detectedUpdatedCount}{' '}
                 ta aniqlangan jinoyat avvalgi holatiga qaytmaydi.
               </span>

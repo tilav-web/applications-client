@@ -207,9 +207,9 @@ export function CardDossierPage() {
           onBack={goBack}
           onBreadcrumbClick={goToBreadcrumb}
         />
-        <Card className="border-rose-500/30 bg-rose-500/5">
+        <Card className="border-danger/30 bg-danger/5">
           <CardContent className="p-6 text-center space-y-2">
-            <AlertTriangle className="h-9 w-9 text-rose-500 mx-auto" />
+            <AlertTriangle className="h-9 w-9 text-danger mx-auto" />
             <p className="text-sm font-semibold">{getErrorMessage(error)}</p>
           </CardContent>
         </Card>
@@ -248,7 +248,7 @@ export function CardDossierPage() {
               size="sm"
               onClick={() => handleExport('excel')}
               disabled={exportingFormat !== null}
-              className="h-8 text-xs gap-1.5 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+              className="h-8 text-xs gap-1.5 border-success/40 text-success cursor-pointer"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               Excel
@@ -275,8 +275,8 @@ export function CardDossierPage() {
               <div
                 className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 border ${
                   verdict.tone === 'critical' || verdict.tone === 'danger'
-                    ? 'bg-rose-500/12 border-rose-500/40 text-rose-600'
-                    : 'bg-amber-500/12 border-amber-500/35 text-amber-600'
+                    ? 'bg-danger/12 border-danger/40 text-danger'
+                    : 'bg-warning/12 border-warning/35 text-warning'
                 }`}
               >
                 <CreditCard className="h-5 w-5" />
@@ -306,7 +306,7 @@ export function CardDossierPage() {
                     className="h-7 px-2 text-xs gap-1 cursor-pointer text-muted-foreground"
                   >
                     {copied ? (
-                      <Check className="h-3 w-3 text-emerald-500" />
+                      <Check className="h-3 w-3 text-success" />
                     ) : (
                       <Copy className="h-3 w-3" />
                     )}
@@ -333,10 +333,10 @@ export function CardDossierPage() {
                       variant="outline"
                       className={
                         card.card_status === 'ACTIVE'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]'
+                          ? 'bg-success/10 text-success border-success/30 text-[10px]'
                           : card.card_status === 'BLOCKED' || card.card_status === 'ARRESTED'
-                            ? 'bg-rose-50 text-rose-700 border-rose-200 text-[10px]'
-                            : 'bg-amber-50 text-amber-700 border-amber-200 text-[10px]'
+                            ? 'bg-danger/10 text-danger border-danger/30 text-[10px]'
+                            : 'bg-warning/10 text-warning border-warning/30 text-[10px]'
                       }
                     >
                       {card.card_status === 'ACTIVE'
@@ -376,12 +376,12 @@ export function CardDossierPage() {
                         key={cp.id}
                         className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] ${
                           cp.is_active
-                            ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+                            ? 'bg-success/8 border-success/30 text-success '
                             : 'bg-muted/40 border-border text-muted-foreground'
                         }`}
                       >
                         {cp.is_active ? (
-                          <Radio className="h-3 w-3 text-emerald-600 shrink-0" />
+                          <Radio className="h-3 w-3 text-success shrink-0" />
                         ) : (
                           <Phone className="h-3 w-3 shrink-0" />
                         )}
@@ -389,7 +389,7 @@ export function CardDossierPage() {
                           {formatDossierPhone(cp.phone?.formatted_number || cp.phone?.phone_number)}
                         </span>
                         {cp.is_active && (
-                          <span className="text-[9.5px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                          <span className="text-[9.5px] font-bold uppercase text-success">
                             Faol
                           </span>
                         )}
@@ -451,14 +451,14 @@ export function CardDossierPage() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3 border-t border-border/60 text-xs">
             <span>
               Kirim:{' '}
-              <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+              <strong className="font-mono text-success">
                 {formatDossierMoney(stats.totalIncomingAmount)}
               </strong>{' '}
               <span className="text-muted-foreground">({transferCounts.in})</span>
             </span>
             <span>
               Chiqim:{' '}
-              <strong className="font-mono text-rose-600 dark:text-rose-400">
+              <strong className="font-mono text-danger">
                 {formatDossierMoney(stats.totalOutgoingAmount)}
               </strong>{' '}
               <span className="text-muted-foreground">({transferCounts.out})</span>
@@ -474,9 +474,9 @@ export function CardDossierPage() {
       </Card>
 
       {dossier.probableMatches.length > 0 && (
-        <Card className="py-0 gap-0 border-amber-500/40 bg-amber-500/5 overflow-hidden">
+        <Card className="py-0 gap-0 border-warning/40 bg-warning/5 overflow-hidden">
           <CardHeader className="px-4 py-3 pb-2">
-            <CardTitle className="text-xs font-bold flex items-center gap-2 text-amber-700 dark:text-amber-400">
+            <CardTitle className="text-xs font-bold flex items-center gap-2 text-warning">
               <Sparkles className="h-3.5 w-3.5" />
               Ehtimoliy karta egasi ({dossier.probableMatches.length} ta nomzod)
             </CardTitle>
@@ -485,7 +485,7 @@ export function CardDossierPage() {
             {dossier.probableMatches.map((pm) => (
               <div
                 key={pm.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-amber-500/30 bg-background/80 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-warning/30 bg-background/80 text-xs"
               >
                 <div>
                   <button
@@ -496,7 +496,7 @@ export function CardDossierPage() {
                   >
                     {pm.title}
                   </button>
-                  <Badge className="bg-amber-500/20 text-amber-700 border-amber-500/30 text-[10px]">
+                  <Badge className="bg-warning/20 text-warning border-warning/30 text-[10px]">
                     {pm.confidence}% moslik
                   </Badge>
                   <p className="text-muted-foreground mt-0.5">{pm.reason}</p>
@@ -619,11 +619,11 @@ export function CardDossierPage() {
                       <TableRow key={tr.id} className="text-xs">
                         <TableCell>
                           {tr.direction === 'INCOMING' ? (
-                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 font-semibold text-success">
                               <ArrowDownLeft className="h-3.5 w-3.5" /> Kirim
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                            <span className="inline-flex items-center gap-1 font-semibold text-danger">
                               <ArrowUpRight className="h-3.5 w-3.5" /> Chiqim
                             </span>
                           )}
@@ -791,7 +791,7 @@ export function CardDossierPage() {
                               {roleMeta.label}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-mono font-bold text-rose-500 whitespace-nowrap">
+                          <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                             {formatDossierMoney(app.transfer_amount, app.currency)}
                           </TableCell>
                           <TableCell>{app.district_name || '—'}</TableCell>
@@ -901,7 +901,7 @@ export function CardDossierPage() {
               <SectionTitle
                 title="Karta egasining boshqa kartalari orqali bogʻliq ishlar"
                 count={dossier.multiHopChains.length}
-                icon={<GitBranch className="h-4 w-4 text-amber-500" />}
+                icon={<GitBranch className="h-4 w-4 text-warning" />}
               />
               {dossier.multiHopChains.map((chain, i) => (
                 <Card
@@ -909,7 +909,7 @@ export function CardDossierPage() {
                   onClick={() =>
                     setDrawerTarget({ type: 'application', id: chain.target_application.id })
                   }
-                  className="py-0 gap-0 border-l-4 border-l-amber-500 border-border/80 hover:bg-muted/20 cursor-pointer"
+                  className="py-0 gap-0 border-l-4 border-l-warning border-border/80 hover:bg-muted/20 cursor-pointer"
                 >
                   <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
@@ -919,12 +919,12 @@ export function CardDossierPage() {
                             {step}
                           </span>
                           {idx < chain.chain_steps.length - 1 && (
-                            <ArrowRight className="h-3 w-3 text-amber-500 shrink-0" />
+                            <ArrowRight className="h-3 w-3 text-warning shrink-0" />
                           )}
                         </span>
                       ))}
                     </div>
-                    <span className="font-mono text-xs font-bold text-rose-500 shrink-0">
+                    <span className="font-mono text-xs font-bold text-danger shrink-0">
                       {formatDossierMoney(chain.target_application.transfer_amount)}
                     </span>
                   </CardContent>

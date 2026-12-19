@@ -120,12 +120,10 @@ export function CitizenCardsBreakdown({
       let roleClass = 'bg-muted text-muted-foreground border border-border';
       if (isBoth) {
         roleLabel = 'Tranzit';
-        roleClass =
-          'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35 font-semibold';
+        roleClass = 'bg-warning/15 text-warning border border-warning/35 font-semibold';
       } else if (isIncomingDanger) {
         roleLabel = 'Pul olgan (Firibgar / Dropper)';
-        roleClass =
-          'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/35 font-bold';
+        roleClass = 'bg-danger/15 text-danger border border-danger/35 font-bold';
       } else if (totalOut > 0 || linkedApps.length > 0) {
         roleLabel = 'Jabrlanuvchi kartasi';
         roleClass =
@@ -184,7 +182,7 @@ export function CitizenCardsBreakdown({
             key={grp.card.id}
             className={`py-0 gap-0 overflow-hidden ${
               grp.isDanger
-                ? 'border-l-4 border-l-rose-500 border-border/80 bg-card'
+                ? 'border-l-4 border-l-danger border-border/80 bg-card'
                 : 'border-border/80 bg-card'
             }`}
           >
@@ -198,7 +196,7 @@ export function CitizenCardsBreakdown({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
                 <CreditCard
                   className={`h-4 w-4 shrink-0 ${
-                    grp.isDanger ? 'text-rose-500' : 'text-muted-foreground'
+                    grp.isDanger ? 'text-danger' : 'text-muted-foreground'
                   }`}
                 />
                 <span className="font-mono text-sm font-bold text-foreground">
@@ -212,12 +210,12 @@ export function CitizenCardsBreakdown({
                   </span>
                 )}
                 {grp.totalIn > 0 && (
-                  <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="text-xs font-mono font-semibold text-success">
                     ↙ {formatDossierMoney(grp.totalIn)}
                   </span>
                 )}
                 {grp.totalOut > 0 && (
-                  <span className="text-xs font-mono font-semibold text-rose-600 dark:text-rose-400">
+                  <span className="text-xs font-mono font-semibold text-danger">
                     ↗ {formatDossierMoney(grp.totalOut)}
                   </span>
                 )}
@@ -259,7 +257,7 @@ export function CitizenCardsBreakdown({
                     variant="ghost"
                     size="sm"
                     onClick={() => onUnlinkCard(grp.card.id)}
-                    className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-500 cursor-pointer"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-danger cursor-pointer"
                     title="Kartani uzish"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -315,11 +313,11 @@ export function CitizenCardsBreakdown({
                             <TableRow key={tr.id} className="text-xs">
                               <TableCell className="py-2">
                                 {isIncoming ? (
-                                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                                  <span className="inline-flex items-center gap-1 font-semibold text-success">
                                     <ArrowDownLeft className="h-3.5 w-3.5" /> Kirim
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                                  <span className="inline-flex items-center gap-1 font-semibold text-danger">
                                     <ArrowUpRight className="h-3.5 w-3.5" /> Chiqim
                                   </span>
                                 )}
@@ -398,7 +396,7 @@ export function CitizenCardsBreakdown({
                             · {roleMeta.shortLabel}
                           </span>
                           {app.transfer_amount ? (
-                            <span className="font-mono font-semibold text-rose-500">
+                            <span className="font-mono font-semibold text-danger">
                               · {formatDossierMoney(app.transfer_amount, app.currency)}
                             </span>
                           ) : null}
@@ -434,9 +432,9 @@ export function CitizenCardsBreakdown({
                   <TableRow key={tr.id} className="text-xs">
                     <TableCell className="py-2 font-semibold">
                       {tr.direction === 'INCOMING' ? (
-                        <span className="text-emerald-600">↙ Kirim</span>
+                        <span className="text-success">↙ Kirim</span>
                       ) : (
-                        <span className="text-rose-600">↗ Chiqim</span>
+                        <span className="text-danger">↗ Chiqim</span>
                       )}
                     </TableCell>
                     <TableCell className="py-2 font-mono font-bold">

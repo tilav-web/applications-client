@@ -157,9 +157,9 @@ export function TelegramProfileCard() {
         ) : (
           <>
             {data?.assigned_crime_methods && data.assigned_crime_methods.length > 0 && (
-              <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] space-y-2">
+              <div className="p-3.5 rounded-xl border border-warning/30 bg-warning/[0.06] space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <BellRing className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  <BellRing className="h-3.5 w-3.5 text-warning" />
                   <span>Sizga biriktirilgan bildirishnoma yo‘nalishlari</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -167,7 +167,7 @@ export function TelegramProfileCard() {
                     <Badge
                       key={method.id}
                       variant="outline"
-                      className="text-[11px] font-semibold bg-background/80 text-amber-800 dark:text-amber-300 border-amber-500/40"
+                      className="text-[11px] font-semibold bg-background/80 text-warning border-warning/40"
                     >
                       {method.name}
                     </Badge>
@@ -186,7 +186,7 @@ export function TelegramProfileCard() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">Telegram holati:</span>
                   {isConnected ? (
-                    <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 gap-1">
+                    <Badge className="bg-success/15 text-success border-success/30 gap-1">
                       <CheckCircle2 className="h-3 w-3" />
                       Ulangan
                     </Badge>
@@ -218,7 +218,7 @@ export function TelegramProfileCard() {
                     Telegramingizni ulash uchun tugmani bosing va botda <b>Start</b> ni bosing.
                   </p>
                 ) : (
-                  <p className="text-xs text-amber-600">
+                  <p className="text-xs text-warning">
                     Telegram Bot hali Super Admin tomonidan sozlanmagan. Hozircha bildirishnomalar
                     tizim ichida (🔔) ishlaydi.
                   </p>

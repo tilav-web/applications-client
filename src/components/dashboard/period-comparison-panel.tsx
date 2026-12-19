@@ -53,13 +53,13 @@ const ENTITIES: Array<{
     key: 'criminal_cases',
     label: 'Qo‘zg‘atilgan jinoyatlar',
     icon: Scale,
-    accent: 'text-amber-600 dark:text-amber-400',
+    accent: 'text-warning',
   },
   {
     key: 'detected_crimes',
     label: 'Aniqlangan jinoyatlar',
     icon: Radar,
-    accent: 'text-rose-600 dark:text-rose-400',
+    accent: 'text-danger',
   },
 ];
 
@@ -259,9 +259,9 @@ export default function PeriodComparisonPanel({
                   className={cn(
                     'mt-2.5 text-xs font-semibold',
                     countDelta.direction === 'up'
-                      ? 'text-rose-600 dark:text-rose-400'
+                      ? 'text-danger'
                       : countDelta.direction === 'down'
-                        ? 'text-emerald-600 dark:text-emerald-400'
+                        ? 'text-success'
                         : 'text-muted-foreground',
                   )}
                 >
@@ -392,14 +392,14 @@ export default function PeriodComparisonPanel({
           <div className="space-y-3">
             <MoversList
               title="Eng ko‘p o‘sgan"
-              icon={<TrendingUp className="h-3.5 w-3.5 text-rose-500" />}
+              icon={<TrendingUp className="h-3.5 w-3.5 text-danger" />}
               rows={risers}
               onSelect={onDistrictSelect}
               empty="O‘sish kuzatilmadi"
             />
             <MoversList
               title="Eng ko‘p kamaygan"
-              icon={<TrendingDown className="h-3.5 w-3.5 text-emerald-500" />}
+              icon={<TrendingDown className="h-3.5 w-3.5 text-success" />}
               rows={fallers}
               onSelect={onDistrictSelect}
               empty="Kamayish kuzatilmadi"

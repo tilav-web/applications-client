@@ -15,11 +15,11 @@ const EMPTY_CHAIN_ITEMS: ApplicationChainItem[] = [];
 const REPEAT_BADGE: Record<ApplicationRepeatType, { label: string; cls: string }> = {
   PRIMARY: {
     label: 'Birlamchi',
-    cls: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+    cls: 'bg-success/15 text-success border-success/30',
   },
   REPEAT: {
     label: 'Takroriy',
-    cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
+    cls: 'bg-warning/15 text-warning border-warning/30',
   },
   DUPLICATE: {
     label: 'Dublikat',
@@ -104,9 +104,9 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                       isCurrent
                         ? 'bg-primary ring-2 ring-primary/30'
                         : item.repeat_type === 'PRIMARY'
-                          ? 'bg-emerald-500'
+                          ? 'bg-success'
                           : item.repeat_type === 'REPEAT'
-                            ? 'bg-amber-500'
+                            ? 'bg-warning'
                             : item.repeat_type === 'DUPLICATE'
                               ? 'bg-purple-500'
                               : 'bg-blue-500'
@@ -153,7 +153,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                   )}
 
                   {item.is_review_terminated && (
-                    <div className="mt-1.5 flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                    <div className="mt-1.5 flex items-center gap-1 text-[11px] text-danger font-medium">
                       <ShieldAlert className="h-3 w-3 shrink-0" />
                       <span className="truncate">
                         Ko‘rib chiqish tugatilgan
@@ -177,7 +177,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
               onClick={() =>
                 navigate(`/applications/create?parentId=${applicationId}&repeatType=REPEAT`)
               }
-              className="h-7 px-1.5 text-[11px] gap-0.5 border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
+              className="h-7 px-1.5 text-[11px] gap-0.5 border-warning/40 text-warning hover:bg-warning/10 cursor-pointer"
             >
               <Plus className="h-3 w-3 shrink-0" />
               <span className="truncate">Takroriy</span>

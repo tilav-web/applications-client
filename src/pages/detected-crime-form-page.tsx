@@ -608,7 +608,7 @@ export function DetectedCrimeFormPage() {
         {/* ================================================================= */}
         <div className="p-5 sm:p-6 bg-card flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 border border-rose-500/20">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger border border-danger/20">
               <Radar className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -681,11 +681,11 @@ export function DetectedCrimeFormPage() {
         {/* ================================================================= */}
         {/* 1-QISM: BILDIRGI, SODIR VAQTI VA HUDUDIY REKVIZITLAR              */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 space-y-4 bg-rose-50/45 dark:bg-rose-950/15 transition-colors">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/70 dark:border-rose-800/40 pb-3">
+        <div className="p-5 sm:p-6 space-y-4 bg-danger/4 transition-colors">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-danger/24 pb-3">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="flex items-center gap-2.5">
-                <div className="p-1.5 rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">
+                <div className="p-1.5 rounded-lg bg-danger/15 text-danger">
                   <FileText className="h-4 w-4" />
                 </div>
                 <h2 className="text-sm font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
@@ -720,7 +720,7 @@ export function DetectedCrimeFormPage() {
           <div className="space-y-4 pt-1">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
-                Aniqlangan holat qisqa sarlavhasi <span className="text-rose-600">*</span>
+                Aniqlangan holat qisqa sarlavhasi <span className="text-danger">*</span>
               </label>
               <Input
                 placeholder="Masalan: JK 168-modda 3-qismi g-band — Telegram kanal orqali firibgarlik"
@@ -879,10 +879,10 @@ export function DetectedCrimeFormPage() {
         {/* ================================================================= */}
         {/* 2-QISM: HUQUQIY MALAKA, MODDA QISMI/BANDI, TERGOVCHI VA QAROR     */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 space-y-5 bg-amber-50/45 dark:bg-amber-950/15 transition-colors">
-          <div className="flex items-center justify-between border-b border-amber-200/70 dark:border-amber-800/40 pb-3">
+        <div className="p-5 sm:p-6 space-y-5 bg-warning/4 transition-colors">
+          <div className="flex items-center justify-between border-b border-warning/24 pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+              <div className="p-1.5 rounded-lg bg-warning/15 text-warning">
                 <Scale className="h-4 w-4" />
               </div>
               <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
@@ -914,7 +914,7 @@ export function DetectedCrimeFormPage() {
               <div className="lg:col-span-3 space-y-1.5">
                 <label className="text-xs font-semibold text-foreground flex items-center justify-between gap-1.5 h-4">
                   <span>JK moddasi</span>
-                  <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400 cursor-pointer">
+                  <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-warning cursor-pointer">
                     <input
                       type="checkbox"
                       checked={isAttemptJk25}
@@ -1052,7 +1052,7 @@ export function DetectedCrimeFormPage() {
             </div>
 
             {/* Tergov organi, Tergovchi F.I.SH. va 1-Shakl ko'rsatkichlari */}
-            <div className="border-t border-amber-200/60 dark:border-amber-800/30 pt-4 space-y-4">
+            <div className="border-t border-warning/21 pt-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5 h-4">
@@ -1371,7 +1371,7 @@ export function DetectedCrimeFormPage() {
                             {c.full_name?.trim() || 'Ismsiz fuqaro'}
                           </span>
                           {isCrossScriptMatch(debouncedCitizenSearch, c.full_name) && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30">
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-warning/10 text-warning border-warning/30">
                               Bazada mavjud (boshqa alifboda)
                             </span>
                           )}
@@ -1449,7 +1449,7 @@ export function DetectedCrimeFormPage() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-[10px] gap-1">
+                        <Badge className="bg-success/10 text-success border-success/30 text-[10px] gap-1">
                           <CheckCircle2 className="h-3 w-3" />
                           Bazadagi fuqaro
                         </Badge>
@@ -1465,7 +1465,7 @@ export function DetectedCrimeFormPage() {
                           </span>
                         )}
                         {s.is_repeat_offender && (
-                          <Badge className="bg-rose-500/15 text-rose-600 border-rose-500/30 text-[10px] gap-1">
+                          <Badge className="bg-danger/15 text-danger border-danger/30 text-[10px] gap-1">
                             <AlertTriangle className="h-3 w-3" />
                             Takroriy shaxs
                           </Badge>
@@ -1483,7 +1483,7 @@ export function DetectedCrimeFormPage() {
                     </div>
 
                     {s.repeat_info && (
-                      <div className="text-[11px] text-rose-600 font-medium">{s.repeat_info}</div>
+                      <div className="text-[11px] text-danger font-medium">{s.repeat_info}</div>
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1573,10 +1573,10 @@ export function DetectedCrimeFormPage() {
         {/* ================================================================= */}
         {/* 5-QISM: OLIB QO'YILGAN ASHYOVIY VA RAQAMLI DALILLAR               */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 space-y-4 bg-emerald-50/45 dark:bg-emerald-950/15 transition-colors">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/70 dark:border-emerald-800/40 pb-3">
+        <div className="p-5 sm:p-6 space-y-4 bg-success/4 transition-colors">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-success/24 pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+              <div className="p-1.5 rounded-lg bg-success/15 text-success">
                 <HardDrive className="h-4 w-4" />
               </div>
               <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
@@ -1782,7 +1782,7 @@ export function DetectedCrimeFormPage() {
       <div className="sticky bottom-0 z-30 -mx-1 pt-2 bg-gradient-to-t from-background via-background/95 to-transparent">
         <div className="w-full px-4 py-3.5 sm:px-5 rounded-xl border border-border bg-white/95 dark:bg-card/95 backdrop-blur-xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 border border-rose-500/20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/10 text-danger border border-danger/20">
               <Radar className="h-5 w-5" />
             </div>
             <div className="space-y-0.5">

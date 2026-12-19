@@ -211,7 +211,7 @@ export function CriminalCasesStatsPanel({
                 accent="emerald"
                 icon={<ShieldCheck className="h-3.5 w-3.5" />}
                 pill={
-                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-success/12 text-success">
                     {solvedPercent}%
                   </span>
                 }
@@ -325,24 +325,24 @@ export function CriminalCasesStatsPanel({
                     count: s.count,
                     colorClass:
                       s.stage === 'SENT_TO_COURT'
-                        ? 'bg-emerald-500'
+                        ? 'bg-success'
                         : s.stage === 'TERMINATED'
                           ? 'bg-blue-500'
                           : s.stage === 'WANTED'
                             ? 'bg-purple-500'
                             : s.stage === 'IN_INVESTIGATION'
                               ? 'bg-sky-500'
-                              : 'bg-amber-500',
+                              : 'bg-warning',
                     dotColorClass:
                       s.stage === 'SENT_TO_COURT'
-                        ? 'bg-emerald-500'
+                        ? 'bg-success'
                         : s.stage === 'TERMINATED'
                           ? 'bg-blue-500'
                           : s.stage === 'WANTED'
                             ? 'bg-purple-500'
                             : s.stage === 'IN_INVESTIGATION'
                               ? 'bg-sky-500'
-                              : 'bg-amber-500',
+                              : 'bg-warning',
                   };
                 })}
               />

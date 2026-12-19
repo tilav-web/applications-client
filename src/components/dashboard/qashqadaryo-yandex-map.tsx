@@ -559,9 +559,9 @@ function CompareInfoRows({
       <div
         className={`text-[10px] font-semibold ${
           countDelta.direction === 'up'
-            ? 'text-rose-600 dark:text-rose-400'
+            ? 'text-danger '
             : countDelta.direction === 'down'
-              ? 'text-emerald-600 dark:text-emerald-400'
+              ? 'text-success '
               : 'text-muted-foreground'
         }`}
       >
@@ -2819,7 +2819,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                     <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5 mb-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         {hoveredNeighborhood ? (
-                          <span className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15 bg-rose-500" />
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/15 bg-danger" />
                         ) : (
                           activeAssessment && (
                             <span
@@ -2860,7 +2860,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                       )}
                       <div className="flex justify-between gap-2 text-muted-foreground">
                         <span>Yetkazilgan zarar:</span>
-                        <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                        <span className="font-mono font-bold text-warning">
                           {formatUZS(displayLoss)}
                         </span>
                       </div>
@@ -3062,7 +3062,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                             className={`shrink-0 min-w-[22px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono ${
                                               isMahallaExpanded
                                                 ? 'bg-primary text-primary-foreground'
-                                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                                : 'bg-danger/15 text-danger '
                                             }`}
                                           >
                                             {mCount}
@@ -3078,7 +3078,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                                 <span>Yuklanmoqda...</span>
                                               </div>
                                             ) : isMahallaRecordsError ? (
-                                              <div className="flex flex-col items-center gap-1 py-2 text-[10px] text-rose-500">
+                                              <div className="flex flex-col items-center gap-1 py-2 text-[10px] text-danger">
                                                 <span>Ro‘yxatni yuklashda xatolik</span>
                                                 <button
                                                   type="button"
@@ -3182,7 +3182,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                                                           {record.amount !== undefined &&
                                                             record.amount !== null &&
                                                             record.amount > 0 && (
-                                                              <span className="font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                                                              <span className="font-mono font-semibold text-warning shrink-0">
                                                                 {formatUZS(record.amount)}
                                                               </span>
                                                             )}
@@ -3309,7 +3309,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                         )}
                         <div className="flex justify-between gap-2 text-muted-foreground">
                           <span>Yetkazilgan zarar:</span>
-                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                          <span className="font-mono font-bold text-warning">
                             {formatUZS(hoveredStat.totalLoss)}
                           </span>
                         </div>
@@ -3343,7 +3343,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               size="sm"
               variant="outline"
               onClick={() => handleResetSingleMahalla(lastMovedMahalla)}
-              className="h-9 px-2.5 text-[11px] bg-slate-900/95 text-amber-300 border-amber-500/40 hover:bg-slate-800 cursor-pointer gap-1 shadow-lg rounded-xl"
+              className="h-9 px-2.5 text-[11px] bg-slate-900/95 text-warning border-warning/40 hover:bg-slate-800 cursor-pointer gap-1 shadow-lg rounded-xl"
               title="Oxirgi ko'chirilgan mahallani asl o'rniga qaytarish"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -3356,7 +3356,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               size="sm"
               variant="outline"
               onClick={handleResetAllMahallas}
-              className="h-9 px-2.5 text-[11px] bg-red-950/90 text-red-300 border-red-500/40 hover:bg-red-900 cursor-pointer gap-1 shadow-lg rounded-xl"
+              className="h-9 px-2.5 text-[11px] bg-danger/18 text-danger border-danger/40 hover:bg-danger/20 cursor-pointer gap-1 shadow-lg rounded-xl"
               title="Barcha surilgan mahallalarni default kordinatasiga qaytarish"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -3368,7 +3368,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             size="sm"
             variant="default"
             onClick={() => setIsMoveMode(false)}
-            className="h-9 px-3 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer gap-1 shadow-lg rounded-xl"
+            className="h-9 px-3 text-xs bg-success hover:bg-success/85 text-success-foreground font-bold cursor-pointer gap-1 shadow-lg rounded-xl"
           >
             <Check className="h-4 w-4" />
             <span>Tayyor</span>
@@ -3389,7 +3389,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               size="sm"
               variant="outline"
               onClick={() => handleResetSingleDistrict(lastMovedDistrict)}
-              className="h-7 px-2 text-[11px] bg-slate-800 text-amber-300 border-amber-500/40 hover:bg-slate-700 cursor-pointer gap-1"
+              className="h-7 px-2 text-[11px] bg-slate-800 text-warning border-warning/40 hover:bg-slate-700 cursor-pointer gap-1"
               title="Oxirgi ko'chirilgan tuman nishonini o'z o'rniga qaytarish"
             >
               <RotateCcw className="h-3 w-3" />
@@ -3402,7 +3402,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               size="sm"
               variant="outline"
               onClick={handleResetAllDistricts}
-              className="h-7 px-2 text-[11px] bg-red-950/80 text-red-300 border-red-500/40 hover:bg-red-900 cursor-pointer gap-1"
+              className="h-7 px-2 text-[11px] bg-danger/16 text-danger border-danger/40 hover:bg-danger/20 cursor-pointer gap-1"
               title="Barcha nishonlarni default kordinatalariga qaytarish"
             >
               <RotateCcw className="h-3 w-3" />
@@ -3414,7 +3414,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             size="sm"
             variant="default"
             onClick={() => setIsMoveMode(false)}
-            className="h-7 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer gap-1"
+            className="h-7 px-2.5 text-[11px] bg-success hover:bg-success/85 text-success-foreground font-bold cursor-pointer gap-1"
           >
             <Check className="h-3.5 w-3.5" />
             <span>Tayyor</span>
@@ -3516,7 +3516,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
             title={isFullscreen ? 'Kichraytirish' : "To'liq ekranga (Full Screen)"}
           >
             {isFullscreen ? (
-              <Minimize2 className="h-4 w-4 text-amber-500" />
+              <Minimize2 className="h-4 w-4 text-warning" />
             ) : (
               <Expand className="h-4 w-4" />
             )}
@@ -3591,16 +3591,16 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                 key: 'theft',
                 label: 'O‘g‘rilik',
                 count: activeCrimeBreakdown.theft,
-                dotCls: 'bg-rose-500',
-                activeCls: 'bg-rose-600 text-white shadow-xs',
+                dotCls: 'bg-danger',
+                activeCls: 'bg-danger text-danger-foreground shadow-xs',
                 badgeActiveCls: 'bg-white/20 text-white',
               },
               {
                 key: 'other',
                 label: 'Boshqa',
                 count: activeCrimeBreakdown.other,
-                dotCls: 'bg-emerald-500',
-                activeCls: 'bg-emerald-600 text-white shadow-xs',
+                dotCls: 'bg-success',
+                activeCls: 'bg-success text-success-foreground shadow-xs',
                 badgeActiveCls: 'bg-white/20 text-white',
               },
             ] as const

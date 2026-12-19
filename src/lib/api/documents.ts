@@ -147,7 +147,7 @@ export const TEMPLATE_SCOPE_OPTIONS: readonly TemplateScopeMetaItem[] = [
     description:
       'Bitta aniqlangan jinoyat kartochkasidan yaratilib ONLYOFFICE da ochiladigan shablon',
     isBulk: false,
-    badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30',
+    badgeClass: 'bg-danger/10 text-danger border-danger/30',
   },
   {
     value: 'DETECTED_CRIME_BULK',
@@ -156,7 +156,7 @@ export const TEMPLATE_SCOPE_OPTIONS: readonly TemplateScopeMetaItem[] = [
     description:
       '10–500 ta tanlangan aniqlangan jinoyatdan bitta yig‘ma tahliliy .docx jadval/hisobot',
     isBulk: true,
-    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
+    badgeClass: 'bg-warning/10 text-warning border-warning/30',
   },
   {
     value: 'APPLICATION_BULK',
@@ -165,7 +165,7 @@ export const TEMPLATE_SCOPE_OPTIONS: readonly TemplateScopeMetaItem[] = [
     description:
       '10–500 ta tanlangan arizadan tumanlar kesimida yoki jadval ko‘rinishida bitta .docx hisobot',
     isBulk: true,
-    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+    badgeClass: 'bg-success/10 text-success border-success/30',
   },
 ] as const;
 

@@ -141,7 +141,7 @@ export function BulkTemplateGeneratorModal({
         <DialogHeader className="p-5 sm:p-6 pb-4 pr-12 border-b border-border bg-muted/20 shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-500/20">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-success text-success-foreground shadow-md shadow-success/20">
                 <Layers className="h-6 w-6" />
               </div>
               <div>
@@ -149,7 +149,7 @@ export function BulkTemplateGeneratorModal({
                   <span>Yig‘ma Word (.docx) Hisobot Yuklash</span>
                   <Badge
                     variant="outline"
-                    className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold px-2.5 py-0.5"
+                    className="text-xs bg-success/10 text-success border-success/30 font-semibold px-2.5 py-0.5"
                   >
                     {selectionMode === 'ids'
                       ? `${selectedIds.length} ta belgilangan`
@@ -266,7 +266,7 @@ export function BulkTemplateGeneratorModal({
                       onClick={() => setSelectedTemplateId(tmpl.id)}
                       className={`p-4 rounded-xl border cursor-pointer transition-all ${
                         isSelected
-                          ? 'border-emerald-500 bg-emerald-500/8 ring-1 ring-emerald-500/30 shadow-xs'
+                          ? 'border-success bg-success/8 ring-1 ring-success/30 shadow-xs'
                           : 'border-border/80 bg-card hover:bg-muted/40'
                       }`}
                     >
@@ -274,7 +274,7 @@ export function BulkTemplateGeneratorModal({
                         <div className="flex items-start gap-3">
                           <CheckCircle2
                             className={`w-4 h-4 mt-0.5 shrink-0 ${
-                              isSelected ? 'text-emerald-600' : 'text-muted-foreground/40'
+                              isSelected ? 'text-success' : 'text-muted-foreground/40'
                             }`}
                           />
                           <div>
@@ -335,7 +335,7 @@ export function BulkTemplateGeneratorModal({
             disabled={
               isGenerating || isLoadingTemplates || !selectedTemplateId || estimatedCount === 0
             }
-            className="text-xs h-9 px-5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 gap-2 cursor-pointer"
+            className="text-xs h-9 px-5 font-semibold bg-success hover:bg-success/85 text-success-foreground shadow-md shadow-success/20 gap-2 cursor-pointer"
           >
             {isGenerating ? (
               <>

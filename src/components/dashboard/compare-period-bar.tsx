@@ -143,9 +143,7 @@ export function ComparePeriodBar({
         <div
           className={cn(
             'flex items-start gap-2 border-t border-border/50 px-4 py-2 text-[11px]',
-            primaryIsAll
-              ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-              : 'text-muted-foreground',
+            primaryIsAll ? 'bg-warning/10 text-warning' : 'text-muted-foreground',
           )}
         >
           <Info className="h-3.5 w-3.5 mt-px shrink-0" />

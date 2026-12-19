@@ -84,7 +84,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
         <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border/60 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <CreditCard className="h-4.5 w-4.5 text-amber-600 shrink-0" />
+              <CreditCard className="h-4.5 w-4.5 text-warning shrink-0" />
               <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
                 Pul O‘tkazmalari va Moddiy Zararlar
               </h2>
@@ -98,7 +98,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
             {totalLoss > 0 && (
               <div className="text-xs text-muted-foreground">
                 Jami zarar:{' '}
-                <strong className="font-mono text-sm text-red-600 dark:text-red-400">
+                <strong className="font-mono text-sm text-danger">
                   {formatAmountInput(String(totalLoss))} UZS
                 </strong>
               </div>
@@ -134,7 +134,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                       className={cn(
                         'p-3.5 rounded-lg border space-y-3',
                         tr.is_transit
-                          ? 'ml-3 sm:ml-6 border-amber-500/40 bg-amber-500/[0.04]'
+                          ? 'ml-3 sm:ml-6 border-warning/40 bg-warning/[0.04]'
                           : 'border-border/80 bg-muted/15',
                       )}
                     >
@@ -144,7 +144,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                             className={cn(
                               'flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold',
                               tr.is_transit
-                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                ? 'bg-warning/15 text-warning'
                                 : 'bg-primary/10 text-primary',
                             )}
                           >
@@ -152,7 +152,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                           </span>
                           <span>{tr.is_transit ? 'Tranzit o‘tkazma' : 'Asosiy o‘tkazma'}</span>
                           {tr.is_transit && (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[10px] gap-1">
+                            <Badge className="bg-warning/15 text-warning border-warning/35 text-[10px] gap-1">
                               <GitBranch className="h-2.5 w-2.5" />
                               Tranzit
                             </Badge>
@@ -172,7 +172,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                               {tr.transfer_time ? ` ${tr.transfer_time}` : ''}
                             </span>
                           )}
-                          <span className="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                          <span className="font-mono font-bold text-sm text-success">
                             {tr.amount != null
                               ? `${formatAmountInput(String(tr.amount))} ${tr.currency || 'UZS'}`
                               : '—'}
@@ -216,24 +216,24 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                         </div>
 
                         {/* Qabul qiluvchi */}
-                        <div className="md:col-span-5 rounded-md border border-rose-500/25 bg-rose-500/[0.03] p-2.5 space-y-1">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                        <div className="md:col-span-5 rounded-md border border-danger/25 bg-danger/[0.03] p-2.5 space-y-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-danger">
                             Qabul qiluvchi
                           </div>
                           {nonCardDest ? (
-                            <div className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400 break-all">
+                            <div className="font-mono text-xs font-bold text-danger break-all">
                               {nonCardDest}
                             </div>
                           ) : receiverCardNum ? (
                             tr.receiver_card?.id ? (
                               <Link
                                 to={`/cards/${tr.receiver_card.id}`}
-                                className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline block"
+                                className="font-mono text-xs font-bold text-danger hover:underline block"
                               >
                                 {receiverCardNum}
                               </Link>
                             ) : (
-                              <div className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
+                              <div className="font-mono text-xs font-bold text-danger">
                                 {receiverCardNum}
                               </div>
                             )
@@ -269,14 +269,14 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
 
             {damages.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-border/50">
-                <div className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-warning flex items-center gap-1.5">
                   <Banknote className="h-3.5 w-3.5" />
                   Kartasiz Moddiy Zararlar ({damages.length})
                 </div>
                 {damages.map((d) => (
                   <div
                     key={d.id}
-                    className="rounded-lg border border-amber-500/30 bg-amber-500/[0.04] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    className="rounded-lg border border-warning/30 bg-warning/[0.04] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
@@ -302,7 +302,7 @@ export const EntityFinancialEvidenceCards = memo(function EntityFinancialEvidenc
                         </div>
                       )}
                     </div>
-                    <div className="font-mono font-bold text-sm text-amber-600 dark:text-amber-400 shrink-0">
+                    <div className="font-mono font-bold text-sm text-warning shrink-0">
                       {formatAmountInput(String(d.amount))} {d.currency || 'UZS'}
                     </div>
                   </div>

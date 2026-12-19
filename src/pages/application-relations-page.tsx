@@ -83,24 +83,16 @@ const renderStatusBadge = (label: string, color?: string | null) => {
   const c = (color || '').toLowerCase();
   if (c.includes('amber') || c.includes('yellow') || label === 'JARAYONDA') {
     return (
-      <Badge className="bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[11px]">
-        {label}
-      </Badge>
+      <Badge className="bg-warning/12 text-warning border-warning/30 text-[11px]">{label}</Badge>
     );
   }
   if (c.includes('emerald') || c.includes('green') || label === 'HAL_QILINDI') {
     return (
-      <Badge className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[11px]">
-        {label}
-      </Badge>
+      <Badge className="bg-success/12 text-success border-success/30 text-[11px]">{label}</Badge>
     );
   }
   if (c.includes('red') || c.includes('rose') || label === 'RAD_ETILDI') {
-    return (
-      <Badge className="bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[11px]">
-        {label}
-      </Badge>
-    );
+    return <Badge className="bg-danger/12 text-danger border-danger/30 text-[11px]">{label}</Badge>;
   }
   return (
     <Badge className="bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30 text-[11px]">
@@ -503,9 +495,9 @@ export function ApplicationRelationsPage() {
           onBack={goBack}
           onBreadcrumbClick={goToBreadcrumb}
         />
-        <Card className="border-red-500/30 bg-red-500/5">
+        <Card className="border-danger/30 bg-danger/5">
           <CardContent className="p-6 text-center space-y-3">
-            <AlertTriangle className="h-9 w-9 text-red-500 mx-auto" />
+            <AlertTriangle className="h-9 w-9 text-danger mx-auto" />
             <p className="text-sm text-muted-foreground">
               {(error as Error)?.message || 'Bogʻliqliklarni yuklab boʻlmadi.'}
             </p>
@@ -631,7 +623,7 @@ export function ApplicationRelationsPage() {
                   <span className="text-[10px] uppercase text-muted-foreground block">
                     Bogʻliq arizalar zarari
                   </span>
-                  <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
+                  <span className="font-mono text-xs font-bold text-warning">
                     {formatDossierMoney(stats?.total_linked_loss)}
                   </span>
                 </div>
@@ -641,7 +633,7 @@ export function ApplicationRelationsPage() {
                   <span className="text-[10px] uppercase text-muted-foreground block">
                     Umumiy zanjir zarari
                   </span>
-                  <span className="font-mono text-sm font-extrabold text-rose-600 dark:text-rose-400">
+                  <span className="font-mono text-sm font-extrabold text-danger">
                     {formatDossierMoney(stats?.grand_total_loss)}
                   </span>
                 </div>
@@ -666,7 +658,7 @@ export function ApplicationRelationsPage() {
                     onClick={() => setActiveTab(m.targetTab)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                       m.danger
-                        ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/35 hover:bg-rose-500/15'
+                        ? 'bg-danger/10 text-danger border-danger/35 hover:bg-danger/15'
                         : 'bg-blue-500/8 text-blue-700 dark:text-blue-300 border-blue-500/30 hover:bg-blue-500/15'
                     }`}
                   >
@@ -749,7 +741,7 @@ export function ApplicationRelationsPage() {
                       onClick={() => setDrawerTarget({ type: 'phone', id: p.id })}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-muted/30 hover:border-primary font-mono text-xs cursor-pointer"
                     >
-                      <Phone className="h-3 w-3 text-emerald-600" />
+                      <Phone className="h-3 w-3 text-success" />
                       <span>{p.formatted_number || formatDossierPhone(p.phone_number)}</span>
                       {p.operator && (
                         <span className="text-[10px] text-muted-foreground font-sans">
@@ -765,7 +757,7 @@ export function ApplicationRelationsPage() {
                       onClick={() => setDrawerTarget({ type: 'card', id: c.id })}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border bg-muted/30 hover:border-primary font-mono text-xs cursor-pointer"
                     >
-                      <CreditCard className="h-3 w-3 text-amber-600" />
+                      <CreditCard className="h-3 w-3 text-warning" />
                       <span>{formatDossierCard(c.card_number, c.masked_number)}</span>
                       {c.bank?.name && (
                         <span className="text-[10px] text-muted-foreground font-sans">
@@ -881,7 +873,7 @@ export function ApplicationRelationsPage() {
                           key={item.id}
                           onClick={() => setDrawerTarget({ type: 'application', id: item.id })}
                           className={`cursor-pointer hover:bg-muted/40 transition-colors text-xs ${
-                            item.is_cross_role ? 'bg-rose-500/[0.04]' : ''
+                            item.is_cross_role ? 'bg-danger/[0.04]' : ''
                           }`}
                         >
                           <TableCell className="whitespace-nowrap">
@@ -889,7 +881,7 @@ export function ApplicationRelationsPage() {
                               <div className="flex items-center gap-1.5 font-mono font-bold text-primary">
                                 <span>№ {item.application_number}</span>
                                 {item.is_cross_role && (
-                                  <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 text-[9px] px-1 py-0">
+                                  <Badge className="bg-danger/15 text-danger border-danger/35 text-[9px] px-1 py-0">
                                     Rol toʻqnashuvi
                                   </Badge>
                                 )}
@@ -920,8 +912,8 @@ export function ApplicationRelationsPage() {
                                   key={`${mr.kind}-${mr.value}-${mIdx}`}
                                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border ${
                                     mr.danger || mr.is_cross_role
-                                      ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                      ? 'bg-danger/10 text-danger border-danger/30'
+                                      : 'bg-warning/10 text-warning border-warning/30'
                                   }`}
                                 >
                                   <span>{mr.label}:</span>
@@ -935,7 +927,7 @@ export function ApplicationRelationsPage() {
                               {roleMeta.shortLabel}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                          <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                             {item.transfer_amount
                               ? formatDossierMoney(item.transfer_amount, item.currency)
                               : '—'}
@@ -991,7 +983,7 @@ export function ApplicationRelationsPage() {
               <SectionTitle
                 title="Aniqlangan jinoyatlar bilan kesishmalar"
                 count={detectedCrimes.length}
-                icon={<Gavel className="h-4 w-4 text-rose-500" />}
+                icon={<Gavel className="h-4 w-4 text-danger" />}
                 subtitle="Ushbu arizadagi firibgar belgilari quyidagi fosh etilgan jinoyat ishlarida qayd etilgan"
               />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -1002,14 +994,14 @@ export function ApplicationRelationsPage() {
                     onClick={() =>
                       navigateWithTrail(dc.target_route || `/detected-crimes/${dc.id}`)
                     }
-                    className="py-0 gap-0 border-l-4 border-l-rose-600 border-border/80 hover:bg-rose-500/[0.04] cursor-pointer transition-colors"
+                    className="py-0 gap-0 border-l-4 border-l-danger border-border/80 hover:bg-danger/[0.04] cursor-pointer transition-colors"
                   >
                     <CardContent className="p-3.5 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {dc.case_number && (
-                              <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 font-mono text-[10px]">
+                              <Badge className="bg-danger/15 text-danger border-danger/35 font-mono text-[10px]">
                                 № {dc.case_number}
                               </Badge>
                             )}
@@ -1031,14 +1023,14 @@ export function ApplicationRelationsPage() {
                               .join(' · ')}
                           </p>
                         </div>
-                        <ExternalLink className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />
+                        <ExternalLink className="h-4 w-4 text-danger shrink-0 mt-0.5" />
                       </div>
                       {dc.matched_by.length > 0 && (
                         <div className="flex flex-wrap gap-1 pt-1 border-t border-border/60">
                           {dc.matched_by.map((m, idx) => (
                             <Badge
                               key={idx}
-                              className="bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[10px]"
+                              className="bg-danger/10 text-danger border-danger/30 text-[10px]"
                             >
                               {m}
                             </Badge>
@@ -1127,7 +1119,7 @@ export function ApplicationRelationsPage() {
               <SectionTitle
                 title="Bilvosita (2–3 qadamli) firibgar zanjirlari"
                 count={multiHopChains.length}
-                icon={<GitBranch className="h-4 w-4 text-amber-500" />}
+                icon={<GitBranch className="h-4 w-4 text-warning" />}
                 subtitle="Dropper/gumonlanuvchi shaxs, uning boshqa kartalari, tranzit oʻtkazmalari yoki raqamli izlari orqali bogʻlangan zanjir"
               />
               {multiHopChains.map((chain, idx) => (
@@ -1136,7 +1128,7 @@ export function ApplicationRelationsPage() {
                   onClick={() =>
                     setDrawerTarget({ type: 'application', id: chain.target_application.id })
                   }
-                  className="py-0 gap-0 border-l-4 border-l-amber-500 border-border/80 hover:bg-muted/20 cursor-pointer transition-colors"
+                  className="py-0 gap-0 border-l-4 border-l-warning border-border/80 hover:bg-muted/20 cursor-pointer transition-colors"
                 >
                   <CardContent className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-1 min-w-0">
@@ -1147,7 +1139,7 @@ export function ApplicationRelationsPage() {
                               {step}
                             </span>
                             {sIdx < chain.chain_steps.length - 1 && (
-                              <ArrowRight className="h-3 w-3 text-amber-500 shrink-0" />
+                              <ArrowRight className="h-3 w-3 text-warning shrink-0" />
                             )}
                           </span>
                         ))}
@@ -1158,7 +1150,7 @@ export function ApplicationRelationsPage() {
                         </p>
                       )}
                     </div>
-                    <span className="font-mono text-xs font-bold text-rose-500 shrink-0">
+                    <span className="font-mono text-xs font-bold text-danger shrink-0">
                       {formatDossierMoney(chain.target_application.transfer_amount)}
                     </span>
                   </CardContent>
@@ -1173,14 +1165,14 @@ export function ApplicationRelationsPage() {
               <SectionTitle
                 title="Aloqador gumonlanuvchi va rol toʻqnashuvi shaxslar"
                 count={citizenRelations.length}
-                icon={<Users className="h-4 w-4 text-rose-500" />}
+                icon={<Users className="h-4 w-4 text-danger" />}
               />
               {citizenRelations.map((citR: CitizenRelationItem) => {
                 const roleMeta = getRoleMeta(citR.role_in_current_app);
                 return (
                   <Card
                     key={citR.citizen.id}
-                    className="py-0 gap-0 border-l-4 border-l-rose-500 border-border/80 overflow-hidden"
+                    className="py-0 gap-0 border-l-4 border-l-danger border-border/80 overflow-hidden"
                   >
                     <CardHeader className="px-4 py-3 bg-muted/25 border-b flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -1245,7 +1237,7 @@ export function ApplicationRelationsPage() {
                                 <TableCell className="max-w-md truncate">
                                   {la.description || '—'}
                                 </TableCell>
-                                <TableCell className="font-mono font-bold text-rose-500 whitespace-nowrap">
+                                <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                                   {formatDossierMoney(la.transfer_amount, la.currency)}
                                 </TableCell>
                                 <TableCell>
@@ -1382,9 +1374,9 @@ export function ApplicationRelationsPage() {
                     key={cr.card.id}
                     className={`py-0 gap-0 overflow-hidden ${
                       isFraud
-                        ? 'border-l-4 border-l-rose-500 border-border/80'
+                        ? 'border-l-4 border-l-danger border-border/80'
                         : isTransit
-                          ? 'border-l-4 border-l-amber-500 border-border/80'
+                          ? 'border-l-4 border-l-warning border-border/80'
                           : 'border-l-4 border-l-orange-500 border-border/80'
                     }`}
                   >
@@ -1400,12 +1392,12 @@ export function ApplicationRelationsPage() {
                           <ExternalLink className="h-3.5 w-3.5 text-primary" />
                         </button>
                         {isFraud ? (
-                          <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 text-[11px] font-bold gap-1">
+                          <Badge className="bg-danger/15 text-danger border-danger/35 text-[11px] font-bold gap-1">
                             <ShieldAlert className="h-3 w-3" />
                             Firibgar / Dropper
                           </Badge>
                         ) : isTransit ? (
-                          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 text-[11px] font-bold">
+                          <Badge className="bg-warning/15 text-warning border-warning/35 text-[11px] font-bold">
                             Tranzit karta
                           </Badge>
                         ) : (
@@ -1438,7 +1430,7 @@ export function ApplicationRelationsPage() {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono text-xs font-extrabold text-rose-600 dark:text-rose-400">
+                        <span className="font-mono text-xs font-extrabold text-danger">
                           {formatDossierMoney(totalLossForCard)}
                         </span>
                         <Button
@@ -1492,7 +1484,7 @@ export function ApplicationRelationsPage() {
                                     {roleMeta.label}
                                   </Badge>
                                 </TableCell>
-                                <TableCell className="font-mono font-bold text-rose-500 whitespace-nowrap">
+                                <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                                   {formatDossierMoney(la.transfer_amount, la.currency)}
                                 </TableCell>
                                 <TableCell>
@@ -1570,7 +1562,7 @@ export function ApplicationRelationsPage() {
                                   onClick={() =>
                                     setDrawerTarget({ type: 'card', id: tr.receiver_card!.id })
                                   }
-                                  className="font-mono font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                  className="font-mono font-bold text-danger hover:underline cursor-pointer"
                                 >
                                   {formatDossierCard(
                                     tr.receiver_card.card_number,
@@ -1607,7 +1599,7 @@ export function ApplicationRelationsPage() {
                                 </div>
                               )}
                             </TableCell>
-                            <TableCell className="font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                            <TableCell className="font-mono font-bold text-danger whitespace-nowrap">
                               {formatDossierMoney(tr.amount, tr.currency || 'UZS')}
                             </TableCell>
                             <TableCell>
@@ -1691,7 +1683,7 @@ export function ApplicationRelationsPage() {
                     key={cl.key}
                     className={`py-0 gap-0 overflow-hidden ${
                       isRepeated
-                        ? 'border-l-4 border-l-rose-500 border-border/80 bg-card'
+                        ? 'border-l-4 border-l-danger border-border/80 bg-card'
                         : 'border-border/80 bg-card'
                     }`}
                   >
@@ -1723,7 +1715,7 @@ export function ApplicationRelationsPage() {
                               Faqat izoh
                             </Badge>
                           ) : isRepeated ? (
-                            <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35 text-[10px] font-bold">
+                            <Badge className="bg-danger/15 text-danger border-danger/35 text-[10px] font-bold">
                               Yana {cl.linkedApps.length} ta arizada
                             </Badge>
                           ) : null}
@@ -1770,7 +1762,7 @@ export function ApplicationRelationsPage() {
                                   </span>
                                 )}
                               </div>
-                              <span className="font-mono text-rose-500 shrink-0">
+                              <span className="font-mono text-danger shrink-0">
                                 {la.transfer_amount
                                   ? formatDossierMoney(la.transfer_amount, la.currency)
                                   : formatDossierDate(la.date)}

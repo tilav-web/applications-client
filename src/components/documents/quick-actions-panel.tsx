@@ -647,7 +647,7 @@ export function QuickActionsPanel({
                             title="Faqat nusxa olish"
                           >
                             {isCopied ? (
-                              <Check className="h-3 w-3 text-emerald-600" />
+                              <Check className="h-3 w-3 text-success" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}
