@@ -8,8 +8,8 @@ import {
   ACCENT_PRESETS,
   type AccentId,
   BG_PRESETS,
-  BG_SHADE_MAX,
-  BG_SHADE_MIN,
+  modeForBgColor,
+  normalizeHex,
   previewBackground,
   previewSwatch,
   type SurfaceStyle,
@@ -80,11 +80,11 @@ export function AppearancePanel({ className }: { className?: string }) {
       themePreference: st.themePreference,
       accent: st.accent,
       customHue: st.customHue,
+      customColor: st.customColor,
       surface: st.surface,
-      bgHue: st.bgHue,
-      bgShade: st.bgShade,
-      setBgHue: st.setBgHue,
-      setBgShade: st.setBgShade,
+      bgColor: st.bgColor,
+      setBgColor: st.setBgColor,
+      setCustomColor: st.setCustomColor,
       setThemePreference: st.setThemePreference,
       setAccent: st.setAccent,
       setCustomHue: st.setCustomHue,
@@ -92,36 +92,24 @@ export function AppearancePanel({ className }: { className?: string }) {
       resetAppearance: st.resetAppearance,
     })),
   );
-  const { setCustomHue, setBgHue, setBgShade } = s;
+  const { setCustomHue } = s;
   const onHue = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => setCustomHue(Number(e.target.value)),
     [setCustomHue],
   );
-  const onBgHue = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => setBgHue(Number(e.target.value)),
-    [setBgHue],
-  );
-  const onBgShade = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => setBgShade(Number(e.target.value)),
-    [setBgShade],
-  );
-  const bgBase = { accent: s.accent, customHue: s.customHue, surface: s.surface };
   // Accordion: bir vaqtda bitta bo'lim ochiq (yopiqlari DOM'ga chizilmaydi)
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggle = useCallback((id: string) => setOpenSection((cur) => (cur === id ? null : id)), []);
+
+  const accentInput = { accent: s.accent, customHue: s.customHue, customColor: s.customColor };
+  const accentSwatch = previewSwatch(accentInput, s.theme);
   const accentLabel =
     s.accent === 'custom'
-      ? `Boshqa · ${Math.round(s.customHue)}°`
+      ? (s.customColor ?? `Boshqa · ${Math.round(s.customHue)}°`)
       : (ACCENT_PRESETS.find((p) => p.id === s.accent)?.label ?? '');
-  const bgLabel =
-    s.bgHue == null
-      ? 'Mos'
-      : (BG_PRESETS.find((p) => p.hue === Math.round(s.bgHue ?? -1))?.label ??
-        `${Math.round(s.bgHue)}°`);
-  const shadeLabel = s.bgShade ? ` · ${s.bgShade > 0 ? '+' : ''}${s.bgShade}` : '';
-  const bgPresetActive = BG_PRESETS.some((p) =>
-    p.hue === null ? s.bgHue == null : s.bgHue != null && Math.round(s.bgHue) === p.hue,
-  );
+  const autoBg = previewBackground({ ...accentInput, surface: s.surface }, s.theme);
+  const bgPreset = BG_PRESETS.find((p) => p.hex === s.bgColor);
+  const bgLabel = bgPreset ? bgPreset.label : (s.bgColor ?? 'Mos');
 
   return (
     <div className={cn('flex flex-col text-sm', className)}>
@@ -144,7 +132,7 @@ export function AppearancePanel({ className }: { className?: string }) {
       <Section title="Rejim">
         <div role="radiogroup" aria-label="Rejim" className="grid grid-cols-3 gap-1 bg-muted p-1">
           {MODE_OPTIONS.map(({ value, label, icon: Icon }) => {
-            const active = s.themePreference === value;
+            const active = !s.bgColor && s.themePreference === value;
             return (
               <button
                 key={value}
@@ -165,6 +153,12 @@ export function AppearancePanel({ className }: { className?: string }) {
             );
           })}
         </div>
+        {s.bgColor && (
+          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+            Fon rangi tanlangan — matn rangi fonga qarab avtomatik. Rejimni bossangiz fon standartga
+            qaytadi.
+          </p>
+        )}
       </Section>
 
       <Section
@@ -172,12 +166,7 @@ export function AppearancePanel({ className }: { className?: string }) {
         id="accent"
         open={openSection === 'accent'}
         onToggle={toggle}
-        summary={
-          <SummaryChip
-            color={previewSwatch({ accent: s.accent, customHue: s.customHue }, s.theme)}
-            label={accentLabel}
-          />
-        }
+        summary={<SummaryChip color={accentSwatch} label={accentLabel} />}
       >
         <div role="radiogroup" aria-label="Asosiy rang" className="grid grid-cols-4 gap-2">
           {ACCENT_PRESETS.map((p) => (
@@ -193,8 +182,8 @@ export function AppearancePanel({ className }: { className?: string }) {
         </div>
         <div className="mt-3">
           <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Boshqa rang</span>
-            {s.accent === 'custom' && (
+            <span>Boshqa rang (tus)</span>
+            {s.accent === 'custom' && !s.customColor && (
               <span className="font-mono text-foreground">{Math.round(s.customHue)}°</span>
             )}
           </div>
@@ -210,6 +199,12 @@ export function AppearancePanel({ className }: { className?: string }) {
             style={{ background: HUE_TRACK }}
           />
         </div>
+        <ColorField
+          label="Istalgan rang"
+          value={s.accent === 'custom' ? s.customColor : null}
+          fallback={toHexFallback(s.customColor, '#2563EB')}
+          onChange={s.setCustomColor}
+        />
       </Section>
 
       <Section
@@ -217,18 +212,11 @@ export function AppearancePanel({ className }: { className?: string }) {
         id="bg"
         open={openSection === 'bg'}
         onToggle={toggle}
-        summary={
-          <SummaryChip
-            color={previewBackground({ ...bgBase, bgHue: s.bgHue, bgShade: s.bgShade }, s.theme)}
-            label={bgLabel + shadeLabel}
-            bordered
-          />
-        }
+        summary={<SummaryChip color={s.bgColor ?? autoBg} label={bgLabel} bordered />}
       >
         <div role="radiogroup" aria-label="Fon rangi" className="grid grid-cols-5 gap-1.5">
           {BG_PRESETS.map((p) => {
-            const active =
-              p.hue === null ? s.bgHue == null : s.bgHue != null && Math.round(s.bgHue) === p.hue;
+            const active = p.hex === s.bgColor;
             return (
               <button
                 key={p.id}
@@ -236,8 +224,8 @@ export function AppearancePanel({ className }: { className?: string }) {
                 role="radio"
                 aria-checked={active}
                 aria-label={p.label}
-                title={p.hue === null ? 'Asosiy rangga mos' : p.label}
-                onClick={() => s.setBgHue(p.hue)}
+                title={p.hex ? `${p.label} · ${p.hex}` : 'Standart: asosiy rangga mos'}
+                onClick={() => s.setBgColor(p.hex)}
                 className={cn(
                   'group flex flex-col items-center gap-1 p-0.5 text-[10px] transition-colors',
                   active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
@@ -250,64 +238,29 @@ export function AppearancePanel({ className }: { className?: string }) {
                       ? 'ring-2 ring-foreground/70'
                       : 'group-hover:ring-1 group-hover:ring-border',
                   )}
-                  style={{
-                    background: previewBackground(
-                      { ...bgBase, bgHue: p.hue, bgShade: s.bgShade },
-                      s.theme,
-                    ),
-                  }}
+                  style={{ background: p.hex ?? autoBg }}
                 >
-                  {active && <Check className="h-3.5 w-3.5 text-foreground" />}
+                  {active && (
+                    <Check
+                      className="h-3.5 w-3.5 drop-shadow"
+                      style={{
+                        color: p.hex && modeForBgColor(p.hex) === 'light' ? '#111' : '#fff',
+                      }}
+                    />
+                  )}
+                  {!p.hex && !active && <span className="text-[9px] text-muted-foreground">A</span>}
                 </span>
-                {p.label}
+                <span className="w-full truncate text-center">{p.label}</span>
               </button>
             );
           })}
         </div>
-        <div className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Boshqa fon tusi</span>
-            {s.bgHue != null && !bgPresetActive && (
-              <span className="font-mono text-foreground">{Math.round(s.bgHue)}°</span>
-            )}
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={359}
-            step={1}
-            value={Math.round(s.bgHue ?? s.customHue)}
-            onChange={onBgHue}
-            aria-label="Fon tusi"
-            className="appearance-hue-slider h-3 w-full cursor-pointer"
-            style={{ background: HUE_TRACK }}
-          />
-        </div>
-        <div className="mt-3">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Fon yorug'ligi</span>
-            <span className="font-mono text-foreground">
-              {s.bgShade > 0 ? `+${s.bgShade}` : s.bgShade}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={BG_SHADE_MIN}
-            max={BG_SHADE_MAX}
-            step={1}
-            value={s.bgShade}
-            onChange={onBgShade}
-            aria-label="Fon yorug'ligi"
-            className="appearance-hue-slider h-3 w-full cursor-pointer"
-            style={{
-              background: `linear-gradient(90deg, ${previewBackground({ ...bgBase, bgHue: s.bgHue, bgShade: BG_SHADE_MIN }, s.theme)}, ${previewBackground({ ...bgBase, bgHue: s.bgHue, bgShade: BG_SHADE_MAX }, s.theme)})`,
-            }}
-          />
-          <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
-            <span>To'qroq</span>
-            <span>Ochroq</span>
-          </div>
-        </div>
+        <ColorField
+          label="Istalgan fon rangi"
+          value={s.bgColor}
+          fallback={toHexFallback(s.bgColor, s.theme === 'dark' ? '#111827' : '#F8FAFC')}
+          onChange={s.setBgColor}
+        />
       </Section>
 
       <Section
@@ -484,5 +437,56 @@ function SurfaceGlyph({ value }: { value: SurfaceStyle }) {
       />
       <span className={cn('flex-1', value === 'tinted' ? 'bg-primary/15' : 'bg-muted')} />
     </span>
+  );
+}
+
+function toHexFallback(v: string | null | undefined, fallback: string): string {
+  return normalizeHex(v) ?? fallback;
+}
+
+/** Ixtiyoriy HEX rang: tizim rang tanlagichi + qo'lda kiritish. */
+function ColorField({
+  label,
+  value,
+  fallback,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  fallback: string;
+  onChange: (hex: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? value ?? '';
+  return (
+    <div className="mt-3">
+      <div className="mb-1.5 text-[11px] text-muted-foreground">{label}</div>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={value ?? fallback}
+          onChange={(e) => onChange(e.target.value.toUpperCase())}
+          aria-label={label}
+          className="h-8 w-10 shrink-0 cursor-pointer border border-border bg-transparent p-0"
+        />
+        <input
+          type="text"
+          inputMode="text"
+          spellCheck={false}
+          maxLength={7}
+          placeholder="#RRGGBB"
+          value={shown}
+          onChange={(e) => {
+            let v = e.target.value.trim();
+            if (v && !v.startsWith('#')) v = `#${v}`;
+            setDraft(v);
+            const hex = normalizeHex(v);
+            if (hex) onChange(hex);
+          }}
+          onBlur={() => setDraft(null)}
+          className="h-8 w-full min-w-0 border border-input bg-background px-2 font-mono text-xs uppercase text-foreground outline-none focus:border-primary"
+        />
+      </div>
+    </div>
   );
 }

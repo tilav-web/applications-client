@@ -13,6 +13,8 @@ function snapshot(s: AppearanceSlice): string {
     s.surface,
     s.bgHue == null ? null : Math.round(s.bgHue),
     s.bgShade,
+    s.customColor,
+    s.bgColor,
   ]);
 }
 
@@ -25,6 +27,8 @@ function currentSlice(): AppearanceSlice {
     surface: s.surface,
     bgHue: s.bgHue,
     bgShade: s.bgShade,
+    customColor: s.customColor,
+    bgColor: s.bgColor,
   };
 }
 
@@ -36,6 +40,8 @@ function toServer(s: AppearanceSlice): ServerUiPreferences {
     surface: s.surface,
     bg_hue: s.bgHue == null ? null : Math.round(s.bgHue),
     bg_shade: s.bgShade,
+    custom_color: s.customColor,
+    bg_color: s.bgColor,
   };
 }
 
@@ -78,7 +84,9 @@ export function AppearanceSync() {
         state.customHue === prev.customHue &&
         state.surface === prev.surface &&
         state.bgHue === prev.bgHue &&
-        state.bgShade === prev.bgShade
+        state.bgShade === prev.bgShade &&
+        state.customColor === prev.customColor &&
+        state.bgColor === prev.bgColor
       ) {
         return;
       }

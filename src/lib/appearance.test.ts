@@ -4,6 +4,8 @@ import {
   ACCENT_PRESETS,
   applyAppearance,
   computeAppearanceVars,
+  hexToOklch,
+  modeForBgColor,
   resolveThemeMode,
 } from './appearance';
 
@@ -72,6 +74,51 @@ describe('computeAppearanceVars', () => {
         '--bl'
       ],
     ).toBe('0.06');
+  });
+});
+
+describe('aniq HEX ranglar', () => {
+  it('HEX → OKLCH to‘g‘ri hisoblanadi', () => {
+    expect(hexToOklch('#FFFFFF').l).toBeCloseTo(1, 2);
+    expect(hexToOklch('#000000').l).toBeCloseTo(0, 2);
+    const red = hexToOklch('#FF0000');
+    expect(red.l).toBeCloseTo(0.628, 2);
+    expect(red.h).toBeCloseTo(29.2, 0);
+  });
+
+  it('fon rangi barcha sirt tokenlarini va matn rangini belgilaydi', () => {
+    const dark = computeAppearanceVars({
+      accent: 'blue',
+      customHue: 0,
+      surface: 'tinted',
+      bgColor: '#3D0F1E',
+    });
+    expect(dark['--background']).toMatch(/^oklch\(/);
+    expect(dark['--foreground']).toMatch(/^oklch\(0\.97/);
+    expect(modeForBgColor('#3D0F1E')).toBe('dark');
+
+    const light = computeAppearanceVars({
+      accent: 'blue',
+      customHue: 0,
+      surface: 'tinted',
+      bgColor: '#F5EEDC',
+    });
+    expect(light['--foreground']).toMatch(/^oklch\(0\.17/);
+    expect(modeForBgColor('#F5EEDC')).toBe('light');
+    expect(
+      computeAppearanceVars({ accent: 'blue', customHue: 0, surface: 'tinted' })['--background'],
+    ).toBeUndefined();
+  });
+
+  it('asosiy rang uchun aniq HEX ishlatiladi', () => {
+    const v = computeAppearanceVars({
+      accent: 'custom',
+      customHue: 10,
+      surface: 'tinted',
+      customColor: '#FFD400',
+    });
+    expect(Number(v['--pl'])).toBeGreaterThan(0.8);
+    expect(v['--pfg-l']).toContain('0.18');
   });
 });
 

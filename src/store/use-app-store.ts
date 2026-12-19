@@ -10,6 +10,8 @@ import {
   DEFAULT_BG_SHADE,
   DEFAULT_CUSTOM_HUE,
   DEFAULT_SURFACE,
+  modeForBgColor,
+  normalizeHex,
   resolveThemeMode,
   type SurfaceStyle,
   type ThemeMode,
@@ -30,6 +32,10 @@ interface AppState {
   bgHue: number | null;
   /** Fon yorug'ligi (-3 … +3). */
   bgShade: number;
+  /** Asosiy rang uchun aniq HEX (accent === 'custom'). */
+  customColor: string | null;
+  /** Fon uchun aniq HEX; `null` — tus/yorug'lik bo'yicha. */
+  bgColor: string | null;
   /** index.html dagi erta skript uchun (sahifa yuklanishida rang "miltillamasligi"). */
   appearanceVars: Record<string, string>;
   toggleTheme: () => void;
@@ -40,6 +46,8 @@ interface AppState {
   setSurface: (surface: SurfaceStyle) => void;
   setBgHue: (hue: number | null) => void;
   setBgShade: (shade: number) => void;
+  setCustomColor: (hex: string) => void;
+  setBgColor: (hex: string | null) => void;
   /** OS rejimi o'zgarganda ('system' tanlangan bo'lsa) chaqiriladi. */
   syncSystemTheme: () => void;
   resetAppearance: () => void;
@@ -49,7 +57,14 @@ interface AppState {
 
 export type AppearanceSlice = Pick<
   AppState,
-  'themePreference' | 'accent' | 'customHue' | 'surface' | 'bgHue' | 'bgShade'
+  | 'themePreference'
+  | 'accent'
+  | 'customHue'
+  | 'surface'
+  | 'bgHue'
+  | 'bgShade'
+  | 'customColor'
+  | 'bgColor'
 >;
 
 const DEFAULTS: AppearanceSlice = {
@@ -59,6 +74,8 @@ const DEFAULTS: AppearanceSlice = {
   surface: DEFAULT_SURFACE,
   bgHue: DEFAULT_BG_HUE,
   bgShade: DEFAULT_BG_SHADE,
+  customColor: null,
+  bgColor: null,
 };
 
 export function appearanceInput(slice: AppearanceSlice) {
@@ -68,11 +85,14 @@ export function appearanceInput(slice: AppearanceSlice) {
     surface: slice.surface,
     bgHue: slice.bgHue ?? null,
     bgShade: slice.bgShade ?? 0,
+    customColor: normalizeHex(slice.customColor),
+    bgColor: normalizeHex(slice.bgColor),
   };
 }
 
 function derive(slice: AppearanceSlice, animate: boolean) {
-  const theme = resolveThemeMode(slice.themePreference);
+  // Aniq fon rangi tanlansa rejim shu rang yorug'ligidan kelib chiqadi (matn o'qilishi uchun)
+  const theme = modeForBgColor(slice.bgColor) ?? resolveThemeMode(slice.themePreference);
   const input = appearanceInput(slice);
   applyAppearance(theme, input, { animate });
   return { theme, appearanceVars: computeAppearanceVars(input) };
@@ -90,6 +110,8 @@ export const useAppStore = create<AppState>()(
           surface: patch.surface ?? s.surface,
           bgHue: patch.bgHue !== undefined ? patch.bgHue : s.bgHue,
           bgShade: patch.bgShade ?? s.bgShade,
+          customColor: patch.customColor !== undefined ? patch.customColor : s.customColor,
+          bgColor: patch.bgColor !== undefined ? patch.bgColor : s.bgColor,
         };
         set({ ...next, ...derive(next, animate) });
       };
@@ -98,12 +120,25 @@ export const useAppStore = create<AppState>()(
         ...DEFAULTS,
         theme: 'dark',
         appearanceVars: {},
-        toggleTheme: () => update({ themePreference: get().theme === 'dark' ? 'light' : 'dark' }),
-        setTheme: (theme) => update({ themePreference: theme }),
-        setThemePreference: (themePreference) => update({ themePreference }),
-        setAccent: (accent) => update({ accent }),
+        // Rejim aniq tanlanganda aniq fon rangi bekor qilinadi (aks holda rejim fon rangiga bog'liq)
+        toggleTheme: () =>
+          update({ themePreference: get().theme === 'dark' ? 'light' : 'dark', bgColor: null }),
+        setTheme: (theme) => update({ themePreference: theme, bgColor: null }),
+        setThemePreference: (themePreference) => update({ themePreference, bgColor: null }),
+        setAccent: (accent) => update({ accent, customColor: null }),
         // Slayder sudralganda har kadrda animatsiya kerak emas
-        setCustomHue: (customHue) => update({ accent: 'custom', customHue }, false),
+        setCustomHue: (customHue) =>
+          update({ accent: 'custom', customHue, customColor: null }, false),
+        setCustomColor: (hex) => {
+          const customColor = normalizeHex(hex);
+          if (customColor) update({ accent: 'custom', customColor }, false);
+        },
+        setBgColor: (hex) => {
+          const bgColor = normalizeHex(hex);
+          // "Mos" — fon to'liq standartga qaytadi
+          if (!bgColor) update({ bgColor: null, bgHue: null, bgShade: 0 });
+          else update({ bgColor }, false);
+        },
         setSurface: (surface) => update({ surface }),
         setBgHue: (bgHue) => update({ bgHue }, bgHue === null),
         setBgShade: (bgShade) => update({ bgShade }, false),
@@ -124,6 +159,8 @@ export const useAppStore = create<AppState>()(
         surface: s.surface,
         bgHue: s.bgHue,
         bgShade: s.bgShade,
+        customColor: s.customColor,
+        bgColor: s.bgColor,
         theme: s.theme,
         appearanceVars: s.appearanceVars,
       }),
@@ -144,6 +181,8 @@ export const useAppStore = create<AppState>()(
               surface: state.surface,
               bgHue: state.bgHue ?? DEFAULT_BG_HUE,
               bgShade: state.bgShade ?? DEFAULT_BG_SHADE,
+              customColor: state.customColor ?? null,
+              bgColor: state.bgColor ?? null,
             }
           : DEFAULTS;
         const derived = derive(slice, false);

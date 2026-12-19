@@ -69,6 +69,8 @@ describe('AppearanceSync', () => {
       surface: 'tinted',
       bg_hue: null,
       bg_shade: 0,
+      custom_color: null,
+      bg_color: null,
     });
   });
 

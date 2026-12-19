@@ -14,12 +14,15 @@
         try {
           var st = JSON.parse(localStorage.getItem('app-storage') || '{}').state || {};
           var pref = st.themePreference || st.theme || 'dark';
+          // Aniq fon rangi tanlangan bo'lsa rejim undan hisoblangan (saqlangan theme)
           var mode =
-            pref === 'system'
-              ? window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
-                ? 'light'
-                : 'dark'
-              : pref;
+            st.bgColor && st.theme
+              ? st.theme
+              : pref === 'system'
+                ? window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                  ? 'light'
+                  : 'dark'
+                : pref;
           var root = document.documentElement;
           root.classList.toggle('dark', mode === 'dark');
           root.style.colorScheme = mode;
