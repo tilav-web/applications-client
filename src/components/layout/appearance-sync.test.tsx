@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fromServer, uiPreferencesApi } from '@/lib/api/ui-preferences';
+import { fromServer, systemThemeApi, uiPreferencesApi } from '@/lib/api/ui-preferences';
 import { useAppStore } from '@/store';
 
 import { AppearanceSync } from './appearance-sync';
@@ -22,7 +22,9 @@ describe('fromServer', () => {
 describe('AppearanceSync', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    useAppStore.getState().setSystemDefaults(null);
     useAppStore.getState().resetAppearance();
+    vi.spyOn(systemThemeApi, 'get').mockResolvedValue({});
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -31,8 +33,7 @@ describe('AppearanceSync', () => {
 
   const flushPromises = async () => {
     await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
+      for (let i = 0; i < 6; i++) await Promise.resolve();
     });
   };
 
@@ -114,5 +115,25 @@ describe('AppearanceSync', () => {
     act(() => useAppStore.getState().setAccent('violet'));
     vi.advanceTimersByTime(900);
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ accent: 'violet' }));
+  });
+
+  it("shaxsiy sozlama bo'lmasa tizim mavzusi qo'llanadi va profilga yozilmaydi", async () => {
+    vi.spyOn(uiPreferencesApi, 'get').mockResolvedValue({});
+    vi.spyOn(systemThemeApi, 'get').mockResolvedValue({ accent: 'teal', bg_color: '#F5EEDC' });
+    const update = vi.spyOn(uiPreferencesApi, 'update').mockResolvedValue({});
+
+    render(<AppearanceSync />);
+    await flushPromises();
+
+    const st = useAppStore.getState();
+    expect(st.accent).toBe('teal');
+    expect(st.bgColor).toBe('#F5EEDC');
+    expect(st.systemDefaults).toMatchObject({ accent: 'teal' });
+    expect(update).not.toHaveBeenCalled();
+
+    // "Standart" — tizim mavzusiga qaytaradi
+    act(() => useAppStore.getState().setAccent('violet'));
+    act(() => useAppStore.getState().resetAppearance());
+    expect(useAppStore.getState().accent).toBe('teal');
   });
 });

@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 
-import { fromServer, type ServerUiPreferences, uiPreferencesApi } from '@/lib/api/ui-preferences';
-import { type AppearanceSlice, useAppStore } from '@/store';
+import {
+  fromServer,
+  type ServerUiPreferences,
+  systemThemeApi,
+  uiPreferencesApi,
+} from '@/lib/api/ui-preferences';
+import { type AppearanceSlice, DEFAULTS, useAppStore } from '@/store';
 
 const SAVE_DEBOUNCE_MS = 800;
 
@@ -18,7 +23,7 @@ function snapshot(s: AppearanceSlice): string {
   ]);
 }
 
-function currentSlice(): AppearanceSlice {
+export function currentSlice(): AppearanceSlice {
   const s = useAppStore.getState();
   return {
     themePreference: s.themePreference,
@@ -32,7 +37,7 @@ function currentSlice(): AppearanceSlice {
   };
 }
 
-function toServer(s: AppearanceSlice): ServerUiPreferences {
+export function toServer(s: AppearanceSlice): ServerUiPreferences {
   return {
     theme_preference: s.themePreference,
     accent: s.accent,
@@ -47,7 +52,8 @@ function toServer(s: AppearanceSlice): ServerUiPreferences {
 
 /**
  * Ko'rinish sozlamasini hodim profili bilan sinxronlaydi (boshqa kompyuterdan kirganda ham saqlanadi).
- *  - Kirishda serverdagi sozlama qo'llanadi; serverda hali yo'q bo'lsa — joriy lokal sozlama yuboriladi.
+ *  - Kirishda serverdagi sozlama qo'llanadi; serverda hali yo'q bo'lsa — tizim mavzusi
+ *    (SUPER_ADMIN belgilagan), u ham bo'lmasa joriy lokal sozlama yuboriladi.
  *  - Keyingi o'zgarishlar 800 ms debounce bilan saqlanadi; sahifadan chiqishda kutilayotgani yuboriladi.
  * Tarmoq xatolari jim o'tkaziladi: lokal (brauzer) sozlama baribir ishlaydi.
  */
@@ -95,20 +101,42 @@ export function AppearanceSync() {
       timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
     });
 
-    uiPreferencesApi
-      .get()
-      .then((remote) => {
+    Promise.all([
+      uiPreferencesApi.get(),
+      // Tizim mavzusi olinmasa ham shaxsiy sozlama ishlayveradi
+      systemThemeApi.get().catch((): ServerUiPreferences => ({})),
+    ])
+      .then(([remote, system]) => {
         if (cancelled) return;
+        const store = useAppStore.getState();
+        const sysPatch = fromServer(system);
+        const hasSystem = Object.keys(sysPatch).length > 0;
+        store.setSystemDefaults(hasSystem ? sysPatch : null);
+
         const patch = fromServer(remote);
         const local = currentSlice();
-        if (Object.keys(patch).length === 0 || snapshot(local) !== atMount) {
-          // Serverda yo'q, yoki hodim yuklanish paytida o'zi o'zgartirdi — lokalni saqlaymiz
+        if (snapshot(local) !== atMount) {
+          // Hodim yuklanish paytida o'zi o'zgartirdi — lokalni saqlaymiz
           ready = true;
           lastSynced = '';
           push(local);
           return;
         }
-        useAppStore.getState().setAppearance(patch);
+        if (Object.keys(patch).length === 0) {
+          if (hasSystem) {
+            // Shaxsiy sozlama yo'q — tizim mavzusi. Profilga yozilmaydi: admin mavzuni
+            // o'zgartirsa, bu hodim ham avtomatik yangisini oladi.
+            store.setAppearance({ ...DEFAULTS, ...sysPatch });
+            lastSynced = snapshot(currentSlice());
+            ready = true;
+            return;
+          }
+          ready = true;
+          lastSynced = '';
+          push(local);
+          return;
+        }
+        store.setAppearance(patch);
         lastSynced = snapshot(currentSlice());
         ready = true;
       })

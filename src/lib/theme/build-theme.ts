@@ -54,6 +54,11 @@ export const THEME_TOKEN_KEYS = [
   '--primary-foreground',
   '--destructive',
   '--destructive-foreground',
+  '--chart-1',
+  '--chart-2',
+  '--chart-3',
+  '--chart-4',
+  '--chart-5',
   ...(['success', 'warning', 'danger', 'info'] as const).flatMap((s) => [
     `--${s}`,
     `--${s}-foreground`,
@@ -148,6 +153,29 @@ export function buildTheme(seeds: ThemeSeeds): Record<string, string> {
     out[`--${name}`] = toCss(color);
     out[`--${name}-foreground`] = toCss(fg);
   }
+  // Grafik seriyalari: asosiy rang atrofida farqli tuslar, fonda ≥ 3:1
+  const chartSeeds: [number, number, number][] = dark
+    ? [
+        [primary.l, 0, 1],
+        [0.72, -35, 0.15],
+        [0.78, 45, 0.13],
+        [0.68, 90, 0.17],
+        [0.6, -12, 0.2],
+      ]
+    : [
+        [primary.l, 0, 1],
+        [0.62, -35, 0.16],
+        [0.66, 45, 0.14],
+        [0.56, 90, 0.18],
+        [0.46, -12, 0.2],
+      ];
+  chartSeeds.forEach(([l, dh, c], i) => {
+    const seed: Oklch =
+      i === 0
+        ? primary
+        : { l, c: c * Math.max(0.4, Math.min(1.2, p.c / 0.2)), h: (p.h + dh + 360) % 360 };
+    out[`--chart-${i + 1}`] = toCss(ensureContrast(seed, [bg, surfaces.card], 3));
+  });
   out['--destructive'] = out['--danger'];
   out['--destructive-foreground'] = out['--danger-foreground'];
   return out;

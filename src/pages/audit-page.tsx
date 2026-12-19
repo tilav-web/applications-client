@@ -809,8 +809,8 @@ export function AuditPage() {
                     type="monotone"
                     dataKey="requests"
                     name="So‘rovlar"
-                    stroke="#2563eb"
-                    fill="#3b82f6"
+                    stroke="var(--chart-1)"
+                    fill="var(--chart-1)"
                     fillOpacity={0.18}
                   />
                 </AreaChart>

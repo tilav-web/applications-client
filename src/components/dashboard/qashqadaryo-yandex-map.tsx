@@ -50,6 +50,7 @@ import {
 import { computeDelta, describeChange } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
 import { crimeMethodsActiveQueryOptions } from '@/lib/reference-queries';
+import { getThemeTokens, withAlpha } from '@/lib/theme/tokens';
 import { useAppStore } from '@/store';
 import { type CrimeMethod } from '@/types/models';
 
@@ -328,11 +329,13 @@ const formatShortDate = (dateStr?: string | null) => {
 
 const resolveCrimeDotColor = (article?: string | null) => {
   const s = (article || '').toLowerCase();
-  if (s.includes('firib') || s.includes('fribgar') || s.includes('168')) return '#2563eb';
+  // Legenda chiplari bilan bir xil: Firibgarlik — asosiy rang, O'g'rilik — xavf, Boshqa — muvaffaqiyat
+  const t = getThemeTokens();
+  if (s.includes('firib') || s.includes('fribgar') || s.includes('168')) return t.primary;
   if (s.includes('o‘g‘r') || s.includes("o'g'r") || s.includes('ogir') || s.includes('169')) {
-    return '#e11d48';
+    return t.danger;
   }
-  return '#10b981';
+  return t.success;
 };
 
 function buildRecordHintContent(
@@ -1421,7 +1424,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           statusName: c.is_solved
             ? 'Fosh etilgan'
             : (c.procedural_stage && PROCEDURAL_STAGE_LABELS[c.procedural_stage]) || 'Tergovda',
-          statusColor: c.is_solved ? '#10b981' : '#f59e0b',
+          statusColor: c.is_solved ? getThemeTokens().success : getThemeTokens().warning,
           href: `/criminal-cases/${c.id}`,
         }));
       }
@@ -1437,7 +1440,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           amount: d.amount,
           date: d.date,
           statusName: d.status_name || (d.is_solved ? 'Fosh etilgan' : 'Jarayonda'),
-          statusColor: d.status_color || (d.is_solved ? '#10b981' : '#f59e0b'),
+          statusColor:
+            d.status_color || (d.is_solved ? getThemeTokens().success : getThemeTokens().warning),
           href: `/detected-crimes/${d.id}`,
         }));
       }
@@ -2207,28 +2211,26 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
         const cnt = Number(stat?.count) || 0;
         const isActive = activeMahallaId === b.id;
 
+        // Mavzu tokenlari: faol/1 ta — asosiy rang, 2+ — ogohlantirish, 5+ — xavf
+        const tk = getThemeTokens();
         const fillColor = isActive
-          ? '#2563eb3d'
+          ? withAlpha(tk.primary, 0.24)
           : cnt >= 5
-            ? '#ef444445'
+            ? withAlpha(tk.danger, 0.27)
             : cnt >= 2
-              ? '#f59e0b42'
+              ? withAlpha(tk.warning, 0.26)
               : cnt === 1
-                ? '#3b82f636'
-                : isDark
-                  ? '#94a3b814'
-                  : '#64748b14';
+                ? withAlpha(tk.primary, 0.21)
+                : withAlpha(tk.mutedForeground, 0.08);
         const strokeColor = isActive
-          ? '#1d4ed8'
+          ? tk.primary
           : cnt >= 5
-            ? '#dc2626'
+            ? tk.danger
             : cnt >= 2
-              ? '#d97706'
+              ? tk.warning
               : cnt === 1
-                ? '#2563eb'
-                : isDark
-                  ? '#94a3b870'
-                  : '#47556970';
+                ? tk.primary
+                : withAlpha(tk.mutedForeground, 0.44);
         const defaultPolyOpts = {
           fillColor,
           strokeColor,
@@ -2237,8 +2239,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           hintFitPane: true,
         };
         const hoverPolyOpts = {
-          fillColor: isActive ? '#2563eb4d' : cnt > 0 ? '#ef444459' : '#3b82f626',
-          strokeColor: '#1d4ed8',
+          fillColor: isActive
+            ? withAlpha(tk.primary, 0.3)
+            : cnt > 0
+              ? withAlpha(tk.danger, 0.35)
+              : withAlpha(tk.primary, 0.15),
+          strokeColor: tk.primary,
           strokeWidth: 3,
         };
 
@@ -2402,11 +2408,12 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       const isCustom = Boolean(customMahallaCenters[coordKey]);
       const safeMahallaName = escapeHtml(mahalla.name);
       const safeEntityLabel = escapeHtml(entityLabel);
-      const ringStroke = isCustom ? '#38bdf8' : isApproxCoord ? '#f59e0b' : '#ffffff';
+      const badgeTk = getThemeTokens();
+      const ringStroke = isCustom ? badgeTk.info : isApproxCoord ? badgeTk.warning : '#ffffff';
       const labelBorder = isCustom
-        ? '1px solid #38bdf8'
+        ? `1px solid ${badgeTk.info}`
         : isApproxCoord
-          ? '1px dashed #f59e0b'
+          ? `1px dashed ${badgeTk.warning}`
           : '1px solid rgba(255, 255, 255, 0.3)';
 
       const MahallaBadgeLayout = ymaps.templateLayoutFactory.createClass(`
@@ -2424,7 +2431,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               cx="15"
               cy="15"
               r="12.5"
-              fill="${isApproxCoord ? '#d97706' : '#ef4444'}"
+              fill="${isApproxCoord ? badgeTk.warning : badgeTk.danger}"
               stroke="${ringStroke}"
               stroke-width="2"
             />
@@ -2432,7 +2439,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               x="15"
               y="19"
               text-anchor="middle"
-              fill="#ffffff"
+              fill="${isApproxCoord ? badgeTk.warningForeground : badgeTk.dangerForeground}"
               font-size="11"
               font-weight="900"
               font-family="monospace"
@@ -2639,7 +2646,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
       const pinColor = record.crimeArticle
         ? resolveCrimeDotColor(record.crimeArticle)
-        : record.statusColor || '#2563eb';
+        : record.statusColor || getThemeTokens().primary;
       const recordHintContent = buildRecordHintContent(record, entityLabel, idx + 1);
 
       const RecordPinLayout = ymaps.templateLayoutFactory.createClass(`

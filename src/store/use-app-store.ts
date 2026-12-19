@@ -50,7 +50,11 @@ interface AppState {
   setBgColor: (hex: string | null) => void;
   /** OS rejimi o'zgarganda ('system' tanlangan bo'lsa) chaqiriladi. */
   syncSystemTheme: () => void;
+  /** "Standart" — tizim mavzusiga (SUPER_ADMIN belgilagan), u bo'lmasa zavod standartiga qaytaradi. */
   resetAppearance: () => void;
+  /** Tizim bo'yicha standart ko'rinish (serverdan). */
+  systemDefaults: Partial<AppearanceSlice> | null;
+  setSystemDefaults: (defaults: Partial<AppearanceSlice> | null) => void;
   /** Serverdan kelgan sozlamani qo'llash (bir nechta maydon birdan). */
   setAppearance: (patch: Partial<AppearanceSlice>) => void;
 }
@@ -67,7 +71,7 @@ export type AppearanceSlice = Pick<
   | 'bgColor'
 >;
 
-const DEFAULTS: AppearanceSlice = {
+export const DEFAULTS: AppearanceSlice = {
   themePreference: 'dark',
   accent: DEFAULT_ACCENT,
   customHue: DEFAULT_CUSTOM_HUE,
@@ -145,7 +149,9 @@ export const useAppStore = create<AppState>()(
         syncSystemTheme: () => {
           if (get().themePreference === 'system') update({}, true);
         },
-        resetAppearance: () => update(DEFAULTS),
+        systemDefaults: null,
+        setSystemDefaults: (systemDefaults) => set({ systemDefaults }),
+        resetAppearance: () => update({ ...DEFAULTS, ...(get().systemDefaults ?? {}) }),
         setAppearance: (patch) => update(patch),
       };
     },
@@ -161,6 +167,7 @@ export const useAppStore = create<AppState>()(
         bgShade: s.bgShade,
         customColor: s.customColor,
         bgColor: s.bgColor,
+        systemDefaults: s.systemDefaults,
         theme: s.theme,
         appearanceVars: s.appearanceVars,
       }),

@@ -43,12 +43,12 @@ export function getRoleVisualConfig(node: IGraphNode): RoleVisualConfig {
     return {
       label: 'Naqdlashtirish (ATM)',
       shortLabel: 'ATM',
-      accentColor: '#10b981',
+      accentColor: 'var(--success)',
       headerBgClass: 'bg-success/9',
       headerBorderClass: 'border-success/28',
       badgeClass: 'bg-success/10 text-success border-success/30',
       dotClass: 'bg-success',
-      edgeStroke: '#10b981',
+      edgeStroke: 'var(--success)',
     };
   }
   if (node.role === 'CRYPTO_CASHOUT') {
@@ -98,36 +98,35 @@ export function getRoleVisualConfig(node: IGraphNode): RoleVisualConfig {
     return {
       label: 'Firibgar / Dropper',
       shortLabel: 'Dropper',
-      accentColor: '#ef4444',
+      accentColor: 'var(--danger)',
       headerBgClass: 'bg-danger/9',
       headerBorderClass: 'border-danger/28',
       badgeClass: 'bg-danger/10 text-danger border-danger/30',
       dotClass: 'bg-danger',
-      edgeStroke: '#ef4444',
+      edgeStroke: 'var(--danger)',
     };
   }
   if (node.role === 'TRANSIT') {
     return {
       label: 'Tranzit Vositachi',
       shortLabel: 'Tranzit',
-      accentColor: '#f59e0b',
+      accentColor: 'var(--warning)',
       headerBgClass: 'bg-warning/9',
       headerBorderClass: 'border-warning/28',
       badgeClass: 'bg-warning/10 text-warning border-warning/30',
       dotClass: 'bg-warning',
-      edgeStroke: '#f59e0b',
+      edgeStroke: 'var(--warning)',
     };
   }
   return {
     label: 'Jabrlanuvchi',
     shortLabel: 'Manba',
-    accentColor: '#3b82f6',
-    headerBgClass: 'bg-blue-50/90 dark:bg-blue-950/45',
-    headerBorderClass: 'border-blue-200/80 dark:border-blue-800/60',
-    badgeClass:
-      'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-    dotClass: 'bg-blue-500',
-    edgeStroke: '#3b82f6',
+    accentColor: 'var(--primary)',
+    headerBgClass: 'bg-primary/9',
+    headerBorderClass: 'border-primary/28',
+    badgeClass: 'bg-primary/10 text-primary border-primary/30',
+    dotClass: 'bg-primary',
+    edgeStroke: 'var(--primary)',
   };
 }
 

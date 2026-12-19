@@ -29,6 +29,28 @@ export const uiPreferencesApi = {
   },
 };
 
+/** Tizim bo'yicha standart ko'rinish (o'qish — hamma, o'zgartirish — SUPER_ADMIN). */
+export const systemThemeApi = {
+  async get(): Promise<ServerUiPreferences> {
+    const { data } = await apiClient.get<ServerUiPreferences>('/auth/ui-theme/system');
+    return data ?? {};
+  },
+  async set(
+    prefs: ServerUiPreferences,
+    applyToAll: boolean,
+  ): Promise<{ theme: ServerUiPreferences; reset_users: number }> {
+    const { data } = await apiClient.put<{ theme: ServerUiPreferences; reset_users: number }>(
+      '/auth/ui-theme/system',
+      prefs,
+      { params: applyToAll ? { apply_to_all: 'true' } : undefined },
+    );
+    return data;
+  },
+  async clear(): Promise<void> {
+    await apiClient.delete('/auth/ui-theme/system');
+  },
+};
+
 const MODES: readonly ThemePreference[] = ['light', 'dark', 'system'];
 const SURFACES: readonly SurfaceStyle[] = ['tinted', 'neutral', 'contrast'];
 const ACCENTS: readonly AccentId[] = [...ACCENT_PRESETS.map((p) => p.id), 'custom'];

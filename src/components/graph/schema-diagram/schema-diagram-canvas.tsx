@@ -545,7 +545,9 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
         return {
           edge,
           geom,
-          strokeColor: isActiveEdge ? targetVisual?.edgeStroke || '#2563eb' : '#94a3b8',
+          strokeColor: isActiveEdge
+            ? targetVisual?.edgeStroke || 'var(--primary)'
+            : 'var(--muted-foreground)',
           isActiveEdge,
           isDimmedEdge,
         };
@@ -659,7 +661,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                   markerHeight="6.5"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--muted-foreground)" />
                 </marker>
                 <marker
                   id="schema-arrow-active"
@@ -670,7 +672,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                   markerHeight="7"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--primary)" />
                 </marker>
                 <marker
                   id="schema-arrow-red"
@@ -681,7 +683,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                   markerHeight="7"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ef4444" />
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--danger)" />
                 </marker>
                 <marker
                   id="schema-arrow-amber"
@@ -692,7 +694,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                   markerHeight="7"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f59e0b" />
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--warning)" />
                 </marker>
               </defs>
 
@@ -704,7 +706,7 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                     key={edge.id}
                     d={geom.path}
                     fill="none"
-                    stroke="#94a3b8"
+                    stroke="var(--muted-foreground)"
                     strokeOpacity={isDimmedEdge ? 0.16 : 0.78}
                     strokeWidth={1.6}
                     strokeLinecap="round"
@@ -717,9 +719,9 @@ export const SchemaDiagramCanvas: React.FC<SchemaDiagramCanvasProps> = ({
                 .filter((item) => item.isActiveEdge)
                 .map(({ edge, geom, strokeColor }) => {
                   const markerId =
-                    strokeColor === '#ef4444'
+                    strokeColor === 'var(--danger)'
                       ? 'url(#schema-arrow-red)'
-                      : strokeColor === '#f59e0b'
+                      : strokeColor === 'var(--warning)'
                         ? 'url(#schema-arrow-amber)'
                         : 'url(#schema-arrow-active)';
 

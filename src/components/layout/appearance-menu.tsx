@@ -1,9 +1,24 @@
-import { Check, ChevronDown, Contrast, Monitor, Moon, Palette, RotateCcw, Sun } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Contrast,
+  Loader2,
+  Monitor,
+  Moon,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from '@/components/ui/sonner';
+import { usePermissions } from '@/hooks/use-permissions';
+import { fromServer, systemThemeApi } from '@/lib/api/ui-preferences';
 import {
   ACCENT_PRESETS,
   type AccentId,
@@ -15,8 +30,11 @@ import {
   type SurfaceStyle,
   type ThemePreference,
 } from '@/lib/appearance';
+import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store';
+
+import { currentSlice, toServer } from './appearance-sync';
 
 const MODE_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: "Yorug'", icon: Sun },
@@ -88,6 +106,7 @@ export function AppearancePanel({ className }: { className?: string }) {
       setCustomHue: st.setCustomHue,
       setSurface: st.setSurface,
       resetAppearance: st.resetAppearance,
+      systemDefaults: st.systemDefaults,
     })),
   );
   const { setCustomHue } = s;
@@ -95,6 +114,7 @@ export function AppearancePanel({ className }: { className?: string }) {
     (e: React.ChangeEvent<HTMLInputElement>) => setCustomHue(Number(e.target.value)),
     [setCustomHue],
   );
+  const { isSuperAdmin } = usePermissions();
   // Accordion: bir vaqtda bitta bo'lim ochiq (yopiqlari DOM'ga chizilmaydi)
   const [openSection, setOpenSection] = useState<string | null>(null);
   const toggle = useCallback((id: string) => setOpenSection((cur) => (cur === id ? null : id)), []);
@@ -271,7 +291,7 @@ export function AppearancePanel({ className }: { className?: string }) {
             {SURFACE_OPTIONS.find((o) => o.value === s.surface)?.label}
           </span>
         }
-        last
+        last={!isSuperAdmin}
       >
         <div role="radiogroup" aria-label="Sirt uslubi" className="grid grid-cols-3 gap-1.5">
           {SURFACE_OPTIONS.map(({ value, label, hint }) => {
@@ -301,6 +321,115 @@ export function AppearancePanel({ className }: { className?: string }) {
           {SURFACE_OPTIONS.find((o) => o.value === s.surface)?.hint}
         </p>
       </Section>
+
+      {isSuperAdmin && (
+        <Section
+          title="Tizim mavzusi"
+          id="system"
+          open={openSection === 'system'}
+          onToggle={toggle}
+          summary={
+            <span className="text-[11px] normal-case tracking-normal text-foreground">
+              {s.systemDefaults ? "O'rnatilgan" : "Yo'q"}
+            </span>
+          }
+          last
+        >
+          <SystemThemeControls hasSystem={Boolean(s.systemDefaults)} />
+        </Section>
+      )}
+    </div>
+  );
+}
+
+/** SUPER_ADMIN: joriy ko'rinishni butun tizim uchun standart qilish. */
+function SystemThemeControls({ hasSystem }: { hasSystem: boolean }) {
+  const [applyToAll, setApplyToAll] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const res = await systemThemeApi.set(toServer(currentSlice()), applyToAll);
+      useAppStore.getState().setSystemDefaults(fromServer(res.theme));
+      toast.success('Tizim mavzusi saqlandi', {
+        description: applyToAll
+          ? `${res.reset_users} ta hodimning shaxsiy ko'rinishi tozalandi — keyingi kirishda yangi mavzu`
+          : "Shaxsiy sozlamasi yo'q hodimlar va «Standart» tugmasi shu mavzuni ishlatadi",
+      });
+      setConfirmOpen(false);
+      setApplyToAll(false);
+    } catch (err) {
+      toast.error('Saqlab bo‘lmadi', { description: getErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await systemThemeApi.clear();
+      useAppStore.getState().setSystemDefaults(null);
+      toast.success("Tizim mavzusi o'chirildi");
+    } catch (err) {
+      toast.error('O‘chirib bo‘lmadi', { description: getErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2.5">
+      <p className="text-[11px] leading-snug text-muted-foreground">
+        Hozir ekranda turgan ko'rinish (rang, fon, rejim) butun tizim uchun standart bo'ladi. O'z
+        sozlamasi yo'q hodimlar va «Standart» tugmasi shu mavzuni ishlatadi.
+      </p>
+      <label className="flex items-start gap-2 text-[11px] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={applyToAll}
+          onChange={(e) => setApplyToAll(e.target.checked)}
+          className="mt-0.5"
+        />
+        <span>Barcha hodimlarga hozir qo'llash (shaxsiy sozlamalari tozalanadi)</span>
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          className="h-8 text-xs"
+          disabled={busy}
+          onClick={() => (applyToAll ? setConfirmOpen(true) : void save())}
+        >
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <ShieldCheck className="h-3.5 w-3.5" />
+          )}
+          Tizim standarti qilish
+        </Button>
+        {hasSystem && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 text-xs"
+            disabled={busy}
+            onClick={() => void clear()}
+          >
+            O'chirish
+          </Button>
+        )}
+      </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Barcha hodimlarga qo'llash"
+        description="Barcha hodimlarning shaxsiy ko'rinish sozlamalari tozalanadi va ular keyingi kirishda tizim mavzusini ko'radi. Davom etasizmi?"
+        variant="destructive"
+        isLoading={busy}
+        onConfirm={() => void save()}
+      />
     </div>
   );
 }

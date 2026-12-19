@@ -68,6 +68,7 @@ import {
   resolveComparison,
 } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
+import { useThemeTokens } from '@/lib/theme/tokens';
 
 const loadAnalyticalReportDialog = () => import('@/components/dashboard/analytical-report-dialog');
 const AnalyticalReportDialog = lazy(loadAnalyticalReportDialog);
@@ -145,28 +146,30 @@ const EMPTY_NEIGHBORHOODS: NeighborhoodStat[] = [];
 const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: string }> = {
   YANGI: {
     label: 'Yangi',
-    color: '#3b82f6',
+    color: 'var(--primary)',
     badgeClass: 'bg-blue-500/10 text-blue-500 border-blue-500/30',
   },
   JARAYONDA: {
     label: 'Jarayonda',
-    color: '#f59e0b',
+    color: 'var(--warning)',
     badgeClass: 'bg-warning/10 text-warning border-warning/30',
   },
   HAL_QILINDI: {
     label: 'Hal qilindi',
-    color: '#10b981',
+    color: 'var(--success)',
     badgeClass: 'bg-success/10 text-success border-success/30',
   },
   RAD_ETILDI: {
     label: 'Rad etildi',
-    color: '#ef4444',
+    color: 'var(--danger)',
     badgeClass: 'bg-danger/10 text-danger border-danger/30',
   },
 };
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  // Recharts CSS o'zgaruvchilarini tushunmaydi — mavzu ranglari HEX ko'rinishida
+  const themeTokens = useThemeTokens();
   const [searchParams] = useSearchParams();
 
   const nowRef = useMemo(() => new Date(), []);
@@ -976,31 +979,32 @@ export function DashboardPage() {
                       >
                         <defs>
                           <linearGradient id="totalColor" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                            <stop offset="5%" stopColor={themeTokens.chart[0]} stopOpacity={0.4} />
+                            <stop offset="95%" stopColor={themeTokens.chart[0]} stopOpacity={0.0} />
                           </linearGradient>
                           <linearGradient id="resolvedColor" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                            <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                            <stop offset="5%" stopColor={themeTokens.success} stopOpacity={0.4} />
+                            <stop offset="95%" stopColor={themeTokens.success} stopOpacity={0.0} />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
+                        <CartesianGrid strokeDasharray="3 3" stroke={themeTokens.border} />
                         <XAxis
                           dataKey="label"
-                          stroke="rgba(255,255,255,0.4)"
+                          stroke={themeTokens.mutedForeground}
                           fontSize={11}
                           tickLine={false}
                         />
                         <YAxis
-                          stroke="rgba(255,255,255,0.4)"
+                          stroke={themeTokens.mutedForeground}
                           fontSize={11}
                           tickLine={false}
                           allowDecimals={false}
                         />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: '#0f172a',
-                            border: '1px solid rgba(255,255,255,0.1)',
+                            backgroundColor: themeTokens.popover,
+                            border: `1px solid ${themeTokens.border}`,
+                            color: themeTokens.foreground,
                             borderRadius: '0.75rem',
                             fontSize: '12px',
                           }}
@@ -1023,7 +1027,7 @@ export function DashboardPage() {
                         <Area
                           type="monotone"
                           dataKey="total"
-                          stroke="#3b82f6"
+                          stroke={themeTokens.chart[0]}
                           strokeWidth={2.5}
                           fillOpacity={1}
                           fill="url(#totalColor)"
@@ -1031,7 +1035,7 @@ export function DashboardPage() {
                         <Area
                           type="monotone"
                           dataKey="resolved"
-                          stroke="#10b981"
+                          stroke={themeTokens.success}
                           strokeWidth={2.5}
                           fillOpacity={1}
                           fill="url(#resolvedColor)"
@@ -1080,8 +1084,9 @@ export function DashboardPage() {
                           </Pie>
                           <Tooltip
                             contentStyle={{
-                              backgroundColor: '#0f172a',
-                              border: '1px solid rgba(255,255,255,0.1)',
+                              backgroundColor: themeTokens.popover,
+                              border: `1px solid ${themeTokens.border}`,
+                              color: themeTokens.foreground,
                               borderRadius: '0.75rem',
                               fontSize: '11px',
                             }}
