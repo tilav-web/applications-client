@@ -214,7 +214,7 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
             }}
             className={cn(
               'absolute -left-[5px] h-2.5 w-2.5 rounded-full border-2 border-white dark:border-card pointer-events-none transition-colors',
-              !(isHighlighted || isExpanded) && 'bg-slate-400 dark:bg-slate-500',
+              !(isHighlighted || isExpanded) && 'bg-muted-foreground/70',
             )}
           />
         )}
@@ -229,7 +229,7 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
             }}
             className={cn(
               'absolute -right-[5px] h-2.5 w-2.5 rounded-full border-2 border-white dark:border-card pointer-events-none transition-colors',
-              !(isHighlighted || isExpanded) && 'bg-slate-400 dark:bg-slate-500',
+              !(isHighlighted || isExpanded) && 'bg-muted-foreground/70',
             )}
           />
         )}
@@ -394,8 +394,8 @@ export const SchemaDiagramNodeCard: React.FC<SchemaDiagramNodeCardProps> = React
                               isReceiver
                                 ? 'bg-danger/10 text-danger border-danger/30'
                                 : isSender
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                                  : 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+                                  ? 'bg-info/10 text-info border-info/30'
+                                  : 'bg-muted/50 text-muted-foreground border-border',
                             )}
                           >
                             {isReceiver ? 'Qabul' : isSender ? 'Jo‘natuvchi' : 'Bog‘liq'}

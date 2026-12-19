@@ -90,7 +90,7 @@ export function CreateWordDialog({
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           {/* If file is selected from computer, show file info card */}
           {fileToUpload && (
-            <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-500/5 flex items-center justify-between gap-3 text-xs">
+            <div className="p-3 rounded-xl border border-info/30 bg-info/5 flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5 overflow-hidden">
                 <UploadCloud className="h-4 w-4 text-[#185abd] shrink-0" />
                 <div className="overflow-hidden">
@@ -104,7 +104,7 @@ export function CreateWordDialog({
               </div>
               <Badge
                 variant="outline"
-                className="border-blue-500/40 text-blue-600 bg-blue-500/10 text-[10px] shrink-0"
+                className="border-info/40 text-info bg-info/10 text-[10px] shrink-0"
               >
                 .DOCX / .DOC
               </Badge>
@@ -169,7 +169,7 @@ export function CreateWordDialog({
               type="submit"
               size="default"
               disabled={isLoading}
-              className="text-xs sm:text-sm h-10 px-6 font-semibold bg-[#185abd] hover:bg-[#12448f] text-white shadow-md shadow-blue-600/25 cursor-pointer gap-2"
+              className="text-xs sm:text-sm h-10 px-6 font-semibold bg-[#185abd] hover:bg-[#12448f] text-white shadow-md shadow-info/25 cursor-pointer gap-2"
             >
               {isLoading ? (
                 <>

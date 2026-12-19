@@ -257,7 +257,7 @@ export function UnifiedExcelImportDialog() {
         {!activeJob && !isUploading && (
           <div className="space-y-3">
             {isDistrictScoped && effectiveType === 'CRIMINAL_CASES' && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-blue-500/30 bg-blue-500/5 p-3 text-xs text-blue-700 dark:text-blue-300">
+              <div className="flex items-start gap-2.5 rounded-xl border border-info/30 bg-info/5 p-3 text-xs text-info">
                 <Info className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
                   Fayldagi barcha tumanlar ma’lumotlari mualliflik izi bilan bazaga saqlanadi,
@@ -370,7 +370,7 @@ export function UnifiedExcelImportDialog() {
             <div className="space-y-1.5">
               <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary via-blue-500 to-success transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-primary via-info to-success transition-all duration-500"
                   style={{ width: `${Math.max(3, activeJob.percent)}%` }}
                 />
               </div>
@@ -407,8 +407,8 @@ export function UnifiedExcelImportDialog() {
                 </div>
                 <div className="text-[11px] text-muted-foreground">Yangi qo‘shildi</div>
               </div>
-              <div className="rounded-lg border border-blue-500/25 bg-blue-500/5 p-2.5 text-center">
-                <div className="text-lg font-extrabold font-mono text-blue-600 dark:text-blue-400">
+              <div className="rounded-lg border border-info/25 bg-info/5 p-2.5 text-center">
+                <div className="text-lg font-extrabold font-mono text-info">
                   {effectiveType === 'APPLICATIONS'
                     ? activeJob.skippedCount
                     : activeJob.updatedCount}
@@ -486,8 +486,8 @@ export function UnifiedExcelImportDialog() {
                     </div>
                     <div className="text-[11px] text-muted-foreground">Yangi qo‘shildi</div>
                   </div>
-                  <div className="rounded-lg border border-blue-500/25 bg-blue-500/5 p-2.5 text-center">
-                    <div className="text-lg font-extrabold font-mono text-blue-600 dark:text-blue-400">
+                  <div className="rounded-lg border border-info/25 bg-info/5 p-2.5 text-center">
+                    <div className="text-lg font-extrabold font-mono text-info">
                       {effectiveType === 'APPLICATIONS'
                         ? activeJob.skippedCount
                         : activeJob.updatedCount}

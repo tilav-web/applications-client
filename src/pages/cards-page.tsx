@@ -526,7 +526,7 @@ export function CardsPage() {
                       onClick={() => navigate(`/cards/${selection.singleSelected!.id}/edit`)}
                       className="gap-2 cursor-pointer text-xs py-2"
                     >
-                      <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                      <Edit2 className="h-3.5 w-3.5 text-info" />
                       <span>To‘liq tahrirlash</span>
                       <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
@@ -763,7 +763,7 @@ export function CardsPage() {
                             <span
                               className={cn(
                                 'h-1.5 w-1.5 rounded-full shrink-0',
-                                activePhoneLink.is_active ? 'bg-success' : 'bg-slate-400',
+                                activePhoneLink.is_active ? 'bg-success' : 'bg-muted-foreground/70',
                               )}
                               title={activePhoneLink.is_active ? 'Faol raqam' : 'Nofaol raqam'}
                             />
@@ -1073,7 +1073,7 @@ export function CardsPage() {
                   icon={<Layers className="h-3.5 w-3.5" />}
                   pill={
                     stats && stats.total > 0 ? (
-                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                      <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-info/12 text-info">
                         {Math.round(((stats.uzcardCount + stats.humoCount) / stats.total) * 100)}%
                       </span>
                     ) : null
@@ -1094,8 +1094,8 @@ export function CardsPage() {
                     key: 'uzcard',
                     label: 'Uzcard',
                     count: stats?.uzcardCount ?? 0,
-                    colorClass: 'bg-blue-500',
-                    dotColorClass: 'bg-blue-500',
+                    colorClass: 'bg-info',
+                    dotColorClass: 'bg-info',
                   },
                   {
                     key: 'humo',
@@ -1115,8 +1115,8 @@ export function CardsPage() {
                     key: 'other',
                     label: 'Boshqa',
                     count: stats?.otherSystemCount ?? 0,
-                    colorClass: 'bg-slate-400',
-                    dotColorClass: 'bg-slate-400',
+                    colorClass: 'bg-muted-foreground/70',
+                    dotColorClass: 'bg-muted-foreground/70',
                   },
                 ]}
               />

@@ -198,10 +198,10 @@ const TILE_ACCENT_STYLES: Record<
     activeBg: 'bg-danger/12 border-danger/50',
   },
   blue: {
-    border: 'border-l-blue-500',
-    value: 'text-blue-600 dark:text-blue-400',
-    icon: 'text-blue-500',
-    activeBg: 'bg-blue-500/12 border-blue-500/50',
+    border: 'border-l-info',
+    value: 'text-info',
+    icon: 'text-info',
+    activeBg: 'bg-info/12 border-info/50',
   },
   purple: {
     border: 'border-l-purple-500',
@@ -210,7 +210,7 @@ const TILE_ACCENT_STYLES: Record<
     activeBg: 'bg-purple-500/12 border-purple-500/50',
   },
   slate: {
-    border: 'border-l-slate-400',
+    border: 'border-l-muted-foreground/50',
     value: 'text-foreground',
     icon: 'text-muted-foreground',
     activeBg: 'bg-muted/80 border-foreground/40',
@@ -300,7 +300,7 @@ export function StatsHeroBanner({
     rose: 'border-danger/25 bg-danger/[0.06] text-danger',
     primary: 'border-primary/25 bg-primary/[0.06] text-primary',
     emerald: 'border-success/25 bg-success/[0.06] text-success',
-    blue: 'border-blue-500/25 bg-blue-500/[0.06] text-blue-600 dark:text-blue-400',
+    blue: 'border-info/25 bg-info/[0.06] text-info',
   };
 
   return (

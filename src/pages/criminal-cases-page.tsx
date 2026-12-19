@@ -1134,7 +1134,7 @@ export function CriminalCasesPage() {
                   <span>{stMeta.label}</span>
                 </Badge>
               ) : item.is_solved ? (
-                <Badge className="w-fit bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1 text-[10px]">
+                <Badge className="w-fit bg-info/15 text-info border-info/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
                   <span>Fosh etilgan</span>
                 </Badge>
@@ -1366,7 +1366,7 @@ export function CriminalCasesPage() {
                       }
                       className="gap-2 cursor-pointer text-xs py-2"
                     >
-                      <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                      <Edit2 className="h-3.5 w-3.5 text-info" />
                       <span>Tahrirlash</span>
                       <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
@@ -1390,7 +1390,7 @@ export function CriminalCasesPage() {
                         </>
                       ) : (
                         <>
-                          <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-info" />
                           <span>Fosh etilgan deb belgilash</span>
                         </>
                       )}
@@ -1420,7 +1420,7 @@ export function CriminalCasesPage() {
                       solved: true,
                     })
                   }
-                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-blue-600 dark:text-blue-400"
+                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-info"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>

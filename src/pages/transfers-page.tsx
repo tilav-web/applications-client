@@ -546,7 +546,7 @@ export function TransfersPage() {
                     onClick={() => navigate(`/cards/${selection.singleSelected!.sender_card_id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
-                    <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
+                    <ExternalLink className="h-3.5 w-3.5 text-info" />
                     <span>Jo‘natuvchi karta 360°</span>
                     <TableShortcutKbd>S</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -572,7 +572,7 @@ export function TransfersPage() {
                       onClick={() => openEditModal(selection.singleSelected!)}
                       className="gap-2 cursor-pointer text-xs py-2"
                     >
-                      <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                      <Edit2 className="h-3.5 w-3.5 text-info" />
                       <span>Tahrirlash</span>
                       <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
@@ -791,7 +791,7 @@ export function TransfersPage() {
                                   ? 'bg-success/10 text-success border-success/30'
                                   : transfer.destination_type === 'PLATFORM'
                                     ? 'bg-cyan-500/10 text-cyan-600 border-cyan-500/30'
-                                    : 'bg-slate-500/10 text-slate-600 border-slate-500/30',
+                                    : 'bg-muted-foreground/10 text-muted-foreground border-muted-foreground/30',
                             )}
                           >
                             {transfer.destination_type === 'CRYPTO'
@@ -1245,8 +1245,8 @@ export function TransfersPage() {
                     key: 'card',
                     label: 'Karta → Karta',
                     count: stats?.cardToCardCount ?? 0,
-                    colorClass: 'bg-blue-500',
-                    dotColorClass: 'bg-blue-500',
+                    colorClass: 'bg-info',
+                    dotColorClass: 'bg-info',
                   },
                   {
                     key: 'crypto',

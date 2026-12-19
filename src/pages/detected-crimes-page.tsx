@@ -574,7 +574,7 @@ export function DetectedCrimesPage() {
                     }
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
-                    <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                    <Edit2 className="h-3.5 w-3.5 text-info" />
                     <span>Tahrirlash</span>
                     <TableShortcutKbd>F2</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -588,9 +588,9 @@ export function DetectedCrimesPage() {
                   mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
                 })
               }
-              className="gap-2 cursor-pointer text-xs py-2 font-semibold text-blue-600 dark:text-blue-400"
+              className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
             >
-              <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <FileText className="h-3.5 w-3.5 text-info" />
               <span>
                 Shablon asosida Word (.docx) yuklash (
                 {selection.effectiveSelectedCount.toLocaleString()} ta)
@@ -680,7 +680,7 @@ export function DetectedCrimesPage() {
                 size="sm"
                 onClick={() => void handleDownloadImportTemplate()}
                 loading={downloadingTemplate}
-                className="h-9 gap-1.5 text-xs border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
+                className="h-9 gap-1.5 text-xs border-info/40 text-info hover:bg-info/10 cursor-pointer font-medium"
                 title="Dropdownlar, davomidagi ustunlar, qo'shimcha tablar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
               >
                 <Download className="h-4 w-4" />

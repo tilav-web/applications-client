@@ -2764,7 +2764,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
   return (
     <div
       ref={outerWrapperRef}
-      className={`relative w-full rounded-2xl overflow-hidden border border-slate-700 bg-slate-950 shadow-2xl transition-all duration-300 ${
+      className={`relative w-full rounded-2xl overflow-hidden border border-border bg-popover shadow-2xl transition-all duration-300 ${
         isFullscreen
           ? 'fixed inset-0 z-[99999] rounded-none h-screen w-screen'
           : 'h-[580px] md:h-[640px]'
@@ -3350,7 +3350,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               size="sm"
               variant="outline"
               onClick={() => handleResetSingleMahalla(lastMovedMahalla)}
-              className="h-9 px-2.5 text-[11px] bg-slate-900/95 text-warning border-warning/40 hover:bg-slate-800 cursor-pointer gap-1 shadow-lg rounded-xl"
+              className="h-9 px-2.5 text-[11px] bg-popover/95 text-warning border-warning/40 hover:bg-popover cursor-pointer gap-1 shadow-lg rounded-xl"
               title="Oxirgi ko'chirilgan mahallani asl o'rniga qaytarish"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -3385,7 +3385,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
 
       {/* 2. KORDINATALARNI SOZLASH VA TIKLASH PANELI (Faqat "Surish" bosilgandagina chiqadi!) */}
       {isMoveMode && !selectedDistrictName && (
-        <div className="absolute top-4 left-4 z-30 flex flex-wrap items-center gap-2 bg-slate-900/95 border border-sky-500/50 px-3 py-1.5 rounded-xl text-xs text-white shadow-2xl backdrop-blur-md animate-in fade-in max-w-[calc(100%-250px)] pointer-events-auto">
+        <div className="absolute top-4 left-4 z-30 flex flex-wrap items-center gap-2 bg-popover/95 border border-sky-500/50 px-3 py-1.5 rounded-xl text-xs text-popover-foreground shadow-2xl backdrop-blur-md animate-in fade-in max-w-[calc(100%-250px)] pointer-events-auto">
           <div className="flex items-center gap-1.5 text-sky-400 font-semibold text-[11px]">
             <Move className="h-3.5 w-3.5 animate-pulse text-sky-400" />
             <span>Nishonlar surilishi:</span>
@@ -3396,7 +3396,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
               size="sm"
               variant="outline"
               onClick={() => handleResetSingleDistrict(lastMovedDistrict)}
-              className="h-7 px-2 text-[11px] bg-slate-800 text-warning border-warning/40 hover:bg-slate-700 cursor-pointer gap-1"
+              className="h-7 px-2 text-[11px] bg-popover text-warning border-warning/40 hover:bg-popover/85 cursor-pointer gap-1"
               title="Oxirgi ko'chirilgan tuman nishonini o'z o'rniga qaytarish"
             >
               <RotateCcw className="h-3 w-3" />
@@ -3535,7 +3535,7 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
       <div
         ref={mapContainerRef}
         className={`w-full h-full cursor-grab active:cursor-grabbing ${
-          isDark && mapType === 'yandex#map' ? 'bg-[#0a0f1d] ymaps-dark-mode' : 'bg-slate-100'
+          isDark && mapType === 'yandex#map' ? 'bg-[#0a0f1d] ymaps-dark-mode' : 'bg-muted'
         }`}
       />
 
@@ -3590,8 +3590,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
                 key: 'fraud',
                 label: 'Firibgarlik',
                 count: activeCrimeBreakdown.fraud,
-                dotCls: 'bg-blue-500',
-                activeCls: 'bg-blue-600 text-white shadow-xs',
+                dotCls: 'bg-info',
+                activeCls: 'bg-primary text-primary-foreground shadow-xs',
                 badgeActiveCls: 'bg-white/20 text-white',
               },
               {

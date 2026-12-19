@@ -63,7 +63,7 @@ export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRad
             isDangerous
               ? 'bg-danger/15 text-danger border-danger/40 hover:bg-danger/25 animate-pulse'
               : hasApps
-                ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30 hover:bg-blue-500/20'
+                ? 'bg-info/10 text-info border-info/30 hover:bg-info/20'
                 : 'bg-success/15 text-success border-success/40 hover:bg-success/25',
             className,
           )}

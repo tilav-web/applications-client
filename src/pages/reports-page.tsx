@@ -1033,12 +1033,10 @@ export function ReportsPage() {
       {/* 3. Main Report Content */}
       <div className="relative">
         {isLoading && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-white/70 backdrop-blur-xs dark:bg-slate-900/70">
+          <div className="absolute inset-0 z-30 flex items-center justify-center rounded-xl bg-card/70 backdrop-blur-xs">
             <div className="flex flex-col items-center gap-2">
               <Loader2 className="h-8 w-8 animate-spin text-success" />
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                Hisobot hisoblanmoqda...
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">Hisobot hisoblanmoqda...</p>
             </div>
           </div>
         )}
@@ -1047,14 +1045,14 @@ export function ReportsPage() {
         {/* TAB 1: VILOYAT TEZKOR SVODKASI (Image 1 replica)          */}
         {/* ========================================================= */}
         {activeTab === 'matrix' && (
-          <Card className="p-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <Card className="p-0 gap-0 overflow-hidden border border-border/90 bg-card shadow-xs">
             {/* Table Information banner */}
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between border-b border-border bg-muted/35 px-4 py-2.5 text-xs text-muted-foreground">
               <div className="flex items-center gap-2 font-medium">
                 <span className="flex h-2 w-2 rounded-full bg-success" />
                 <span>
                   Viloyat bo‘yicha hisobot davri:{' '}
-                  <strong className="text-slate-900 dark:text-slate-100">
+                  <strong className="text-foreground">
                     {period === 'all'
                       ? 'Barcha davr'
                       : formatDateDMY(matrixQuery.data?.date, '') ||
@@ -1065,15 +1063,15 @@ export function ReportsPage() {
                           : formatDateDMY(displayedEndDate || displayedStartDate || todayStr))}
                   </strong>
                 </span>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
+                <span className="text-muted-foreground/60">|</span>
                 <span>
                   Oylik davr:{' '}
-                  <strong className="text-slate-900 dark:text-slate-100">
+                  <strong className="text-foreground">
                     {(displayedEndDate || displayedStartDate || todayStr).substring(0, 7)}
                   </strong>
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-muted-foreground">
                 Jadvalni gorizontal surish orqali barcha ko‘rsatkichlarni ko‘rishingiz mumkin
               </div>
             </div>
@@ -1083,16 +1081,16 @@ export function ReportsPage() {
               <table className="w-full border-collapse text-center text-xs">
                 <thead className="shadow-xs">
                   {/* Header Row 1 */}
-                  <tr className="border-b border-slate-300 font-bold text-slate-800 dark:border-slate-700 dark:text-slate-200">
+                  <tr className="border-b border-border font-bold text-foreground">
                     <th
                       rowSpan={2}
-                      className="w-12 whitespace-nowrap border-r border-slate-300 bg-slate-100 px-2 py-2 text-center text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="w-12 whitespace-nowrap border-r border-border bg-muted px-2 py-2 text-center text-foreground"
                     >
                       №
                     </th>
                     <th
                       rowSpan={2}
-                      className="w-44 whitespace-nowrap border-r border-slate-300 bg-slate-100 px-3 py-2 text-left font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      className="w-44 whitespace-nowrap border-r border-border bg-muted px-3 py-2 text-left font-bold text-foreground"
                     >
                       Shahar / tumanlar
                     </th>
@@ -1121,13 +1119,13 @@ export function ReportsPage() {
                     </th>
                     <th
                       colSpan={2}
-                      className="whitespace-nowrap border-r border-blue-300 bg-blue-100 py-2 text-blue-950 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200"
+                      className="whitespace-nowrap border-r border-info/30 bg-info/15 py-2 text-info"
                     >
                       169-m
                     </th>
                     <th
                       colSpan={2}
-                      className="whitespace-nowrap border-r border-slate-300 bg-slate-200 py-2 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="whitespace-nowrap border-r border-border bg-secondary py-2 text-foreground"
                     >
                       boshqa
                     </th>
@@ -1157,14 +1155,14 @@ export function ReportsPage() {
                     </th>
                     <th
                       colSpan={3}
-                      className="whitespace-nowrap border-slate-300 bg-orange-100 py-2 text-orange-950 dark:border-slate-700 dark:bg-orange-950 dark:text-orange-200"
+                      className="whitespace-nowrap border-border bg-orange-100 py-2 text-orange-950 dark:bg-orange-950 dark:text-orange-200"
                     >
                       Boshqa
                     </th>
                   </tr>
 
                   {/* Header Row 2 */}
-                  <tr className="border-b border-slate-300 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300">
+                  <tr className="border-b border-border text-[11px] font-semibold text-foreground">
                     {/* 1 kunda */}
                     <th className="w-24 whitespace-nowrap border-b border-r border-danger/30 bg-danger/10 px-2 py-1.5 text-danger">
                       {period === 'all'
@@ -1203,18 +1201,18 @@ export function ReportsPage() {
                     </th>
 
                     {/* 169-m */}
-                    <th className="w-20 whitespace-nowrap border-b border-r border-blue-200 bg-blue-50 px-2 py-1.5 text-blue-900 dark:border-blue-900 dark:bg-blue-900/40 dark:text-blue-200">
+                    <th className="w-20 whitespace-nowrap border-b border-r border-info/30 bg-info/10 px-2 py-1.5 text-info">
                       Oy boshidan
                     </th>
-                    <th className="w-20 whitespace-nowrap border-b border-r border-blue-200 bg-blue-50 px-2 py-1.5 text-blue-900 dark:border-blue-900 dark:bg-blue-900/40 dark:text-blue-200">
+                    <th className="w-20 whitespace-nowrap border-b border-r border-info/30 bg-info/10 px-2 py-1.5 text-info">
                       Yil boshidan
                     </th>
 
                     {/* boshqa */}
-                    <th className="w-20 whitespace-nowrap border-b border-r border-slate-300 bg-slate-100 px-2 py-1.5 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <th className="w-20 whitespace-nowrap border-b border-r border-border bg-muted px-2 py-1.5 text-foreground">
                       Oy boshidan
                     </th>
-                    <th className="w-20 whitespace-nowrap border-b border-r border-slate-300 bg-slate-100 px-2 py-1.5 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <th className="w-20 whitespace-nowrap border-b border-r border-border bg-muted px-2 py-1.5 text-foreground">
                       Yil boshidan
                     </th>
 
@@ -1273,19 +1271,19 @@ export function ReportsPage() {
                     </th>
 
                     {/* Boshqa */}
-                    <th className="w-24 whitespace-nowrap border-b border-r border-slate-300 bg-orange-50 px-2 py-1.5 text-orange-900 dark:border-slate-700 dark:bg-orange-900/40 dark:text-orange-200">
+                    <th className="w-24 whitespace-nowrap border-b border-r border-border bg-orange-50 px-2 py-1.5 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200">
                       ishlarga qo‘shilgan
                     </th>
-                    <th className="w-24 whitespace-nowrap border-b border-r border-slate-300 bg-orange-50 px-2 py-1.5 text-orange-900 dark:border-slate-700 dark:bg-orange-900/40 dark:text-orange-200">
+                    <th className="w-24 whitespace-nowrap border-b border-r border-border bg-orange-50 px-2 py-1.5 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200">
                       hududga yuborilgan
                     </th>
-                    <th className="w-24 whitespace-nowrap border-b border-slate-300 bg-orange-50 px-2 py-1.5 text-orange-900 dark:border-slate-700 dark:bg-orange-900/40 dark:text-orange-200">
+                    <th className="w-24 whitespace-nowrap border-b border-border bg-orange-50 px-2 py-1.5 text-orange-900 dark:bg-orange-900/40 dark:text-orange-200">
                       materiallarga birlash.
                     </th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-200 bg-white font-medium text-slate-700 dark:divide-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                <tbody className="divide-y divide-border bg-card font-medium text-foreground">
                   {(matrixQuery.data?.rows ?? [])
                     .filter(
                       (r) =>
@@ -1299,118 +1297,112 @@ export function ReportsPage() {
                       return (
                         <tr
                           key={r.district_name}
-                          className={`hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
-                            isEven
-                              ? 'bg-white dark:bg-slate-900'
-                              : 'bg-slate-50/60 dark:bg-slate-800/40'
-                          }`}
+                          className={`hover:bg-muted/80 ${isEven ? 'bg-card ' : 'bg-muted/30 '}`}
                         >
                           {/* № & District */}
-                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-center text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                          <td className="whitespace-nowrap border-b border-r border-border px-2 py-2 text-center text-muted-foreground">
                             {r.index}
                           </td>
-                          <td className="whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-left font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                          <td className="whitespace-nowrap border-b border-r border-border px-3 py-2 text-left font-semibold text-foreground">
                             {r.district_name}
                           </td>
 
                           {/* 1 kunda */}
-                          <td className="border-r border-slate-200 px-2 py-2 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                          <td className="border-r border-border px-2 py-2 font-bold text-foreground">
                             {r.daily_total || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 text-warning dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2 text-warning">
                             {r.daily_fraud || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.daily_theft || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.daily_insult || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.daily_photo_distribution || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.daily_mistake_transfer || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.daily_other || ''}
                           </td>
 
                           {/* 168-m */}
-                          <td className="border-r border-slate-200 px-2 py-2 text-sky-800 dark:border-slate-800 dark:text-sky-300">
+                          <td className="border-r border-border px-2 py-2 text-sky-800 dark:text-sky-300">
                             {r.m168_month || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 font-semibold text-sky-900 dark:border-slate-800 dark:text-sky-200">
+                          <td className="border-r border-border px-2 py-2 font-semibold text-sky-900 dark:text-sky-200">
                             {r.m168_year || ''}
                           </td>
 
                           {/* 169-m */}
-                          <td className="border-r border-slate-200 px-2 py-2 text-blue-800 dark:border-slate-800 dark:text-blue-300">
+                          <td className="border-r border-border px-2 py-2 text-info">
                             {r.m169_month || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 font-semibold text-blue-900 dark:border-slate-800 dark:text-blue-200">
+                          <td className="border-r border-border px-2 py-2 font-semibold text-info">
                             {r.m169_year || ''}
                           </td>
 
                           {/* Boshqa */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.other_month || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
-                            {r.other_year || ''}
-                          </td>
+                          <td className="border-r border-border px-2 py-2">{r.other_year || ''}</td>
 
                           {/* Murojaatlar */}
-                          <td className="border-r border-slate-200 px-2 py-2 font-semibold dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2 font-semibold">
                             {r.month_total || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                          <td className="border-r border-border px-2 py-2 font-bold text-foreground">
                             {r.year_total || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 text-warning dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2 text-warning">
                             {r.total_168_169 || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 text-danger dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2 text-danger">
                             {r.repeated_count || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 font-semibold text-success dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2 font-semibold text-success">
                             {r.card_blocked || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.sanction_taken || ''}
                           </td>
 
                           {/* Jarayonda */}
-                          <td className="border-r border-slate-200 bg-teal-50/20 px-2 py-2 font-bold text-teal-800 dark:border-slate-800 dark:bg-teal-950/10 dark:text-teal-300">
+                          <td className="border-r border-border bg-teal-50/20 px-2 py-2 font-bold text-teal-800 dark:bg-teal-950/10 dark:text-teal-300">
                             {r.in_progress_total || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.in_progress_initiate || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.in_progress_other || ''}
                           </td>
 
                           {/* Rad etilgan */}
-                          <td className="border-r border-slate-200 bg-success/4 px-2 py-2 font-bold text-success dark:border-slate-800">
+                          <td className="border-r border-border bg-success/4 px-2 py-2 font-bold text-success">
                             {r.rejected_total || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.rejected_deceived || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.rejected_credit || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.rejected_photo || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.rejected_insult || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.rejected_money || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.rejected_other || ''}
                           </td>
 
@@ -1420,15 +1412,13 @@ export function ReportsPage() {
                           </td>
 
                           {/* Boshqa */}
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.other_crime_case || ''}
                           </td>
-                          <td className="border-r border-slate-200 px-2 py-2 dark:border-slate-800">
+                          <td className="border-r border-border px-2 py-2">
                             {r.transferred_territory || ''}
                           </td>
-                          <td className="px-2 py-2 dark:border-slate-800">
-                            {r.combined_case || ''}
-                          </td>
+                          <td className="px-2 py-2">{r.combined_case || ''}</td>
                         </tr>
                       );
                     })}
@@ -1436,113 +1426,113 @@ export function ReportsPage() {
 
                 {/* Footer ЖАМИ row */}
                 {matrixQuery.data?.total && (
-                  <tfoot className="sticky bottom-0 z-20 border-t-2 border-slate-400 bg-warning/15 font-bold text-slate-900 shadow-sm dark:border-slate-600 dark:text-warning">
+                  <tfoot className="sticky bottom-0 z-20 border-t-2 border-muted-foreground/50 bg-warning/15 font-bold text-foreground shadow-sm dark:text-warning">
                     <tr>
                       <td
                         colSpan={2}
-                        className="whitespace-nowrap border-r border-slate-300 bg-warning/15 px-3 py-2.5 text-center text-sm font-black tracking-wider text-warning dark:border-slate-700"
+                        className="whitespace-nowrap border-r border-border bg-warning/15 px-3 py-2.5 text-center text-sm font-black tracking-wider text-warning"
                       >
                         ЖАМИ
                       </td>
 
                       {/* 1 kunda */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-slate-950 dark:border-slate-700 dark:text-white">
+                      <td className="border-r border-border px-2 py-2.5 text-foreground dark:text-white">
                         {matrixQuery.data.total.daily_total}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-warning dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5 text-warning">
                         {matrixQuery.data.total.daily_fraud}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.daily_theft}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.daily_insult}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.daily_photo_distribution}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.daily_mistake_transfer}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.daily_other}
                       </td>
 
                       {/* 168-m */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.m168_month}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.m168_year}
                       </td>
 
                       {/* 169-m */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.m169_month}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.m169_year}
                       </td>
 
                       {/* boshqa */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.other_month}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.other_year}
                       </td>
 
                       {/* Murojaatlar */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.month_total}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-slate-950 dark:border-slate-700 dark:text-white">
+                      <td className="border-r border-border px-2 py-2.5 text-foreground dark:text-white">
                         {matrixQuery.data.total.year_total}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-warning dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5 text-warning">
                         {matrixQuery.data.total.total_168_169}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-danger dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5 text-danger">
                         {matrixQuery.data.total.repeated_count}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-success dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5 text-success">
                         {matrixQuery.data.total.card_blocked}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.sanction_taken}
                       </td>
 
                       {/* Jarayonda */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-teal-950 dark:border-slate-700 dark:text-teal-200">
+                      <td className="border-r border-border px-2 py-2.5 text-teal-950 dark:text-teal-200">
                         {matrixQuery.data.total.in_progress_total}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.in_progress_initiate}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.in_progress_other}
                       </td>
 
                       {/* Rad etilgan */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 text-success dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5 text-success">
                         {matrixQuery.data.total.rejected_total}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.rejected_deceived}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.rejected_credit}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.rejected_photo}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.rejected_insult}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.rejected_money}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.rejected_other}
                       </td>
 
@@ -1552,15 +1542,13 @@ export function ReportsPage() {
                       </td>
 
                       {/* Boshqa */}
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.other_crime_case}
                       </td>
-                      <td className="border-r border-slate-300 px-2 py-2.5 dark:border-slate-700">
+                      <td className="border-r border-border px-2 py-2.5">
                         {matrixQuery.data.total.transferred_territory}
                       </td>
-                      <td className="px-2 py-2.5 dark:border-slate-700">
-                        {matrixQuery.data.total.combined_case}
-                      </td>
+                      <td className="px-2 py-2.5">{matrixQuery.data.total.combined_case}</td>
                     </tr>
                   </tfoot>
                 )}
@@ -1602,7 +1590,7 @@ export function ReportsPage() {
             </div>
 
             {/* Registry Table (ichki vertikal scrollsiz) */}
-            <Card className="p-0 gap-0 overflow-hidden border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <Card className="p-0 gap-0 overflow-hidden border border-border/90 bg-card shadow-xs">
               <div className="relative w-full overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="shadow-xs">
@@ -1664,10 +1652,10 @@ export function ReportsPage() {
                     </tr>
                   </thead>
 
-                  <tbody className="divide-y divide-slate-200 bg-white font-medium text-slate-700 dark:divide-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <tbody className="divide-y divide-border bg-card font-medium text-foreground">
                     {registryQuery.data?.items?.length === 0 ? (
                       <tr>
-                        <td colSpan={18} className="py-12 text-center text-slate-400">
+                        <td colSpan={18} className="py-12 text-center text-muted-foreground">
                           Hech qanday ariza yoki material topilmadi
                         </td>
                       </tr>
@@ -1677,16 +1665,12 @@ export function ReportsPage() {
                         return (
                           <tr
                             key={item.index + (item.application_number || String(idx))}
-                            className={`hover:bg-slate-50/90 dark:hover:bg-slate-800/60 ${
-                              isEven
-                                ? 'bg-white dark:bg-slate-900'
-                                : 'bg-slate-50/40 dark:bg-slate-800/20'
-                            }`}
+                            className={`hover:bg-muted/45 ${isEven ? 'bg-card ' : 'bg-muted/20 '}`}
                           >
-                            <td className="border-r border-slate-200 bg-inherit px-2 py-2.5 text-center font-bold text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                            <td className="border-r border-border bg-inherit px-2 py-2.5 text-center font-bold text-muted-foreground">
                               {item.index}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-center text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                            <td className="border-r border-border px-3 py-2.5 text-center text-muted-foreground">
                               <Badge
                                 variant="outline"
                                 className="border-success/30 bg-success/7 text-[10px] font-medium text-success"
@@ -1694,28 +1678,28 @@ export function ReportsPage() {
                                 {item.source}
                               </Badge>
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 font-semibold text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                            <td className="border-r border-border px-3 py-2.5 font-semibold text-foreground">
                               {item.officer}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-center text-slate-600 dark:border-slate-800 dark:text-slate-400">
+                            <td className="border-r border-border px-3 py-2.5 text-center text-muted-foreground">
                               {formatDateDMY(item.date)}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 font-medium text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                            <td className="border-r border-border px-3 py-2.5 font-medium text-foreground">
                               {item.district}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 font-mono text-[11px] font-bold text-sky-700 dark:border-slate-800 dark:text-sky-300">
+                            <td className="border-r border-border px-3 py-2.5 font-mono text-[11px] font-bold text-sky-700 dark:text-sky-300">
                               {item.application_number}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 font-semibold text-slate-900 dark:border-slate-800 dark:text-slate-100">
+                            <td className="border-r border-border px-3 py-2.5 font-semibold text-foreground">
                               {item.author_name}
                             </td>
                             <td
-                              className="border-r border-slate-200 px-3 py-2.5 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-400"
+                              className="border-r border-border px-3 py-2.5 text-[11px] leading-relaxed text-muted-foreground"
                               title={item.description}
                             >
                               <div className="line-clamp-3">{item.description}</div>
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 dark:border-slate-800">
+                            <td className="border-r border-border px-3 py-2.5">
                               <Badge
                                 variant="outline"
                                 className="border-warning/30 bg-warning/7 text-[10px] text-warning"
@@ -1723,30 +1707,30 @@ export function ReportsPage() {
                                 {item.crime_type}
                               </Badge>
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-right font-mono font-bold text-danger dark:border-slate-800">
+                            <td className="border-r border-border px-3 py-2.5 text-right font-mono font-bold text-danger">
                               {item.loss_amount
                                 ? `${Number(item.loss_amount).toLocaleString()} UZS`
                                 : '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
+                            <td className="border-r border-border px-3 py-2.5 text-xs text-foreground">
                               {item.crime_method || '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-[11px] text-danger dark:border-slate-800">
+                            <td className="border-r border-border px-3 py-2.5 text-[11px] text-danger">
                               {item.additional_notes || '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 font-mono text-[11px] text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                            <td className="border-r border-border px-3 py-2.5 font-mono text-[11px] text-foreground">
                               {item.card_numbers || '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
+                            <td className="border-r border-border px-3 py-2.5 text-xs text-foreground">
                               {item.banks || '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
+                            <td className="border-r border-border px-3 py-2.5 text-xs text-foreground">
                               {item.providers || '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 font-mono text-xs text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                            <td className="border-r border-border px-3 py-2.5 font-mono text-xs text-foreground">
                               {item.phone_number || '—'}
                             </td>
-                            <td className="border-r border-slate-200 px-3 py-2.5 text-center text-xs text-slate-600 dark:text-slate-400">
+                            <td className="border-r border-border px-3 py-2.5 text-center text-xs text-muted-foreground">
                               {item.birth_date || '—'}
                             </td>
                             <td className="px-3 py-2.5 text-xs text-indigo-900 dark:text-indigo-200">
@@ -1762,7 +1746,7 @@ export function ReportsPage() {
 
               {/* Pagination */}
               {registryQuery.data && registryQuery.data.totalPages > 1 && (
-                <div className="border-t border-slate-200 dark:border-slate-800">
+                <div className="border-t border-border">
                   <PaginationBar
                     page={page}
                     totalPages={registryQuery.data.totalPages}

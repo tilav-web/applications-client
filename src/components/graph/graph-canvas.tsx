@@ -1545,7 +1545,7 @@ export const GraphCanvas: React.FC<Props> = ({
           Tranzit
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-blue-500"></span>
+          <span className="h-2.5 w-2.5 rounded-full bg-info"></span>
           Jabrlanuvchi
         </span>
         <span className="flex items-center gap-1.5">

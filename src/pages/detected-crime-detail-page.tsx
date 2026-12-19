@@ -268,8 +268,8 @@ export function DetectedCrimeDetailPage() {
       );
     }
     return (
-      <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30 gap-1 text-xs py-1 px-3 font-semibold">
-        <span className="h-1.5 w-1.5 rounded-full bg-blue-500 inline-block" />
+      <Badge className="bg-info/10 text-info border-info/30 gap-1 text-xs py-1 px-3 font-semibold">
+        <span className="h-1.5 w-1.5 rounded-full bg-info inline-block" />
         {label}
       </Badge>
     );
@@ -611,7 +611,7 @@ export function DetectedCrimeDetailPage() {
 
         <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-600 border border-blue-500/20 shrink-0">
+            <div className="p-2.5 rounded-xl bg-info/10 text-info border border-info/20 shrink-0">
               <FileText className="h-5 w-5" />
             </div>
             <div className="overflow-hidden">
@@ -804,7 +804,7 @@ export function DetectedCrimeDetailPage() {
               )}
               {prevJiHistory.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/60 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-blue-600 flex items-center gap-1">
+                  <span className="text-[10px] font-bold uppercase text-info flex items-center gap-1">
                     <History className="h-3 w-3" />
                     Avvalgi JI raqamlari tarixi:
                   </span>
@@ -935,7 +935,7 @@ export function DetectedCrimeDetailPage() {
       <Card className="py-0 gap-0 border-border/80 shadow-2xs overflow-hidden">
         <CardHeader className="p-4 sm:p-5 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2.5 text-blue-600">
+            <div className="flex items-center gap-2.5 text-info">
               <FileText className="h-5 w-5 shrink-0" />
               <CardTitle className="text-base font-bold text-foreground">
                 Rasmiy Word Hujjatlari ({crimeDocuments.length})
@@ -969,7 +969,7 @@ export function DetectedCrimeDetailPage() {
                 onClick={() => wordFileInputRef.current?.click()}
                 className="h-8 text-xs gap-1.5 cursor-pointer"
               >
-                <UploadCloud className="h-3.5 w-3.5 text-blue-600" />
+                <UploadCloud className="h-3.5 w-3.5 text-info" />
                 <span>.docx yuklash</span>
               </Button>
               <Button
@@ -979,14 +979,14 @@ export function DetectedCrimeDetailPage() {
                 onClick={() => setWordDialogState({ isOpen: true, mode: 'create', file: null })}
                 className="h-8 text-xs gap-1.5 cursor-pointer"
               >
-                <Plus className="h-3.5 w-3.5 text-blue-600" />
+                <Plus className="h-3.5 w-3.5 text-info" />
                 <span>Bo‘sh Word</span>
               </Button>
               <Button
                 type="button"
                 size="sm"
                 onClick={() => setIsTemplateModalOpen(true)}
-                className="h-8 text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Shablondan yaratish</span>
@@ -1003,7 +1003,7 @@ export function DetectedCrimeDetailPage() {
                   className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info">
                       <FileText className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
@@ -1069,7 +1069,7 @@ export function DetectedCrimeDetailPage() {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center p-7 border border-dashed rounded-xl text-center space-y-2 bg-muted/10">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-info/10 text-info">
                 <FileText className="h-5 w-5" />
               </div>
               <p className="text-sm font-semibold text-foreground">

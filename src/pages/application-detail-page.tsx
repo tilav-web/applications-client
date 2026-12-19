@@ -150,8 +150,8 @@ const getStatusTone = (
     };
   }
   return {
-    pill: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/35',
-    dot: 'bg-blue-500',
+    pill: 'bg-info/10 text-info border-info/35',
+    dot: 'bg-info',
     icon: 'dot' as const,
   };
 };
@@ -747,7 +747,7 @@ export function ApplicationDetailPage() {
                 {app.repeat_type === 'SUPPLEMENTAL' && (
                   <Badge
                     variant="outline"
-                    className="border-blue-500/40 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold text-xs py-0.5 px-2"
+                    className="border-info/40 bg-info/15 text-info font-bold text-xs py-0.5 px-2"
                   >
                     Qo‘shimcha
                   </Badge>
@@ -902,7 +902,7 @@ export function ApplicationDetailPage() {
               onClick={() => scrollToSection('section-documents')}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
             >
-              <FileText className="h-3.5 w-3.5 text-blue-600" />
+              <FileText className="h-3.5 w-3.5 text-info" />
               <span>Word hujjatlar</span>
               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-muted text-foreground font-semibold">
                 {appDocuments.length}
@@ -952,10 +952,7 @@ export function ApplicationDetailPage() {
                     ЖИ № {app.criminal_case.case_number || app.criminal_case.external_stat_id}
                   </Badge>
                   {app.criminal_case.is_solved && (
-                    <Badge
-                      variant="outline"
-                      className="border-blue-500/40 text-blue-600 dark:text-blue-400 text-[10px]"
-                    >
+                    <Badge variant="outline" className="border-info/40 text-info text-[10px]">
                       Fosh etilgan
                     </Badge>
                   )}
@@ -1163,8 +1160,8 @@ export function ApplicationDetailPage() {
 
               {/* Mas'ul xodim qaydi (FAQAT SHU YERDA — sarlavhada takrorlanmaydi!) */}
               {app.officer_notes && (
-                <div className="border-l-3 border-blue-500 bg-blue-500/[0.05] px-3.5 py-2.5 space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400 block">
+                <div className="border-l-3 border-info bg-info/[0.05] px-3.5 py-2.5 space-y-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-info block">
                     Mas‘ul xodim / tergovchi qaydi
                   </span>
                   <p className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">
@@ -1303,7 +1300,7 @@ export function ApplicationDetailPage() {
                           <span
                             className={cn(
                               'text-[10px] uppercase font-bold block',
-                              tf.isTransit ? 'text-warning' : 'text-blue-600 dark:text-blue-400',
+                              tf.isTransit ? 'text-warning' : 'text-info',
                             )}
                           >
                             {tf.isTransit ? 'Jo‘natuvchi (Tranzit)' : 'Jo‘natuvchi (Jabrlanuvchi)'}
@@ -1503,7 +1500,7 @@ export function ApplicationDetailPage() {
           >
             <div className="px-4 sm:px-5 py-3.5 border-b border-border/60 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2 min-w-0">
-                <FileText className="h-4.5 w-4.5 text-blue-600 shrink-0" />
+                <FileText className="h-4.5 w-4.5 text-info shrink-0" />
                 <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
                   Rasmiy Word Hujjatlari
                 </h2>
@@ -1556,7 +1553,7 @@ export function ApplicationDetailPage() {
                       {uploadWordMutation.isPending ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <UploadCloud className="h-3.5 w-3.5 text-blue-600" />
+                        <UploadCloud className="h-3.5 w-3.5 text-info" />
                       )}
                       <span>Yuklash</span>
                     </Button>
@@ -1570,7 +1567,7 @@ export function ApplicationDetailPage() {
                           initialTemplateId: 'blank',
                         })
                       }
-                      className="h-7 px-2.5 text-xs gap-1 font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                      className="h-7 px-2.5 text-xs gap-1 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
                       title="Yangi Word blank yaratish va ONLYOFFICE da tahrirlash"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -1587,7 +1584,7 @@ export function ApplicationDetailPage() {
                   {appDocuments.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex items-center justify-between p-3 rounded-lg border border-border/80 bg-card hover:border-blue-400/80 dark:hover:border-blue-700 transition-all"
+                      className="flex items-center justify-between p-3 rounded-lg border border-border/80 bg-card hover:border-info/80 transition-all"
                     >
                       <div className="flex items-center gap-2.5 overflow-hidden min-w-0">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#185abd] text-white font-serif font-black text-xs">
@@ -1830,7 +1827,7 @@ export function ApplicationDetailPage() {
                       {app.citizen.full_name?.trim() || '—'}
                     </button>
                     {app.citizen.gender === 'male' ? (
-                      <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px] py-0 px-1.5 font-semibold gap-1 shrink-0">
+                      <Badge className="bg-info/10 text-info border-info/30 text-[10px] py-0 px-1.5 font-semibold gap-1 shrink-0">
                         <MaleIcon className="h-3 w-3" /> Erkak
                       </Badge>
                     ) : app.citizen.gender === 'female' ? (

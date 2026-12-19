@@ -318,7 +318,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                             )}
 
                             {isSameAsCardOwner && (
-                              <Badge className="bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800 text-[10px] shadow-none">
+                              <Badge className="bg-info/10 text-info border border-info/30 text-[10px] shadow-none">
                                 Karta egasining o‘zi
                               </Badge>
                             )}
@@ -472,8 +472,8 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
             {/* 2. Telefon egasi (Citizen) */}
             <div className="pt-3 border-t border-border space-y-2.5">
               {card.citizen && (
-                <div className="flex items-center justify-between gap-2 p-2 rounded-md bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60">
-                  <span className="text-[11px] text-blue-800 dark:text-blue-200 truncate">
+                <div className="flex items-center justify-between gap-2 p-2 rounded-md bg-info/7 border border-info/28">
+                  <span className="text-[11px] text-info truncate">
                     Telefon ham karta egasi (<strong>{card.citizen.full_name}</strong>) ga
                     tegishlimi?
                   </span>
@@ -482,7 +482,7 @@ export const CardPhonesSection: React.FC<CardPhonesSectionProps> = ({
                     variant="outline"
                     size="sm"
                     onClick={handleUseCardOwner}
-                    className="h-7 px-2 text-[11px] gap-1 shrink-0 border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-200 cursor-pointer"
+                    className="h-7 px-2 text-[11px] gap-1 shrink-0 border-info/30 text-info hover:bg-info/15 cursor-pointer"
                   >
                     <UserCheck className="h-3 w-3" />
                     Karta egasining o‘zi

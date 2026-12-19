@@ -1321,10 +1321,10 @@ export function DetectedCrimeFormPage() {
         {/* ================================================================= */}
         {/* 3-QISM: GUMONLANUVCHILAR / HUQUQBUZARLAR (FUQAROLAR BAZASI)       */}
         {/* ================================================================= */}
-        <div className="p-5 sm:p-6 space-y-4 bg-blue-50/45 dark:bg-blue-950/15 transition-colors">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-200/70 dark:border-blue-800/40 pb-3">
+        <div className="p-5 sm:p-6 space-y-4 bg-info/4 transition-colors">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-info/24 pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+              <div className="p-1.5 rounded-lg bg-info/15 text-info">
                 <UserPlus className="h-4 w-4" />
               </div>
               <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
@@ -1389,7 +1389,7 @@ export function DetectedCrimeFormPage() {
             </div>
 
             {showNewCitizenForm && (
-              <div className="rounded-xl border border-blue-300/70 dark:border-blue-800 bg-background p-4 space-y-3">
+              <div className="rounded-xl border border-info/24 bg-background p-4 space-y-3">
                 <div className="text-xs font-bold text-foreground">
                   Yangi fuqaro profilini yaratish (bazaga qo‘shiladi va shu ishga biriktiriladi)
                 </div>
@@ -1846,7 +1846,7 @@ export function DetectedCrimeFormPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-bold">
-              <RotateCcw className="h-5 w-5 text-slate-500" />
+              <RotateCcw className="h-5 w-5 text-muted-foreground" />
               <span>{isEdit ? 'Tahrirlashni bekor qilish' : 'Formadan chiqish'}</span>
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm leading-relaxed pt-1">

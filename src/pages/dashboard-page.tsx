@@ -147,7 +147,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: 
   YANGI: {
     label: 'Yangi',
     color: 'var(--primary)',
-    badgeClass: 'bg-blue-500/10 text-blue-500 border-blue-500/30',
+    badgeClass: 'bg-info/10 text-info border-info/30',
   },
   JARAYONDA: {
     label: 'Jarayonda',

@@ -222,7 +222,7 @@ export const SchemaDiagramSidebar: React.FC<SchemaDiagramSidebarProps> = ({
       {/* Pastki ixcham legenda */}
       <div className="px-2.5 py-2 border-t border-border/70 bg-muted/25 shrink-0 grid grid-cols-2 gap-x-2 gap-y-1 text-[9.5px] text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-blue-500 shrink-0" /> Jabrlanuvchi
+          <span className="h-2 w-2 rounded-full bg-info shrink-0" /> Jabrlanuvchi
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full bg-warning shrink-0" /> Tranzit

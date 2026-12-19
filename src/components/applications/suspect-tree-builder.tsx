@@ -578,7 +578,7 @@ export function SuspectTreeBuilder({
       </div>
 
       {/* Asosiy Ish Maydoni (Responsive qatorlar, ekrandan chiqib ketmaydi) */}
-      <div className="relative w-full rounded-xl border border-border/80 bg-slate-500/[0.02] dark:bg-slate-900/30 p-3 sm:p-4 overflow-hidden">
+      <div className="relative w-full rounded-xl border border-border/80 bg-muted-foreground/[0.02] p-3 sm:p-4 overflow-hidden">
         {/* Orqa fon nuqtalari */}
         <div
           className="absolute inset-0 opacity-[0.03] dark:opacity-[0.05] pointer-events-none"

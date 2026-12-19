@@ -545,27 +545,29 @@ export function QuickActionsPanel({
   return (
     <div
       className={cn(
-        'flex flex-col h-full bg-white text-slate-800 select-none overflow-hidden border-l border-slate-200 shadow-2xl',
+        'flex flex-col h-full bg-card text-foreground select-none overflow-hidden border-l border-border shadow-2xl',
         className,
       )}
     >
       {/* Sarlavha: Microsoft Office uslubidagi toza oq sarlavha */}
-      <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 backdrop-blur sticky top-0 z-10 space-y-2.5">
+      <div className="p-3.5 border-b border-border bg-muted/35 backdrop-blur sticky top-0 z-10 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground shadow-sm">
               <Zap className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-slate-800 tracking-tight">Tezkor amallar</h3>
-              <p className="text-[11px] text-slate-500">Hujjatga joylashtirish uchun bosing</p>
+              <h3 className="text-xs font-bold text-foreground tracking-tight">Tezkor amallar</h3>
+              <p className="text-[11px] text-muted-foreground">
+                Hujjatga joylashtirish uchun bosing
+              </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <Badge
               variant="secondary"
-              className="text-[10px] bg-slate-200/80 text-slate-700 font-medium py-0 px-1.5"
+              className="text-[10px] bg-secondary/80 text-foreground font-medium py-0 px-1.5"
             >
               {items.length} ta
             </Badge>
@@ -576,7 +578,7 @@ export function QuickActionsPanel({
                 variant="ghost"
                 size="sm"
                 onClick={onClose}
-                className="h-7 w-7 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-md"
+                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-secondary/60 rounded-md"
                 title="Panelni yopish"
               >
                 <X className="h-4 w-4" />
@@ -587,17 +589,17 @@ export function QuickActionsPanel({
 
         {/* Qidiruv input */}
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Qidirish (ism, karta, sana, pasport)..."
-            className="h-8 pl-8 text-xs bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus-visible:ring-1 focus-visible:ring-blue-600 shadow-none"
+            className="h-8 pl-8 text-xs bg-card border-border text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary shadow-none"
           />
           {search && (
             <button
               onClick={() => setSearch('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground/80 text-xs"
             >
               ✕
             </button>
@@ -606,11 +608,11 @@ export function QuickActionsPanel({
       </div>
 
       {/* Ro'yxat */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-4 bg-slate-50/30">
+      <div className="flex-1 overflow-y-auto p-3 space-y-4 bg-muted/15">
         {Object.keys(groupedItems).length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500 space-y-1">
+          <div className="p-6 text-center text-xs text-muted-foreground space-y-1">
             <p className="font-medium">Ma'lumot topilmadi</p>
-            <p className="text-[11px] text-slate-400">Qidiruv so‘zini o‘zgartiring</p>
+            <p className="text-[11px] text-muted-foreground">Qidiruv so‘zini o‘zgartiring</p>
           </div>
         ) : (
           Object.entries(groupedItems).map(([category, catItems]) => {
@@ -618,8 +620,8 @@ export function QuickActionsPanel({
 
             return (
               <div key={category} className="space-y-1.5">
-                <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold text-slate-600 tracking-tight">
-                  <Icon className="h-3 w-3 text-blue-600" />
+                <div className="flex items-center gap-1.5 px-1 text-[11px] font-bold text-muted-foreground tracking-tight">
+                  <Icon className="h-3 w-3 text-info" />
                   <span>{category}</span>
                 </div>
 
@@ -631,11 +633,11 @@ export function QuickActionsPanel({
                       <div
                         key={item.id}
                         onClick={() => handleInsertClick(item.value)}
-                        className="group relative flex flex-col justify-between p-2.5 rounded-lg bg-white hover:bg-blue-50/60 border border-slate-200/90 hover:border-blue-400 cursor-pointer transition-all duration-150 shadow-xs"
+                        className="group relative flex flex-col justify-between p-2.5 rounded-lg bg-card hover:bg-info/6 border border-border/90 hover:border-info cursor-pointer transition-all duration-150 shadow-xs"
                         title="Hujjatga kiritish uchun bosing"
                       >
                         <div className="flex items-center justify-between gap-1 mb-0.5">
-                          <span className="text-[10px] font-medium text-slate-500 group-hover:text-blue-700">
+                          <span className="text-[10px] font-medium text-muted-foreground group-hover:text-info">
                             {item.label}
                           </span>
                           <Button
@@ -643,7 +645,7 @@ export function QuickActionsPanel({
                             variant="ghost"
                             size="sm"
                             onClick={(e) => handleCopy(item.id, item.value, e)}
-                            className="h-5 w-5 p-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Faqat nusxa olish"
                           >
                             {isCopied ? (
@@ -654,7 +656,7 @@ export function QuickActionsPanel({
                           </Button>
                         </div>
 
-                        <div className="text-xs font-semibold text-slate-900 break-words group-hover:text-blue-900">
+                        <div className="text-xs font-semibold text-foreground break-words group-hover:text-info">
                           {item.value}
                         </div>
                       </div>
@@ -668,14 +670,14 @@ export function QuickActionsPanel({
       </div>
 
       {/* Pastki yordamchi qator */}
-      <div className="p-2.5 border-t border-slate-200 bg-white text-[11px] text-slate-500 flex items-center justify-between">
+      <div className="p-2.5 border-t border-border bg-card text-[11px] text-muted-foreground flex items-center justify-between">
         <span className="flex items-center gap-1.5">
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-mono text-slate-700">
+          <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border text-[10px] font-mono text-foreground">
             Click
           </kbd>
           Kursorga joylash
         </span>
-        <span className="text-[10px] text-slate-400">Microsoft Word formati</span>
+        <span className="text-[10px] text-muted-foreground">Microsoft Word formati</span>
       </div>
     </div>
   );

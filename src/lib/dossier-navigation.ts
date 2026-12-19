@@ -84,8 +84,7 @@ export function getRoleMeta(role?: string | null): UzbekRoleMeta {
         label: 'Jabrlanuvchi',
         shortLabel: 'Jabrlanuvchi',
         tone: 'victim',
-        badgeClass:
-          'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-semibold',
+        badgeClass: 'bg-info/12 text-info border border-info/30 font-semibold',
         isDanger: false,
       };
     case 'SUSPECT':
@@ -120,7 +119,7 @@ export function getRoleMeta(role?: string | null): UzbekRoleMeta {
         shortLabel: 'Guvoh',
         tone: 'witness',
         badgeClass:
-          'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-slate-500/30 font-medium',
+          'bg-muted-foreground/12 text-foreground border border-muted-foreground/30 font-medium',
         isDanger: false,
       };
     default:
@@ -163,8 +162,7 @@ export function buildCitizenVerdict(stats?: DossierMicroStats | null): RoleVerdi
   if (stats.victimAppsCount > 0) {
     pills.push({
       label: `Jabrlanuvchi: ${stats.victimAppsCount} ta ariza`,
-      className:
-        'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-semibold',
+      className: 'bg-info/12 text-info border border-info/30 font-semibold',
     });
   }
   if (stats.suspectOrDropperAppsCount > 0) {
@@ -177,7 +175,7 @@ export function buildCitizenVerdict(stats?: DossierMicroStats | null): RoleVerdi
     pills.push({
       label: `Guvoh: ${stats.witnessAppsCount} ta ariza`,
       className:
-        'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-slate-500/30 font-medium',
+        'bg-muted-foreground/12 text-foreground border border-muted-foreground/30 font-medium',
     });
   }
 
@@ -255,8 +253,7 @@ export function buildCardVerdict(
   if (victimCount > 0) {
     pills.push({
       label: `Jabrlanuvchi kartasi: ${victimCount} ta ariza`,
-      className:
-        'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-semibold',
+      className: 'bg-info/12 text-info border border-info/30 font-semibold',
     });
   }
 
@@ -330,8 +327,7 @@ export function buildClueVerdict(
   if (stats.victimAppsCount > 0) {
     pills.push({
       label: `Jabrlanuvchi tomoni: ${stats.victimAppsCount} ta ariza`,
-      className:
-        'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-semibold',
+      className: 'bg-info/12 text-info border border-info/30 font-semibold',
     });
   }
 

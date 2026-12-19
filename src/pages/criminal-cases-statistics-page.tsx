@@ -656,7 +656,7 @@ export function CriminalCasesStatisticsPage() {
 
                   <th
                     colSpan={2}
-                    className="border-r border-border bg-blue-500/10 text-blue-700 dark:text-blue-300 py-1.5 px-2 whitespace-nowrap"
+                    className="border-r border-border bg-info/10 text-info py-1.5 px-2 whitespace-nowrap"
                   >
                     Umumiy
                   </th>
@@ -933,7 +933,7 @@ export function CriminalCasesStatisticsPage() {
                                     proceduralStage: 'SENT_TO_COURT',
                                   })
                                 }
-                                className="text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+                                className="text-info font-semibold hover:underline cursor-pointer"
                               >
                                 {formatNumber(row.sentToCourtCount)}
                               </button>
@@ -1066,7 +1066,7 @@ export function CriminalCasesStatisticsPage() {
                     <td className="border-r border-border px-2 py-2.5 font-mono">
                       {summary.solvedRate}%
                     </td>
-                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-blue-600 dark:text-blue-400">
+                    <td className="border-r border-border px-2.5 py-2.5 font-mono text-info">
                       {formatNumber(summary.sentToCourtCount)}
                     </td>
                     <td className="border-r border-border px-2.5 py-2.5 font-mono text-warning">

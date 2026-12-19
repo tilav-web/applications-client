@@ -226,7 +226,7 @@ export function CriminalCasesStatsPanel({
                 accent="blue"
                 icon={<Link2 className="h-3.5 w-3.5" />}
                 pill={
-                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                  <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-info/12 text-info">
                     {linkedPercent}%
                   </span>
                 }
@@ -327,7 +327,7 @@ export function CriminalCasesStatsPanel({
                       s.stage === 'SENT_TO_COURT'
                         ? 'bg-success'
                         : s.stage === 'TERMINATED'
-                          ? 'bg-blue-500'
+                          ? 'bg-info'
                           : s.stage === 'WANTED'
                             ? 'bg-purple-500'
                             : s.stage === 'IN_INVESTIGATION'
@@ -337,7 +337,7 @@ export function CriminalCasesStatsPanel({
                       s.stage === 'SENT_TO_COURT'
                         ? 'bg-success'
                         : s.stage === 'TERMINATED'
-                          ? 'bg-blue-500'
+                          ? 'bg-info'
                           : s.stage === 'WANTED'
                             ? 'bg-purple-500'
                             : s.stage === 'IN_INVESTIGATION'

@@ -111,7 +111,7 @@ export function SlaBadge({
     return (
       <Badge
         variant="outline"
-        className="text-[10px] gap-1 border-slate-500/30 bg-slate-500/10 text-slate-600 font-medium"
+        className="text-[10px] gap-1 border-muted-foreground/30 bg-muted-foreground/10 text-muted-foreground font-medium"
       >
         <PauseCircle className="h-3 w-3" />
         {state.label}

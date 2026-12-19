@@ -2034,7 +2034,7 @@ export function ApplicationsPage() {
       );
     }
 
-    return <Badge className="bg-blue-500/10 text-blue-400 border-blue-500/30">{label}</Badge>;
+    return <Badge className="bg-info/10 text-info border-info/30">{label}</Badge>;
   };
 
   useAgentPageController(
@@ -2131,7 +2131,7 @@ export function ApplicationsPage() {
                 size="sm"
                 disabled={isDownloadingTemplate}
                 onClick={handleDownloadImportTemplate}
-                className="h-8 px-2.5 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 cursor-pointer font-medium"
+                className="h-8 px-2.5 text-xs gap-1.5 border-info/40 text-info hover:bg-info/10 cursor-pointer font-medium"
                 title="Dropdownlar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
               >
                 {isDownloadingTemplate ? (
@@ -2327,7 +2327,7 @@ export function ApplicationsPage() {
                     onClick={() => navigate(`/applications/edit/${selection.singleSelected!.id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
-                    <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                    <Edit2 className="h-3.5 w-3.5 text-info" />
                     <span>Tahrirlash</span>
                     <TableShortcutKbd>F2</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -2379,7 +2379,7 @@ export function ApplicationsPage() {
                   <>
                     <DropdownMenuItem
                       onClick={() => setTemplateGenForApp(selection.singleSelected)}
-                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-blue-600 dark:text-blue-400"
+                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>Shablondan Word (.docx) yaratish...</span>
@@ -2387,7 +2387,7 @@ export function ApplicationsPage() {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setCreateWordForApp(selection.singleSelected)}
-                      className="gap-2 cursor-pointer text-xs py-2 font-medium text-[#185abd] dark:text-blue-400"
+                      className="gap-2 cursor-pointer text-xs py-2 font-medium text-[#185abd]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Bo‘sh Word hujjat yaratish...</span>
@@ -2444,9 +2444,9 @@ export function ApplicationsPage() {
                       mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
                     })
                   }
-                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-blue-600 dark:text-blue-400"
+                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
                 >
-                  <FileText className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <FileText className="h-3.5 w-3.5 text-info" />
                   <span>
                     Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
                   </span>
@@ -2728,7 +2728,7 @@ export function ApplicationsPage() {
                                   </span>
                                   {app.documents && app.documents.length > 0 && (
                                     <span
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#185abd]/10 text-[#185abd] dark:text-blue-400 text-[10px] font-bold"
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#185abd]/10 text-[#185abd] text-[10px] font-bold"
                                       title={`${app.documents.length} ta Word hujjati biriktirilgan`}
                                     >
                                       W·{app.documents.length}
@@ -2749,7 +2749,7 @@ export function ApplicationsPage() {
                                       </span>
                                     )}
                                     {app.repeat_type === 'SUPPLEMENTAL' && (
-                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-info/15 text-info border border-info/30">
                                         Qo‘shimcha
                                       </span>
                                     )}

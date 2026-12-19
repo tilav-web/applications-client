@@ -1230,7 +1230,7 @@ export function ReferencesPage() {
                             {method.fields && method.fields.length > 0 ? (
                               <Badge
                                 variant="outline"
-                                className="text-[10px] bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                className="text-[10px] bg-info/10 text-info border-info/20"
                               >
                                 {method.fields.length} ta maydon
                               </Badge>
@@ -1369,7 +1369,7 @@ export function ReferencesPage() {
                                         ? 'bg-danger'
                                         : st.color === 'purple'
                                           ? 'bg-purple-500'
-                                          : 'bg-blue-500'
+                                          : 'bg-info'
                                 }`}
                               />
                               <span>{st.name}</span>
@@ -1676,7 +1676,7 @@ export function ReferencesPage() {
                                   className={
                                     cat.is_active !== false
                                       ? 'border-success/30 text-success bg-success/10 text-[10px]'
-                                      : 'border-slate-500/30 text-slate-500 bg-slate-500/10 text-[10px]'
+                                      : 'border-muted-foreground/30 text-muted-foreground bg-muted-foreground/10 text-[10px]'
                                   }
                                 >
                                   {cat.is_active !== false ? 'Faol' : 'Nofaol'}
@@ -1753,7 +1753,7 @@ export function ReferencesPage() {
                                   className={
                                     occup.is_active !== false
                                       ? 'border-success/30 text-success bg-success/10 text-[10px]'
-                                      : 'border-slate-500/30 text-slate-500 bg-slate-500/10 text-[10px]'
+                                      : 'border-muted-foreground/30 text-muted-foreground bg-muted-foreground/10 text-[10px]'
                                   }
                                 >
                                   {occup.is_active !== false ? 'Faol' : 'Nofaol'}

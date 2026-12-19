@@ -230,8 +230,8 @@ function TransferPartyOwnerDialogBody({
         )}
 
         {(canUseCardOwnerPreset || canUseApplicantPreset) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60">
-            <span className="text-[11px] text-blue-800 dark:text-blue-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-info/7 border border-info/28">
+            <span className="text-[11px] text-info">
               Tezkor to‘ldirish: mavjud shaxs ma‘lumotlarini nusxalash
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -241,7 +241,7 @@ function TransferPartyOwnerDialogBody({
                   variant="outline"
                   size="sm"
                   onClick={handleApplyCardOwner}
-                  className="h-7 px-2 text-[11px] gap-1 border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-200 cursor-pointer"
+                  className="h-7 px-2 text-[11px] gap-1 border-info/30 text-info hover:bg-info/15 cursor-pointer"
                 >
                   <UserCheck className="h-3 w-3" />
                   Karta egasining o‘zi
@@ -253,7 +253,7 @@ function TransferPartyOwnerDialogBody({
                   variant="outline"
                   size="sm"
                   onClick={handleApplyApplicant}
-                  className="h-7 px-2 text-[11px] gap-1 border-blue-300 text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-200 cursor-pointer"
+                  className="h-7 px-2 text-[11px] gap-1 border-info/30 text-info hover:bg-info/15 cursor-pointer"
                 >
                   <UserCheck className="h-3 w-3" />
                   Arizachining o‘zi

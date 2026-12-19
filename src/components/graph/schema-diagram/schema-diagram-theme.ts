@@ -82,11 +82,10 @@ export function getRoleVisualConfig(node: IGraphNode): RoleVisualConfig {
       label: 'Bank Hisob Raqami',
       shortLabel: 'Hisob',
       accentColor: '#64748b',
-      headerBgClass: 'bg-slate-100/90 dark:bg-slate-800/60',
-      headerBorderClass: 'border-slate-300/80 dark:border-slate-700',
-      badgeClass:
-        'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-      dotClass: 'bg-slate-500',
+      headerBgClass: 'bg-muted/90',
+      headerBorderClass: 'border-border/80',
+      badgeClass: 'bg-muted text-foreground border-border',
+      dotClass: 'bg-muted-foreground',
       edgeStroke: '#64748b',
     };
   }

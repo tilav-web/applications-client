@@ -119,7 +119,7 @@ export function InlineRoleBadge({ verdict }: { verdict: RoleVerdict }) {
   const styles = {
     critical: 'bg-danger text-danger-foreground border-danger font-bold',
     danger: 'bg-danger/15 text-danger border-danger/35 font-bold',
-    victim: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30 font-semibold',
+    victim: 'bg-info/12 text-info border-info/30 font-semibold',
     neutral: 'bg-muted text-muted-foreground border-border font-medium',
   }[verdict.tone];
 

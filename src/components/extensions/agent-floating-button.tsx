@@ -64,7 +64,7 @@ export const AgentFloatingButton = memo(function AgentFloatingButton() {
               ? 'bg-warning animate-pulse'
               : connected
                 ? 'bg-success'
-                : 'bg-slate-400',
+                : 'bg-muted-foreground/70',
         )}
       />
 

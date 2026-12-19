@@ -138,7 +138,7 @@ export const TEMPLATE_SCOPE_OPTIONS: readonly TemplateScopeMetaItem[] = [
     shortLabel: 'Ariza • 1 talik',
     description: 'Bitta fuqaro arizasidan yaratilib ONLYOFFICE da tahrirlanadigan hujjat shabloni',
     isBulk: false,
-    badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30',
+    badgeClass: 'bg-info/10 text-info border-info/30',
   },
   {
     value: 'DETECTED_CRIME_SINGLE',

@@ -116,7 +116,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
           <Badge
             className={`${
               isEditMode
-                ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                ? 'bg-info/10 text-info border-info/30'
                 : 'bg-success/10 text-success border-success/30'
             } gap-1.5 text-xs py-1 px-2.5 shrink-0`}
           >
@@ -199,7 +199,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
                 }}
                 className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                   citizenForm.gender === 'male'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                     : showRequiredRed && !citizenForm.gender
                       ? 'border-danger bg-danger/5 text-danger ring-1 ring-danger/25 hover:bg-danger/9'
                       : 'bg-background hover:bg-muted text-foreground border-input'
@@ -446,7 +446,7 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
                       <span
                         className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
                           c.gender === 'male'
-                            ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
+                            ? 'bg-info/10 text-info border-info/20'
                             : 'bg-pink-500/10 text-pink-500 border-pink-500/20'
                         }`}
                       >

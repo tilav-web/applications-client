@@ -414,7 +414,7 @@ export function NotificationBell() {
                           ? 'bg-danger'
                           : item.priority === 'WARNING'
                             ? 'bg-warning'
-                            : 'bg-blue-500';
+                            : 'bg-info';
                       const isDailyDigest = item.type === 'DAILY_DIGEST';
                       const isAssignedMethod = item.type === 'CRIME_METHOD_ASSIGNED';
                       const isDownloading = downloadingId === item.id;

@@ -159,10 +159,7 @@ function getSeverityBadge(severity: AuditLogItem['severity']) {
     );
   }
   return (
-    <Badge
-      variant="outline"
-      className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[11px]"
-    >
+    <Badge variant="outline" className="bg-info/10 text-info border-info/20 text-[11px]">
       Oddiy
     </Badge>
   );
@@ -1200,8 +1197,8 @@ export function AuditPage() {
                     key: 'exports',
                     label: 'Eksportlar',
                     count: stats?.exports_24h ?? 0,
-                    colorClass: 'bg-blue-500',
-                    dotColorClass: 'bg-blue-500',
+                    colorClass: 'bg-info',
+                    dotColorClass: 'bg-info',
                   },
                   {
                     key: 'failed',

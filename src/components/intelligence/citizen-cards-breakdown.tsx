@@ -126,8 +126,7 @@ export function CitizenCardsBreakdown({
         roleClass = 'bg-danger/15 text-danger border border-danger/35 font-bold';
       } else if (totalOut > 0 || linkedApps.length > 0) {
         roleLabel = 'Jabrlanuvchi kartasi';
-        roleClass =
-          'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/30 font-semibold';
+        roleClass = 'bg-info/12 text-info border border-info/30 font-semibold';
       }
 
       return {

@@ -94,11 +94,7 @@ const renderStatusBadge = (label: string, color?: string | null) => {
   if (c.includes('red') || c.includes('rose') || label === 'RAD_ETILDI') {
     return <Badge className="bg-danger/12 text-danger border-danger/30 text-[11px]">{label}</Badge>;
   }
-  return (
-    <Badge className="bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30 text-[11px]">
-      {label}
-    </Badge>
-  );
+  return <Badge className="bg-info/12 text-info border-info/30 text-[11px]">{label}</Badge>;
 };
 
 const DESTINATION_TYPE_LABELS: Record<string, string> = {
@@ -659,7 +655,7 @@ export function ApplicationRelationsPage() {
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                       m.danger
                         ? 'bg-danger/10 text-danger border-danger/35 hover:bg-danger/15'
-                        : 'bg-blue-500/8 text-blue-700 dark:text-blue-300 border-blue-500/30 hover:bg-blue-500/15'
+                        : 'bg-info/8 text-info border-info/30 hover:bg-info/15'
                     }`}
                   >
                     <span>{m.text}</span>

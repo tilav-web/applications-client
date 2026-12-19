@@ -3709,9 +3709,9 @@ export function ApplicationCreatePage() {
                   setIsCancelModalOpen(true);
                 }}
                 disabled={saveMutation.isPending}
-                className="h-10 text-xs font-semibold px-4 gap-2 border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="h-10 text-xs font-semibold px-4 gap-2 border-border text-foreground hover:bg-muted hover:text-foreground/80 transition cursor-pointer"
               >
-                <RotateCcw className="h-4 w-4 text-slate-500" />
+                <RotateCcw className="h-4 w-4 text-muted-foreground" />
                 Bekor qilish
               </Button>
             ) : (
@@ -3757,8 +3757,8 @@ export function ApplicationCreatePage() {
       <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-bold">
-              <RotateCcw className="h-5 w-5 text-slate-500" />
+            <DialogTitle className="flex items-center gap-2 text-foreground font-bold">
+              <RotateCcw className="h-5 w-5 text-muted-foreground" />
               <span>{isEditMode ? 'Tahrirlashni bekor qilish' : 'Formadan chiqish'}</span>
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed pt-1">

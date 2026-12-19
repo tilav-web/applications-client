@@ -222,7 +222,7 @@ export function TemplateGeneratorModal({
         <DialogHeader className="p-4 sm:p-5 pb-3 border-b border-border bg-muted/20 shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-500/20">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20">
                 <FileCheck2 className="h-6 w-6" />
               </div>
               <div>
@@ -230,7 +230,7 @@ export function TemplateGeneratorModal({
                   <span>Rasmiy Word Hujjati Yaratish</span>
                   <Badge
                     variant="outline"
-                    className="text-[11px] bg-blue-500/10 text-blue-600 border-blue-500/30 font-semibold px-2 py-0.5"
+                    className="text-[11px] bg-info/10 text-info border-info/30 font-semibold px-2 py-0.5"
                   >
                     {isBlankDoc
                       ? 'Bo‘sh blank'
@@ -305,7 +305,7 @@ export function TemplateGeneratorModal({
                     onClick={() => setSelectedTemplateId(tmpl.id)}
                     className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
                       isSelected
-                        ? 'border-blue-500 bg-blue-50/80 dark:bg-blue-950/40 shadow-sm ring-1 ring-blue-500/30'
+                        ? 'border-info bg-info/8 shadow-sm ring-1 ring-primary/30'
                         : 'border-border/70 bg-card hover:bg-muted/50 hover:border-border'
                     }`}
                   >
@@ -318,7 +318,7 @@ export function TemplateGeneratorModal({
                         ) : isBayonnoma ? (
                           <BookOpen className="h-4 w-4 text-success shrink-0 mt-0.5" />
                         ) : (
-                          <FileText className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
+                          <FileText className="h-4 w-4 text-info shrink-0 mt-0.5" />
                         )}
                         <div>
                           <span className="text-xs sm:text-sm font-bold text-foreground leading-snug block">
@@ -403,7 +403,7 @@ export function TemplateGeneratorModal({
               <div className="space-y-1.5 shrink-0 bg-muted/20 p-3 rounded-xl border border-border/80">
                 <label className="text-xs font-bold text-foreground flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <PenTool className="h-3.5 w-3.5 text-blue-600" />
+                    <PenTool className="h-3.5 w-3.5 text-info" />
                     <span>Hujjat Nomi (Fayl sarlavhasi) *</span>
                   </span>
                   <span className="text-[11px] text-muted-foreground font-normal">
@@ -441,7 +441,7 @@ export function TemplateGeneratorModal({
                 <div className="flex-1 overflow-hidden flex flex-col pt-1 min-h-0">
                   <div className="flex items-center justify-between pb-2 border-b border-border shrink-0">
                     <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                      <Sparkles className="h-3.5 w-3.5 text-info" />
                       <span>
                         Qo‘shimcha aniqlashtiruvchi maydonlar ({selectedTemplate?.fields.length})
                       </span>
@@ -482,7 +482,7 @@ export function TemplateGeneratorModal({
                               value={val}
                               onChange={(e) => handleFieldChange(f.key, e.target.value)}
                               placeholder={f.placeholder || f.label}
-                              className="h-9 text-xs font-mono bg-muted/20 border-border/80 focus:border-blue-500 focus:bg-background transition-colors"
+                              className="h-9 text-xs font-mono bg-muted/20 border-border/80 focus:border-primary focus:bg-background transition-colors"
                             />
                           </div>
                         );
@@ -546,7 +546,7 @@ export function TemplateGeneratorModal({
         {/* Footer */}
         <DialogFooter className="p-3 sm:p-4 border-t border-border bg-muted/20 flex items-center justify-between sm:justify-between w-full shrink-0">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <AlertCircle className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+            <AlertCircle className="h-3.5 w-3.5 text-info shrink-0" />
             <span className="hidden sm:inline">
               Yaratilgandan so‘ng hujjat avtomatik ONLYOFFICE da ochiladi
             </span>
@@ -568,7 +568,7 @@ export function TemplateGeneratorModal({
               size="sm"
               onClick={() => void handleSubmit()}
               disabled={isSubmitting || isLoadingPreview || !documentTitle.trim()}
-              className="text-xs h-9 px-5 font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/25 cursor-pointer gap-2"
+              className="text-xs h-9 px-5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/25 cursor-pointer gap-2"
             >
               {isSubmitting ? (
                 <>

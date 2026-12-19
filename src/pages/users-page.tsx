@@ -416,7 +416,7 @@ export function UsersPage() {
         );
       case 'STAFF':
         return (
-          <Badge className="bg-blue-500/10 text-blue-600 border border-blue-200 dark:border-blue-900/50 text-[10px] font-mono">
+          <Badge className="bg-info/10 text-info border border-info/30 text-[10px] font-mono">
             NAVBATCHI HODIM
           </Badge>
         );
@@ -456,7 +456,7 @@ export function UsersPage() {
         );
       case 'OPERATOR':
         return (
-          <Badge className="bg-blue-500/10 text-blue-600 border border-blue-200 dark:border-blue-900/50 text-[10px] font-mono">
+          <Badge className="bg-info/10 text-info border border-info/30 text-[10px] font-mono">
             OPERATOR
           </Badge>
         );
@@ -546,7 +546,7 @@ export function UsersPage() {
                   onClick={() => handleOpenEdit(selection.singleSelected!)}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
-                  <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                  <Edit2 className="h-3.5 w-3.5 text-info" />
                   <span>Tahrirlash</span>
                   <TableShortcutKbd>F2</TableShortcutKbd>
                 </DropdownMenuItem>

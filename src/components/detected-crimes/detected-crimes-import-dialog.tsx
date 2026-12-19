@@ -55,7 +55,7 @@ const ACTION_META: Record<DetectedCrimeImportAction, { label: string; cls: strin
   },
   UPDATE_JI: {
     label: 'JI raqami yangilanadi',
-    cls: 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30',
+    cls: 'bg-info/15 text-info border-info/30',
   },
   UPDATE_META: {
     label: 'Ma’lumot yangilanadi',
@@ -251,7 +251,7 @@ export function DetectedCrimesImportDialog({
                 size="sm"
                 disabled={isDownloadingTemplate || isCommitting}
                 onClick={() => void handleDownloadTemplate()}
-                className="h-9 text-xs gap-1.5 border-blue-500/40 text-blue-700 dark:text-blue-300 hover:bg-blue-500/10 font-semibold cursor-pointer"
+                className="h-9 text-xs gap-1.5 border-info/40 text-info hover:bg-info/10 font-semibold cursor-pointer"
               >
                 {isDownloadingTemplate ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -292,8 +292,8 @@ export function DetectedCrimesImportDialog({
           {/* FAYL TANLANMAGANDA QISQACHA VIZUAL YO'RIQNOMA */}
           {!selectedFile && !isPreviewing && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300">
+              <div className="rounded-xl border border-info/25 bg-info/5 p-3 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-info">
                   <Table2 className="h-4 w-4 shrink-0" />
                   <span>1. 1:1 Nusxa ko‘chirish + Davomi</span>
                 </div>
@@ -359,7 +359,7 @@ export function DetectedCrimesImportDialog({
                   <span className="text-muted-foreground block text-[10px]">
                     JI raqami yangilandi
                   </span>
-                  <span className="font-mono font-bold text-base text-blue-600">
+                  <span className="font-mono font-bold text-base text-info">
                     {commitResult.updatedJiCount}
                   </span>
                 </div>
@@ -401,7 +401,7 @@ export function DetectedCrimesImportDialog({
                     </Badge>
                   )}
                   {(commitResult.linkedCluesCount || 0) > 0 && (
-                    <Badge variant="outline" className="border-blue-500/40 text-blue-600">
+                    <Badge variant="outline" className="border-info/40 text-info">
                       +{commitResult.linkedCluesCount} ta raqamli iz / karta
                     </Badge>
                   )}
@@ -427,17 +427,15 @@ export function DetectedCrimesImportDialog({
                     {commitResult.jiUpdates.map((u) => (
                       <div
                         key={u.id}
-                        className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono px-2 py-1 rounded bg-blue-500/5"
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono px-2 py-1 rounded bg-info/5"
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-primary font-bold">{u.case_number}</span>
                           <span className="line-through text-muted-foreground">
                             {u.old_ji_number || '—'}
                           </span>
-                          <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
-                          <span className="font-bold text-blue-700 dark:text-blue-400">
-                            {u.new_ji_number}
-                          </span>
+                          <ArrowRight className="h-3.5 w-3.5 text-info" />
+                          <span className="font-bold text-info">{u.new_ji_number}</span>
                         </div>
                         {u.match_reason && (
                           <span className="text-[10px] text-muted-foreground">
@@ -494,14 +492,14 @@ export function DetectedCrimesImportDialog({
                   onClick={() => setFilterAction('UPDATE_JI')}
                   className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                     filterAction === 'UPDATE_JI'
-                      ? 'border-blue-500 bg-blue-500/15 ring-1 ring-blue-500'
+                      ? 'border-info bg-info/15 ring-1 ring-primary'
                       : 'border-border bg-card hover:bg-muted/40'
                   }`}
                 >
-                  <span className="text-[10px] uppercase font-bold text-blue-600 block">
+                  <span className="text-[10px] uppercase font-bold text-info block">
                     JI № yangilanadi
                   </span>
-                  <span className="text-base font-mono font-extrabold text-blue-600">
+                  <span className="text-base font-mono font-extrabold text-info">
                     {preview.updateJiCount}
                   </span>
                 </button>
@@ -639,8 +637,8 @@ export function DetectedCrimesImportDialog({
                                     <span className="line-through text-muted-foreground">
                                       {row.oldJiNumber || '—'}
                                     </span>
-                                    <ArrowRight className="h-3 w-3 text-blue-600" />
-                                    <span className="font-bold text-blue-600">{row.jiNumber}</span>
+                                    <ArrowRight className="h-3 w-3 text-info" />
+                                    <span className="font-bold text-info">{row.jiNumber}</span>
                                   </div>
                                 ) : (
                                   <div className="font-bold text-foreground">
@@ -673,7 +671,7 @@ export function DetectedCrimesImportDialog({
                                       </span>
                                     )}
                                     {(row.cluesCount || 0) > 0 && (
-                                      <span className="px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-600 text-[10px] font-medium">
+                                      <span className="px-1.5 py-0.5 rounded bg-info/10 text-info text-[10px] font-medium">
                                         +{row.cluesCount} iz/karta
                                       </span>
                                     )}
@@ -721,7 +719,7 @@ export function DetectedCrimesImportDialog({
                                     {row.changes.map((ch, idx) => (
                                       <div
                                         key={idx}
-                                        className="text-[11px] text-blue-700 dark:text-blue-400 font-medium truncate"
+                                        className="text-[11px] text-info font-medium truncate"
                                         title={ch}
                                       >
                                         • {ch}

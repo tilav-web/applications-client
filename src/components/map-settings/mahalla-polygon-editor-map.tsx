@@ -1125,7 +1125,7 @@ export function MahallaPolygonEditorMap({
 
         {/* TANLANMAGAN HOLAT KO'RSATMASI */}
         {!selectedNeighborhood && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-xl bg-slate-900/90 text-white px-4 py-2 text-xs font-medium shadow-xl border border-white/15">
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-xl bg-popover/90 text-popover-foreground px-4 py-2 text-xs font-medium shadow-xl border border-white/15">
             Chegarasini chizish uchun chap ro‘yxatdan mahallani tanlang
           </div>
         )}

@@ -301,7 +301,7 @@ export function UnifiedDistrictReportTable({
 
                 <th
                   colSpan={3}
-                  className="border-r border-border bg-blue-500/10 text-blue-700 dark:text-blue-300 py-1.5 px-2 whitespace-nowrap"
+                  className="border-r border-border bg-info/10 text-info py-1.5 px-2 whitespace-nowrap"
                 >
                   Murojaat → Jinoyat Ishi Bog‘liqligi
                 </th>
@@ -497,7 +497,7 @@ export function UnifiedDistrictReportTable({
                               appCcRate >= 25
                                 ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
                                 : appCcRate > 0
-                                  ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                                  ? 'bg-info/12 text-info'
                                   : 'text-muted-foreground/50',
                             )}
                           >
@@ -842,7 +842,7 @@ function UnifiedExpandedMethodsDrawer({
         {/* Arizalar -> J/I usullari kesimi */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-info">
               Murojaat turlari va usullari (Ariza / J/I)
             </span>
             <Button
@@ -884,7 +884,7 @@ function UnifiedExpandedMethodsDrawer({
                         </span>
                         <Badge
                           variant="secondary"
-                          className="font-mono text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                          className="font-mono text-[10px] bg-info/10 text-info"
                         >
                           {formatNumber(total)} ariza · {formatNumber(ccTotal)} J/I
                         </Badge>

@@ -14,7 +14,7 @@ export const PROCEDURAL_STAGE_META: Record<
     label: 'Tugatilgan / Yarashuv',
     shortLabel: 'Tugatilgan',
     colorHex: '#3b82f6',
-    badgeClass: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+    badgeClass: 'bg-info/15 text-info border-info/30',
   },
   WANTED: {
     label: 'Qidiruvda',

@@ -198,7 +198,7 @@ export function DashboardStatsPanel({
                       </span>
                     )}
                     {stats.supplementalCount > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-info/15 text-info font-semibold">
                         Qo‘shimcha: {formatNumber(stats.supplementalCount)}
                       </span>
                     )}

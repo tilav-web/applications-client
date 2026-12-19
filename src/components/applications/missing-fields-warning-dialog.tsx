@@ -585,7 +585,7 @@ export function MissingFieldsWarningDialog({
                           }
                           className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                             citizenForm.gender === 'male'
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                              ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                               : !isGenderFilled
                                 ? 'border-danger bg-danger/6 text-danger ring-2 ring-danger/20 hover:bg-danger/10'
                                 : 'bg-background hover:bg-muted text-foreground border-input'

@@ -238,7 +238,7 @@ export function CriminalCaseDetailPage() {
                     {stageMeta.label}
                   </Badge>
                 ) : cc.is_solved ? (
-                  <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30 gap-1">
+                  <Badge className="bg-info/15 text-info border-info/30 gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Fosh etilgan
                   </Badge>

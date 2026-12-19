@@ -200,7 +200,7 @@ export function ClueDossierPage() {
               size="sm"
               onClick={() => handleExport('docx')}
               disabled={exportingFormat !== null}
-              className="h-8 text-xs gap-1.5 border-blue-500/40 text-blue-600 cursor-pointer"
+              className="h-8 text-xs gap-1.5 border-info/40 text-info cursor-pointer"
             >
               <FileText className="h-3.5 w-3.5" />
               Word

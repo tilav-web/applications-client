@@ -344,19 +344,19 @@ function EndpointPartyCard({
   const borderTone = isSource
     ? isCrypto
       ? 'border-violet-500/40 bg-violet-500/[0.03]'
-      : 'border-blue-500/35 bg-blue-500/[0.03]'
+      : 'border-info/35 bg-info/[0.03]'
     : isCrypto
       ? 'border-purple-500/40 bg-purple-500/[0.03]'
       : 'border-danger/35 bg-danger/[0.03]';
 
   const stepBadgeTone = isSource
-    ? 'bg-blue-600 text-white'
+    ? 'bg-primary text-primary-foreground'
     : isCrypto
       ? 'bg-purple-600 text-white'
       : 'bg-danger text-danger-foreground';
 
   const activePillTone = isSource
-    ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+    ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
     : isCrypto
       ? 'bg-purple-600 text-white border-purple-600 shadow-2xs'
       : 'bg-danger text-danger-foreground border-danger shadow-2xs';
@@ -381,7 +381,7 @@ function EndpointPartyCard({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-foreground">
               {isSource ? (
-                <ArrowUpRight className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-info shrink-0" />
               ) : (
                 <ArrowDownLeft className="h-3.5 w-3.5 text-danger shrink-0" />
               )}
@@ -1053,11 +1053,11 @@ function TransitTransferDialogBody({
             <div
               className={`rounded-xl border px-3.5 py-2.5 transition-colors ${
                 sourcePreview.filled
-                  ? 'border-blue-500/40 bg-blue-500/[0.07]'
+                  ? 'border-info/40 bg-info/[0.07]'
                   : 'border-dashed border-border bg-background/60'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-info">
                 <span className="inline-flex items-center gap-1">
                   <ArrowUpRight className="h-3.5 w-3.5" />
                   Qayerdan chiqdi
@@ -1091,7 +1091,7 @@ function TransitTransferDialogBody({
               </div>
 
               <div className="hidden md:flex items-center gap-1 text-primary w-32 justify-center">
-                <span className="h-[2px] flex-1 bg-gradient-to-r from-blue-500 via-primary to-danger rounded-full" />
+                <span className="h-[2px] flex-1 bg-gradient-to-r from-info via-primary to-danger rounded-full" />
                 <ArrowRight className="h-4 w-4 text-danger shrink-0 -ml-1.5" />
               </div>
 

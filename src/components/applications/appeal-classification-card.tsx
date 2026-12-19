@@ -48,7 +48,7 @@ const REPEAT_TYPE_OPTIONS: {
   {
     value: 'SUPPLEMENTAL',
     label: 'Qo‘shimcha',
-    activeClass: 'bg-blue-600 text-white border-blue-600 shadow-xs',
+    activeClass: 'bg-primary text-primary-foreground border-primary shadow-xs',
   },
 ];
 
@@ -178,7 +178,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                 ? 'border-warning/40 bg-warning/10 text-warning text-[11px]'
                 : repeatType === 'DUPLICATE'
                   ? 'border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[11px]'
-                  : 'border-blue-500/40 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[11px]'
+                  : 'border-info/40 bg-info/10 text-info text-[11px]'
             }
           >
             <GitBranch className="h-3 w-3 mr-1" />
@@ -259,7 +259,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                       onParentApplicationChange(prev.id, prev);
                       onCopyFromParent?.(prev.id);
                     }}
-                    className="px-2 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700 font-semibold cursor-pointer transition-colors"
+                    className="px-2 py-1 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold cursor-pointer transition-colors"
                   >
                     Qo‘shimcha
                   </button>

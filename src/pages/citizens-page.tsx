@@ -523,7 +523,7 @@ export function CitizensPage() {
                       onClick={() => openEditModal(selection.singleSelected!)}
                       className="gap-2 cursor-pointer text-xs py-2"
                     >
-                      <Edit2 className="h-3.5 w-3.5 text-blue-500" />
+                      <Edit2 className="h-3.5 w-3.5 text-info" />
                       <span>Tahrirlash</span>
                       <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
@@ -731,7 +731,7 @@ export function CitizensPage() {
                             variant="outline"
                             className={`text-[10px] py-0 px-1.5 font-semibold ${
                               citizen.gender === 'male'
-                                ? 'border-blue-500/40 text-blue-500 bg-blue-500/5'
+                                ? 'border-info/40 text-info bg-info/5'
                                 : 'border-pink-500/40 text-pink-500 bg-pink-500/5'
                             }`}
                           >
@@ -915,7 +915,7 @@ export function CitizensPage() {
                       }
                       className={`h-full flex items-center justify-center gap-1.5 rounded-lg border text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                         formData.gender === 'male'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                          ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                           : 'bg-background hover:bg-muted text-foreground border-input'
                       }`}
                     >
@@ -1176,8 +1176,8 @@ export function CitizensPage() {
                     key: 'male',
                     label: 'Erkaklar',
                     count: stats?.maleCount ?? 0,
-                    colorClass: 'bg-blue-500',
-                    dotColorClass: 'bg-blue-500',
+                    colorClass: 'bg-info',
+                    dotColorClass: 'bg-info',
                     active: genderFilter === 'male',
                     onClick: () => {
                       setGenderFilter(genderFilter === 'male' ? '' : 'male');
@@ -1203,8 +1203,8 @@ export function CitizensPage() {
                       0,
                       (stats?.total ?? 0) - (stats?.maleCount ?? 0) - (stats?.femaleCount ?? 0),
                     ),
-                    colorClass: 'bg-slate-400',
-                    dotColorClass: 'bg-slate-400',
+                    colorClass: 'bg-muted-foreground/70',
+                    dotColorClass: 'bg-muted-foreground/70',
                   },
                 ]}
               />

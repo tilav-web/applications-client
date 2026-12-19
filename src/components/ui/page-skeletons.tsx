@@ -118,9 +118,7 @@ export function MapCanvasSkeleton({
   className?: string;
 }) {
   return (
-    <div
-      className={`relative w-full h-full overflow-hidden bg-slate-100/90 dark:bg-slate-950/95 ${className}`}
-    >
+    <div className={`relative w-full h-full overflow-hidden bg-muted/90 ${className}`}>
       {/* Xarita topografik panjara fon chiziqlari */}
       <div
         className="absolute inset-0 opacity-45 dark:opacity-25"
@@ -157,7 +155,7 @@ export function MapCanvasSkeleton({
                 cx={pin.cx}
                 cy={pin.cy}
                 r={pin.r}
-                className="fill-slate-300 dark:fill-slate-700 stroke-card"
+                className="fill-border stroke-card"
                 strokeWidth="2.5"
               />
             </g>
@@ -337,7 +335,7 @@ export function DashboardAnalyticsSkeleton() {
                   cy="72"
                   r="52"
                   fill="none"
-                  className="stroke-slate-200 dark:stroke-slate-800"
+                  className="stroke-border"
                   strokeWidth="20"
                 />
                 <circle

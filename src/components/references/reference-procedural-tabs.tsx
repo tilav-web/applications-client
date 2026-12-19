@@ -99,7 +99,7 @@ export function ReferenceProceduralTabs({
                         className={
                           item.is_active !== false
                             ? 'border-success/30 text-success bg-success/10 text-[10px]'
-                            : 'border-slate-500/30 text-slate-500 bg-slate-500/10 text-[10px]'
+                            : 'border-muted-foreground/30 text-muted-foreground bg-muted-foreground/10 text-[10px]'
                         }
                       >
                         {item.is_active !== false ? 'Faol' : 'Nofaol'}
@@ -175,7 +175,7 @@ export function ReferenceProceduralTabs({
                         className={
                           item.is_active !== false
                             ? 'border-success/30 text-success bg-success/10 text-[10px]'
-                            : 'border-slate-500/30 text-slate-500 bg-slate-500/10 text-[10px]'
+                            : 'border-muted-foreground/30 text-muted-foreground bg-muted-foreground/10 text-[10px]'
                         }
                       >
                         {item.is_active !== false ? 'Faol' : 'Nofaol'}

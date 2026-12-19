@@ -27,7 +27,7 @@ const REPEAT_BADGE: Record<ApplicationRepeatType, { label: string; cls: string }
   },
   SUPPLEMENTAL: {
     label: 'Qo‘shimcha',
-    cls: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
+    cls: 'bg-info/15 text-info border-info/30',
   },
 };
 
@@ -109,7 +109,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
                             ? 'bg-warning'
                             : item.repeat_type === 'DUPLICATE'
                               ? 'bg-purple-500'
-                              : 'bg-blue-500'
+                              : 'bg-info'
                     }`}
                   />
 
@@ -203,7 +203,7 @@ export function ApplicationChainCard({ applicationId }: ApplicationChainCardProp
               onClick={() =>
                 navigate(`/applications/create?parentId=${applicationId}&repeatType=SUPPLEMENTAL`)
               }
-              className="h-7 px-1.5 text-[11px] gap-0.5 border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 cursor-pointer"
+              className="h-7 px-1.5 text-[11px] gap-0.5 border-info/40 text-info hover:bg-info/10 cursor-pointer"
             >
               <Plus className="h-3 w-3 shrink-0" />
               <span className="truncate">Qo‘shimcha</span>

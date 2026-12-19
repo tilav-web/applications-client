@@ -447,7 +447,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
         <div className="pt-4 border-t border-border/40 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 font-serif font-black text-xs">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-info/10 text-info font-serif font-black text-xs">
                 W
               </div>
               <div>
@@ -499,7 +499,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                 {isUploadingWord ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <UploadCloud className="h-3.5 w-3.5 text-blue-600" />
+                  <UploadCloud className="h-3.5 w-3.5 text-info" />
                 )}
                 <span>Kompyuterdan yuklash</span>
               </Button>
@@ -508,7 +508,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                 type="button"
                 size="sm"
                 onClick={() => onOpenTemplateModal('blank')}
-                className="h-8 text-xs gap-1.5 font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-2xs"
+                className="h-8 text-xs gap-1.5 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer shadow-2xs"
                 title="Yangi bo‘sh Word blank yaratish va ONLYOFFICE da tahrirlash"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -523,7 +523,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
               {appDocuments.map((doc) => (
                 <div
                   key={doc.id}
-                  className="p-3 rounded-xl border border-border/80 bg-card hover:border-blue-400 transition shadow-2xs flex items-center justify-between gap-3 group"
+                  className="p-3 rounded-xl border border-border/80 bg-card hover:border-info transition shadow-2xs flex items-center justify-between gap-3 group"
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#185abd] text-white font-serif font-black text-xs shadow-2xs">
@@ -793,7 +793,7 @@ export const EvidenceAndCitizensSection = memo(function EvidenceAndCitizensSecti
                             }}
                             className={`h-full flex items-center justify-center gap-1.5 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
                               cf.inline_citizen?.gender === 'male'
-                                ? 'bg-blue-600 text-white border-blue-600'
+                                ? 'bg-primary text-primary-foreground border-primary'
                                 : 'bg-background hover:bg-muted text-foreground border-input'
                             }`}
                           >

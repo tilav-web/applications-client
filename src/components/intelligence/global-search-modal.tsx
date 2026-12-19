@@ -46,7 +46,7 @@ function formatSumCompact(amount: number): string {
 function getCategoryIcon(category: GlobalSearchResultItem['category']) {
   switch (category) {
     case 'citizens':
-      return <User className="h-4 w-4 text-blue-500" />;
+      return <User className="h-4 w-4 text-info" />;
     case 'cards':
       return <CreditCard className="h-4 w-4 text-warning" />;
     case 'phones':
@@ -175,7 +175,7 @@ export function GlobalSearchModal() {
     const styles: Record<GlobalSearchResultItem['badgeVariant'], string> = {
       danger: 'bg-danger/15 text-danger border-danger/30 font-bold',
       warning: 'bg-warning/15 text-warning border-warning/30',
-      info: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
+      info: 'bg-info/15 text-info border-info/30',
       success: 'bg-success/15 text-success border-success/30',
       neutral: 'bg-muted text-muted-foreground border-border',
     };

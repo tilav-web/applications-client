@@ -363,7 +363,7 @@ export function DossierQuickDrawer({
                             className="w-full px-2.5 py-1.5 rounded border border-border bg-background hover:border-primary text-left cursor-pointer flex items-center justify-between gap-2"
                           >
                             <div className="min-w-0">
-                              <span className="text-[10px] text-blue-600 font-semibold block">
+                              <span className="text-[10px] text-info font-semibold block">
                                 Joʻnatuvchi karta
                               </span>
                               <span className="font-mono font-bold">

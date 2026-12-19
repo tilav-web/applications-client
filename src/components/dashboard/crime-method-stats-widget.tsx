@@ -48,14 +48,14 @@ function getCrimeTheme(article: string) {
   if (lower.includes('firibgar')) {
     return {
       subtitle: 'JK 168-modda',
-      cardBg: 'bg-blue-500/[0.06] dark:bg-blue-500/[0.09]',
-      cardBorder: 'border-blue-500/25 hover:border-blue-500/50',
-      activeRing: 'ring-2 ring-blue-500/40 border-blue-500',
-      textAccent: 'text-blue-700 dark:text-blue-400',
-      barBg: 'bg-blue-500',
-      barTrack: 'bg-blue-500/15',
-      badgeCls: 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
-      dotCls: 'bg-blue-500',
+      cardBg: 'bg-info/[0.06]',
+      cardBorder: 'border-info/25 hover:border-info/50',
+      activeRing: 'ring-2 ring-primary/40 border-info',
+      textAccent: 'text-info',
+      barBg: 'bg-info',
+      barTrack: 'bg-info/15',
+      badgeCls: 'bg-info/15 text-info border-info/30',
+      dotCls: 'bg-info',
     };
   }
   if (lower.includes("o'g'r") || lower.includes("o'g'ir") || lower.includes('o‘g‘r')) {

@@ -235,7 +235,7 @@ export function ApplicationsStatsPanel({
                 icon={<Clock className="h-3.5 w-3.5" />}
                 pill={
                   summary.newApplications > 0 ? (
-                    <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                    <span className="text-[10px] font-mono font-bold px-1 py-0.5 bg-info/12 text-info">
                       +{summary.newApplications} yangi
                     </span>
                   ) : null
@@ -297,8 +297,8 @@ export function ApplicationsStatsPanel({
                           key: 'supplemental',
                           label: 'Qo‘shimcha',
                           count: repeat.supplemental,
-                          colorClass: 'bg-blue-500',
-                          dotColorClass: 'bg-blue-500',
+                          colorClass: 'bg-info',
+                          dotColorClass: 'bg-info',
                         },
                       ]
                     : []),
