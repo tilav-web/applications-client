@@ -38,7 +38,7 @@ const PARTS: PartOption[] = [
     value: 'appeals',
     title: 'Arizalar bo‘yicha',
     description:
-      '“Ахборот технологиялари орқали содир этилган жиноят бўйича мурожаатлар – N та” sarlavhasidan oxirgi arizagacha. Har bir ariza ostiga tizimdagi ma’lumotlar qo‘shiladi: moddiy zarar, usul, kasb, ish joyi, izoh, targ‘ibot.',
+      '“Ахборот технологиялари орқали содир этилган жиноят бўйича мурожаатлар – N та” sarlavhasidan oxirgi arizagacha. Sarlavha ostida sana va tizim ma’lumotlari bo‘yicha jadval (usullar soni). Har bir ariza ostiga tizimdagi ma’lumotlar qo‘shiladi: moddiy zarar, usul, kasb, ish joyi, izoh, targ‘ibot.',
     suffix: { krill: 'аризалар', lotin: 'arizalar, lotin' },
   },
 ];
