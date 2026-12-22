@@ -106,7 +106,8 @@ describe('ComparisonPage', () => {
     const a = screen.getByTestId('period-hero-1');
     expect(await within(a).findByText('11')).toBeInTheDocument();
     expect(within(screen.getByTestId('period-hero-2')).getByText('7')).toBeInTheDocument();
-    expect(within(a).getByText('Soni bo‘yicha viloyatda 1-o‘rin')).toBeInTheDocument();
+    expect(within(a).getByText('Viloyatdagi o‘rni')).toBeInTheDocument();
+    expect(within(a).getByText('1-o‘rin')).toBeInTheDocument();
     expect(screen.getByTestId('comparison-summary')).toHaveTextContent(
       'Kitob: 1-davrda arizalar 4 ta ko‘p (+57%)',
     );

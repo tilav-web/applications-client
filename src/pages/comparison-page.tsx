@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight, GitCompareArrows, Info, Loader2 } from 'lucide-react';
+import { ArrowLeftRight, Info, Loader2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -13,17 +13,22 @@ import {
   type CompareStatsSet,
   ENTITY_LABEL,
   findDistrict,
+  fmtInt,
   formatMoneyShort,
   normName,
+  percentWords,
   rankOf,
+  reportRowFor,
   totalsFor,
 } from '@/components/comparison/comparison-utils';
 import {
   DistrictsPanel,
   IndicatorsPanel,
   MethodsPanel,
-  PeriodHero,
+  PeriodCard,
+  type PeriodFact,
   Segmented,
+  SURFACE,
 } from '@/components/comparison/comparison-widgets';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { usePeriodSelection } from '@/hooks/use-period-selection';
@@ -218,7 +223,7 @@ export function ComparisonPage() {
   const mapValues = useMemo(() => {
     const m = new Map<string, MapDistrictValue>();
     for (const r of districtRows)
-      m.set(normName(r.name), { a: r.count.current, b: r.count.previous });
+      m.set(normName(r.name), { name: r.name, a: r.count.current, b: r.count.previous });
     return m;
   }, [districtRows]);
 
@@ -265,13 +270,35 @@ export function ComparisonPage() {
     methods,
   ]);
 
-  const heroDetail = (set: CompareStatsSet, loss: number) => {
+  const factsFor = (
+    set: CompareStatsSet,
+    report: typeof statsA.report,
+    loss: number,
+  ): PeriodFact[] => {
+    const facts: PeriodFact[] = [];
+    if (entity === 'applications')
+      facts.push({ label: 'Zarar', value: `${formatMoneyShort(loss)} so‘m` });
     if (district) {
       const r = rankOf(set[entity], category, district);
-      return r ? `Soni bo‘yicha viloyatda ${r.rank}-o‘rin` : 'Bu davrda yo‘q';
+      facts.push({ label: 'Viloyatdagi o‘rni', value: r ? `${r.rank}-o‘rin` : '—' });
+    } else {
+      const row = reportRowFor(report, null);
+      if (row) facts.push({ label: 'Hal qilingan', value: `${Math.round(row.resolutionRate)}%` });
     }
-    return entity === 'applications' ? `Zarar: ${formatMoneyShort(loss)} so‘m` : null;
+    return facts;
   };
+
+  const countDelta = computeDelta(totA.count, totB.count);
+  const change =
+    countDelta.direction === 'same'
+      ? { text: '2-davr bilan teng', trend: 'same' as const }
+      : {
+          text: `2-davrdan ${fmtInt(Math.abs(countDelta.diff))} ta ${countDelta.direction === 'up' ? 'ko‘p' : 'kam'} · ${percentWords(countDelta)}`,
+          trend:
+            (countDelta.direction === 'up') === (entity !== 'detected_crimes')
+              ? ('bad' as const)
+              : ('good' as const),
+        };
 
   const openList = useCallback(
     (range: DateRange) => {
@@ -288,7 +315,7 @@ export function ComparisonPage() {
   return (
     <div className="w-full space-y-4 pb-12">
       {/* Boshqaruv qatori */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Segmented
           label="Tez tanlash"
           value={activePreset}
@@ -298,16 +325,19 @@ export function ComparisonPage() {
         <Segmented label="Ko‘rsatkich" value={entity} options={ENTITIES} onChange={setEntity} />
         <Segmented label="Toifa" value={category} options={CATEGORIES} onChange={setCategory} />
         {loading && (
-          <Loader2 className="h-4 w-4 animate-spin text-primary" aria-label="Yuklanmoqda" />
+          <Loader2
+            className="h-4 w-4 animate-spin text-muted-foreground"
+            aria-label="Yuklanmoqda"
+          />
         )}
         <button
           type="button"
           onClick={swap}
           disabled={!comparison}
-          className="ml-auto inline-flex h-10 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold text-foreground shadow-sm hover:bg-muted disabled:opacity-40 cursor-pointer"
+          className="ml-auto inline-flex h-9 items-center gap-2 rounded-full bg-card px-4 text-[13px] font-medium text-foreground ring-1 ring-foreground/[0.08] shadow-xs transition-colors hover:bg-muted disabled:opacity-40 cursor-pointer"
           title="1-davr va 2-davr o‘rnini almashtirish"
         >
-          <ArrowLeftRight className="h-4 w-4" />
+          <ArrowLeftRight className="h-4 w-4 text-muted-foreground" />
           O‘rnini almashtirish
         </button>
       </div>
@@ -321,14 +351,15 @@ export function ComparisonPage() {
       ) : (
         <>
           {/* 1-davr | xarita | 2-davr */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-[1fr_1.25fr_1fr]">
-            <PeriodHero
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-[1fr_1.35fr_1fr]">
+            <PeriodCard
               tone="a"
               index={1}
               rangeLabel={describeRange(comparison.primary)}
               value={totA.count}
               caption={caption}
-              detail={heroDetail(statsA.set, totA.loss)}
+              change={change}
+              facts={factsFor(statsA.set, statsA.report, totA.loss)}
               loading={statsA.isFetching}
               picker={
                 <PeriodFilterControl
@@ -344,14 +375,25 @@ export function ComparisonPage() {
               }
             />
 
-            <section className="order-last flex min-h-[340px] flex-col rounded-3xl bg-card p-3 shadow-sm lg:col-span-2 2xl:order-none 2xl:col-span-1">
-              <div className="flex items-center gap-2 px-1 pb-2">
-                <GitCompareArrows className="h-4 w-4 text-primary" />
+            <section
+              className={cn(
+                SURFACE,
+                'relative order-last min-h-[340px] overflow-hidden lg:col-span-2 2xl:order-none 2xl:col-span-1',
+              )}
+            >
+              <ComparisonMap
+                values={mapValues}
+                selected={district}
+                onSelect={setDistrict}
+                allowedDistrictNames={scoped}
+                entityLabel={ENTITY_LABEL[entity]}
+              />
+              <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-2">
                 <select
                   aria-label="Hudud"
                   value={district ?? ''}
                   onChange={(e) => setDistrict(e.target.value || null)}
-                  className="h-9 min-w-0 flex-1 cursor-pointer rounded-full border-0 bg-muted px-3 text-sm font-semibold text-foreground"
+                  className="pointer-events-auto h-9 max-w-[55%] cursor-pointer rounded-full border-0 bg-card/95 pl-3.5 pr-8 text-[13px] font-semibold text-foreground shadow-sm ring-1 ring-foreground/[0.08] backdrop-blur"
                 >
                   {!(scoped?.length === 1) && <option value="">Butun viloyat</option>}
                   {districtNames.map((n) => (
@@ -360,36 +402,26 @@ export function ComparisonPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="flex-1">
-                <ComparisonMap
-                  values={mapValues}
-                  selected={district}
-                  onSelect={setDistrict}
-                  allowedDistrictNames={scoped}
-                  entityLabel={ENTITY_LABEL[entity]}
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-1 pt-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-danger/60" />
-                  1-davrda ko‘p
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-success/60" />
-                  1-davrda kam
-                </span>
-                <span>Tuman bosilsa tanlanadi, yana bosilsa — butun viloyat</span>
+                <div className="flex items-center gap-3 rounded-full bg-card/95 px-3 py-1.5 text-xs text-muted-foreground shadow-sm ring-1 ring-foreground/[0.08] backdrop-blur">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-danger/50" />
+                    Ko‘paygan
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-success/50" />
+                    Kamaygan
+                  </span>
+                </div>
               </div>
             </section>
 
-            <PeriodHero
+            <PeriodCard
               tone="b"
               index={2}
               rangeLabel={describeRange(comparison.compare)}
               value={totB.count}
               caption={caption}
-              detail={heroDetail(statsB.set, totB.loss)}
+              facts={factsFor(statsB.set, statsB.report, totB.loss)}
               loading={statsB.isFetching}
               picker={
                 <div className="space-y-2">
@@ -416,26 +448,23 @@ export function ComparisonPage() {
             />
           </div>
 
-          {comparison.clippedToToday && (
-            <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-              <Info className="h-3.5 w-3.5" />
-              1-davr hali tugamagan, shuning uchun ikkala davrdan bir xil kunlar soni olindi.
-            </p>
-          )}
-
           {/* Xulosa */}
           <section
-            className="flex items-start gap-3 rounded-3xl bg-card px-5 py-4 shadow-sm"
+            className={cn(SURFACE, 'px-5 py-4')}
             aria-live="polite"
             data-testid="comparison-summary"
           >
-            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <GitCompareArrows className="h-4 w-4" />
-            </span>
-            <p className="text-[17px] font-medium leading-snug text-foreground">{summary}</p>
+            <div className="text-xs font-medium text-muted-foreground">Xulosa</div>
+            <p className="mt-1 text-[15px] leading-relaxed text-foreground">{summary}</p>
+            {comparison.clippedToToday && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Info className="h-3.5 w-3.5" />
+                1-davr hali tugamagan, shuning uchun ikkala davrdan bir xil kunlar soni olindi.
+              </p>
+            )}
           </section>
 
-          <div className={cn('grid grid-cols-1 gap-4 xl:grid-cols-3')}>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <IndicatorsPanel rows={indicators} />
             <DistrictsPanel
               rows={districtRows}

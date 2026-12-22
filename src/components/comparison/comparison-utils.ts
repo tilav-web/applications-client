@@ -41,11 +41,13 @@ export const CATEGORY_LABEL: Record<CompareCategory, string> = {
   other: 'Boshqa',
 };
 
+/** Tuman nomini solishtirish kaliti: katta-kichik harf, apostrof va " t." / " tumani" farqi hisobga olinmaydi */
 export const normName = (n: string) =>
   n
     .toLowerCase()
     .replace(/['`‘’ʻʼ]/g, '')
-    .trim();
+    .trim()
+    .replace(/\s+(t\.?|tumani)$/, '');
 
 export function findDistrict<T extends { name: string }>(
   list: readonly T[] | undefined,
@@ -254,6 +256,22 @@ export function buildMethodRows(
     .slice(0, limit);
 }
 
+/** 12 345 678 — bo'sh joy bilan guruhlash (locale'dan qat'i nazar bir xil) */
+export const fmtInt = (v: number): string =>
+  Math.round(v)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+
+/** Foiz juda katta bo'lsa (masalan, 1 → 788) "N marta" deb aytish ma'noliroq */
+export function percentWords(delta: Delta): string {
+  if (delta.percent === null) return 'yangi';
+  if (Math.abs(delta.percent) >= 300 && delta.previous > 0) {
+    const ratio = delta.current / delta.previous;
+    return `${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1).replace('.', ',')} marta`;
+  }
+  return `${delta.percent > 0 ? '+' : '−'}${Math.abs(Math.round(delta.percent))}%`;
+}
+
 export const formatMoneyShort = (v: number): string => {
   const n = Math.abs(v);
   const fmt = (x: number, unit: string) =>
@@ -263,13 +281,13 @@ export const formatMoneyShort = (v: number): string => {
       .replace(/,0$/, '')} ${unit}`;
   if (n >= 1e9) return fmt(v / 1e9, 'mlrd');
   if (n >= 1e6) return fmt(v / 1e6, 'mln');
-  return Math.round(v).toLocaleString('uz-UZ');
+  return fmtInt(v);
 };
 
 export function formatIndicator(v: number, format: IndicatorFormat): string {
   if (format === 'money') return formatMoneyShort(v);
   if (format === 'percent') return `${Math.round(v)}%`;
-  return Math.round(v).toLocaleString('uz-UZ');
+  return fmtInt(v);
 }
 
 /** "1-davrda 2 ta ko‘p" / "1-davrda 6,1 mln kam" / "Ikkalasida bir xil" */
@@ -282,8 +300,19 @@ export function describeIndicatorDiff(row: IndicatorRow): string {
       ? formatMoneyShort(abs)
       : row.format === 'percent'
         ? `${Math.round(abs)} foiz punkt`
-        : `${Math.round(abs).toLocaleString('uz-UZ')} ta`;
+        : `${fmtInt(abs)} ta`;
   return `1-davrda ${value} ${diff > 0 ? 'ko‘p' : 'kam'}`;
+}
+
+/** Jadvaldagi qisqa farq: "+203", "−1 mlrd", "+4 f.p.", "0" */
+export function diffShort(row: IndicatorRow): string {
+  const diff = row.a - row.b;
+  if (diff === 0) return '0';
+  const sign = diff > 0 ? '+' : '−';
+  const abs = Math.abs(diff);
+  if (row.format === 'money') return `${sign}${formatMoneyShort(abs)}`;
+  if (row.format === 'percent') return `${sign}${Math.round(abs)} f.p.`;
+  return `${sign}${fmtInt(abs)}`;
 }
 
 /** Ko'rsatkich o'zgarishi yaxshimi/yomonmi (rang uchun). */
@@ -297,11 +326,8 @@ function changeWords(delta: Delta, unit: string, money = false): string {
   if (delta.direction === 'same') return 'o‘zgarmagan';
   const abs = money
     ? formatMoneyShort(Math.abs(delta.diff))
-    : `${Math.abs(delta.diff).toLocaleString('uz-UZ')} ${unit}`;
-  const pct =
-    delta.percent === null
-      ? ''
-      : ` (${delta.percent > 0 ? '+' : '−'}${Math.abs(Math.round(delta.percent))}%)`;
+    : `${fmtInt(Math.abs(delta.diff))} ${unit}`;
+  const pct = delta.percent === null ? '' : ` (${percentWords(delta)})`;
   return `${abs} ${delta.direction === 'up' ? 'ko‘p' : 'kam'}${pct}`;
 }
 

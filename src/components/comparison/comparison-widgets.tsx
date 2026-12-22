@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ArrowRight, ChevronDown, Loader2 } from 'lucide-react';
 import { memo, type ReactNode, useMemo } from 'react';
 import {
   Bar,
@@ -16,7 +16,8 @@ import type { DistrictComparisonRow } from '@/lib/period-compare';
 import { cn } from '@/lib/utils';
 
 import {
-  describeIndicatorDiff,
+  diffShort,
+  fmtInt,
   formatIndicator,
   type IndicatorRow,
   indicatorTrend,
@@ -25,6 +26,8 @@ import {
 } from './comparison-utils';
 
 /* ---------------------------------- Umumiy --------------------------------- */
+
+export const SURFACE = 'rounded-2xl bg-card ring-1 ring-foreground/[0.06] shadow-xs';
 
 export function Segmented<T extends string>({
   value,
@@ -43,7 +46,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn('inline-flex items-center gap-0.5 rounded-full bg-muted p-1', className)}
+      className={cn('inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5', className)}
     >
       {options.map((o) => (
         <button
@@ -53,10 +56,10 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.key}
           onClick={() => onChange(o.key)}
           className={cn(
-            'h-8 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer',
+            'h-8 rounded-full px-3.5 text-[13px] whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 cursor-pointer',
             value === o.key
-              ? 'bg-card text-foreground font-semibold shadow-sm'
-              : 'text-muted-foreground hover:text-foreground',
+              ? 'bg-card font-semibold text-foreground shadow-sm ring-1 ring-foreground/[0.06]'
+              : 'font-medium text-muted-foreground hover:text-foreground',
           )}
         >
           {o.label}
@@ -66,200 +69,237 @@ export function Segmented<T extends string>({
   );
 }
 
+export function Dot({ tone }: { tone: 'a' | 'b' }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-block h-2 w-2 rounded-full',
+        tone === 'a' ? 'bg-primary' : 'bg-muted-foreground/45',
+      )}
+    />
+  );
+}
+
 export function Panel({
   title,
-  legend,
+  aside,
   children,
   className,
 }: {
   title: string;
-  legend?: boolean;
+  aside?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section className={cn('rounded-3xl bg-card p-5 shadow-sm min-w-0', className)}>
-      <h2 className="text-[17px] font-semibold tracking-tight text-foreground">{title}</h2>
-      {legend && <PeriodLegend />}
-      <div className="mt-3">{children}</div>
+    <section className={cn(SURFACE, 'p-5 min-w-0', className)}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[17px] font-semibold tracking-tight text-foreground">{title}</h2>
+        {aside}
+      </div>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
 export function PeriodLegend() {
   return (
-    <div className="mt-1.5 flex items-center gap-4 text-xs text-muted-foreground">
+    <div className="flex items-center gap-3 text-xs text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
+        <Dot tone="a" />
         1-davr
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-warning" />
+        <Dot tone="b" />
         2-davr
       </span>
     </div>
   );
 }
 
+const TREND_CHIP = {
+  bad: 'bg-danger/10 text-danger',
+  good: 'bg-success/10 text-success',
+  same: 'bg-muted text-muted-foreground',
+} as const;
+
 /* ------------------------------- Davr kartasi ------------------------------ */
 
-interface PeriodHeroProps {
+export interface PeriodFact {
+  label: string;
+  value: string;
+}
+
+interface PeriodCardProps {
   tone: 'a' | 'b';
   index: 1 | 2;
   rangeLabel: string;
   value: number;
   caption: string;
-  detail: string | null;
+  change?: { text: string; trend: 'good' | 'bad' | 'same' } | null;
+  facts: PeriodFact[];
   picker: ReactNode;
   action?: { label: string; onClick: () => void } | null;
   loading?: boolean;
 }
 
-export const PeriodHero = memo(function PeriodHero({
+export const PeriodCard = memo(function PeriodCard({
   tone,
   index,
   rangeLabel,
   value,
   caption,
-  detail,
+  change,
+  facts,
   picker,
   action,
   loading,
-}: PeriodHeroProps) {
-  const fg = tone === 'a' ? 'text-primary-foreground' : 'text-warning-foreground';
+}: PeriodCardProps) {
   return (
     <section
       data-testid={`period-hero-${index}`}
-      className={cn(
-        'relative flex min-h-[300px] flex-col rounded-3xl p-5 shadow-sm min-w-0',
-        tone === 'a'
-          ? 'bg-gradient-to-br from-primary to-primary/80'
-          : 'bg-gradient-to-br from-warning to-warning/80',
-        fg,
-      )}
+      className={cn(SURFACE, 'relative flex min-h-[340px] min-w-0 flex-col overflow-hidden p-5')}
     >
+      {/* Davr rangini bildiruvchi ingichka chiziq */}
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-x-0 top-0 h-1',
+          tone === 'a' ? 'bg-primary' : 'bg-muted-foreground/45',
+        )}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+          <Dot tone={tone} />
+          {index}-davr
+        </span>
+        {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+      </div>
+
       <Popover>
         <PopoverTrigger asChild>
           <button
             type="button"
-            className={cn(
-              'inline-flex max-w-full items-center gap-2 self-start rounded-2xl px-4 py-2 text-left text-lg font-bold cursor-pointer transition-colors',
-              tone === 'a'
-                ? 'bg-primary-foreground/15 hover:bg-primary-foreground/25'
-                : 'bg-warning-foreground/15 hover:bg-warning-foreground/25',
-            )}
-            aria-label={`${index}-davrni tanlash`}
+            className="-ml-2 mt-1 inline-flex max-w-full items-center gap-1.5 self-start rounded-lg px-2 py-1 text-left text-xl font-semibold tracking-tight text-foreground transition-colors hover:bg-muted cursor-pointer"
+            aria-label={`${index}-davrni tanlash: ${rangeLabel}`}
           >
             <span className="truncate">{rangeLabel}</span>
-            <ChevronDown className="h-4 w-4 shrink-0" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto max-w-[min(92vw,640px)] p-3">
-          <div className="mb-2 text-xs font-semibold text-muted-foreground">{index}-davr</div>
           {picker}
         </PopoverContent>
       </Popover>
 
       <div
         className={cn(
-          'mt-5 text-[88px] leading-none font-extrabold tracking-tighter tabular-nums transition-opacity',
-          loading && 'opacity-60',
+          'mt-6 text-[56px] leading-none font-semibold tracking-tight tabular-nums text-foreground transition-opacity',
+          loading && 'opacity-50',
         )}
       >
-        {value.toLocaleString('uz-UZ')}
+        {fmtInt(value)}
       </div>
-      <p className="mt-4 text-[15px] font-semibold">{caption}</p>
-      {detail && <p className="mt-0.5 text-sm font-medium opacity-90">{detail}</p>}
-
-      {action && (
-        <button
-          type="button"
-          onClick={action.onClick}
+      <p className="mt-2 text-sm text-muted-foreground">{caption}</p>
+      {change && (
+        <span
           className={cn(
-            'mt-auto inline-flex items-center gap-1.5 self-start rounded-full px-4 py-2 text-sm font-semibold cursor-pointer transition-colors',
-            tone === 'a'
-              ? 'bg-primary-foreground/15 hover:bg-primary-foreground/25'
-              : 'bg-warning-foreground/15 hover:bg-warning-foreground/25',
+            'mt-3 inline-flex items-center self-start rounded-full px-2.5 py-1 text-xs font-semibold',
+            TREND_CHIP[change.trend],
           )}
         >
-          {action.label}
-          <ArrowRight className="h-4 w-4" />
-        </button>
+          {change.text}
+        </span>
       )}
+
+      <div className="mt-auto pt-5">
+        {facts.length > 0 && (
+          <dl className="grid grid-cols-2 gap-4 border-t border-border/70 pt-4">
+            {facts.map((f) => (
+              <div key={f.label} className="min-w-0">
+                <dt className="truncate text-xs text-muted-foreground">{f.label}</dt>
+                <dd className="mt-0.5 truncate text-[15px] font-semibold tabular-nums text-foreground">
+                  {f.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {action && (
+          <button
+            type="button"
+            onClick={action.onClick}
+            className="group mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary cursor-pointer"
+          >
+            {action.label}
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        )}
+      </div>
     </section>
   );
 });
 
 /* ------------------------------ Ko'rsatkichlar ----------------------------- */
 
-function Bars({
-  value,
-  max,
-  tone,
-  align,
-}: {
-  value: number;
-  max: number;
-  tone: 'a' | 'b';
-  align: 'left' | 'right';
-}) {
-  const pct = max > 0 ? Math.max(value > 0 ? 4 : 0, Math.round((value / max) * 100)) : 0;
-  return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-      <div
-        className={cn(
-          'h-full rounded-full transition-[width] duration-500',
-          tone === 'a' ? 'bg-primary' : 'bg-warning',
-          align === 'left' && 'ml-auto',
-        )}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
-
 export const IndicatorsPanel = memo(function IndicatorsPanel({ rows }: { rows: IndicatorRow[] }) {
   return (
-    <Panel title="Ko‘rsatkichlar" legend>
-      <div className="space-y-3.5" data-testid="indicators">
-        {rows.map((r) => {
-          const max = Math.max(r.a, r.b, r.format === 'percent' ? 100 : 0);
-          const trend = indicatorTrend(r);
-          return (
-            <div
-              key={r.key}
-              className="grid grid-cols-[minmax(64px,auto)_1fr_minmax(120px,1.3fr)_1fr_minmax(64px,auto)] items-center gap-2.5"
-            >
-              <span className="text-right text-[15px] font-semibold tabular-nums text-foreground">
-                {formatIndicator(r.a, r.format)}
+    <Panel title="Ko‘rsatkichlar">
+      <table className="w-full text-sm" data-testid="indicators">
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th className="pb-2 text-left font-medium">Ko‘rsatkich</th>
+            <th className="whitespace-nowrap pb-2 pl-3 text-right font-medium">
+              <span className="inline-flex items-center gap-1.5">
+                <Dot tone="a" />
+                1-davr
               </span>
-              <Bars value={r.a} max={max} tone="a" align="left" />
-              <div className="text-center leading-tight">
-                <div className="text-[13px] font-semibold text-foreground">{r.label}</div>
-                <div
-                  className={cn(
-                    'text-[11.5px]',
-                    trend === 'bad'
-                      ? 'text-danger'
-                      : trend === 'good'
-                        ? 'text-success'
-                        : 'text-muted-foreground',
+            </th>
+            <th className="whitespace-nowrap pb-2 pl-3 text-right font-medium">
+              <span className="inline-flex items-center gap-1.5">
+                <Dot tone="b" />
+                2-davr
+              </span>
+            </th>
+            <th className="whitespace-nowrap pb-2 pl-3 text-right font-medium">Farq</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const trend = indicatorTrend(r);
+            return (
+              <tr key={r.key} className="border-t border-border/60">
+                <td className="py-2.5 pr-2 text-foreground">
+                  {r.label}
+                  {r.allCategories && (
+                    <span className="sr-only"> (toifa filtri taʼsir qilmaydi)</span>
                   )}
-                  title={
-                    r.allCategories ? 'Toifa filtri bu ko‘rsatkichga taʼsir qilmaydi' : undefined
-                  }
-                >
-                  {describeIndicatorDiff(r)}
-                </div>
-              </div>
-              <Bars value={r.b} max={max} tone="b" align="right" />
-              <span className="text-[15px] font-semibold tabular-nums text-foreground">
-                {formatIndicator(r.b, r.format)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+                </td>
+                <td className="whitespace-nowrap py-2.5 pl-3 text-right font-semibold tabular-nums text-foreground">
+                  {formatIndicator(r.a, r.format)}
+                </td>
+                <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums text-muted-foreground">
+                  {formatIndicator(r.b, r.format)}
+                </td>
+                <td className="whitespace-nowrap py-2.5 pl-3 text-right">
+                  <span
+                    className={cn(
+                      'inline-flex min-w-12 justify-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
+                      TREND_CHIP[trend],
+                    )}
+                  >
+                    {diffShort(r)}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Qizil — holat yomonlashgan, yashil — yaxshilangan.
+      </p>
     </Panel>
   );
 });
@@ -268,32 +308,40 @@ export const IndicatorsPanel = memo(function IndicatorsPanel({ rows }: { rows: I
 
 export const MethodsPanel = memo(function MethodsPanel({ rows }: { rows: MethodRow[] }) {
   const max = Math.max(1, ...rows.map((r) => Math.max(r.a, r.b)));
+  const w = (v: number) => `${v > 0 ? Math.max(2, (v / max) * 100) : 0}%`;
   return (
-    <Panel title="Jinoyat usullari" legend>
+    <Panel title="Jinoyat usullari" aside={<PeriodLegend />}>
       {rows.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
           Ikkala davrda ham usul ko‘rsatilgan arizalar yo‘q
         </p>
       ) : (
-        <div className="space-y-3" data-testid="methods">
+        <ul className="space-y-3.5" data-testid="methods">
           {rows.map((r) => (
-            <div
-              key={r.id}
-              className="grid grid-cols-[28px_1fr_minmax(110px,1.4fr)_1fr_28px] items-center gap-2.5"
-            >
-              <span className="text-right text-[15px] font-semibold tabular-nums">{r.a}</span>
-              <Bars value={r.a} max={max} tone="a" align="left" />
-              <span
-                className="truncate text-center text-[13px] font-medium text-foreground"
-                title={r.name}
-              >
-                {r.name}
-              </span>
-              <Bars value={r.b} max={max} tone="b" align="right" />
-              <span className="text-[15px] font-semibold tabular-nums">{r.b}</span>
-            </div>
+            <li key={r.id}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate text-foreground" title={r.name}>
+                  {r.name}
+                </span>
+                <span className="shrink-0 tabular-nums">
+                  <span className="font-semibold text-foreground">{fmtInt(r.a)}</span>
+                  <span className="text-muted-foreground"> / {fmtInt(r.b)}</span>
+                </span>
+              </div>
+              <div className="mt-1.5 space-y-1">
+                <div className="h-1.5 rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary" style={{ width: w(r.a) }} />
+                </div>
+                <div className="h-1.5 rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-muted-foreground/40"
+                    style={{ width: w(r.b) }}
+                  />
+                </div>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </Panel>
   );
@@ -328,7 +376,7 @@ export const DistrictsPanel = memo(function DistrictsPanel({
     .slice(0, 3);
 
   return (
-    <Panel title={`${entityLabel}: tumanlar kesimida`} legend>
+    <Panel title={`${entityLabel}: tumanlar kesimida`} aside={<PeriodLegend />}>
       {data.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
           Ikkala davrda ham maʼlumot yo‘q
@@ -338,24 +386,24 @@ export const DistrictsPanel = memo(function DistrictsPanel({
           <ResponsiveContainer width="100%" height="100%" debounce={80}>
             <BarChart
               data={data}
-              margin={{ top: 4, right: 4, left: -22, bottom: 0 }}
+              margin={{ top: 4, right: 0, left: -24, bottom: 0 }}
               barGap={1}
-              barCategoryGap="20%"
+              barCategoryGap="24%"
               onClick={(s) => {
                 const label = (s as { activeLabel?: string } | null)?.activeLabel;
                 if (label) onSelect(sel === normName(label) ? null : label);
               }}
             >
-              <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.7} />
               <XAxis
                 dataKey="name"
                 fontSize={10}
                 tickLine={false}
                 axisLine={false}
                 interval={0}
-                angle={-35}
+                angle={-40}
                 textAnchor="end"
-                height={56}
+                height={58}
                 tick={{ fill: 'var(--muted-foreground)' }}
               />
               <YAxis
@@ -366,12 +414,12 @@ export const DistrictsPanel = memo(function DistrictsPanel({
                 tick={{ fill: 'var(--muted-foreground)' }}
               />
               <Tooltip
-                cursor={{ fill: 'var(--muted)', fillOpacity: 0.5 }}
+                cursor={{ fill: 'var(--muted)', fillOpacity: 0.6 }}
                 contentStyle={{
                   backgroundColor: 'var(--popover)',
                   color: 'var(--popover-foreground)',
                   border: '1px solid var(--border)',
-                  borderRadius: '0.75rem',
+                  borderRadius: '10px',
                   fontSize: '12px',
                 }}
                 formatter={(v: unknown, n: unknown) => [
@@ -382,32 +430,32 @@ export const DistrictsPanel = memo(function DistrictsPanel({
               <Bar
                 dataKey="A"
                 fill="var(--primary)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={16}
+                radius={[3, 3, 0, 0]}
+                maxBarSize={14}
                 cursor="pointer"
               >
                 {data.map((d) => (
-                  <Cell key={d.name} fillOpacity={!sel || sel === normName(d.name) ? 1 : 0.35} />
+                  <Cell key={d.name} fillOpacity={!sel || sel === normName(d.name) ? 1 : 0.3} />
                 ))}
               </Bar>
               <Bar
                 dataKey="B"
-                fill="var(--warning)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={16}
+                fill="var(--muted-foreground)"
+                radius={[3, 3, 0, 0]}
+                maxBarSize={14}
                 cursor="pointer"
               >
                 {data.map((d) => (
-                  <Cell key={d.name} fillOpacity={!sel || sel === normName(d.name) ? 1 : 0.35} />
+                  <Cell key={d.name} fillOpacity={!sel || sel === normName(d.name) ? 0.45 : 0.15} />
                 ))}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
       )}
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <Movers title="Eng ko‘p o‘sgan" rows={risers} tone="up" onSelect={onSelect} />
-        <Movers title="Eng ko‘p kamaygan" rows={fallers} tone="down" onSelect={onSelect} />
+      <div className="mt-4 grid grid-cols-2 gap-4 border-t border-border/70 pt-4">
+        <Movers title="Ko‘proq bo‘lgan" rows={risers} tone="up" onSelect={onSelect} />
+        <Movers title="Kamroq bo‘lgan" rows={fallers} tone="down" onSelect={onSelect} />
       </div>
     </Panel>
   );
@@ -425,28 +473,28 @@ function Movers({
   onSelect: (name: string) => void;
 }) {
   return (
-    <div>
-      <div className="mb-1 text-xs font-semibold text-muted-foreground">{title}</div>
+    <div className="min-w-0">
+      <div className="mb-1.5 text-xs text-muted-foreground">{title}</div>
       {rows.length === 0 ? (
-        <div className="text-xs text-muted-foreground">—</div>
+        <div className="text-sm text-muted-foreground">—</div>
       ) : (
-        <ul className="space-y-0.5">
+        <ul className="-mx-1.5">
           {rows.map((r) => (
             <li key={r.name}>
               <button
                 type="button"
                 onClick={() => onSelect(r.name)}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-[13px] hover:bg-muted cursor-pointer"
+                className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-muted cursor-pointer"
               >
                 <span className="truncate text-foreground">{r.name}</span>
                 <span
                   className={cn(
-                    'shrink-0 font-semibold tabular-nums',
+                    'shrink-0 text-xs font-semibold tabular-nums',
                     tone === 'up' ? 'text-danger' : 'text-success',
                   )}
                 >
                   {tone === 'up' ? '+' : '−'}
-                  {Math.abs(r.count.diff)}
+                  {fmtInt(Math.abs(r.count.diff))}
                 </span>
               </button>
             </li>

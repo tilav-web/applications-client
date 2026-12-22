@@ -112,13 +112,14 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
+  /* Yumshoq, lekin ixcham burchaklar: kartalar ~14px, tugma/input ~10px */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.7);
+  --radius-lg: calc(var(--radius) * 0.85);
+  --radius-xl: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.3);
+  --radius-3xl: calc(var(--radius) * 1.6);
+  --radius-4xl: calc(var(--radius) * 2);
 }
 
 /*
@@ -163,7 +164,7 @@
   --chart-3: oklch(0.72 calc(0.14 * var(--cs)) calc(var(--h) + 45));
   --chart-4: oklch(0.6 calc(0.18 * var(--cs)) calc(var(--h) + 90));
   --chart-5: oklch(0.48 calc(0.2 * var(--cs)) calc(var(--h) - 12));
-  --radius: 0px;
+  --radius: 0.75rem;
   --sidebar: oklch(calc(0.99 + var(--bl)) calc(0.005 * var(--nk)) var(--nh));
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -261,11 +262,10 @@
   ::before,
   ::after {
     @apply border-border outline-ring/50;
-    border-radius: 0 !important;
   }
   html {
     @apply font-sans;
-    font-size: 17px;
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: auto;

@@ -4,7 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useYandexMaps } from '@/lib/geo/use-yandex-maps';
 import { queryKeys } from '@/lib/query-keys';
-import { useThemeTokens, withAlpha } from '@/lib/theme/tokens';
+import { useThemeTokens } from '@/lib/theme/tokens';
 
 import { normName } from './comparison-utils';
 
@@ -65,10 +65,27 @@ const OUTER_RING: [number, number][] = [
 ];
 
 const flip = (pt: number[]): [number, number] => [pt[1], pt[0]];
-function toYmaps(type: 'Polygon' | 'MultiPolygon', c: Coords): [number, number][][][] {
+/** GeoJSON → Yandex: har bir poligon alohida (halqalar ro'yxati, [lat, lng]) */
+function toYmapsParts(type: 'Polygon' | 'MultiPolygon', c: Coords): [number, number][][][] {
   return type === 'Polygon'
     ? [(c as number[][][]).map((ring) => ring.map(flip))]
     : (c as number[][][][]).map((poly) => poly.map((ring) => ring.map(flip)));
+}
+
+/** Ikki HEX rangni aralashtirish (t=0 → a, t=1 → b); Yandex shaffof bo'lmagan toza rang oladi. */
+function mixHex(a: string, b: string, t: number): string {
+  const p = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return (
+    '#' +
+    x
+      .map((v, k) =>
+        Math.round(v + (y[k] - v) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 const escapeHtml = (v: string) =>
@@ -78,6 +95,8 @@ const escapeHtml = (v: string) =>
   );
 
 export interface MapDistrictValue {
+  /** Bazadagi nomi (tanlanganda shu qaytariladi) */
+  name: string;
   a: number;
   b: number;
 }
@@ -152,10 +171,14 @@ export const ComparisonMap = memo(function ComparisonMap({
     if (!ready || !ymaps || !boxRef.current || mapRef.current) return;
     const map = new ymaps.Map(
       boxRef.current,
-      { center: [38.79, 66.03], zoom: 8, controls: [], type: 'yandex#satellite', behaviors: [] },
+      { center: [38.79, 66.03], zoom: 8, controls: [], type: 'yandex#map', behaviors: [] },
       { suppressMapOpenBlock: true, yandexMapDisablePoiInteractivity: true },
     );
-    map.setBounds(PROVINCE_BOUNDS, { checkZoomRange: false, zoomMargin: [16, 16, 16, 16] });
+    map.setBounds(PROVINCE_BOUNDS, {
+      checkZoomRange: false,
+      preciseZoom: true,
+      zoomMargin: [44, 12, 12, 12],
+    });
     map.events.add('click', (e) => {
       if (e.get('target') === map && selectedRef.current) selectRef.current(null);
     });
@@ -164,7 +187,11 @@ export const ComparisonMap = memo(function ComparisonMap({
     const box = boxRef.current;
     const ro = new ResizeObserver(() => {
       map.container.fitToViewport();
-      map.setBounds(PROVINCE_BOUNDS, { checkZoomRange: false, zoomMargin: [16, 16, 16, 16] });
+      map.setBounds(PROVINCE_BOUNDS, {
+        checkZoomRange: false,
+        preciseZoom: true,
+        zoomMargin: [44, 12, 12, 12],
+      });
     });
     ro.observe(box);
     return () => {
@@ -194,18 +221,18 @@ export const ComparisonMap = memo(function ComparisonMap({
       objectsRef.current.push(o);
     };
 
+    const surface = tokens.card;
     if (province) {
-      const rings = toYmaps(province.geometry.type, province.geometry.coordinates);
-      const outer = rings.sort((x, y) => y[0].length - x[0].length)[0]?.[0] ?? [];
+      const parts = toYmapsParts(province.geometry.type, province.geometry.coordinates);
+      const outer = [...parts].sort((x, y) => y[0].length - x[0].length)[0]?.[0] ?? [];
       add(
         new ymaps.Polygon(
           [OUTER_RING, outer],
           {},
           {
-            fillColor: tokens.card,
+            fillColor: surface,
             fillOpacity: 1,
-            strokeColor: withAlpha(tokens.foreground, 0.35),
-            strokeWidth: 1.5,
+            strokeWidth: 0,
             interactive: false,
             zIndex: 1,
           },
@@ -221,46 +248,56 @@ export const ComparisonMap = memo(function ComparisonMap({
       }),
     );
     const sel = selected ? normName(selected) : null;
+    const neutral = mixHex(surface, tokens.foreground, 0.1);
 
     for (const f of features) {
       const name = f.properties.name;
       const key = normName(name);
-      const v = values.get(key) ?? { a: 0, b: 0 };
+      const v = values.get(key) ?? { name, a: 0, b: 0 };
       const diff = v.a - v.b;
       const isSel = key === sel;
-      const strength = 0.22 + 0.48 * (Math.abs(diff) / maxDiff);
+      // O'zgarish kattaligiga qarab 18%–60% to'yinganlik; tanlangan tuman — asosiy rang
+      const t = 0.18 + 0.42 * (Math.abs(diff) / maxDiff);
       const fill = isSel
-        ? withAlpha(tokens.primary, 0.78)
+        ? tokens.primary
         : diff > 0
-          ? withAlpha(tokens.danger, strength)
+          ? mixHex(surface, tokens.danger, t)
           : diff < 0
-            ? withAlpha(tokens.success, strength)
-            : withAlpha(tokens.foreground, sel ? 0.28 : 0.18);
+            ? mixHex(surface, tokens.success, t)
+            : neutral;
       const base = {
         fillColor: fill,
-        strokeColor: isSel ? tokens.primary : withAlpha('#ffffff', 0.85),
-        strokeWidth: isSel ? 3 : 1.2,
+        fillOpacity: sel && !isSel ? 0.55 : 1,
+        strokeColor: surface,
+        strokeWidth: 1.5,
         cursor: 'pointer',
         zIndex: isSel ? 4 : 2,
       };
-      const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
-      const poly = new ymaps.Polygon(
-        toYmaps(f.geometry.type, f.geometry.coordinates),
-        {
-          hintContent: `<b>${escapeHtml(name)}</b><br/>${escapeHtml(entityLabel)}: 1-davr ${v.a} ta, 2-davr ${v.b} ta${diff ? ` (${sign}${Math.abs(diff)})` : ''}`,
-        },
-        base,
-      );
-      poly.events.add('mouseenter', () =>
-        poly.options.set({ strokeWidth: 3, strokeColor: isSel ? tokens.primary : '#ffffff' }),
-      );
-      poly.events.add('mouseleave', () => poly.options.set(base));
-      poly.events.add('click', () => selectRef.current(isSel ? null : name));
-      add(poly);
+      const sign = diff > 0 ? '+' : '−';
+      for (const rings of toYmapsParts(f.geometry.type, f.geometry.coordinates)) {
+        const poly = new ymaps.Polygon(
+          rings,
+          {
+            hintContent: `<b>${escapeHtml(name)}</b><br/>${escapeHtml(entityLabel)}: ${v.a} ta (1-davr) · ${v.b} ta (2-davr)${diff ? ` · ${sign}${Math.abs(diff)}` : ''}`,
+          },
+          base,
+        );
+        poly.events.add('mouseenter', () =>
+          poly.options.set({
+            fillOpacity: 1,
+            strokeColor: tokens.foreground,
+            strokeWidth: 2,
+            zIndex: 5,
+          }),
+        );
+        poly.events.add('mouseleave', () => poly.options.set(base));
+        poly.events.add('click', () => selectRef.current(isSel ? null : v.name));
+        add(poly);
+      }
 
       if (isSel && f.properties.center) {
         const layout = ymaps.templateLayoutFactory.createClass(
-          `<div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:3px 10px;border-radius:999px;background:${tokens.primary};color:${tokens.primaryForeground};border:2px solid #fff;font:600 12px/18px Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)">${escapeHtml(name)}</div>`,
+          `<div style="transform:translate(-50%,-50%);display:inline-block;white-space:nowrap;padding:4px 10px;border-radius:8px;background:${tokens.popover};color:${tokens.foreground};font:600 12px/16px Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.18)">${escapeHtml(name)}</div>`,
         );
         add(
           new ymaps.Placemark(
@@ -274,7 +311,7 @@ export const ComparisonMap = memo(function ComparisonMap({
   }, [mapReady, features, province, values, selected, tokens, entityLabel]);
 
   return (
-    <div className="relative h-full min-h-[300px] w-full overflow-hidden rounded-2xl">
+    <div className="relative h-full min-h-[300px] w-full overflow-hidden">
       <div ref={boxRef} className="absolute inset-0" data-testid="comparison-map" />
       {!mapReady && !error && (
         <div className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-muted-foreground">

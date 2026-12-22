@@ -111,14 +111,16 @@ export const AppSidebar = memo(function AppSidebar() {
                   aria-expanded={isExpanded}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group cursor-pointer ${
                     isGroupActive
-                      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25 font-semibold'
+                      ? 'bg-primary/10 text-primary font-semibold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isGroupActive ? 'text-primary-foreground' : 'text-primary'
+                        isGroupActive
+                          ? 'text-primary'
+                          : 'text-muted-foreground group-hover:text-foreground'
                       }`}
                     />
                     <span className="truncate">{item.title}</span>
@@ -129,7 +131,7 @@ export const AppSidebar = memo(function AppSidebar() {
                         variant="secondary"
                         className={`text-[9px] px-1.5 py-0 ${
                           isGroupActive
-                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            ? 'bg-primary text-primary-foreground'
                             : 'bg-primary/10 text-primary'
                         }`}
                       >
@@ -139,7 +141,7 @@ export const AppSidebar = memo(function AppSidebar() {
                     <ChevronDown
                       className={`h-3.5 w-3.5 transition-transform duration-200 ${
                         isExpanded ? 'rotate-180' : 'rotate-0'
-                      } ${isGroupActive ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+                      } ${isGroupActive ? 'text-primary' : 'text-muted-foreground'}`}
                     />
                   </div>
                 </button>
@@ -164,7 +166,7 @@ export const AppSidebar = memo(function AppSidebar() {
                             className={({ isActive }) =>
                               `flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-all group ${
                                 isActive
-                                  ? 'bg-primary/12 text-primary font-semibold border border-primary/25 shadow-2xs'
+                                  ? 'bg-primary/10 text-primary font-semibold border border-transparent'
                                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent'
                               }`
                             }
@@ -213,7 +215,7 @@ export const AppSidebar = memo(function AppSidebar() {
               className={({ isActive }) =>
                 `flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
                   isActive
-                    ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25 font-semibold'
+                    ? 'bg-primary/10 text-primary font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
                 }`
               }
@@ -223,7 +225,9 @@ export const AppSidebar = memo(function AppSidebar() {
                   <div className="flex items-center gap-2.5">
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? 'text-primary-foreground' : 'text-primary'
+                        isActive
+                          ? 'text-primary'
+                          : 'text-muted-foreground group-hover:text-foreground'
                       }`}
                     />
                     <span className="truncate">{item.title}</span>
@@ -234,7 +238,7 @@ export const AppSidebar = memo(function AppSidebar() {
                         variant="secondary"
                         className={`text-[9px] px-1.5 py-0 ${
                           isActive
-                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            ? 'bg-primary text-primary-foreground'
                             : 'bg-primary/10 text-primary'
                         }`}
                       >
@@ -243,7 +247,7 @@ export const AppSidebar = memo(function AppSidebar() {
                     )}
                     <ChevronRight
                       className={`h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity ${
-                        isActive ? 'opacity-100 text-primary-foreground' : 'text-muted-foreground'
+                        isActive ? 'opacity-100 text-primary' : 'text-muted-foreground'
                       }`}
                     />
                   </div>
