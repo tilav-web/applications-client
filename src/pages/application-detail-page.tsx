@@ -12,6 +12,7 @@ import {
   Edit2,
   Eye,
   FileText,
+  FileUp,
   Gavel,
   Landmark,
   Link2,
@@ -84,6 +85,10 @@ const TemplateGeneratorModal = lazy(() =>
   import('@/components/documents/template-generator-modal').then((m) => ({
     default: m.TemplateGeneratorModal,
   })),
+);
+
+const FlowImportDialog = lazy(
+  () => import('@/components/financial-flow/flow-import/flow-import-dialog'),
 );
 
 const EMPTY_STATUSES: ApplicationStatusItem[] = [];
@@ -187,6 +192,7 @@ export function ApplicationDetailPage() {
   useF2EditShortcut(Boolean(canWrite && id), () => navigate(`/applications/edit/${id}`));
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isFlowImportOpen, setIsFlowImportOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [activeEditingDocId, setActiveEditingDocId] = useState<string | null>(null);
   const [docToDelete, setDocToDelete] = useState<{ id: string; title: string } | null>(null);
@@ -684,6 +690,17 @@ export function ApplicationDetailPage() {
 
           {canWrite && (
             <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsFlowImportOpen(true)}
+                title="Excel fayldagi pul zanjirini shu arizaga bog'lab yuklash"
+                className="h-8 px-2.5 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
+              >
+                <FileUp className="h-3.5 w-3.5 text-primary" />
+                <span className="hidden sm:inline">Oqimni fayldan yuklash</span>
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -2133,6 +2150,15 @@ export function ApplicationDetailPage() {
 
       {/* Og'ir Word / Shablon / ONLYOFFICE modallari faqat ochilganda React.lazy() bilan yuklanadi */}
       <Suspense fallback={null}>
+        {canWrite && isFlowImportOpen && app && (
+          <FlowImportDialog
+            open={isFlowImportOpen}
+            onOpenChange={setIsFlowImportOpen}
+            applicationId={app.id}
+            applicationNumber={app.application_number}
+          />
+        )}
+
         {wordDialogState.isOpen && (
           <CreateWordDialog
             isOpen={wordDialogState.isOpen}

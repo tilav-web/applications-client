@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { GraphCanvas } from '@/components/graph/graph-canvas';
@@ -23,6 +23,10 @@ import { useAgentPageController } from '@/lib/agent/page-registry';
 import { financialFlowApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import type { IGraphNode } from '@/types/models';
+
+const FlowImportDialog = lazy(
+  () => import('@/components/financial-flow/flow-import/flow-import-dialog'),
+);
 
 interface FinancialFlowPageProps {
   viewMode?: 'network' | 'diagram';
@@ -53,6 +57,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
   const lastAutoSelectedKeyRef = useRef<string>('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isTransitDialogOpen, setIsTransitDialogOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   useEffect(() => {
     const handleFsChange = () => {
@@ -435,6 +440,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => void toggleFullscreen()}
           onAddTransfer={canWrite ? () => setIsTransitDialogOpen(true) : undefined}
+          onImportFile={canWrite ? () => setIsImportOpen(true) : undefined}
         />
       </div>
 
@@ -540,6 +546,11 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
           }
           onSuccessInvalidateKeys={[['financial-flow-graph'], ['transfers']]}
         />
+      )}
+      {canWrite && isImportOpen && (
+        <Suspense fallback={null}>
+          <FlowImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
+        </Suspense>
       )}
     </div>
   );

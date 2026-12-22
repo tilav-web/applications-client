@@ -1,6 +1,7 @@
 import {
   Boxes,
   CreditCard,
+  FileUp,
   Filter,
   Maximize2,
   Minimize2,
@@ -38,6 +39,8 @@ interface Props {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onAddTransfer?: () => void;
+  /** Excel fayldan oqimni yuklash */
+  onImportFile?: () => void;
 }
 
 export const GraphFilterBar: React.FC<Props> = ({
@@ -62,6 +65,7 @@ export const GraphFilterBar: React.FC<Props> = ({
   isFullscreen,
   onToggleFullscreen,
   onAddTransfer,
+  onImportFile,
 }) => {
   return (
     <div className="bg-card border border-border p-2 shadow-xs">
@@ -140,6 +144,19 @@ export const GraphFilterBar: React.FC<Props> = ({
 
         {/* Actions */}
         <div className="flex items-center gap-2">
+          {onImportFile && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onImportFile}
+              className="h-8 px-2.5 text-xs font-semibold rounded-none cursor-pointer gap-1"
+              title="Excel fayldagi pul zanjirini ko'rib chiqib bazaga yuklash"
+            >
+              <FileUp className="w-3.5 h-3.5" />
+              <span>Fayldan yuklash</span>
+            </Button>
+          )}
           {onAddTransfer && (
             <Button
               type="button"
