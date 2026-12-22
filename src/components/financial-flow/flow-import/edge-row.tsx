@@ -30,6 +30,7 @@ import {
   formatAt,
   formatCard,
   isoToEditable,
+  OCR_LOW,
   SEVERITY_META,
   STATUS_META,
   TARGET_LABEL,
@@ -173,6 +174,7 @@ export const EdgeRow = memo(function EdgeRow({
   const [editing, setEditing] = useState(false);
   const meta = STATUS_META[edge.status];
   const cells = edge.sourceRef.cells;
+  const isPdf = edge.sourceRef.sheet === 'PDF';
   const cellOf = (f: string) => cells.find((c) => c.field === f);
   const similarIssue = issues.find((i) => i.decision);
   const visibleIssues = issues.filter((i) => !i.decision);
@@ -202,9 +204,9 @@ export const EdgeRow = memo(function EdgeRow({
         </span>
         <span
           className="shrink-0 font-mono text-[10px] text-muted-foreground"
-          title="Fayldagi qator"
+          title={isPdf ? 'PDF dagi blok raqami' : 'Fayldagi qator'}
         >
-          {edge.sourceRef.row}-q
+          {edge.sourceRef.row}-{isPdf ? 'b' : 'q'}
         </span>
         <span className="font-mono text-[12px] text-foreground truncate">
           {formatCard(edge.fromCard)}
@@ -235,19 +237,31 @@ export const EdgeRow = memo(function EdgeRow({
         <div className="border-t border-border px-2 py-2 space-y-2">
           <div className="flex flex-wrap items-center gap-1 text-[10px]">
             <span className="text-muted-foreground">{meta.label}.</span>
-            <span className="text-muted-foreground">Fayldagi kataklar:</span>
-            {cells.map((c) => (
-              <span
-                key={`${c.field}-${c.cell}`}
-                className="px-1 border border-border bg-muted font-mono text-foreground"
-                title={`${FIELD_LABEL[c.field] ?? c.field}: “${c.raw}”${c.merged ? ' (birlashtirilgan katakdan)' : ''}`}
-              >
-                {c.cell}
-              </span>
-            ))}
+            <span className="text-muted-foreground">
+              {isPdf ? 'PDF dan o‘qilgan joylar:' : 'Fayldagi kataklar:'}
+            </span>
+            {cells.map((c) => {
+              const low = c.confidence !== undefined && c.confidence < OCR_LOW;
+              return (
+                <span
+                  key={`${c.field}-${c.cell}`}
+                  className={cn(
+                    'px-1 border font-mono',
+                    low
+                      ? 'border-warning/40 bg-warning/10 text-warning'
+                      : 'border-border bg-muted text-foreground',
+                  )}
+                  title={`${FIELD_LABEL[c.field] ?? c.field}: “${c.raw}”${c.merged ? ' (birlashtirilgan katakdan)' : ''}${c.confidence !== undefined ? ` · OCR ${c.confidence}%` : ''}`}
+                >
+                  {isPdf ? (FIELD_LABEL[c.field] ?? c.field) : c.cell}
+                  {low && ` ${c.confidence}%`}
+                </span>
+              );
+            })}
             {edge.occurrences > 1 && (
               <span className="px-1 border border-info/30 bg-info/10 text-info">
-                faylda {edge.occurrences} marta ({edge.duplicateRows.join(', ')}-qatorlar)
+                faylda {edge.occurrences} marta ({edge.duplicateRows.join(', ')}-
+                {isPdf ? 'bloklar' : 'qatorlar'})
               </span>
             )}
             <span className="px-1 border border-border text-muted-foreground">

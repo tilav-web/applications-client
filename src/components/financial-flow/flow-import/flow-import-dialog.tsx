@@ -37,7 +37,8 @@ import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 
 import { EdgeRow } from './edge-row';
-import { EMPTY_EDGES, formatAmount, formatCard } from './flow-import-utils';
+import { EMPTY_EDGES, formatAmount, formatCard, OCR_LOW } from './flow-import-utils';
+import { PdfSourceView } from './pdf-source-view';
 import {
   type EdgeFilter,
   IssuesList,
@@ -49,8 +50,13 @@ import {
 import { type CellMark, SourceGrid } from './source-grid';
 
 const EMPTY_ISSUES: FlowIssue[] = [];
+const EMPTY_RECTS: Array<{
+  rect: [number, number, number, number, number];
+  label: string;
+  low: boolean;
+}> = [];
 const EMPTY_BATCHES: FlowImportBatchRow[] = [];
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_FILE_BYTES = 80 * 1024 * 1024;
 
 type Step = 'upload' | 'review' | 'done';
 type SideTab = 'edges' | 'owners' | 'registry' | 'issues';
@@ -118,6 +124,8 @@ export default function FlowImportDialog({
   const [input, setInput] = useState<InputState>(EMPTY_INPUT);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [selectedCell, setSelectedCell] = useState<string | null>(null);
+  /** PDF: o'tkazmasi yo'q blok (sarlavha / jabrlanuvchi kartasi) tanlanganda */
+  const [selectedPdfBlock, setSelectedPdfBlock] = useState<number | null>(null);
   const [filter, setFilter] = useState<EdgeFilter>('all');
   const [tab, setTab] = useState<SideTab>('edges');
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
@@ -218,14 +226,12 @@ export default function FlowImportDialog({
   const acceptFile = useCallback(
     (f: File | undefined | null) => {
       if (!f) return;
-      if (!/\.xlsx$/i.test(f.name)) {
-        toast.error(
-          'Hozircha faqat .xlsx (Excel) fayl qabul qilinadi. PDF keyingi bosqichda qo‘shiladi.',
-        );
+      if (!/\.(xlsx|pdf)$/i.test(f.name)) {
+        toast.error('Faqat .xlsx (Excel) yoki .pdf (pul oqimi daraxti) fayl qabul qilinadi.');
         return;
       }
       if (f.size > MAX_FILE_BYTES) {
-        toast.error('Fayl hajmi 25 MB dan oshmasligi kerak');
+        toast.error('Fayl hajmi 80 MB dan oshmasligi kerak');
         return;
       }
       setFile(f);
@@ -376,12 +382,37 @@ export default function FlowImportDialog({
     return set;
   }, [edges, selectedEdgeId, selectedCell, sheet?.name]);
 
+  // ── PDF ko'rinishi ─────────────────────────────────────────────────────────
+  const pdf = result?.pdf ?? null;
+  const statusByEdge = useMemo(() => new Map(edges.map((e) => [e.id, e.status])), [edges]);
+  const pdfSelectedBlock = useMemo(() => {
+    if (!pdf) return null;
+    if (selectedEdgeId) {
+      const e = edges.find((x) => x.id === selectedEdgeId);
+      if (e?.sourceRef.sheet === 'PDF') return e.sourceRef.row;
+    }
+    return selectedPdfBlock;
+  }, [pdf, selectedEdgeId, edges, selectedPdfBlock]);
+  const pdfFieldRects = useMemo(() => {
+    if (!pdf || !selectedEdgeId) return EMPTY_RECTS;
+    const e = edges.find((x) => x.id === selectedEdgeId);
+    if (!e) return EMPTY_RECTS;
+    return e.sourceRef.cells
+      .filter((c) => c.rect)
+      .map((c) => ({
+        rect: c.rect!,
+        label: `${c.raw}${c.confidence !== undefined ? ` · OCR ${c.confidence}%` : ''}`,
+        low: c.confidence !== undefined && c.confidence < OCR_LOW,
+      }));
+  }, [pdf, selectedEdgeId, edges]);
+
   // ── Hodisalar ──────────────────────────────────────────────────────────────
   const selectEdge = useCallback(
     (id: string) => {
       const e = edges.find((x) => x.id === id);
       setSelectedEdgeId((prev) => (prev === id ? null : id));
       setSelectedCell(null);
+      setSelectedPdfBlock(null);
       if (e) setActiveSheet(e.sourceRef.sheet);
       setTab('edges');
       if (e && filter !== 'all' && !visibleEdges.some((x) => x.id === id)) setFilter('all');
@@ -389,8 +420,41 @@ export default function FlowImportDialog({
     [edges, filter, visibleEdges],
   );
 
+  const scrollEdgeIntoView = useCallback((id: string) => {
+    // Ro'yxatdagi qatorni ko'rsatish (DOM)
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>(`[data-edge-id="${id}"]`)
+        ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }, []);
+
+  const selectPdfBlock = useCallback(
+    (index: number) => {
+      const block = pdf?.blocks.find((b) => b.index === index);
+      if (!block) return;
+      setSelectedCell(null);
+      if (block.edgeId && edges.some((e) => e.id === block.edgeId)) {
+        setSelectedPdfBlock(null);
+        setSelectedEdgeId(block.edgeId);
+        setTab('edges');
+        if (filter !== 'all') setFilter('all');
+        scrollEdgeIntoView(block.edgeId);
+      } else {
+        // Sarlavha / jabrlanuvchi kartasi yoki takror (birlashtirilgan) blok
+        setSelectedEdgeId(null);
+        setSelectedPdfBlock(index);
+      }
+    },
+    [pdf, edges, filter, scrollEdgeIntoView],
+  );
+
   const selectCell = useCallback(
     (addr: string, sheetName?: string) => {
+      if (pdf && /^#\d+$/.test(addr)) {
+        selectPdfBlock(Number(addr.slice(1)));
+        return;
+      }
       if (sheetName) setActiveSheet(sheetName);
       const mark = sheetName && sheetName !== sheet?.name ? undefined : marks.get(addr);
       setSelectedCell(addr);
@@ -398,17 +462,12 @@ export default function FlowImportDialog({
         setSelectedEdgeId(mark.edgeIds[0]);
         setTab('edges');
         if (filter !== 'all') setFilter('all');
-        // Ro'yxatdagi qatorni ko'rsatish (DOM)
-        requestAnimationFrame(() => {
-          document
-            .querySelector<HTMLElement>(`[data-edge-id="${mark.edgeIds[0]}"]`)
-            ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        });
+        scrollEdgeIntoView(mark.edgeIds[0]);
       } else {
         setSelectedEdgeId(null);
       }
     },
-    [filter, marks, sheet?.name],
+    [filter, marks, sheet?.name, pdf, selectPdfBlock, scrollEdgeIntoView],
   );
 
   const onToggleExclude = useCallback(
@@ -497,9 +556,11 @@ export default function FlowImportDialog({
           </DialogTitle>
           <DialogDescription className="text-[12px]">
             {step === 'upload' &&
-              'Excel faylni tashlang — tizim uni o‘qib, bazaga nima yozilishini faylning o‘zi bilan yonma-yon ko‘rsatadi. Tasdiqlamaguningizcha hech narsa saqlanmaydi.'}
+              'Excel yoki PDF faylni tashlang — tizim uni o‘qib, bazaga nima yozilishini faylning o‘zi bilan yonma-yon ko‘rsatadi. Tasdiqlamaguningizcha hech narsa saqlanmaydi.'}
             {step === 'review' &&
-              'Chapda — fayl, o‘ngda — bazaga shunday yoziladi. Katak yoki qatorni bossangiz ikkinchi tomonda yonadi. Har qiymatni tahrirlash yoki qatorni chiqarish mumkin.'}
+              (result?.source.kind === 'pdf'
+                ? 'Chapda — PDF rasmi (har blok raqamlangan), o‘ngda — bazaga shunday yoziladi. Blok yoki o‘tkazmani bossangiz ikkinchi tomonda yonadi. PDF matni OCR bilan o‘qildi — sariq belgilangan qiymatlarni rasm bilan albatta solishtiring.'
+                : 'Chapda — fayl, o‘ngda — bazaga shunday yoziladi. Katak yoki qatorni bossangiz ikkinchi tomonda yonadi. Har qiymatni tahrirlash yoki qatorni chiqarish mumkin.')}
             {step === 'done' && 'Import saqlandi.'}
           </DialogDescription>
         </DialogHeader>
@@ -531,16 +592,21 @@ export default function FlowImportDialog({
                   <div className="text-sm text-foreground">
                     “{file?.name}” o‘qilmoqda va baza bilan solishtirilmoqda…
                   </div>
+                  {file && /\.pdf$/i.test(file.name) && (
+                    <div className="text-[11.5px] text-muted-foreground">
+                      PDF rasmidagi yozuvlar OCR bilan o‘qilmoqda — bu bir necha soniya davom etadi
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
                   <Upload className="h-8 w-8 text-muted-foreground" />
                   <div className="text-sm font-medium text-foreground">
-                    Excel faylni shu yerga tashlang yoki tanlang
+                    Excel yoki PDF faylni shu yerga tashlang yoki tanlang
                   </div>
                   <div className="text-[11.5px] text-muted-foreground">
-                    .xlsx · 25 MB gacha · “Karta 1 | Summa | Vaqt | Terminal ID | MerchandID |
-                    Ilova” jadvali
+                    .xlsx — “Karta 1 | Summa | Vaqt | Terminal ID | MerchandID | Ilova” jadvali ·
+                    .pdf — boshqa tizimdan eksport qilingan pul oqimi daraxti · 80 MB gacha
                   </div>
                 </>
               )}
@@ -548,7 +614,7 @@ export default function FlowImportDialog({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".xlsx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden"
               onChange={(e) => {
                 acceptFile(e.target.files?.[0]);
@@ -629,6 +695,11 @@ export default function FlowImportDialog({
               <section className="min-h-0 flex flex-col border border-border">
                 <div className="shrink-0 flex items-center gap-1 border-b border-border bg-muted px-2 py-1">
                   <span className="text-[11.5px] font-semibold text-foreground mr-1">Faylda</span>
+                  {pdf && (
+                    <span className="text-[10.5px] text-muted-foreground">
+                      PDF · OCR bilan o‘qildi — sariq ramka: ishonch past
+                    </span>
+                  )}
                   {result.sheets.map((s) => (
                     <button
                       key={s.name}
@@ -644,12 +715,23 @@ export default function FlowImportDialog({
                       {s.name}
                     </button>
                   ))}
-                  <span className="ml-auto text-[10.5px] text-muted-foreground">
-                    chiziqli katak — tizim o‘qimagan qiymat
-                  </span>
+                  {!pdf && (
+                    <span className="ml-auto text-[10.5px] text-muted-foreground">
+                      chiziqli katak — tizim o‘qimagan qiymat
+                    </span>
+                  )}
                 </div>
                 <div className="flex-1 min-h-0">
-                  {sheet ? (
+                  {pdf ? (
+                    <PdfSourceView
+                      previewId={result.previewId}
+                      pdf={pdf}
+                      statusByEdge={statusByEdge}
+                      selectedBlock={pdfSelectedBlock}
+                      fieldRects={pdfFieldRects}
+                      onBlockClick={(b) => selectPdfBlock(b.index)}
+                    />
+                  ) : sheet ? (
                     <SourceGrid
                       sheet={sheet}
                       marks={marks}

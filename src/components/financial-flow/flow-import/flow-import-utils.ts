@@ -126,3 +126,6 @@ export function colLetter(col: number): string {
   }
   return s;
 }
+
+/** PDF OCR ishonchi shundan past bo'lsa — sariq (server OCR_CONFIDENCE_WARN bilan bir xil) */
+export const OCR_LOW = 75;

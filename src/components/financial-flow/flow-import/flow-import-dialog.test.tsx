@@ -9,6 +9,7 @@ import FlowImportDialog from './flow-import-dialog';
 
 const api = vi.hoisted(() => ({
   preview: vi.fn(),
+  previewPage: vi.fn(),
   revalidate: vi.fn(),
   commit: vi.fn(),
   listBatches: vi.fn(),
@@ -152,6 +153,7 @@ function makeResult(over: Partial<FlowPreviewResult> = {}): FlowPreviewResult {
     },
     blockers: [],
     canCommit: true,
+    pdf: null,
     ...over,
   };
 }
@@ -183,7 +185,90 @@ function dropFile(name = 'oqim.xlsx') {
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  URL.createObjectURL = vi.fn(() => 'blob:page');
+  URL.revokeObjectURL = vi.fn();
 });
+
+function makePdfResult(): FlowPreviewResult {
+  const base = makeResult();
+  const pdfEdges = base.edges.map((e, i) => ({
+    ...e,
+    id: `b${i + 2}`,
+    parentId: i === 0 ? null : 'b2',
+    sourceRef: {
+      sheet: 'PDF',
+      row: i + 2,
+      cells: [
+        {
+          field: 'amount',
+          cell: `#${i + 2}`,
+          raw: i === 0 ? '2 758 000' : '1 000 000',
+          rect: [0, 1500, 300 + i * 200, 200, 40] as [number, number, number, number, number],
+          confidence: i === 0 ? 96 : 52,
+        },
+      ],
+    },
+  }));
+  return {
+    ...base,
+    source: { kind: 'pdf', fileName: 'oqim.pdf', sha256: 'pdf', size: 10 },
+    sheets: [],
+    edges: pdfEdges,
+    pdf: {
+      pages: [{ index: 0, width: 2104, height: 1200 }],
+      blocks: [
+        {
+          index: 0,
+          page: 0,
+          x: 40,
+          y: 20,
+          w: 2024,
+          h: 120,
+          kind: 'header',
+          depth: -1,
+          edgeId: null,
+          card: null,
+        },
+        {
+          index: 1,
+          page: 0,
+          x: 40,
+          y: 160,
+          w: 2024,
+          h: 120,
+          kind: 'root',
+          depth: 0,
+          edgeId: null,
+          card: ROOT,
+        },
+        {
+          index: 2,
+          page: 0,
+          x: 136,
+          y: 300,
+          w: 1928,
+          h: 160,
+          kind: 'transfer',
+          depth: 1,
+          edgeId: 'b2',
+          card: MID,
+        },
+        {
+          index: 3,
+          page: 0,
+          x: 232,
+          y: 500,
+          w: 1832,
+          h: 160,
+          kind: 'transfer',
+          depth: 2,
+          edgeId: 'b3',
+          card: null,
+        },
+      ],
+    },
+  };
+}
 
 afterEach(() => {
   cleanup();
@@ -206,12 +291,37 @@ describe('FlowImportDialog', () => {
     expect(screen.getAllByText('2 758 000,00').length).toBeGreaterThan(0);
   });
 
-  it('rejects non-xlsx files without calling the server', async () => {
+  it('rejects files other than .xlsx / .pdf without calling the server', async () => {
     api.listBatches.mockResolvedValue([]);
     renderDialog();
-    dropFile('oqim.pdf');
+    dropFile('oqim.docx');
     await waitFor(() => expect(api.preview).not.toHaveBeenCalled());
     expect(screen.queryByText('Bazaga shunday yoziladi')).not.toBeInTheDocument();
+  });
+
+  it('shows the PDF image with numbered blocks and links blocks to transfers', async () => {
+    api.listBatches.mockResolvedValue([]);
+    api.preview.mockResolvedValue(makePdfResult());
+    api.previewPage.mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    renderDialog();
+
+    const file = dropFile('oqim.pdf');
+    expect(await screen.findByText('Bazaga shunday yoziladi')).toBeInTheDocument();
+    expect(api.preview).toHaveBeenCalledWith(file, {});
+    await waitFor(() => expect(api.previewPage).toHaveBeenCalledWith(makePdfResult().previewId, 0));
+    // Har blok raqamlangan ramka bo'lib chiziladi
+    await waitFor(() => expect(document.querySelectorAll('[data-block]').length).toBe(4));
+    // Ro'yxatda qator emas, blok raqami
+    expect(screen.getByText('3-b')).toBeInTheDocument();
+
+    // Blokni bosish → mos o'tkazma tanlanadi va past ishonchli maydon ko'rinadi
+    const block = document.querySelector<HTMLElement>('[data-block="3"]');
+    if (!block) throw new Error('block overlay not found');
+    fireEvent.click(block);
+    const row = document.querySelector<HTMLElement>('[data-edge-id="b3"]');
+    if (!row) throw new Error('edge row not found');
+    expect(await within(row).findByText('PDF dan o‘qilgan joylar:')).toBeInTheDocument();
+    expect(within(row).getByText(/52%/)).toBeInTheDocument();
   });
 
   it('pre-assigns the root to the current application when opened from an application', async () => {

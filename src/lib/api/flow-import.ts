@@ -22,6 +22,28 @@ export interface FlowCellRef {
   cell: string;
   raw: string;
   merged?: boolean;
+  /** PDF: [sahifa, x, y, kenglik, balandlik] */
+  rect?: [number, number, number, number, number];
+  /** PDF: OCR ishonchi 0–100 */
+  confidence?: number;
+}
+
+export interface FlowPdfBlock {
+  index: number;
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: 'header' | 'root' | 'transfer';
+  depth: number;
+  edgeId: string | null;
+  card: string | null;
+}
+
+export interface FlowPdfSnapshot {
+  pages: Array<{ index: number; width: number; height: number }>;
+  blocks: FlowPdfBlock[];
 }
 
 export interface FlowSourceRef {
@@ -152,6 +174,7 @@ export interface FlowPreviewResult {
   expiresAt: string;
   source: { kind: 'xlsx' | 'pdf'; fileName: string; sha256: string; size: number };
   sheets: FlowSheetSnapshot[];
+  pdf: FlowPdfSnapshot | null;
   roots: string[];
   nodes: Array<{ card: string; bank: string | null; isRoot: boolean; note: string | null }>;
   owners: FlowOwnerDraft[];
@@ -243,8 +266,16 @@ export const flowImportApi = {
     fd.append('input', JSON.stringify(input));
     const res = await apiClient.post<FlowPreviewResult>('/financial-flow/import/preview', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120_000,
+      timeout: 300_000,
     });
+    return res.data;
+  },
+  /** PDF sahifasi rasmi (PNG) — faqat ko'rib chiqish paytida */
+  previewPage: async (previewId: string, page: number) => {
+    const res = await apiClient.get<Blob>(
+      `/financial-flow/import/preview/${previewId}/pages/${page}`,
+      { responseType: 'blob', timeout: 60_000 },
+    );
     return res.data;
   },
   revalidate: async (previewId: string, input: FlowImportInput) => {
