@@ -89,6 +89,9 @@ const RegionalSummariesPage = lazy(() =>
 const ComparisonPage = lazy(() =>
   import('@/pages/comparison-page').then((m) => ({ default: m.ComparisonPage })),
 );
+const PresentationPage = lazy(() =>
+  import('@/pages/presentation-page').then((m) => ({ default: m.PresentationPage })),
+);
 const ReportsPage = lazy(() =>
   import('@/pages/reports-page').then((m) => ({ default: m.ReportsPage })),
 );
@@ -123,6 +126,15 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     errorElement: <RouteErrorBoundary />,
     children: [
+      // Taqdimot — to'liq ekranli sahna, sidebar/sarlavhasiz
+      {
+        path: 'presentation',
+        element: (
+          <Suspense fallback={<PageSkeleton />}>
+            <PresentationPage />
+          </Suspense>
+        ),
+      },
       {
         element: <AppLayout />,
         children: [

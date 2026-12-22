@@ -47,6 +47,7 @@ const routePreloaders: Array<{ test: (p: string) => boolean; load: () => Promise
   },
   { test: (p) => p === '/reports', load: () => import('@/pages/reports-page') },
   { test: (p) => p === '/comparison', load: () => import('@/pages/comparison-page') },
+  { test: (p) => p === '/presentation', load: () => import('@/pages/presentation-page') },
   { test: (p) => p === '/references', load: () => import('@/pages/references-page') },
   { test: (p) => p === '/templates', load: () => import('@/pages/templates-page') },
   {

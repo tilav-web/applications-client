@@ -1,9 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
 import { Loader2, RotateCcw } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useYandexMaps } from '@/lib/geo/use-yandex-maps';
-import { queryKeys } from '@/lib/query-keys';
+import {
+  escapeHtml,
+  type GeoObject,
+  type MapInstance,
+  mixHex,
+  OUTER_RING,
+  PROVINCE_BOUNDS,
+  provinceOuterRing,
+  toYmapsParts,
+  useQashqadaryoGeo,
+  ymapsOf,
+} from '@/lib/geo/ymaps-province';
 import { useThemeTokens } from '@/lib/theme/tokens';
 
 import { normName } from './comparison-utils';
@@ -14,85 +24,6 @@ import { normName } from './comparison-utils';
  * farqiga qarab bo'yaladi: o'sgan — qizg'ish, kamaygan — yashil. Tuman bosilsa tanlanadi,
  * tanlangan tuman yana bosilsa yoki viloyatdan tashqariga bosilsa — butun viloyat.
  */
-
-type Coords = number[] | Coords[];
-interface DistrictFeature {
-  properties: { name: string; center?: [number, number] };
-  geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: Coords };
-}
-interface ProvinceFeature {
-  geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: Coords };
-}
-
-interface GeoObject {
-  events: { add: (e: string, h: (ev: { get: (k: string) => unknown }) => void) => void };
-  options: { set: (o: Record<string, unknown>) => void };
-}
-interface MapInstance {
-  setBounds: (b: [[number, number], [number, number]], o?: Record<string, unknown>) => void;
-  events: GeoObject['events'];
-  geoObjects: { add: (o: GeoObject) => void; remove: (o: GeoObject) => void };
-  container: { fitToViewport: () => void };
-  destroy: () => void;
-}
-interface Ymaps {
-  Map: new (
-    el: HTMLElement,
-    s: Record<string, unknown>,
-    o?: Record<string, unknown>,
-  ) => MapInstance;
-  Polygon: new (g: unknown, p?: Record<string, unknown>, o?: Record<string, unknown>) => GeoObject;
-  Placemark: new (
-    g: [number, number],
-    p?: Record<string, unknown>,
-    o?: Record<string, unknown>,
-  ) => GeoObject;
-  templateLayoutFactory: { createClass: (t: string) => unknown };
-}
-const ymapsOf = () => (window as unknown as { ymaps?: Ymaps }).ymaps;
-
-const PROVINCE_BOUNDS: [[number, number], [number, number]] = [
-  [38.0075, 64.3777],
-  [39.57, 67.6851],
-];
-/** Viloyatdan tashqarini yopuvchi katta to'rtburchak */
-const OUTER_RING: [number, number][] = [
-  [34, 58],
-  [34, 74],
-  [44, 74],
-  [44, 58],
-  [34, 58],
-];
-
-const flip = (pt: number[]): [number, number] => [pt[1], pt[0]];
-/** GeoJSON → Yandex: har bir poligon alohida (halqalar ro'yxati, [lat, lng]) */
-function toYmapsParts(type: 'Polygon' | 'MultiPolygon', c: Coords): [number, number][][][] {
-  return type === 'Polygon'
-    ? [(c as number[][][]).map((ring) => ring.map(flip))]
-    : (c as number[][][][]).map((poly) => poly.map((ring) => ring.map(flip)));
-}
-
-/** Ikki HEX rangni aralashtirish (t=0 → a, t=1 → b); Yandex shaffof bo'lmagan toza rang oladi. */
-function mixHex(a: string, b: string, t: number): string {
-  const p = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-  const [x, y] = [p(a), p(b)];
-  return (
-    '#' +
-    x
-      .map((v, k) =>
-        Math.round(v + (y[k] - v) * t)
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')
-  );
-}
-
-const escapeHtml = (v: string) =>
-  v.replace(
-    /[&<>"']/g,
-    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] ?? ch,
-  );
 
 export interface MapDistrictValue {
   /** Bazadagi nomi (tanlanganda shu qaytariladi) */
@@ -130,26 +61,7 @@ export const ComparisonMap = memo(function ComparisonMap({
     selectedRef.current = selected;
   });
 
-  const { data: districts } = useQuery<{ features: DistrictFeature[] }>({
-    queryKey: queryKeys.geo.districts,
-    queryFn: async () => {
-      const res = await fetch('/geo/qashqadaryo-real-districts.json');
-      if (!res.ok) throw new Error('Tumanlar GeoJSON yuklanmadi');
-      return res.json();
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
-  const { data: province } = useQuery<ProvinceFeature>({
-    queryKey: queryKeys.geo.provinceBoundary,
-    queryFn: async () => {
-      const res = await fetch('/geo/qashqadaryo-province-boundary.json');
-      if (!res.ok) throw new Error('Viloyat chegarasi GeoJSON yuklanmadi');
-      return res.json();
-    },
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
+  const { districts, province } = useQashqadaryoGeo();
 
   const features = useMemo(() => {
     const allowed = allowedDistrictNames?.length
@@ -172,7 +84,11 @@ export const ComparisonMap = memo(function ComparisonMap({
     const map = new ymaps.Map(
       boxRef.current,
       { center: [38.79, 66.03], zoom: 8, controls: [], type: 'yandex#map', behaviors: [] },
-      { suppressMapOpenBlock: true, yandexMapDisablePoiInteractivity: true },
+      {
+        suppressMapOpenBlock: true,
+        yandexMapDisablePoiInteractivity: true,
+        avoidFractionalZoom: false,
+      },
     );
     map.setBounds(PROVINCE_BOUNDS, {
       checkZoomRange: false,
@@ -223,8 +139,7 @@ export const ComparisonMap = memo(function ComparisonMap({
 
     const surface = tokens.card;
     if (province) {
-      const parts = toYmapsParts(province.geometry.type, province.geometry.coordinates);
-      const outer = [...parts].sort((x, y) => y[0].length - x[0].length)[0]?.[0] ?? [];
+      const outer = provinceOuterRing(province);
       add(
         new ymaps.Polygon(
           [OUTER_RING, outer],

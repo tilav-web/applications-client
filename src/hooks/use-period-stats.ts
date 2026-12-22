@@ -1,0 +1,58 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+
+import type { CompareStatsSet } from '@/components/comparison/comparison-utils';
+import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
+import type { DateRange } from '@/lib/period-compare';
+import { queryKeys } from '@/lib/query-keys';
+
+/**
+ * Bitta davr uchun: arizalar / qo'zg'atilgan / aniqlangan jinoyatlarning tuman kesimi
+ * + arizalar bo'yicha tuman hisoboti. Solishtirish va Taqdimot sahifalari shu hook'ni ishlatadi.
+ * `refetchInterval` — devordagi ekran uchun (yashirin tabda to'xtaydi).
+ */
+export function usePeriodStats(range: DateRange | null, options?: { refetchInterval?: number }) {
+  const params = useMemo(
+    () => (range ? { period: 'custom', startDate: range.startDate, endDate: range.endDate } : null),
+    [range],
+  );
+  const enabled = Boolean(params);
+  const opts = {
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    refetchInterval: options?.refetchInterval,
+    refetchIntervalInBackground: false,
+  } as const;
+  const app = useQuery({
+    queryKey: [...queryKeys.applications.mapStats, params],
+    queryFn: () => applicationsApi.getMapStats(params ?? undefined),
+    ...opts,
+  });
+  const cc = useQuery({
+    queryKey: [...queryKeys.criminalCases.mapStats, params],
+    queryFn: () => criminalCasesApi.getMapStats(params ?? undefined),
+    ...opts,
+  });
+  const dc = useQuery({
+    queryKey: [...queryKeys.detectedCrimes.mapStats, params],
+    queryFn: () => detectedCrimesApi.getMapStats(params ?? undefined),
+    ...opts,
+  });
+  const report = useQuery({
+    queryKey: queryKeys.applications.districtReport(params ?? {}),
+    queryFn: () => applicationsApi.getDistrictReport(params ?? undefined),
+    ...opts,
+  });
+  const set: CompareStatsSet = useMemo(
+    () => ({ applications: app.data, criminal_cases: cc.data, detected_crimes: dc.data }),
+    [app.data, cc.data, dc.data],
+  );
+  return {
+    set,
+    report: report.data,
+    scoped: app.data?.scopedDistrictNames ?? null,
+    isFetching: app.isFetching || cc.isFetching || dc.isFetching || report.isFetching,
+    isLoading: app.isLoading || report.isLoading,
+  };
+}

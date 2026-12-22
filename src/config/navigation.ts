@@ -13,6 +13,7 @@ import {
   GitFork,
   LayoutDashboard,
   Map,
+  MonitorPlay,
   Network,
   Radar,
   Settings,
@@ -131,6 +132,15 @@ export const navigationConfig: NavItem[] = [
     category: 'main',
     allowedRoles: ['*'],
     description: 'Viloyat yoki tumanni ikki davr bo‘yicha solishtirish',
+  },
+  {
+    id: 'presentation',
+    title: 'Taqdimot',
+    path: '/presentation',
+    icon: MonitorPlay,
+    category: 'main',
+    allowedRoles: ['*'],
+    description: 'Tadbir va devordagi ekran uchun to‘liq ekranli ko‘rinish',
   },
 
   // 2. Operativ & Ma'lumotnomalar

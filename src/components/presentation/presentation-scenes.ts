@@ -1,0 +1,381 @@
+/**
+ * Taqdimot (rahbar rejimi) sahnalari — sof hisoblar.
+ * Har sahna tanlangan davrni undan oldingi teng davr bilan solishtiradi va
+ * chapdagi katta raqam, izoh, o'ngdagi ro'yxat hamda xaritadagi tuman qiymatlarini beradi.
+ */
+
+import {
+  buildMethodRows,
+  type CompareStatsSet,
+  fmtInt,
+  formatMoneyShort,
+  normName,
+  percentWords,
+  totalsFor,
+} from '@/components/comparison/comparison-utils';
+import type { DistrictReportResponse } from '@/lib/api/applications';
+import { buildDistrictComparison, computeDelta, type DateRange } from '@/lib/period-compare';
+
+/** Sahnalar tartibi (buildScenes shu tartibda qaytaradi) */
+export const SCENE_KEYS = [
+  'apps',
+  'districts',
+  'loss',
+  'overdue',
+  'methods',
+  'cases',
+  'result',
+] as const;
+export type SceneKey = (typeof SCENE_KEYS)[number];
+export type SceneTone = 'good' | 'bad' | 'same';
+export type ValueFormat = 'count' | 'money' | 'percent';
+
+export interface SceneListItem {
+  label: string;
+  value: string;
+  /** Chiziq uzunligi 0–100; null — chiziqsiz */
+  bar: number | null;
+  rank?: number;
+  hot?: boolean;
+}
+
+export interface MapValue {
+  /** Bazadagi tuman nomi */
+  name: string;
+  value: number;
+  /** Xaritadagi yorliqda ko'rinadigan qiymat */
+  label: string;
+}
+
+export interface Scene {
+  key: SceneKey;
+  /** Pastki tugmadagi qisqa nom */
+  tab: string;
+  title: string;
+  /** Katta raqam (yoki `big` matn) */
+  value?: { n: number; format: ValueFormat };
+  big?: string;
+  note: string;
+  tone: SceneTone;
+  listTitle: string;
+  list: SceneListItem[];
+  map: ReadonlyMap<string, MapValue>;
+  /** Xaritada ajratib ko'rsatiladigan tuman */
+  highlight?: string | null;
+  /** "Batafsil" — tizimdagi tegishli sahifa */
+  link: string;
+}
+
+export type PeriodPreset = 'day' | 'week' | 'month' | 'year';
+
+export interface SceneInput {
+  preset: PeriodPreset;
+  primary: DateRange;
+  compare: DateRange;
+  a: CompareStatsSet;
+  b: CompareStatsSet;
+  reportA?: DistrictReportResponse;
+  reportB?: DistrictReportResponse;
+}
+
+const MONTHS = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+];
+
+/** "Bugun", "Shu hafta", "Dekabr oyida", "2026-yilda" */
+export function periodWords(preset: PeriodPreset, primary: DateRange): string {
+  if (preset === 'day') return 'Bugun';
+  if (preset === 'week') return 'Shu hafta';
+  const [y, m] = primary.startDate.split('-').map(Number);
+  if (preset === 'month') {
+    const name = MONTHS[(m || 1) - 1];
+    return `${name.charAt(0).toUpperCase()}${name.slice(1)} oyida`;
+  }
+  return `${y}-yilda`;
+}
+
+/** Solishtirish davrining nomi: "kechagidan", "o'tgan haftadan", … */
+const PREV_WORDS: Record<PeriodPreset, string> = {
+  day: 'Kechagidan',
+  week: 'O‘tgan haftadan',
+  month: 'O‘tgan oyning shu kunlaridan',
+  year: 'O‘tgan yilning shu davridan',
+};
+
+export function formatValue(n: number, format: ValueFormat): string {
+  if (format === 'money') return formatMoneyShort(n);
+  if (format === 'percent') return `${Math.round(n)}%`;
+  return fmtInt(n);
+}
+
+function changeNote(preset: PeriodPreset, current: number, previous: number, money = false) {
+  const d = computeDelta(current, previous);
+  if (d.direction === 'same')
+    return { text: `${PREV_WORDS[preset]} o‘zgarmadi.`, dir: d.direction };
+  const abs = money
+    ? `${formatMoneyShort(Math.abs(d.diff))} so‘m`
+    : `${fmtInt(Math.abs(d.diff))} ta`;
+  const pct = d.percent === null ? '' : ` (${percentWords(d)})`;
+  return {
+    text: `${PREV_WORDS[preset]} ${abs} ${d.direction === 'up' ? 'ko‘p' : 'kam'}${pct}.`,
+    dir: d.direction,
+  };
+}
+
+const toneOf = (dir: 'up' | 'down' | 'same', upIsBad = true): SceneTone =>
+  dir === 'same' ? 'same' : (dir === 'up') === upIsBad ? 'bad' : 'good';
+
+function mapFrom(
+  rows: ReadonlyArray<{ name: string; value: number }>,
+  format: ValueFormat,
+): Map<string, MapValue> {
+  const m = new Map<string, MapValue>();
+  for (const r of rows) {
+    m.set(normName(r.name), { name: r.name, value: r.value, label: formatValue(r.value, format) });
+  }
+  return m;
+}
+
+function topList(
+  rows: ReadonlyArray<{ name: string; value: number }>,
+  format: ValueFormat,
+  limit = 5,
+  ranked = true,
+): SceneListItem[] {
+  const top = [...rows]
+    .filter((r) => r.value > 0)
+    .sort((x, y) => y.value - x.value)
+    .slice(0, limit);
+  const max = top[0]?.value || 1;
+  return top.map((r, i) => ({
+    label: r.name,
+    value: formatValue(r.value, format),
+    bar: (r.value / max) * 100,
+    rank: ranked ? i + 1 : undefined,
+    hot: ranked && i === 0,
+  }));
+}
+
+/** Tuman bo'yicha bitta usulning soni (district-report: methodCounts[crimeId][methodId]) */
+function methodCountOf(
+  row: DistrictReportResponse['rows'][number] | undefined,
+  methodId: string,
+): number {
+  let n = 0;
+  for (const byMethod of Object.values(row?.methodCounts ?? {}))
+    n += Number(byMethod?.[methodId]) || 0;
+  return n;
+}
+
+function listLink(path: string, range: DateRange, extra?: Record<string, string>): string {
+  const q = new URLSearchParams({ date_from: range.startDate, date_to: range.endDate, ...extra });
+  return `${path}?${q.toString()}`;
+}
+
+export function buildScenes(input: SceneInput): Scene[] {
+  const { preset, primary, a, b, reportA, reportB } = input;
+  const when = periodWords(preset, primary);
+  const appsA = a.applications?.byDistrict ?? [];
+  const appsB = b.applications?.byDistrict ?? [];
+  const totA = totalsFor(a.applications, 'all', null);
+  const totB = totalsFor(b.applications, 'all', null);
+  const countMap = mapFrom(
+    appsA.map((d) => ({ name: d.name, value: Number(d.count) || 0 })),
+    'count',
+  );
+  const methods = buildMethodRows(reportA, reportB, null, 8);
+  const appsLink = listLink('/applications', primary);
+  const scenes: Scene[] = [];
+
+  // 1. Arizalar
+  {
+    const c = changeNote(preset, totA.count, totB.count);
+    const top = methods.filter((m) => m.a > 0).slice(0, 5);
+    const max = top[0]?.a || 1;
+    scenes.push({
+      key: 'apps',
+      tab: 'Arizalar',
+      title: `${when} tushgan arizalar`,
+      value: { n: totA.count, format: 'count' },
+      note: totA.count === 0 && totB.count === 0 ? 'Bu davrda ariza tushmadi.' : c.text,
+      tone: toneOf(c.dir),
+      listTitle: 'Usullar',
+      list: top.map((m) => ({ label: m.name, value: fmtInt(m.a), bar: (m.a / max) * 100 })),
+      map: countMap,
+      link: appsLink,
+    });
+  }
+
+  // 2. Tumanlar — eng ko'p o'sgan hudud
+  {
+    const rows = buildDistrictComparison(appsA, appsB);
+    const up = rows.filter((r) => r.count.diff > 0).sort((x, y) => y.count.diff - x.count.diff);
+    const down = rows.filter((r) => r.count.diff < 0).sort((x, y) => x.count.diff - y.count.diff);
+    const worst = up[0];
+    const best = down[0];
+    const maxUp = worst?.count.diff || 1;
+    const districtId = worst
+      ? appsA.find((d) => normName(d.name) === normName(worst.name))?.id
+      : undefined;
+    scenes.push({
+      key: 'districts',
+      tab: 'Tumanlar',
+      title: worst ? 'Eng ko‘p o‘sgan hudud' : 'Hududlar holati',
+      big: worst ? worst.name : 'O‘sish yo‘q',
+      note: worst
+        ? `${fmtInt(worst.count.previous)} tadan ${fmtInt(worst.count.current)} taga chiqdi.${
+            best ? ` Eng yaxshi natija: ${best.name}, ${fmtInt(-best.count.diff)} ta kam.` : ''
+          }`
+        : 'Birorta hududda arizalar ko‘paymadi.',
+      tone: worst ? 'bad' : 'good',
+      listTitle: 'O‘sish',
+      list: up.slice(0, 5).map((r, i) => ({
+        label: r.name,
+        value: `+${fmtInt(r.count.diff)}`,
+        bar: (r.count.diff / maxUp) * 100,
+        rank: i + 1,
+        hot: i === 0,
+      })),
+      map: countMap,
+      highlight: worst?.name ?? null,
+      link: districtId ? listLink('/applications', primary, { district_id: districtId }) : appsLink,
+    });
+  }
+
+  // 3. Zarar
+  {
+    const c = changeNote(preset, totA.loss, totB.loss, true);
+    const rows = appsA.map((d) => ({ name: d.name, value: Number(d.totalLoss) || 0 }));
+    scenes.push({
+      key: 'loss',
+      tab: 'Zarar',
+      title: `${when} yetkazilgan zarar, so‘m`,
+      value: { n: totA.loss, format: 'money' },
+      note: totA.loss === 0 && totB.loss === 0 ? 'Zarar qayd etilmagan.' : c.text,
+      tone: toneOf(c.dir),
+      listTitle: 'Eng katta zarar',
+      list: topList(rows, 'money'),
+      map: mapFrom(rows, 'money'),
+      link: '/reports',
+    });
+  }
+
+  // 4. Muddat
+  {
+    const nA = reportA?.summary.slaOverdueCount ?? 0;
+    const nB = reportB?.summary.slaOverdueCount ?? 0;
+    const c = changeNote(preset, nA, nB);
+    const rows = (reportA?.rows ?? []).map((r) => ({
+      name: r.districtName,
+      value: r.slaOverdueCount,
+    }));
+    scenes.push({
+      key: 'overdue',
+      tab: 'Muddat',
+      title: 'Muddati o‘tgan arizalar',
+      value: { n: nA, format: 'count' },
+      note: nA === 0 ? 'Muddati o‘tgan ariza yo‘q.' : c.text,
+      tone: nA === 0 ? 'good' : toneOf(c.dir),
+      listTitle: 'Birinchi ko‘riladigan hududlar',
+      list: topList(rows, 'count'),
+      map: mapFrom(rows, 'count'),
+      link: appsLink,
+    });
+  }
+
+  // 5. Usullar — eng ko'p ishlatilgan
+  {
+    const top = [...methods].sort((x, y) => y.a - x.a)[0];
+    const rows = top
+      ? (reportA?.rows ?? []).map((r) => ({
+          name: r.districtName,
+          value: methodCountOf(r, top.id),
+        }))
+      : [];
+    const list = methods.filter((m) => m.a > 0).slice(0, 6);
+    const max = list[0]?.a || 1;
+    scenes.push({
+      key: 'methods',
+      tab: 'Usullar',
+      title: 'Eng ko‘p ishlatilgan usul',
+      big: top && top.a > 0 ? top.name : 'Ma’lumot yo‘q',
+      note:
+        top && top.a > 0
+          ? `${when}: ${fmtInt(top.a)} ta, oldingi davrda ${fmtInt(top.b)} ta edi.`
+          : 'Bu davrda usul ko‘rsatilgan ariza yo‘q.',
+      tone: top && top.a > 0 ? toneOf(computeDelta(top.a, top.b).direction) : 'same',
+      listTitle: 'Barcha usullar',
+      list: list.map((m) => ({ label: m.name, value: fmtInt(m.a), bar: (m.a / max) * 100 })),
+      map: mapFrom(rows, 'count'),
+      link: appsLink,
+    });
+  }
+
+  // 6. Jinoyat ishlari
+  {
+    const ccA = totalsFor(a.criminal_cases, 'all', null).count;
+    const ccB = totalsFor(b.criminal_cases, 'all', null).count;
+    const dcA = totalsFor(a.detected_crimes, 'all', null).count;
+    const c = changeNote(preset, ccA, ccB);
+    const rows = (a.criminal_cases?.byDistrict ?? []).map((d) => ({
+      name: d.name,
+      value: Number(d.count) || 0,
+    }));
+    scenes.push({
+      key: 'cases',
+      tab: 'Jinoyatlar',
+      title: 'Qo‘zg‘atilgan jinoyat ishlari',
+      value: { n: ccA, format: 'count' },
+      note: `${ccA === 0 && ccB === 0 ? 'Bu davrda jinoyat ishi qo‘zg‘atilmadi.' : c.text} Aniqlangan jinoyatlar: ${fmtInt(dcA)} ta.`,
+      tone: toneOf(c.dir),
+      listTitle: 'Hududlar',
+      list: topList(rows, 'count'),
+      map: mapFrom(rows, 'count'),
+      link: listLink('/criminal-cases', primary),
+    });
+  }
+
+  // 7. Natija — hal qilingan arizalar ulushi
+  {
+    const rA = reportA?.summary.resolutionRate ?? 0;
+    const rB = reportB?.summary.resolutionRate ?? 0;
+    const total = reportA?.summary.totalCount || totA.count;
+    const resolved = reportA?.summary.resolvedCount ?? Math.round((rA / 100) * total);
+    const diff = Math.round(rA) - Math.round(rB);
+    const rows = (reportA?.rows ?? [])
+      .filter((r) => r.totalCount > 0)
+      .map((r) => ({ name: r.districtName, value: r.resolutionRate }));
+    scenes.push({
+      key: 'result',
+      tab: 'Natija',
+      title: 'Hal qilingan arizalar',
+      value: { n: rA, format: 'percent' },
+      note:
+        total === 0 && rA === 0
+          ? 'Bu davrda ariza yo‘q.'
+          : `${fmtInt(total)} ta arizadan ${fmtInt(resolved)} tasi hal qilingan.${
+              diff
+                ? ` Oldingi davrdan ${Math.abs(diff)} foiz punkt ${diff > 0 ? 'yuqori' : 'past'}.`
+                : ''
+            }`,
+      tone: diff === 0 ? 'same' : diff > 0 ? 'good' : 'bad',
+      listTitle: 'Eng yaxshi hududlar',
+      list: topList(rows, 'percent'),
+      map: mapFrom(rows, 'percent'),
+      link: '/reports',
+    });
+  }
+
+  return scenes;
+}

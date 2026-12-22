@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight, Info, Loader2 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -32,7 +31,7 @@ import {
 } from '@/components/comparison/comparison-widgets';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { usePeriodSelection } from '@/hooks/use-period-selection';
-import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
+import { usePeriodStats } from '@/hooks/use-period-stats';
 import { createDefaultWeekSelection, resolveCalendarPeriodParams } from '@/lib/date';
 import {
   buildDistrictComparison,
@@ -43,7 +42,6 @@ import {
   describeRange,
   resolveComparison,
 } from '@/lib/period-compare';
-import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
 type PresetKey = 'day' | 'week' | 'month' | 'year';
@@ -71,46 +69,6 @@ const CATEGORIES = (Object.keys(CATEGORY_LABEL) as CompareCategory[]).map((key) 
   key,
   label: CATEGORY_LABEL[key],
 }));
-
-/** Bitta davr uchun: 3 ta ob'ektning tuman kesimi + arizalar bo'yicha tuman hisoboti. */
-function usePeriodStats(range: DateRange | null) {
-  const params = useMemo(
-    () => (range ? { period: 'custom', startDate: range.startDate, endDate: range.endDate } : null),
-    [range],
-  );
-  const enabled = Boolean(params);
-  const opts = { enabled, placeholderData: keepPreviousData, staleTime: 60_000 } as const;
-  const app = useQuery({
-    queryKey: [...queryKeys.applications.mapStats, params],
-    queryFn: () => applicationsApi.getMapStats(params ?? undefined),
-    ...opts,
-  });
-  const cc = useQuery({
-    queryKey: [...queryKeys.criminalCases.mapStats, params],
-    queryFn: () => criminalCasesApi.getMapStats(params ?? undefined),
-    ...opts,
-  });
-  const dc = useQuery({
-    queryKey: [...queryKeys.detectedCrimes.mapStats, params],
-    queryFn: () => detectedCrimesApi.getMapStats(params ?? undefined),
-    ...opts,
-  });
-  const report = useQuery({
-    queryKey: queryKeys.applications.districtReport(params ?? {}),
-    queryFn: () => applicationsApi.getDistrictReport(params ?? undefined),
-    ...opts,
-  });
-  const set: CompareStatsSet = useMemo(
-    () => ({ applications: app.data, criminal_cases: cc.data, detected_crimes: dc.data }),
-    [app.data, cc.data, dc.data],
-  );
-  return {
-    set,
-    report: report.data,
-    scoped: app.data?.scopedDistrictNames ?? null,
-    isFetching: app.isFetching || cc.isFetching || dc.isFetching || report.isFetching,
-  };
-}
 
 export function ComparisonPage() {
   const navigate = useNavigate();
