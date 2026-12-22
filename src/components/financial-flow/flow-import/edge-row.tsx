@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Banknote,
+  Bitcoin,
   CheckCircle2,
   CircleAlert,
   CreditCard,
@@ -80,6 +81,7 @@ function CardBadge({ info }: { info?: FlowCardMatch }) {
 function TargetIcon({ kind }: { kind: FlowTargetKind }) {
   if (kind === 'CASH') return <Banknote className="h-3.5 w-3.5 text-warning" />;
   if (kind === 'PLATFORM') return <Store className="h-3.5 w-3.5 text-primary" />;
+  if (kind === 'CRYPTO') return <Bitcoin className="h-3.5 w-3.5 text-warning" />;
   if (kind === 'OTHER') return <CircleAlert className="h-3.5 w-3.5 text-muted-foreground" />;
   return <CreditCard className="h-3.5 w-3.5 text-primary" />;
 }

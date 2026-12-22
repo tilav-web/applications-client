@@ -2,7 +2,7 @@ import { apiClient } from '../axios';
 
 /** Moliyaviy oqimni fayldan (Excel) yuklash — server `financial-flow/import` javob turlari */
 
-export type FlowTargetKind = 'CARD' | 'CASH' | 'PLATFORM' | 'OTHER';
+export type FlowTargetKind = 'CARD' | 'CASH' | 'PLATFORM' | 'CRYPTO' | 'OTHER';
 export type FlowEdgeStatus = 'new' | 'exists' | 'similar' | 'error' | 'excluded';
 export type FlowIssueSeverity = 'error' | 'warning' | 'info';
 export type FlowEditField =

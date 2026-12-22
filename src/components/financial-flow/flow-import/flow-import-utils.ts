@@ -92,6 +92,7 @@ export const TARGET_LABEL: Record<FlowTargetKind, string> = {
   CARD: 'Karta',
   CASH: 'Bankomat (naqd)',
   PLATFORM: 'To‘lov / merchant',
+  CRYPTO: 'Kripto-birja / hamyon',
   OTHER: 'Boshqa kanal',
 };
 
