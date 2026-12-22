@@ -7,14 +7,12 @@ import {
   CreditCard,
   FileText,
   GitCompareArrows,
-  LayoutList,
   Loader2,
   MapPin,
   Megaphone,
   Radar,
   Scale,
   ShieldAlert,
-  Table as TableIcon,
   TrendingUp,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
@@ -47,6 +45,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { DashboardAnalyticsSkeleton } from '@/components/ui/page-skeletons';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDashboardRealtime } from '@/hooks/use-dashboard-realtime';
 import { usePeriodSelection } from '@/hooks/use-period-selection';
 import { useAgentPageController } from '@/lib/agent/page-registry';
@@ -275,9 +274,6 @@ export function DashboardPage() {
       return next;
     });
   };
-  const [districtView, setDistrictView] = useState<'list' | 'table'>('list');
-  const [crimeView, setCrimeView] = useState<'list' | 'table'>('list');
-  const [providerView, setProviderView] = useState<'list' | 'table'>('list');
   const [selectedCrimeMethodId, setSelectedCrimeMethodId] = useState<string | null>(null);
 
   const mapQueryParams = useMemo(
@@ -1128,61 +1124,46 @@ export function DashboardPage() {
           {/* ===================================================================== */}
           {/* 3. DEEP BREAKDOWNS (DISTRICTS & CRIMES & PAYMENT PROVIDERS) */}
           {/* ===================================================================== */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* A. TOP DISTRICTS */}
-            <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-sm">
-              <CardHeader className="p-5 pb-3 border-b border-border/40">
-                <CardTitle className="text-sm font-bold flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    <span>Hududlar / Tumanlar Kesimi</span>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-0.5 bg-muted/60 p-0.5 rounded-lg border border-border/50">
-                      <button
-                        type="button"
-                        onClick={() => setDistrictView('list')}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                          districtView === 'list'
-                            ? 'bg-card text-foreground shadow-xs font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title="Grafik / Ro‘yxat ko‘rinishi"
-                      >
-                        <LayoutList className="h-3 w-3" />
-                        <span>Ro‘yxat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDistrictView('table')}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                          districtView === 'table'
-                            ? 'bg-card text-foreground shadow-xs font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title="Jadval ko‘rinishi"
-                      >
-                        <TableIcon className="h-3 w-3" />
-                        <span>Jadval</span>
-                      </button>
-                    </div>
-                    <Badge variant="outline" className="text-[10px]">
-                      {nonZeroDistrictData.length} ta
+          <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-sm overflow-hidden">
+            <Tabs defaultValue="districts" className="gap-0">
+              <CardHeader className="p-4 pb-3 border-b border-border/40">
+                <TabsList>
+                  <TabsTrigger value="districts" className="text-xs gap-1.5 cursor-pointer">
+                    <MapPin className="h-3.5 w-3.5 text-primary" />
+                    Hududlar / Tumanlar
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                      {nonZeroDistrictData.length}
                     </Badge>
-                  </div>
-                </CardTitle>
+                  </TabsTrigger>
+                  <TabsTrigger value="crimes" className="text-xs gap-1.5 cursor-pointer">
+                    <ShieldAlert className="h-3.5 w-3.5 text-warning" />
+                    Jinoyat turlari
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                      {crimeData.length}
+                    </Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="providers" className="text-xs gap-1.5 cursor-pointer">
+                    <CreditCard className="h-3.5 w-3.5 text-danger" />
+                    To‘lov tizimlari / Ilovalar
+                    <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                      {providerData.length}
+                    </Badge>
+                  </TabsTrigger>
+                </TabsList>
               </CardHeader>
-              <CardContent className="p-5 space-y-3">
+
+              {/* A. Hududlar */}
+              <TabsContent value="districts" className="m-0">
                 {nonZeroDistrictData.length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-6">
                     Tumanlar bo‘yicha ma‘lumot kiritilmagan
                   </p>
-                ) : districtView === 'table' ? (
-                  <div className="overflow-x-auto -mx-5 -my-2">
+                ) : (
+                  <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-y border-border/40">
+                      <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/40">
                         <tr>
-                          <th className="py-2 px-3 w-8">#</th>
+                          <th className="py-2 px-4 w-10">#</th>
                           <th className="py-2 px-3">Tuman / Hudud</th>
                           <th className="py-2 px-3 text-right">Arizalar</th>
                           <th className="py-2 px-3 text-right">Ulush</th>
@@ -1192,11 +1173,11 @@ export function DashboardPage() {
                       <tbody className="divide-y divide-border/30 font-medium">
                         {nonZeroDistrictData.map((d, idx) => (
                           <tr key={d.id || idx} className="hover:bg-muted/30 transition-colors">
-                            <td className="py-2 px-3 font-mono text-[11px] text-muted-foreground">
+                            <td className="py-2 px-4 font-mono text-[11px] text-muted-foreground">
                               {idx + 1}
                             </td>
                             <td className="py-2 px-3 font-semibold text-foreground">{d.name}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-primary">
+                            <td className="py-2 px-3 text-right font-mono font-bold text-primary whitespace-nowrap">
                               {d.count} ta
                             </td>
                             <td className="py-2 px-3 text-right font-mono text-muted-foreground">
@@ -1210,89 +1191,23 @@ export function DashboardPage() {
                       </tbody>
                     </table>
                   </div>
-                ) : (
-                  nonZeroDistrictData.map((d, idx) => (
-                    <div key={d.id || idx} className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] text-muted-foreground w-4">
-                            #{idx + 1}
-                          </span>
-                          {d.name}
-                        </span>
-                        <span className="font-mono font-bold text-primary">{d.count} ta</span>
-                      </div>
-                      <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className="bg-primary h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(d.percent || 10, 100)}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                        <span>{d.percent}% ulush</span>
-                        <span>Zarar: {formatCurrency(d.totalLoss)}</span>
-                      </div>
-                    </div>
-                  ))
                 )}
-              </CardContent>
-            </Card>
+              </TabsContent>
 
-            {/* B. TOP CRIMES */}
-            <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-sm">
-              <CardHeader className="p-5 pb-3 border-b border-border/40">
-                <CardTitle className="text-sm font-bold flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-warning" />
-                    <span>Jinoyat Turlari</span>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-0.5 bg-muted/60 p-0.5 rounded-lg border border-border/50">
-                      <button
-                        type="button"
-                        onClick={() => setCrimeView('list')}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                          crimeView === 'list'
-                            ? 'bg-card text-foreground shadow-xs font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title="Grafik / Ro‘yxat ko‘rinishi"
-                      >
-                        <LayoutList className="h-3 w-3" />
-                        <span>Ro‘yxat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCrimeView('table')}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                          crimeView === 'table'
-                            ? 'bg-card text-foreground shadow-xs font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title="Jadval ko‘rinishi"
-                      >
-                        <TableIcon className="h-3 w-3" />
-                        <span>Jadval</span>
-                      </button>
-                    </div>
-                    <Badge variant="outline" className="text-[10px]">
-                      {crimeData.length} ta
-                    </Badge>
-                  </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-5 space-y-3">
+              {/* B. Jinoyat turlari */}
+              <TabsContent value="crimes" className="m-0">
                 {crimeData.length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-6">
                     Jinoyat moddalari kiritilmagan
                   </p>
-                ) : crimeView === 'table' ? (
-                  <div className="overflow-x-auto -mx-5 -my-2">
+                ) : (
+                  <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-y border-border/40">
+                      <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/40">
                         <tr>
-                          <th className="py-2 px-3 w-8">#</th>
-                          <th className="py-2 px-3">Jinoyat moddasi / Nomi</th>
+                          <th className="py-2 px-4 w-10">#</th>
+                          <th className="py-2 px-3">Jinoyat moddasi</th>
+                          <th className="py-2 px-3">Nomi</th>
                           <th className="py-2 px-3 text-right">Arizalar</th>
                           <th className="py-2 px-4 text-right">Ulush</th>
                         </tr>
@@ -1300,19 +1215,11 @@ export function DashboardPage() {
                       <tbody className="divide-y divide-border/30 font-medium">
                         {crimeData.map((c, idx) => (
                           <tr key={c.id || idx} className="hover:bg-muted/30 transition-colors">
-                            <td className="py-2 px-3 font-mono text-[11px] text-muted-foreground">
+                            <td className="py-2 px-4 font-mono text-[11px] text-muted-foreground">
                               {idx + 1}
                             </td>
-                            <td className="py-2 px-3">
-                              <div className="font-semibold text-foreground truncate max-w-[180px]">
-                                {c.article}
-                              </div>
-                              {c.title && (
-                                <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
-                                  {c.title}
-                                </div>
-                              )}
-                            </td>
+                            <td className="py-2 px-3 font-semibold text-foreground">{c.article}</td>
+                            <td className="py-2 px-3 text-muted-foreground">{c.title || '—'}</td>
                             <td className="py-2 px-3 text-right font-mono font-bold text-warning whitespace-nowrap">
                               {c.count} ta
                             </td>
@@ -1324,91 +1231,22 @@ export function DashboardPage() {
                       </tbody>
                     </table>
                   </div>
-                ) : (
-                  crimeData.map((c, idx) => (
-                    <div key={c.id || idx} className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5 truncate max-w-[200px]">
-                          <span className="font-mono text-[10px] text-muted-foreground w-4">
-                            #{idx + 1}
-                          </span>
-                          {c.article}
-                        </span>
-                        <span className="font-mono font-bold text-warning">{c.count} ta</span>
-                      </div>
-                      <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className="bg-warning h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(c.percent || 10, 100)}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-muted-foreground">
-                        <span className="truncate max-w-[160px]">
-                          {c.title || 'Kiberjinoyat turi'}
-                        </span>
-                        <span className="font-mono">{c.percent}%</span>
-                      </div>
-                    </div>
-                  ))
                 )}
-              </CardContent>
-            </Card>
+              </TabsContent>
 
-            {/* C. TOP PAYMENT PROVIDERS & APPS */}
-            <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-sm md:col-span-2 lg:col-span-1">
-              <CardHeader className="p-5 pb-3 border-b border-border/40">
-                <CardTitle className="text-sm font-bold flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4 text-danger" />
-                    <span>To‘lov Tizimlari / Ilovalar Zarari</span>
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-0.5 bg-muted/60 p-0.5 rounded-lg border border-border/50">
-                      <button
-                        type="button"
-                        onClick={() => setProviderView('list')}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                          providerView === 'list'
-                            ? 'bg-card text-foreground shadow-xs font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title="Grafik / Ro‘yxat ko‘rinishi"
-                      >
-                        <LayoutList className="h-3 w-3" />
-                        <span>Ro‘yxat</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setProviderView('table')}
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
-                          providerView === 'table'
-                            ? 'bg-card text-foreground shadow-xs font-semibold'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                        title="Jadval ko‘rinishi"
-                      >
-                        <TableIcon className="h-3 w-3" />
-                        <span>Jadval</span>
-                      </button>
-                    </div>
-                    <Badge variant="outline" className="text-[10px]">
-                      {providerData.length} ta
-                    </Badge>
-                  </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-5 space-y-3">
+              {/* C. To'lov tizimlari / ilovalar */}
+              <TabsContent value="providers" className="m-0">
                 {providerData.length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-6">
                     To‘lov tizimlari bo‘yicha ma‘lumot yo‘q
                   </p>
-                ) : providerView === 'table' ? (
-                  <div className="overflow-x-auto -mx-5 -my-2">
+                ) : (
+                  <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-y border-border/40">
+                      <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/40">
                         <tr>
-                          <th className="py-2 px-3 w-8">#</th>
-                          <th className="py-2 px-3">To‘lov tizimi</th>
+                          <th className="py-2 px-4 w-10">#</th>
+                          <th className="py-2 px-3">To‘lov tizimi / Ilova</th>
                           <th className="py-2 px-3 text-right">O‘tkazmalar</th>
                           <th className="py-2 px-3 text-right">Ulush</th>
                           <th className="py-2 px-4 text-right">Yetkazilgan zarar</th>
@@ -1417,7 +1255,7 @@ export function DashboardPage() {
                       <tbody className="divide-y divide-border/30 font-medium">
                         {providerData.map((p, idx) => (
                           <tr key={idx} className="hover:bg-muted/30 transition-colors">
-                            <td className="py-2 px-3 font-mono text-[11px] text-muted-foreground">
+                            <td className="py-2 px-4 font-mono text-[11px] text-muted-foreground">
                               {idx + 1}
                             </td>
                             <td className="py-2 px-3 font-semibold text-foreground">
@@ -1440,34 +1278,10 @@ export function DashboardPage() {
                       </tbody>
                     </table>
                   </div>
-                ) : (
-                  providerData.map((p, idx) => (
-                    <div key={idx} className="space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                          <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
-                          {p.name}
-                        </span>
-                        <span className="font-mono font-bold text-foreground">{p.count} ta</span>
-                      </div>
-                      <div className="w-full bg-muted/40 h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className="bg-danger h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(p.percent || 10, 100)}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                        <span>{p.percent}% jami zarardan</span>
-                        <span className="text-danger font-bold">
-                          {formatCurrency(p.totalAmount)}
-                        </span>
-                      </div>
-                    </div>
-                  ))
                 )}
-              </CardContent>
-            </Card>
-          </div>
+              </TabsContent>
+            </Tabs>
+          </Card>
 
           {/* ===================================================================== */}
           {/* 3.5. KIBERXAVFSIZLIK TARG'IBOTI STATISTIKASI                          */}
