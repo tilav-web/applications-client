@@ -9,6 +9,7 @@ import {
   FileStack,
   FileText,
   Gavel,
+  GitCompareArrows,
   GitFork,
   LayoutDashboard,
   Map,
@@ -121,6 +122,15 @@ export const navigationConfig: NavItem[] = [
     category: 'main',
     allowedRoles: ['*'],
     description: 'Yig‘ma statistik hisobotlar va Excel eksport',
+  },
+  {
+    id: 'comparison',
+    title: 'Solishtirish',
+    path: '/comparison',
+    icon: GitCompareArrows,
+    category: 'main',
+    allowedRoles: ['*'],
+    description: 'Viloyat yoki tumanni ikki davr bo‘yicha solishtirish',
   },
 
   // 2. Operativ & Ma'lumotnomalar

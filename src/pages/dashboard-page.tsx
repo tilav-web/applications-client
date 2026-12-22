@@ -6,7 +6,6 @@ import {
   Clock,
   CreditCard,
   FileText,
-  GitCompareArrows,
   Loader2,
   MapPin,
   Megaphone,
@@ -31,7 +30,6 @@ import {
   YAxis,
 } from 'recharts';
 
-import { ComparePeriodBar, type ComparePresetKey } from '@/components/dashboard/compare-period-bar';
 import { DashboardStatsPanel } from '@/components/dashboard/dashboard-stats-panel';
 import { buildDashboardStatsPanelSummary } from '@/components/dashboard/dashboard-stats-summary';
 import {
@@ -47,7 +45,6 @@ import { DashboardAnalyticsSkeleton } from '@/components/ui/page-skeletons';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDashboardRealtime } from '@/hooks/use-dashboard-realtime';
-import { usePeriodSelection } from '@/hooks/use-period-selection';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
 import {
@@ -60,69 +57,11 @@ import {
   resolveCalendarPeriodParams,
   type WeekSelection,
 } from '@/lib/date';
-import {
-  type CompareMode,
-  type DateRange,
-  describeRange,
-  resolveComparison,
-} from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
 import { useThemeTokens } from '@/lib/theme/tokens';
 
 const loadAnalyticalReportDialog = () => import('@/components/dashboard/analytical-report-dialog');
 const AnalyticalReportDialog = lazy(loadAnalyticalReportDialog);
-const loadPeriodComparisonPanel = () => import('@/components/dashboard/period-comparison-panel');
-const PeriodComparisonPanel = lazy(loadPeriodComparisonPanel);
-
-/** Solishtirish uchun bitta davr bo'yicha 3 ta ob'ektning yengil xarita statistikasi */
-function useCompareMapStats(range: DateRange | null, crimeMethodId: string | null) {
-  const params = useMemo(
-    () =>
-      range
-        ? {
-            period: 'custom',
-            startDate: range.startDate,
-            endDate: range.endDate,
-            ...(crimeMethodId ? { crime_method_id: crimeMethodId } : {}),
-          }
-        : null,
-    [range, crimeMethodId],
-  );
-  const enabled = Boolean(params);
-  const app = useQuery({
-    queryKey: [...queryKeys.applications.mapStats, params],
-    queryFn: () => applicationsApi.getMapStats(params ?? undefined),
-    enabled,
-    placeholderData: keepPreviousData,
-    staleTime: 45_000,
-  });
-  const cc = useQuery({
-    queryKey: [...queryKeys.criminalCases.mapStats, params],
-    queryFn: () => criminalCasesApi.getMapStats(params ?? undefined),
-    enabled,
-    placeholderData: keepPreviousData,
-    staleTime: 45_000,
-  });
-  const dc = useQuery({
-    queryKey: [...queryKeys.detectedCrimes.mapStats, params],
-    queryFn: () => detectedCrimesApi.getMapStats(params ?? undefined),
-    enabled,
-    placeholderData: keepPreviousData,
-    staleTime: 45_000,
-  });
-  const set = useMemo(
-    () => ({
-      applications: app.data,
-      criminal_cases: cc.data,
-      detected_crimes: dc.data,
-    }),
-    [app.data, cc.data, dc.data],
-  );
-  return {
-    set,
-    isFetching: app.isFetching || cc.isFetching || dc.isFetching,
-  };
-}
 
 const formatCurrency = (amount?: number | null) => {
   if (amount === undefined || amount === null) return '0 UZS';
@@ -284,62 +223,6 @@ export function DashboardPage() {
     [queryParams, selectedCrimeMethodId],
   );
 
-  // ===== Davrlarni solishtirish =====
-  const [isCompareOn, setIsCompareOn] = useState(false);
-  const [compareMode, setCompareMode] = useState<CompareMode>('previous');
-  const compareSelection = usePeriodSelection({
-    period: 'month',
-    year: nowRef.getMonth() === 0 ? currentYear - 1 : currentYear,
-    month: (nowRef.getMonth() + 11) % 12,
-  });
-  const comparison = useMemo(
-    () =>
-      isCompareOn
-        ? resolveComparison({
-            primary: displayedDateRange,
-            kind: period,
-            mode: compareMode,
-            customCompare: compareSelection.range,
-          })
-        : null,
-    [isCompareOn, displayedDateRange, period, compareMode, compareSelection.range],
-  );
-  const primaryCompareStats = useCompareMapStats(
-    comparison?.primary ?? null,
-    selectedCrimeMethodId,
-  );
-  const secondaryCompareStats = useCompareMapStats(
-    comparison?.compare ?? null,
-    selectedCrimeMethodId,
-  );
-  const compareLabel = comparison ? describeRange(comparison.compare) : undefined;
-  const currentWeekRange = useMemo(
-    () =>
-      resolveCalendarPeriodParams({
-        period: 'week',
-        selectedYear: currentYear,
-        selectedMonth: 0,
-        week: createDefaultWeekSelection(),
-      }),
-    [currentYear],
-  );
-  const activeComparePreset: ComparePresetKey | null =
-    compareMode !== 'previous'
-      ? null
-      : period === 'today'
-        ? 'day'
-        : period === 'week' &&
-            displayedDateRange.startDate === currentWeekRange.startDate &&
-            displayedDateRange.endDate === currentWeekRange.endDate
-          ? 'week'
-          : period === 'month' &&
-              selectedYear === currentYear &&
-              selectedMonth === nowRef.getMonth()
-            ? 'month'
-            : period === 'year' && selectedYear === currentYear
-              ? 'year'
-              : null;
-
   // Query stats
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['dashboard-statistics', queryParams],
@@ -488,30 +371,6 @@ export function DashboardPage() {
   };
 
   /** Tez tanlash: 1-davrni joriy kun/hafta/oy/yilga qo'yib, 2-davrni "oldingi davr" qiladi */
-  const handleComparePreset = (preset: ComparePresetKey) => {
-    setCompareMode('previous');
-    if (preset === 'day') {
-      handlePeriodChange('today');
-    } else if (preset === 'week') {
-      setWeek(createDefaultWeekSelection());
-      handlePeriodChange('week');
-    } else if (preset === 'month') {
-      setSelectedYear(currentYear);
-      setSelectedMonth(nowRef.getMonth());
-      handlePeriodChange('month');
-    } else {
-      setSelectedYear(currentYear);
-      handlePeriodChange('year');
-    }
-  };
-
-  const handleToggleCompare = () => {
-    if (!isCompareOn && period === 'all') {
-      handleComparePreset('month');
-    }
-    setIsCompareOn((v) => !v);
-  };
-
   const summary = data?.summary || {
     totalApplications: 0,
     newApplications: 0,
@@ -639,20 +498,6 @@ export function DashboardPage() {
           />
           <Button
             type="button"
-            variant={isCompareOn ? 'default' : 'outline'}
-            size="sm"
-            onClick={handleToggleCompare}
-            onMouseEnter={() => void loadPeriodComparisonPanel()}
-            onFocus={() => void loadPeriodComparisonPanel()}
-            aria-pressed={isCompareOn}
-            title="Joriy davrni boshqa davr bilan solishtirish"
-            className="h-8 gap-1.5 text-xs font-semibold"
-          >
-            <GitCompareArrows className="h-3.5 w-3.5" />
-            Davrlarni solishtirish
-          </Button>
-          <Button
-            type="button"
             variant="outline"
             size="sm"
             onClick={() => setIsReportOpen(true)}
@@ -666,70 +511,6 @@ export function DashboardPage() {
           </Button>
         </div>
       </div>
-
-      {isCompareOn && (
-        <ComparePeriodBar
-          primaryControl={
-            <PeriodFilterControl
-              period={period}
-              selectedYear={selectedYear}
-              selectedMonth={selectedMonth}
-              currentYear={currentYear}
-              displayedStartDate={displayedDateRange.startDate}
-              displayedEndDate={displayedDateRange.endDate}
-              dateBadgePosition="below"
-              onCustomRangeChange={(start, end) => {
-                setStartDate(start);
-                setEndDate(end);
-              }}
-              onPeriodChange={handlePeriodChange}
-              week={week}
-              onSelectWeek={handleSelectWeek}
-              onYearAdjust={setSelectedYear}
-              onSelectMonth={(year, monthIndex) => {
-                setSelectedYear(year);
-                setSelectedMonth(monthIndex);
-                handlePeriodChange('month');
-              }}
-              onSelectYear={(year) => {
-                setSelectedYear(year);
-                handlePeriodChange('year');
-              }}
-            />
-          }
-          compareControlProps={{ ...compareSelection.controlProps, currentYear }}
-          mode={compareMode}
-          onModeChange={setCompareMode}
-          activePreset={activeComparePreset}
-          onPreset={handleComparePreset}
-          comparison={comparison}
-          primaryIsAll={period === 'all'}
-          onClose={() => setIsCompareOn(false)}
-        />
-      )}
-
-      {comparison && (
-        <Suspense
-          fallback={
-            <div className="h-40 flex items-center justify-center rounded-xl border border-border/60 text-xs text-muted-foreground gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              Solishtirish yuklanmoqda...
-            </div>
-          }
-        >
-          <PeriodComparisonPanel
-            primary={primaryCompareStats.set}
-            compare={secondaryCompareStats.set}
-            primaryLabel={describeRange(comparison.primary)}
-            compareLabel={describeRange(comparison.compare)}
-            activeEntity={mapTab}
-            onEntityChange={setMapTab}
-            selectedDistrictName={selectedDistrictName}
-            onDistrictSelect={setSelectedDistrictName}
-            isLoading={primaryCompareStats.isFetching || secondaryCompareStats.isFetching}
-          />
-        </Suspense>
-      )}
 
       {isReportOpen && (
         <Suspense fallback={null}>
@@ -806,10 +587,6 @@ export function DashboardPage() {
               crimeMethodId={selectedCrimeMethodId}
               onCrimeMethodChange={setSelectedCrimeMethodId}
               onNavigateItem={handleNavigateMapItem}
-              compareDistrictsData={
-                comparison ? secondaryCompareStats.set[mapTab]?.byDistrict : undefined
-              }
-              compareLabel={compareLabel}
               isLoading={
                 mapTab === 'applications'
                   ? isLoading && !data

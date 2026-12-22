@@ -86,6 +86,9 @@ const ReferencesPage = lazy(() =>
 const RegionalSummariesPage = lazy(() =>
   import('@/pages/regional-summaries-page').then((m) => ({ default: m.RegionalSummariesPage })),
 );
+const ComparisonPage = lazy(() =>
+  import('@/pages/comparison-page').then((m) => ({ default: m.ComparisonPage })),
+);
 const ReportsPage = lazy(() =>
   import('@/pages/reports-page').then((m) => ({ default: m.ReportsPage })),
 );
@@ -262,6 +265,10 @@ export const router = createBrowserRouter([
           {
             path: 'reports',
             element: <ReportsPage />,
+          },
+          {
+            path: 'comparison',
+            element: <ComparisonPage />,
           },
           {
             path: 'references',

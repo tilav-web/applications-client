@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ComparisonPage } from './comparison-page';
+
+const api = vi.hoisted(() => ({
+  appMap: vi.fn(),
+  ccMap: vi.fn(),
+  dcMap: vi.fn(),
+  report: vi.fn(),
+}));
+
+vi.mock('@/lib/api', () => ({
+  applicationsApi: { getMapStats: api.appMap, getDistrictReport: api.report },
+  criminalCasesApi: { getMapStats: api.ccMap },
+  detectedCrimesApi: { getMapStats: api.dcMap },
+}));
+
+// Yandex xaritasi testda yuklanmaydi — tanlashni oddiy tugmalar bilan almashtiramiz
+vi.mock('@/components/comparison/comparison-map', () => ({
+  ComparisonMap: ({ onSelect }: { onSelect: (n: string | null) => void }) => (
+    <div data-testid="comparison-map">
+      <button type="button" onClick={() => onSelect('Kitob')}>
+        map:Kitob
+      </button>
+    </div>
+  ),
+}));
+
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async (orig) => ({
+  ...(await orig<typeof import('react-router-dom')>()),
+  useNavigate: () => mockNavigate,
+}));
+
+/** startDate bo'yicha: joriy oy — 1-davr, oldingi oy — 2-davr */
+function isPrimary(params?: { startDate?: string }) {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return params?.startDate?.startsWith(ym) ?? false;
+}
+
+function setup() {
+  api.appMap.mockImplementation(async (p?: { startDate?: string }) =>
+    isPrimary(p)
+      ? {
+          byDistrict: [
+            { id: 'd1', name: 'Kitob', count: 11, totalLoss: 77_100_000 },
+            { id: 'd2', name: 'Koson', count: 5, totalLoss: 1_000_000 },
+          ],
+          unassignedCount: 0,
+          scopedDistrictNames: null,
+        }
+      : {
+          byDistrict: [
+            { id: 'd1', name: 'Kitob', count: 7, totalLoss: 70_000_000 },
+            { id: 'd2', name: 'Koson', count: 9, totalLoss: 2_000_000 },
+          ],
+          unassignedCount: 0,
+          scopedDistrictNames: null,
+        },
+  );
+  api.ccMap.mockResolvedValue({ byDistrict: [], unassignedCount: 0 });
+  api.dcMap.mockResolvedValue({ byDistrict: [], unassignedCount: 0 });
+  api.report.mockResolvedValue({
+    summary: { resolutionRate: 0, slaOverdueCount: 0, awarenessRate: 0, methodCounts: {} },
+    rows: [],
+    crimeCatalog: [],
+  });
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <ComparisonPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('ComparisonPage', () => {
+  it('compares this month with the previous one for the whole region', async () => {
+    setup();
+    const a = screen.getByTestId('period-hero-1');
+    const b = screen.getByTestId('period-hero-2');
+    expect(await within(a).findByText('16')).toBeInTheDocument();
+    expect(await within(b).findByText('16')).toBeInTheDocument();
+    expect(within(a).getByText('Arizalar · Viloyat')).toBeInTheDocument();
+    expect(screen.getByTestId('comparison-summary')).toHaveTextContent(
+      'Viloyat: arizalar soni o‘zgarmagan (16 ta)',
+    );
+    expect(screen.getByRole('button', { name: 'Oy' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('switches to one district from the map and links to its applications', async () => {
+    setup();
+    await within(screen.getByTestId('period-hero-1')).findByText('16');
+
+    fireEvent.click(screen.getByRole('button', { name: 'map:Kitob' }));
+    const a = screen.getByTestId('period-hero-1');
+    expect(await within(a).findByText('11')).toBeInTheDocument();
+    expect(within(screen.getByTestId('period-hero-2')).getByText('7')).toBeInTheDocument();
+    expect(within(a).getByText('Soni bo‘yicha viloyatda 1-o‘rin')).toBeInTheDocument();
+    expect(screen.getByTestId('comparison-summary')).toHaveTextContent(
+      'Kitob: 1-davrda arizalar 4 ta ko‘p (+57%)',
+    );
+    expect(screen.getByRole('combobox', { name: 'Hudud' })).toHaveValue('Kitob');
+
+    fireEvent.click(within(a).getByRole('button', { name: /Arizalarni ko‘rish/ }));
+    expect(mockNavigate).toHaveBeenCalledWith(expect.stringMatching(/district_id=d1/));
+  });
+
+  it('swaps the two periods', async () => {
+    setup();
+    await within(screen.getByTestId('period-hero-1')).findByText('16');
+    const before = api.appMap.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /O‘rnini almashtirish/ }));
+    // Oldindan tanlash o'chadi: endi 1-davr — o'tgan oy (maxsus oraliq)
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Oy' })).toHaveAttribute('aria-pressed', 'false'),
+    );
+    expect(api.appMap.mock.calls.length).toBeGreaterThanOrEqual(before);
+  });
+});

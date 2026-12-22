@@ -10,7 +10,7 @@ import {
 
 /**
  * Bitta mustaqil davr tanlovi (PeriodFilterControl uchun to'liq holat).
- * Dashboard'dagi "solishtiriladigan davr" (B) shu hook bilan boshqariladi.
+ * Solishtirish sahifasida 1-davr ham, 2-davr ham shu hook bilan boshqariladi.
  */
 export function usePeriodSelection(initial?: {
   period?: CalendarPeriodKey;
@@ -74,5 +74,28 @@ export function usePeriodSelection(initial?: {
     },
   };
 
-  return { period, range, controlProps };
+  /** Tez tanlash va "o'rnini almashtirish" uchun to'g'ridan-to'g'ri o'rnatish */
+  const actions = {
+    setToday: () => setPeriod('today'),
+    setCurrentWeek: () => {
+      setWeek(createDefaultWeekSelection());
+      setPeriod('week');
+    },
+    setMonth: (year: number, monthIndex: number) => {
+      setSelectedYear(year);
+      setSelectedMonth(monthIndex);
+      setPeriod('month');
+    },
+    setYear: (year: number) => {
+      setSelectedYear(year);
+      setPeriod('year');
+    },
+    setCustomRange: (start: string, end: string) => {
+      setStartDate(start);
+      setEndDate(end);
+      setPeriod('custom');
+    },
+  };
+
+  return { period, range, controlProps, actions };
 }
