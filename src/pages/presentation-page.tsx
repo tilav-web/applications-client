@@ -1,7 +1,6 @@
 import {
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Loader2,
   Map as MapIcon,
   Maximize,
@@ -124,7 +123,7 @@ export function PresentationPage() {
       ),
     ),
   );
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -501,20 +500,6 @@ export function PresentationPage() {
               <Satellite className="h-5 w-5" />
             )}
           </StageButton>
-          {scene && (
-            <button
-              type="button"
-              onClick={() => {
-                if (document.fullscreenElement)
-                  void document.exitFullscreen().catch(() => undefined);
-                navigate(scene.link);
-              }}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-white/[0.08] px-4 text-[15px] font-semibold ring-1 ring-white/10 hover:bg-white/15 cursor-pointer"
-            >
-              Batafsil
-              <ExternalLink className="h-4 w-4 text-white/60" />
-            </button>
-          )}
           <StageButton
             label={fullscreen ? 'To‘liq ekrandan chiqish (F)' : 'To‘liq ekran (F)'}
             onClick={toggleFullscreen}

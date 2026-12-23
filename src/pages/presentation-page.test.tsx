@@ -101,11 +101,13 @@ describe('PresentationPage', () => {
     expect(JSON.parse(localStorage.getItem('uvd_presentation_prefs') ?? '{}').preset).toBe('week');
   });
 
-  it('pauses with Space and exits with Escape', async () => {
+  it('starts paused, plays with Space and exits with Escape', async () => {
     setup();
     await screen.findByText('Bugun tushgan arizalar');
-    fireEvent.keyDown(window, { key: ' ' });
     expect(screen.getByRole('button', { name: /Davom ettirish/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Batafsil/ })).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(screen.getByRole('button', { name: /To‘xtatish/ })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
