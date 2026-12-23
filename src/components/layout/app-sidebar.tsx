@@ -36,6 +36,8 @@ export const AppSidebar = memo(function AppSidebar() {
     : [];
 
   const mainItems = allowedItems.filter((i) => i.category === 'main');
+  const recordItems = allowedItems.filter((i) => i.category === 'records');
+  const analyticsItems = allowedItems.filter((i) => i.category === 'analytics');
   const operationItems = allowedItems.filter((i) => i.category === 'operations');
   const systemItems = allowedItems.filter(
     (i) => i.category === 'management' || i.category === 'system',
@@ -285,7 +287,9 @@ export const AppSidebar = memo(function AppSidebar() {
 
       {/* 2. NAVIGATION AREA (Scrollable independently, overflow-y-auto) */}
       <div className="flex-1 overflow-y-auto p-3 space-y-5">
-        {renderNavGroup("Asosiy Bo'limlar", mainItems)}
+        {renderNavGroup('Ish yuritish', mainItems)}
+        {renderNavGroup('Ma‘lumotlar bazasi', recordItems)}
+        {renderNavGroup('Tahlil', analyticsItems)}
         {renderNavGroup('Operativ & Hududiy', operationItems)}
         {renderNavGroup('Boshqaruv & Tizim', systemItems)}
       </div>

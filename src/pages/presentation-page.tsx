@@ -62,12 +62,12 @@ const MONTHS_GEN = [
 const STORE_KEY = 'uvd_presentation_prefs';
 const IDLE_MS = 3000;
 
+// Davr saqlanmaydi: taqdimot har doim "Bugun" dan boshlanadi
 interface Prefs {
-  preset: PeriodPreset;
   dur: number;
   mapType: StageMapType;
 }
-const DEFAULT_PREFS: Prefs = { preset: 'day', dur: 10, mapType: 'yandex#satellite' };
+const DEFAULT_PREFS: Prefs = { dur: 10, mapType: 'yandex#satellite' };
 
 function readPrefs(): Prefs {
   try {
@@ -75,7 +75,6 @@ function readPrefs(): Prefs {
     if (!raw) return DEFAULT_PREFS;
     const p = JSON.parse(raw) as Partial<Prefs>;
     return {
-      preset: PRESETS.some((x) => x.key === p.preset) ? (p.preset as PeriodPreset) : 'day',
       dur: DURATIONS.includes(p.dur as (typeof DURATIONS)[number]) ? (p.dur as number) : 10,
       mapType: p.mapType === 'yandex#map' ? 'yandex#map' : 'yandex#satellite',
     };
@@ -114,6 +113,7 @@ export function PresentationPage() {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
+  const [preset, setPreset] = useState<PeriodPreset>('day');
   // ?scene=loss — kerakli sahnadan ochish
   const [idx, setIdx] = useState(() =>
     Math.max(
@@ -141,7 +141,7 @@ export function PresentationPage() {
   }, []);
 
   const today = formatLocalDateISO(now);
-  const cmp = useStageRange(prefs.preset, today);
+  const cmp = useStageRange(preset, today);
   const A = usePeriodStats(cmp?.primary ?? null, { refetchInterval: 60_000 });
   const B = usePeriodStats(cmp?.compare ?? null, { refetchInterval: 5 * 60_000 });
 
@@ -149,7 +149,7 @@ export function PresentationPage() {
     () =>
       cmp
         ? buildScenes({
-            preset: prefs.preset,
+            preset: preset,
             primary: cmp.primary,
             compare: cmp.compare,
             a: A.set,
@@ -158,14 +158,36 @@ export function PresentationPage() {
             reportB: B.report,
           })
         : [],
-    [cmp, prefs.preset, A.set, B.set, A.report, B.report],
+    [cmp, preset, A.set, B.set, A.report, B.report],
   );
   const count = scenes.length;
-  const current = count ? idx % count : 0;
+  // idx < 0 — oldingi davrga qaytilganda uning oxirgi sahnasi
+  const current = count ? (idx < 0 ? count - 1 : idx % count) : 0;
   const scene = scenes[current];
 
-  const next = useCallback(() => setIdx((i) => (count ? (i + 1) % count : 0)), [count]);
-  const prev = useCallback(() => setIdx((i) => (count ? (i - 1 + count) % count : 0)), [count]);
+  // Davr sahnalari tugasa — keyingi davrga (Bugun → Hafta → Oy → Yil → Bugun)
+  const shiftPreset = useCallback((step: 1 | -1) => {
+    setPreset((p) => {
+      const i = PRESETS.findIndex((x) => x.key === p);
+      return PRESETS[(i + step + PRESETS.length) % PRESETS.length].key;
+    });
+  }, []);
+  const next = useCallback(() => {
+    if (!count) return;
+    if (current + 1 < count) setIdx(current + 1);
+    else {
+      shiftPreset(1);
+      setIdx(0);
+    }
+  }, [count, current, shiftPreset]);
+  const prev = useCallback(() => {
+    if (!count) return;
+    if (current > 0) setIdx(current - 1);
+    else {
+      shiftPreset(-1);
+      setIdx(-1);
+    }
+  }, [count, current, shiftPreset]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -295,14 +317,14 @@ export function PresentationPage() {
             <button
               key={p.key}
               type="button"
-              aria-pressed={prefs.preset === p.key}
+              aria-pressed={preset === p.key}
               onClick={() => {
-                updatePrefs({ preset: p.key });
+                setPreset(p.key);
                 setIdx(0);
               }}
               className={cn(
                 'h-9 rounded-full px-4 text-[15px] font-semibold transition-colors cursor-pointer',
-                prefs.preset === p.key ? 'bg-white text-black' : 'text-white/70 hover:text-white',
+                preset === p.key ? 'bg-white text-black' : 'text-white/70 hover:text-white',
               )}
             >
               {p.label}
@@ -324,7 +346,7 @@ export function PresentationPage() {
             </div>
           ) : (
             <div
-              key={`${scene.key}-${prefs.preset}`}
+              key={`${scene.key}-${preset}`}
               className="animate-in fade-in slide-in-from-bottom-3 duration-500"
             >
               <h1 className="text-[clamp(28px,2.6vw,46px)] font-semibold leading-tight tracking-tight">
@@ -440,7 +462,7 @@ export function PresentationPage() {
                 {i < current && <span className="absolute inset-0 bg-white/70" />}
                 {i === current && (
                   <span
-                    key={`${current}-${prefs.dur}-${prefs.preset}`}
+                    key={`${current}-${prefs.dur}-${preset}`}
                     className="absolute inset-0 origin-left bg-white"
                     style={{
                       animation: `pres-progress ${prefs.dur}s linear forwards`,

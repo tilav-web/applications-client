@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,13 +92,30 @@ describe('PresentationPage', () => {
     expect(await screen.findByText('Bugun tushgan arizalar')).toBeInTheDocument();
   });
 
-  it('switches the period and remembers it', async () => {
+  it('switches the period but always opens on today', async () => {
+    localStorage.setItem('uvd_presentation_prefs', JSON.stringify({ preset: 'week', dur: 10 }));
     setup();
     await screen.findByText('Bugun tushgan arizalar');
+    expect(screen.getByRole('button', { name: 'Kun' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Hafta' }));
     expect(await screen.findByText('Shu hafta tushgan arizalar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true');
-    expect(JSON.parse(localStorage.getItem('uvd_presentation_prefs') ?? '{}').preset).toBe('week');
+  });
+
+  it('moves to the next period after the last scene and back', async () => {
+    setup();
+    await screen.findByText('Bugun tushgan arizalar');
+    const steps = screen
+      .getAllByRole('button', { name: /./ })
+      .filter((b) => b.closest('nav[aria-label="Sahnalar"]')).length;
+    for (let i = 0; i < steps; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(await screen.findByText('Shu hafta tushgan arizalar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Kun' })).toHaveAttribute('aria-pressed', 'true'),
+    );
   });
 
   it('starts paused, plays with Space and exits with Escape', async () => {

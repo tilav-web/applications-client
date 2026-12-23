@@ -14,7 +14,7 @@ export interface NavItem {
   title: string;
   path: string;
   icon: LucideIcon;
-  category: 'main' | 'operations' | 'management' | 'system';
+  category: 'main' | 'records' | 'analytics' | 'operations' | 'management' | 'system';
   badge?: string;
   allowedRoles: string[]; // ['*'] for all, or specific roles like ['SUPER_ADMIN', 'ADMIN']
   requiresRoot?: boolean;
