@@ -20,7 +20,7 @@ import type { NavItem } from '@/types/navigation';
 
 export const AppSidebar = memo(function AppSidebar() {
   // Chetini sudrab kenglik sozlanadi; juda tor qilinsa faqat ikonkalar qoladi
-  const { collapsed, width, dragging, handleProps } = useSidebarResize();
+  const { collapsed, width, dragging, handleProps, toggle } = useSidebarResize();
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore(useShallow((s) => ({ user: s.user, logout: s.logout })));
@@ -340,8 +340,14 @@ export const AppSidebar = memo(function AppSidebar() {
             collapsed ? 'justify-center px-2' : 'justify-between px-4',
           )}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden ring-1 ring-primary/30 shadow-md shadow-primary/20 bg-background">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
+            aria-expanded={!collapsed}
+            className="flex items-center gap-3 min-w-0 rounded-full text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+          >
+            <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden transition-transform hover:scale-105 ring-1 ring-primary/30 shadow-md shadow-primary/20 bg-background">
               <img
                 src="/photo_2026-11-30_09-54-11.jpg"
                 alt="E-cyber logotipi"
@@ -356,7 +362,7 @@ export const AppSidebar = memo(function AppSidebar() {
                 Yagona Axborot Tizimi
               </span>
             </div>
-          </div>
+          </button>
         </div>
 
         {/* 2. NAVIGATION AREA (Scrollable independently, overflow-y-auto) */}

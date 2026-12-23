@@ -125,6 +125,7 @@ export function useSidebarResize() {
     collapsed: state.collapsed,
     width: state.collapsed ? SIDEBAR_COLLAPSED_WIDTH : state.width,
     dragging,
+    toggle,
     handleProps: {
       onPointerDown,
       onPointerMove,
