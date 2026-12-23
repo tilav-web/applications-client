@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildCardOwnerAndPhonePayload,
   cloneTransferWithSameParties,
   cloneTransferWithSameSender,
   createDefaultTransferEntry,
@@ -159,5 +160,27 @@ describe('application-form.helpers (Excel-style transfer grouping & cloning)', (
       { currency: 'UZS', total: 1_250_000 },
       { currency: 'USD', total: 600 },
     ]);
+  });
+});
+
+describe('buildCardOwnerAndPhonePayload', () => {
+  const owner = {
+    citizenId: 'cit-1',
+    detach: false,
+    fields: { full_name: '', phone_number: '901234567' },
+  };
+
+  it('sends owner fields for a separate card owner', () => {
+    const meta = buildCardOwnerAndPhonePayload(owner, '', undefined, null, 'other-citizen');
+    expect(meta.owner_citizen_id).toBe('cit-1');
+    expect(meta.owner).toEqual(owner.fields);
+  });
+
+  it('does not send a stale owner snapshot when the owner is the applicant', () => {
+    const meta = buildCardOwnerAndPhonePayload(owner, '901234567', undefined, owner, 'cit-1');
+    expect(meta.owner_citizen_id).toBe('cit-1');
+    expect(meta.owner).toBeUndefined();
+    expect(meta.phone_owner_citizen_id).toBe('cit-1');
+    expect(meta.phone_owner).toBeUndefined();
   });
 });

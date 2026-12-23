@@ -66,11 +66,24 @@ export function buildCardOwnerAndPhonePayload(
   phoneNumber?: string,
   phoneLinkType?: CardPhoneLinkType,
   phoneOwner?: CitizenEditorValue | null,
+  /**
+   * Arizachi fuqaro ID si. Karta/telefon egasi arizachining o'zi bo'lsa, egasining
+   * (yuklangan paytdagi) nusxasi yuborilmaydi — aks holda u arizachi bo'limida
+   * kiritilgan yangi ma'lumotlarni (masalan F.I.SH.) eski/bo'sh qiymat bilan bosib ketadi.
+   */
+  applicantCitizenId?: string | null,
 ) {
   const cleanPhone = (phoneNumber || '').replace(/\D/g, '');
-  const hasOwnerFields = Boolean(owner && !owner.detach && hasAnyCitizenField(owner.fields));
+  const isApplicant = (o?: CitizenEditorValue | null) =>
+    Boolean(applicantCitizenId && o && !o.detach && o.citizenId === applicantCitizenId);
+  const hasOwnerFields = Boolean(
+    owner && !owner.detach && !isApplicant(owner) && hasAnyCitizenField(owner.fields),
+  );
   const hasPhoneOwnerFields = Boolean(
-    phoneOwner && !phoneOwner.detach && hasAnyCitizenField(phoneOwner.fields),
+    phoneOwner &&
+    !phoneOwner.detach &&
+    !isApplicant(phoneOwner) &&
+    hasAnyCitizenField(phoneOwner.fields),
   );
   return {
     owner_citizen_id: owner?.detach ? null : owner?.citizenId || undefined,

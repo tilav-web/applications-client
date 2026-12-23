@@ -1750,12 +1750,14 @@ export function ApplicationCreatePage() {
           primary.victimCardPhone,
           primary.victimCardPhoneLinkType,
           primary.victimCardPhoneOwner,
+          selectedCitizenId,
         );
         const primaryReceiverMeta = buildCardOwnerAndPhonePayload(
           primary.receiverCardOwner,
           primary.receiverCardPhone,
           primary.receiverCardPhoneLinkType,
           primary.receiverCardPhoneOwner,
+          selectedCitizenId,
         );
         if (primary.victimCardId) {
           payload.card_id = primary.victimCardId;
@@ -1912,12 +1914,14 @@ export function ApplicationCreatePage() {
             entry.victimCardPhone,
             entry.victimCardPhoneLinkType,
             entry.victimCardPhoneOwner,
+            selectedCitizenId,
           );
           const entryReceiverMeta = buildCardOwnerAndPhonePayload(
             entry.receiverCardOwner,
             entry.receiverCardPhone,
             entry.receiverCardPhoneLinkType,
             entry.receiverCardPhoneOwner,
+            selectedCitizenId,
           );
 
           allCustomFields.push({
