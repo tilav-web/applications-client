@@ -279,25 +279,20 @@ export function ApplicationsPage() {
   const [districtFilter, setDistrictFilter] = useState<string>(
     () => searchParams.get('district_id') || '',
   );
-  const [crimeFilterOverride, setCrimeFilterOverride] = useState<string | null>(() => {
-    if (searchParams.has('crime_id')) {
-      return searchParams.get('crime_id') || '';
-    }
-    if (Array.from(searchParams.keys()).length > 0) {
-      return '';
-    }
-    return null;
-  });
+  // Default: jinoyat turi filtri bo'sh (barcha turlar); "Firibgarlik + O'g'rilik" faqat tezkor preset
+  const [crimeFilter, setCrimeFilterOverride] = useState<string>(
+    () => searchParams.get('crime_id') || '',
+  );
 
-  // Crimes Query (Jinoyat turlari filtri uchun — default "Firibgarlik + O'g'rilik" shu yerdan aniqlanadi)
-  const { data: crimesData, isPending: isCrimesPending } = useQuery({
+  // Crimes Query (Jinoyat turlari filtri va "Firibgarlik + O'g'rilik" preseti uchun)
+  const { data: crimesData } = useQuery({
     queryKey: ['crimes-autocomplete'],
     queryFn: () => crimesApi.getAll({ limit: 100 }),
     staleTime: 5 * 60_000,
   });
   const allCrimes = crimesData?.items ?? EMPTY_CRIMES;
 
-  const { defaultCrimeFilter, crimePresets } = useMemo(() => {
+  const crimePresets = useMemo(() => {
     const normCrimeLabel = (s?: string | null) =>
       (s || '')
         .toLowerCase()
@@ -311,24 +306,15 @@ export function ApplicationsPage() {
       return n.includes("o'g'rilik") || n.includes("o'g'irlik");
     });
     if (firibgarlikCrime && ogrilikCrime) {
-      return {
-        defaultCrimeFilter: `${firibgarlikCrime.id},${ogrilikCrime.id}`,
-        crimePresets: [
-          {
-            label: 'Firibgarlik + O‘g‘rilik',
-            values: [firibgarlikCrime.id, ogrilikCrime.id],
-          },
-        ] as FilterMultiSelectPreset[],
-      };
+      return [
+        {
+          label: 'Firibgarlik + O‘g‘rilik',
+          values: [firibgarlikCrime.id, ogrilikCrime.id],
+        },
+      ] as FilterMultiSelectPreset[];
     }
-    return {
-      defaultCrimeFilter: '',
-      crimePresets: [] as FilterMultiSelectPreset[],
-    };
+    return [] as FilterMultiSelectPreset[];
   }, [allCrimes]);
-
-  const crimeFilter = crimeFilterOverride !== null ? crimeFilterOverride : defaultCrimeFilter;
-  const isWaitingDefaultCrime = crimeFilterOverride === null && isCrimesPending;
   const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>(
     () => searchParams.get('crime_method_id') || '',
   );
@@ -558,7 +544,6 @@ export function ApplicationsPage() {
   // Crime Methods Query (Jinoyat usullari filtri uchun)
   const { data: crimeMethodsData } = useQuery({
     ...crimeMethodsActiveQueryOptions(crimeFilter || null),
-    enabled: !isWaitingDefaultCrime,
   });
   const allCrimeMethods = crimeMethodsData || [];
 
@@ -1779,7 +1764,6 @@ export function ApplicationsPage() {
     ],
     page,
     limit,
-    enabled: !isWaitingDefaultCrime,
     staleTime: 0,
     queryFn: async ({ page: p, limit: l }) => {
       const res = await applicationsApi.getAll({
@@ -1790,7 +1774,7 @@ export function ApplicationsPage() {
       return { data: res.items || [], meta: res.meta };
     },
   });
-  const isLoading = isApplicationsLoading || isWaitingDefaultCrime;
+  const isLoading = isApplicationsLoading;
 
   // 2. Ariza tanlash UX Mantiqi (Gmail-style excludedIds + all_filtered)
   const filterResetKey = JSON.stringify(currentFiltersPayload);

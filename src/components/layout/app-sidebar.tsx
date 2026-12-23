@@ -3,6 +3,7 @@ import { memo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
+import { CollapsedNavFlyout } from '@/components/layout/collapsed-nav-flyout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { navigationConfig } from '@/config/navigation';
@@ -128,6 +129,9 @@ export const AppSidebar = memo(function AppSidebar() {
           if (collapsed) {
             const isActive =
               item.path === '/' ? location.pathname === '/' : isItemGroupActive(item);
+            if (hasChildren) {
+              return <CollapsedNavFlyout key={item.id} item={item} isActive={isActive} />;
+            }
             return (
               <NavLink
                 key={item.id}
@@ -315,24 +319,10 @@ export const AppSidebar = memo(function AppSidebar() {
   return (
     <aside
       className={cn(
-        'relative z-20 border-r border-border/80 bg-card/60 backdrop-blur-md flex flex-col h-full shrink-0 select-none transition-[width] duration-200',
+        'border-r border-border/80 bg-card/60 backdrop-blur-md flex flex-col h-full shrink-0 select-none transition-[width] duration-200',
         collapsed ? 'w-[76px]' : 'w-64 lg:w-72',
       )}
     >
-      <button
-        type="button"
-        onClick={toggleCollapsed}
-        title={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
-        aria-label={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
-        aria-expanded={!collapsed}
-        className="absolute -right-3 top-[52px] z-30 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-foreground hover:bg-muted cursor-pointer"
-      >
-        {collapsed ? (
-          <PanelLeftOpen className="h-3.5 w-3.5" />
-        ) : (
-          <PanelLeftClose className="h-3.5 w-3.5" />
-        )}
-      </button>
       {/* 1. TOP HEADER (Fixed, Outside Scroll) */}
       <div
         className={cn(
@@ -370,6 +360,26 @@ export const AppSidebar = memo(function AppSidebar() {
 
       {/* 3. BOTTOM FOOTER WITH LOGOUT BUTTON (Fixed, completely outside scroll!) */}
       <div className="p-3 border-t border-border/60 bg-card/90 shrink-0 space-y-2">
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          title={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
+          aria-label={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
+          aria-expanded={!collapsed}
+          className={cn(
+            'flex h-9 w-full items-center gap-2.5 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground cursor-pointer',
+            collapsed ? 'justify-center' : 'px-3',
+          )}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-5 w-5" />
+          ) : (
+            <>
+              <PanelLeftClose className="h-4 w-4" />
+              <span>Menyuni yig‘ish</span>
+            </>
+          )}
+        </button>
         <div
           className={cn('flex items-center justify-between px-1 text-xs', collapsed && 'hidden')}
         >
