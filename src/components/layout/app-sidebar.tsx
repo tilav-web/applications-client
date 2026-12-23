@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { memo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -7,10 +7,32 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { navigationConfig } from '@/config/navigation';
 import { preloadRouteChunk } from '@/lib/route-preloader';
+import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import type { NavItem } from '@/types/navigation';
 
+const COLLAPSED_KEY = 'uvd_sidebar_collapsed';
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const AppSidebar = memo(function AppSidebar() {
+  // Yig'ilgan holatda faqat kattaroq ikonkalar qoladi (brauzerda eslab qolinadi)
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !c;
+    });
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore(useShallow((s) => ({ user: s.user, logout: s.logout })));
@@ -92,12 +114,40 @@ export const AppSidebar = memo(function AppSidebar() {
 
     return (
       <div className="space-y-1">
-        <div className="px-3 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-          {title}
-        </div>
+        {collapsed ? (
+          <div className="mx-3 mb-2 h-px bg-border" aria-hidden="true" />
+        ) : (
+          <div className="px-3 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            {title}
+          </div>
+        )}
         {items.map((item) => {
           const Icon = item.icon;
           const hasChildren = Boolean(item.children && item.children.length > 0);
+
+          if (collapsed) {
+            const isActive =
+              item.path === '/' ? location.pathname === '/' : isItemGroupActive(item);
+            return (
+              <NavLink
+                key={item.id}
+                to={item.path}
+                end={item.path === '/'}
+                title={item.title}
+                aria-label={item.title}
+                onMouseEnter={() => preloadRouteChunk(item.path)}
+                onFocus={() => preloadRouteChunk(item.path)}
+                className={cn(
+                  'flex h-11 w-full items-center justify-center rounded-lg transition-all',
+                  isActive
+                    ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
+                    : 'text-primary hover:bg-muted/60',
+                )}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+              </NavLink>
+            );
+          }
 
           if (hasChildren && item.children) {
             const isGroupActive = isItemGroupActive(item);
@@ -263,9 +313,33 @@ export const AppSidebar = memo(function AppSidebar() {
   };
 
   return (
-    <aside className="w-64 lg:w-72 border-r border-border/80 bg-card/60 backdrop-blur-md flex flex-col h-full shrink-0 select-none">
+    <aside
+      className={cn(
+        'relative z-20 border-r border-border/80 bg-card/60 backdrop-blur-md flex flex-col h-full shrink-0 select-none transition-[width] duration-200',
+        collapsed ? 'w-[76px]' : 'w-64 lg:w-72',
+      )}
+    >
+      <button
+        type="button"
+        onClick={toggleCollapsed}
+        title={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
+        aria-label={collapsed ? 'Menyuni ochish' : 'Menyuni yig‘ish'}
+        aria-expanded={!collapsed}
+        className="absolute -right-3 top-[52px] z-30 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:text-foreground hover:bg-muted cursor-pointer"
+      >
+        {collapsed ? (
+          <PanelLeftOpen className="h-3.5 w-3.5" />
+        ) : (
+          <PanelLeftClose className="h-3.5 w-3.5" />
+        )}
+      </button>
       {/* 1. TOP HEADER (Fixed, Outside Scroll) */}
-      <div className="h-16 px-4 border-b border-border/60 flex items-center justify-between shrink-0">
+      <div
+        className={cn(
+          'h-16 border-b border-border/60 flex items-center shrink-0',
+          collapsed ? 'justify-center px-2' : 'justify-between px-4',
+        )}
+      >
         <div className="flex items-center gap-3 min-w-0">
           <div className="h-11 w-11 shrink-0 rounded-full overflow-hidden ring-1 ring-primary/30 shadow-md shadow-primary/20 bg-background">
             <img
@@ -274,7 +348,7 @@ export const AppSidebar = memo(function AppSidebar() {
               className="h-full w-full object-cover scale-[1.03]"
             />
           </div>
-          <div className="flex flex-col min-w-0">
+          <div className={cn('flex flex-col min-w-0', collapsed && 'hidden')}>
             <span className="font-bold text-base tracking-tight text-foreground truncate">
               E-cyber
             </span>
@@ -286,7 +360,7 @@ export const AppSidebar = memo(function AppSidebar() {
       </div>
 
       {/* 2. NAVIGATION AREA (Scrollable independently, overflow-y-auto) */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-5">
+      <div className={cn('flex-1 overflow-y-auto space-y-5', collapsed ? 'px-2.5 py-3' : 'p-3')}>
         {renderNavGroup('Ish yuritish', mainItems)}
         {renderNavGroup('Ma‘lumotlar bazasi', recordItems)}
         {renderNavGroup('Tahlil', analyticsItems)}
@@ -296,7 +370,9 @@ export const AppSidebar = memo(function AppSidebar() {
 
       {/* 3. BOTTOM FOOTER WITH LOGOUT BUTTON (Fixed, completely outside scroll!) */}
       <div className="p-3 border-t border-border/60 bg-card/90 shrink-0 space-y-2">
-        <div className="flex items-center justify-between px-1 text-xs">
+        <div
+          className={cn('flex items-center justify-between px-1 text-xs', collapsed && 'hidden')}
+        >
           <span className="text-muted-foreground text-[11px]">Hodim:</span>
           <span className="font-mono font-bold text-primary text-[11px]">@{user?.username}</span>
         </div>
@@ -305,10 +381,12 @@ export const AppSidebar = memo(function AppSidebar() {
           variant="outline"
           size="sm"
           onClick={handleLogout}
+          title="Tizimdan chiqish"
+          aria-label="Tizimdan chiqish"
           className="w-full justify-center gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/20 h-9 text-xs transition-colors"
         >
-          <LogOut className="h-3.5 w-3.5" />
-          <span>Tizimdan chiqish</span>
+          <LogOut className={collapsed ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
+          {!collapsed && <span>Tizimdan chiqish</span>}
         </Button>
       </div>
     </aside>
