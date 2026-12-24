@@ -2,6 +2,12 @@
  * 3D sahna moduli (vendor/sahna3d.js, E-cyber-namuna.html dan): three.js + Qashqadaryoning
  * sun'iy yo'ldosh rasmli relyef xaritasi. ~1.7 MB — faqat kerak bo'lganda (taqdimot) yuklanadi,
  * hash nomli asset sifatida `/assets/` keshiga tushadi.
+ *
+ * Modul minifikatsiya qilingan (manbasi yo'q). Unga kiritilgan mahalliy o'zgartirishlar:
+ * - `land.fill()` — tumanlarni rangga bo'yash: relyef shader'iga `fc[17]` (rang) va `fw[17]`
+ *   (kuch) uniform'lari, tuman ustunlari ham shu rangda;
+ * - tuman chegaralari qalinroq (`vh(..., .038, .03)`) va deyarli shaffofsiz (opacity .92).
+ * Modulni namunadan qayta olinsa, bu o'zgartirishlar qayta kiritilishi kerak.
  */
 import sahnaUrl from './vendor/sahna3d.js?url';
 
@@ -17,6 +23,8 @@ export interface E3DPin {
 export interface E3DLand {
   /** Tuman ustunlari: `v` nisbiy balandlik, `selected` — ajratilgan tuman ('' — hammasi) */
   data(list: Array<{ name: string; v: number }>, selected: string): void;
+  /** Tumanlarni bo'yash: `color` — hex son (0xdc2626), `w` — kuch 0..1 (standart 0.6); ro'yxatda yo'q tuman bo'yalmaydi */
+  fill(list: Array<{ name: string; color: number | null; w?: number }>): void;
   /** Kanvas o'lchami (CSS px) */
   fit(width: number, height: number): void;
   /** Xaritani kanvas ichidagi to'rtburchakka joylash: [chap, tepa, o'ng, past] */

@@ -9,6 +9,7 @@ import type { MapValue } from './presentation-scenes';
 
 const land = {
   data: vi.fn(),
+  fill: vi.fn(),
   fit: vi.fn(),
   pose: vi.fn(),
   theme: vi.fn(),
@@ -98,6 +99,19 @@ describe('PresentationMap3D', () => {
     expect(land.freeze).toHaveBeenCalled();
   });
 
+  it('paints districts red / yellow / green like the dashboard map', async () => {
+    renderMap();
+    await waitFor(() => expect(land.fill).toHaveBeenCalled());
+    const list = land.fill.mock.lastCall?.[0] as Array<{ name: string; color: number; w: number }>;
+    const byName = Object.fromEntries(list.map((d) => [d.name, d]));
+    // max = 5: Qarshi sh. 5 (100%) qizil, Ko'kdala 3 (60%) qizil, Qarshi t. 1 (20%) och sariq, Nishon 0 yashil
+    expect(byName['Qarshi sh.'].color).toBe(0xdc2626);
+    expect(byName['Ko\u02BBkdala'].color).toBe(0xdc2626);
+    expect(byName['Qarshi t.'].color).toBe(0xfde047);
+    expect(byName.Nishon.color).toBe(0x10b981);
+    expect(byName.Nishon.w).toBeLessThan(byName['Qarshi sh.'].w);
+  });
+
   it('zeroes districts outside the officer scope', async () => {
     renderMap({ allowedDistrictNames: ['Qarshi sh.'], highlight: null });
     await waitFor(() => expect(land.data).toHaveBeenCalled());
@@ -110,6 +124,9 @@ describe('PresentationMap3D', () => {
       ],
       '',
     );
+    const filled = land.fill.mock.lastCall?.[0] as Array<{ name: string; color: number | null }>;
+    expect(filled.find((d) => d.name === 'Nishon')?.color).toBeNull();
+    expect(filled.find((d) => d.name === 'Qarshi sh.')?.color).toBe(0xdc2626);
   });
 
   it('falls back when WebGL2 is missing, without loading the module', async () => {

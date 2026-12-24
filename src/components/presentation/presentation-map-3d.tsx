@@ -1,6 +1,10 @@
 import { memo, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
 import { normName } from '@/components/comparison/comparison-utils';
+import {
+  computeMapRiskSummary,
+  getDistrictRiskAssessment,
+} from '@/components/dashboard/map-risk-scale';
 import { type E3DLand, type E3DPin, hasWebGL2, loadE3D } from '@/lib/e3d/load-e3d';
 
 import type { MapValue } from './presentation-scenes';
@@ -130,31 +134,43 @@ export const PresentationMap3D = memo(function PresentationMap3D({
     [allowedDistrictNames],
   );
 
-  // 3. Sahna qiymatlari → ustunlar va yorliqlar
-  const pins = useMemo(() => {
+  // 3. Sahna qiymatlari → Dashboard'dagi kabi xavf rangi (qizil / sariq / yashil), ustun va yorliq
+  const districts = useMemo(() => {
     const hl = highlight ? normName(highlight) : null;
-    return geoNames
-      .map((name) => {
-        const key = normName(name);
-        const v = allowed && !allowed.has(key) ? undefined : values.get(key);
-        return { name, key, value: v?.value ?? 0, label: v?.label ?? '0', hot: key === hl };
-      })
-      .filter((p) => p.value > 0 || p.hot);
+    const rows = geoNames.map((name) => {
+      const key = normName(name);
+      const inScope = !allowed || allowed.has(key);
+      const v = inScope ? values.get(key) : undefined;
+      return { name, key, inScope, value: v?.value ?? 0, label: v?.label ?? '0', hot: key === hl };
+    });
+    const stats = rows.filter((r) => r.inScope).map((r) => ({ name: r.name, count: r.value }));
+    const summary = computeMapRiskSummary(stats);
+    return rows.map((r) => {
+      const risk = r.inScope
+        ? getDistrictRiskAssessment({ name: r.name, count: r.value }, summary, 'absolute')
+        : null;
+      return { ...r, risk: risk?.level ?? null, color: risk?.colors.fillColor ?? null };
+    });
   }, [geoNames, values, highlight, allowed]);
+
+  const pins = useMemo(() => districts.filter((d) => d.value > 0 || d.hot), [districts]);
 
   useEffect(() => {
     const land = landRef.current;
-    if (!land || geoNames.length === 0) return;
-    const hl = highlight ? normName(highlight) : null;
-    land.data(
-      geoNames.map((name) => {
-        const key = normName(name);
-        const v = allowed && !allowed.has(key) ? 0 : (values.get(key)?.value ?? 0);
-        return { name, v };
-      }),
-      geoNames.find((n) => normName(n) === hl) ?? '',
+    if (!land || districts.length === 0) return;
+    land.fill(
+      districts.map((d) => ({
+        name: d.name,
+        color: d.color ? parseInt(d.color.slice(1), 16) : null,
+        // Arizasi yo'q (yashil) tuman yengilroq bo'yaladi — e'tibor qizil/sariqda bo'lsin
+        w: d.risk === 'LOW' ? 0.38 : 0.62,
+      })),
     );
-  }, [geoNames, values, highlight, allowed]);
+    land.data(
+      districts.map((d) => ({ name: d.name, v: d.inScope ? d.value : 0 })),
+      districts.find((d) => d.hot)?.name ?? '',
+    );
+  }, [districts]);
 
   // 4. Ushlab aylantirish, g'ildirak bilan yaqinlashtirish, ikki marta bosish — asl holat
   useEffect(() => {
@@ -225,6 +241,17 @@ export const PresentationMap3D = memo(function PresentationMap3D({
           background: `linear-gradient(90deg, ${backdrop} 0%, ${backdrop}e6 55%, transparent 100%)`,
         }}
       />
+      {/* Tepa va pastdagi boshqaruv (soat, davr, sahna tugmalari) yorug' xarita ustida ko'rinsin */}
+      <div
+        className="absolute inset-x-0 top-0 h-[18%]"
+        style={{ background: `linear-gradient(180deg, ${backdrop}d9 0%, transparent 100%)` }}
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 h-[24%]"
+        style={{
+          background: `linear-gradient(0deg, ${backdrop} 0%, ${backdrop}cc 45%, transparent 100%)`,
+        }}
+      />
       <div ref={pinsRef} className="absolute inset-0">
         {pins.map((p) => (
           <span
@@ -236,6 +263,13 @@ export const PresentationMap3D = memo(function PresentationMap3D({
               color: p.hot ? '#0a1428' : '#ffffff',
             }}
           >
+            {p.color && (
+              <i
+                className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/70"
+                style={{ background: p.color }}
+                aria-hidden="true"
+              />
+            )}
             <span>{shortName(p.name)}</span>
             <b className="tabular-nums">{p.label}</b>
           </span>
