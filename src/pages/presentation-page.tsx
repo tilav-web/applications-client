@@ -331,14 +331,17 @@ export function PresentationPage() {
             </button>
           ))}
         </div>
-        <div className="ml-6 text-[64px] font-bold leading-none tabular-nums tracking-tight">
+        <div className="ml-[1.5vw] text-[clamp(32px,min(3.4vw,7vh),64px)] font-bold leading-none tabular-nums tracking-tight">
           {p2(now.getHours())}:{p2(now.getMinutes())}
         </div>
       </header>
 
       {/* Sahna */}
-      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-[2vw] px-[4vw]">
-        <section className="flex min-w-0 flex-col justify-center py-[3vh]" aria-live="polite">
+      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] grid-rows-[minmax(0,1fr)] gap-[2vw] px-[4vw] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
+        <section
+          className="flex min-h-0 min-w-0 flex-col justify-center overflow-hidden py-[3vh]"
+          aria-live="polite"
+        >
           {loading || !scene ? (
             <div className="flex items-center gap-3 text-xl text-white/60">
               <Loader2 className="h-6 w-6 animate-spin" />
@@ -349,7 +352,7 @@ export function PresentationPage() {
               key={`${scene.key}-${preset}`}
               className="animate-in fade-in slide-in-from-bottom-3 duration-500"
             >
-              <h1 className="text-[clamp(28px,2.6vw,46px)] font-semibold leading-tight tracking-tight">
+              <h1 className="text-[clamp(22px,min(2.6vw,4.6vh),46px)] font-semibold leading-tight tracking-tight">
                 {scene.title}
               </h1>
               {scene.value ? (
@@ -358,8 +361,8 @@ export function PresentationPage() {
                   style={{
                     fontSize:
                       scene.value.format === 'money'
-                        ? 'clamp(72px, 8.5vw, 168px)'
-                        : 'clamp(96px, 12vw, 230px)',
+                        ? 'clamp(44px, min(8.5vw, 15vh), 168px)'
+                        : 'clamp(56px, min(12vw, 21vh), 230px)',
                   }}
                   data-testid="presentation-value"
                 >
@@ -367,14 +370,14 @@ export function PresentationPage() {
                 </div>
               ) : (
                 <div
-                  className="mt-[2vh] font-bold leading-[1.02] tracking-[-0.03em]"
-                  style={{ fontSize: 'clamp(48px, 5.2vw, 100px)' }}
+                  className="mt-[2vh] line-clamp-4 font-bold leading-[1.02] tracking-[-0.03em] [overflow-wrap:anywhere]"
+                  style={{ fontSize: bigTextSize(scene.big) }}
                 >
                   {scene.big}
                 </div>
               )}
               <p
-                className="mt-[2.5vh] max-w-[40ch] text-[clamp(20px,1.75vw,32px)] font-semibold leading-snug"
+                className="mt-[2.5vh] max-w-[40ch] text-[clamp(16px,min(1.75vw,3.2vh),32px)] font-semibold leading-snug"
                 style={{ color: TONE_COLOR[scene.tone] }}
               >
                 {scene.note}
@@ -382,14 +385,14 @@ export function PresentationPage() {
 
               {scene.list.length > 0 && (
                 <div className="mt-[4vh] max-w-[760px]">
-                  <h2 className="mb-3 text-[clamp(17px,1.25vw,22px)] font-semibold text-white/80">
+                  <h2 className="mb-3 text-[clamp(14px,min(1.25vw,2.3vh),22px)] font-semibold text-white/80">
                     {scene.listTitle}
                   </h2>
                   <ul className="space-y-[1.3vh]">
                     {scene.list.map((item) => (
                       <li
                         key={item.label}
-                        className="grid grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto] items-center gap-4 text-[clamp(17px,1.4vw,26px)]"
+                        className="grid grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto] items-center gap-4 text-[clamp(14px,min(1.4vw,2.6vh),26px)]"
                       >
                         <span
                           className={cn(
@@ -429,7 +432,7 @@ export function PresentationPage() {
           )}
         </section>
 
-        <section className="relative my-[2vh] min-h-0 overflow-hidden rounded-[28px] ring-1 ring-white/10">
+        <section className="relative my-[2vh] min-h-0 overflow-hidden rounded-[28px] ring-1 ring-white/10 max-md:min-h-[240px]">
           {scene && (
             <PresentationMap
               values={scene.map}
@@ -445,21 +448,29 @@ export function PresentationPage() {
       {/* Pastki boshqaruv */}
       <footer
         className={cn(
-          'flex shrink-0 items-end gap-6 px-[4vw] pb-[3.5vh] pt-[2vh] transition-opacity duration-500',
+          'flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 px-[4vw] pb-[3.5vh] pt-[2vh] transition-opacity duration-500',
           hideChrome && 'opacity-30',
         )}
       >
-        <nav className="flex min-w-0 flex-1 gap-[1.2vw]" aria-label="Sahnalar">
+        <nav className="flex min-w-[min(100%,420px)] flex-1 gap-[0.6vw]" aria-label="Sahnalar">
           {scenes.map((s, i) => (
             <button
               key={s.key}
               type="button"
               onClick={() => setIdx(i)}
               aria-current={i === current ? 'step' : undefined}
-              className="group min-w-0 flex-1 text-left cursor-pointer"
+              className={cn(
+                'group min-w-0 flex-1 rounded-xl px-3 pb-2 pt-2.5 text-left transition-colors cursor-pointer',
+                i === current ? 'bg-white/[0.12] ring-1 ring-white/25' : 'hover:bg-white/[0.05]',
+              )}
             >
-              <span className="relative block h-[3px] overflow-hidden rounded-full bg-white/15">
-                {i < current && <span className="absolute inset-0 bg-white/70" />}
+              <span
+                className={cn(
+                  'relative block overflow-hidden rounded-full',
+                  i === current ? 'h-[5px] bg-white/30' : 'h-[3px] bg-white/15',
+                )}
+              >
+                {i < current && <span className="absolute inset-0 bg-white/35" />}
                 {i === current && (
                   <span
                     key={`${current}-${prefs.dur}-${preset}`}
@@ -474,8 +485,12 @@ export function PresentationPage() {
               </span>
               <span
                 className={cn(
-                  'mt-3 block truncate text-[clamp(15px,1.15vw,20px)] font-semibold transition-colors',
-                  i === current ? 'text-white' : 'text-white/55 group-hover:text-white/85',
+                  'mt-2 block truncate text-[clamp(14px,min(1.15vw,2.2vh),20px)] transition-colors',
+                  i === current
+                    ? 'font-bold text-white'
+                    : i < current
+                      ? 'font-semibold text-white/45 group-hover:text-white/85'
+                      : 'font-semibold text-white/60 group-hover:text-white/85',
                 )}
               >
                 {s.tab}
@@ -535,6 +550,14 @@ export function PresentationPage() {
       </footer>
     </div>
   );
+}
+
+/** Uzun matnli sahna (masalan, usul nomi) — uzunligiga qarab shrift kichrayadi, balandlikka ham sig'adi */
+function bigTextSize(text: string | undefined): string {
+  const len = text?.length ?? 0;
+  if (len <= 18) return 'clamp(36px, min(5.2vw, 10vh), 100px)';
+  if (len <= 40) return 'clamp(30px, min(4.2vw, 7.5vh), 84px)';
+  return 'clamp(26px, min(3.3vw, 5.6vh), 68px)';
 }
 
 function StageButton({

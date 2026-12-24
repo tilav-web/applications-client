@@ -206,6 +206,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
         <div
           ref={containerRef}
           onScroll={handleMainScroll}
+          data-drag-scroll="self"
           onMouseDown={handleMouseDown}
           onClickCapture={handleClickCapture}
           onWheel={handleWheel}

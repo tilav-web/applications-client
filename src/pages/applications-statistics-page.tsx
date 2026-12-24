@@ -877,6 +877,7 @@ export function ApplicationsStatisticsPage() {
         )}
         <div
           ref={tableScrollRef}
+          data-drag-scroll="self"
           onMouseDown={handleTableMouseDown}
           onClickCapture={handleTableClickCapture}
           onScroll={syncTableScrollState}

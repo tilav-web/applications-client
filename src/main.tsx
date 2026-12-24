@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { tryReloadOnceOnChunkError } from '@/components/ui/route-error-boundary';
+import { installDragScroll } from '@/lib/drag-scroll';
 
 import { App } from './App';
 
@@ -12,6 +13,9 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   tryReloadOnceOnChunkError();
 });
+
+// Gorizontal scroll bloklarini sichqoncha bilan ushlab surish (barcha sahifalarda)
+installDragScroll();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

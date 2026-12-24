@@ -614,3 +614,13 @@ body {
     animation: none;
   }
 }
+
+/* Global ushlab surish (lib/drag-scroll.ts) */
+[data-drag-scroll-hint] {
+  cursor: grab;
+}
+html.drag-scrolling,
+html.drag-scrolling * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}

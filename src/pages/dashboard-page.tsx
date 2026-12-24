@@ -3,7 +3,6 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   CreditCard,
   FileText,
   Loader2,
@@ -51,7 +50,6 @@ import {
   type CalendarPeriodKey,
   createDefaultWeekSelection,
   formatDateDMY,
-  formatDateTimeDMY,
   formatLocalDateISO,
   MONTH_NAMES_UZ,
   resolveCalendarPeriodParams,
@@ -68,41 +66,8 @@ const formatCurrency = (amount?: number | null) => {
   return new Intl.NumberFormat('uz-UZ').format(Math.round(amount)) + ' UZS';
 };
 
-const formatDate = (dateStr?: string | null) => {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    return formatDateTimeDMY(d);
-  } catch {
-    return dateStr;
-  }
-};
-
 const EMPTY_DISTRICTS: DistrictStat[] = [];
 const EMPTY_NEIGHBORHOODS: NeighborhoodStat[] = [];
-
-const STATUS_CONFIG: Record<string, { label: string; color: string; badgeClass: string }> = {
-  YANGI: {
-    label: 'Yangi',
-    color: 'var(--primary)',
-    badgeClass: 'bg-info/10 text-info border-info/30',
-  },
-  JARAYONDA: {
-    label: 'Jarayonda',
-    color: 'var(--warning)',
-    badgeClass: 'bg-warning/10 text-warning border-warning/30',
-  },
-  HAL_QILINDI: {
-    label: 'Hal qilindi',
-    color: 'var(--success)',
-    badgeClass: 'bg-success/10 text-success border-success/30',
-  },
-  RAD_ETILDI: {
-    label: 'Rad etildi',
-    color: 'var(--danger)',
-    badgeClass: 'bg-danger/10 text-danger border-danger/30',
-  },
-};
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -395,7 +360,6 @@ export function DashboardPage() {
   const mahallaData = data?.byNeighborhood || [];
   const crimeData = data?.byCrime || [];
   const providerData = data?.byPaymentProvider || [];
-  const recentApps = data?.recentApplications || [];
 
   return (
     <div className="w-full space-y-3 pb-12">
@@ -1140,106 +1104,6 @@ export function DashboardPage() {
               </CardContent>
             </Card>
           )}
-
-          {/* ===================================================================== */}
-          {/* 4. RECENT LIVE APPLICATIONS TABLE */}
-          {/* ===================================================================== */}
-          <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-sm overflow-hidden">
-            <CardHeader className="p-5 pb-3 border-b border-border/40 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-primary" />
-                  <span>So‘nggi Qayd Etilgan Arizalar</span>
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Tizimga kelib tushgan eng so‘nggi arizalar va ularning holati
-                </CardDescription>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                data-nav-to="/applications"
-                onClick={() => navigate('/applications')}
-                className="text-xs gap-1 text-primary hover:text-primary font-semibold"
-              >
-                <span>Barchasini ko‘rish</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </CardHeader>
-            <CardContent className="p-0">
-              {recentApps.length === 0 ? (
-                <div className="py-12 text-center text-xs text-muted-foreground">
-                  Arizalar ro‘yxati bo‘sh
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="bg-muted/40 border-b border-border/50 text-muted-foreground uppercase text-[10px] font-semibold">
-                      <tr>
-                        <th className="px-4 py-3">№ Ariza Raqami</th>
-                        <th className="px-4 py-3">Murojaat / Jabrlanuvchi</th>
-                        <th className="px-4 py-3">Hudud & Jinoyat Turi</th>
-                        <th className="px-4 py-3">Zarar Summasi</th>
-                        <th className="px-4 py-3">Holati</th>
-                        <th className="px-4 py-3 text-right">Sana</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
-                      {recentApps.map((app) => {
-                        const statusCfg =
-                          STATUS_CONFIG[app.status || 'YANGI'] || STATUS_CONFIG.YANGI;
-                        return (
-                          <tr
-                            key={app.id}
-                            data-nav-to={`/applications/${app.id}`}
-                            onClick={() => navigate(`/applications/${app.id}`)}
-                            className="hover:bg-muted/40 transition-colors cursor-pointer"
-                          >
-                            <td className="px-4 py-3 font-mono font-bold text-primary">
-                              {app.application_number || '—'}
-                            </td>
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-foreground truncate max-w-xs">
-                                {app.description || 'Murojaat tafsiloti'}
-                              </p>
-                              {app.citizen_name && (
-                                <p className="text-[11px] text-muted-foreground">
-                                  {app.citizen_name}
-                                </p>
-                              )}
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="space-y-0.5">
-                                {app.district_name && (
-                                  <p className="text-foreground">{app.district_name}</p>
-                                )}
-                                {app.crime_article && (
-                                  <p className="font-mono text-[10px] text-primary">
-                                    {app.crime_article}
-                                  </p>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 font-mono font-bold text-danger">
-                              {app.amount ? formatCurrency(app.amount) : '—'}
-                            </td>
-                            <td className="px-4 py-3">
-                              <Badge className={`text-[10px] font-mono ${statusCfg.badgeClass}`}>
-                                {statusCfg.label}
-                              </Badge>
-                            </td>
-                            <td className="px-4 py-3 text-right font-mono text-muted-foreground">
-                              {formatDate(app.date || app.created_at)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </>
       )}
     </div>
