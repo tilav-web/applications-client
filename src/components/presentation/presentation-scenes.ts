@@ -32,7 +32,7 @@ export const SCENE_KEYS = [
   'apps',
   'districts',
   'loss',
-  'status',
+  'repeat',
   'methods',
   'cases',
   'result',
@@ -376,47 +376,33 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 4. Holatlar — davrda tushgan arizalardan hali ko'rib chiqilayotganlari
+  // 4. Takroriy murojaatlar — avval ham murojaat qilgan fuqarolar
   {
+    const nA = rowA?.repeatCount ?? 0;
+    const nB = rowB?.repeatCount ?? 0;
     const total = rowA?.totalCount ?? 0;
-    const fresh = rowA?.newCount ?? 0;
-    const progress = rowA?.inProgressCount ?? 0;
-    const resolved = rowA?.resolvedCount ?? 0;
-    const rejected = rowA?.rejectedCount ?? 0;
-    const open = fresh + progress;
-    const max = Math.max(fresh, progress, resolved, rejected, 1);
-    const statusRows = [
-      { label: 'Yangi', n: fresh },
-      { label: 'Jarayonda', n: progress },
-      { label: 'Hal qilingan', n: resolved },
-      { label: 'Rad etilgan', n: rejected },
-    ];
+    const c = changeNote(preset, nA, nB);
     const rows = (reportA?.rows ?? []).map((r) => ({
       name: r.districtName,
-      value: (r.newCount ?? 0) + (r.inProgressCount ?? 0),
+      value: r.repeatCount ?? 0,
     }));
     scenes.push({
-      key: 'status',
-      tab: 'Holatlar',
-      title: 'Ko‘rib chiqilayotgan arizalar',
-      value: { n: open, format: 'count' },
+      key: 'repeat',
+      tab: 'Takroriy',
+      title: 'Takroriy murojaatlar',
+      value: { n: nA, format: 'count' },
       note:
-        total === 0
-          ? 'Bu davrda ariza yo‘q.'
-          : open === 0
-            ? `${fmtInt(total)} ta arizaning barchasi ko‘rib chiqilgan.`
-            : `${fmtInt(total)} ta arizadan ${fmtInt(open)} tasi hali hal qilinmagan (${Math.round(
-                (open / total) * 100,
-              )}%).`,
-      tone: total === 0 || open === 0 ? 'good' : 'same',
-      listTitle: 'Holatlar bo‘yicha',
-      list: statusRows.map((r) => ({
-        label: r.label,
-        value: fmtInt(r.n),
-        bar: (r.n / max) * 100,
-      })),
+        nA === 0 && nB === 0
+          ? 'Takroriy murojaat qayd etilmagan.'
+          : `${total ? `${fmtInt(total)} ta arizadan ${Math.round((nA / total) * 100)}%. ` : ''}${c.text}`,
+      tone: nA === 0 ? 'good' : toneOf(c.dir),
+      listTitle: 'Eng ko‘p takroriy murojaat',
+      list: topList(rows, 'count', 5, sel),
       map: mapFrom(rows, 'count'),
-      link: appsLink,
+      link: listLink('/applications', primary, {
+        repeat_type: 'REPEAT',
+        ...(selId ? { district_id: selId } : {}),
+      }),
     });
   }
 

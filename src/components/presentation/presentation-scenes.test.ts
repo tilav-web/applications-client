@@ -39,9 +39,7 @@ function report(
       resolvedCount: resolved,
       resolutionRate: total ? (resolved / total) * 100 : 0,
       slaOverdueCount: sum((r) => r.overdue),
-      newCount: sum((r) => r.overdue),
-      inProgressCount: rows.length,
-      rejectedCount: 0,
+      repeatCount: sum((r) => r.overdue),
       methodCounts: { c1: { m1: sum((r) => r.m1), m2: sum((r) => r.m2) } },
     } as unknown as DistrictReportResponse['summary'],
     rows: rows.map((r) => ({
@@ -50,10 +48,7 @@ function report(
       totalCount: r.total,
       resolutionRate: r.rate,
       slaOverdueCount: r.overdue,
-      newCount: r.overdue,
-      inProgressCount: 1,
-      resolvedCount: Math.round((r.rate / 100) * r.total),
-      rejectedCount: 0,
+      repeatCount: r.overdue,
       methodCounts: mk(r),
     })) as unknown as DistrictReportResponse['rows'],
   };
@@ -141,19 +136,16 @@ describe('buildScenes', () => {
     expect(s.list[0]).toMatchObject({ label: 'Qarshi sh.', value: '9,5 mln' });
   });
 
-  it('shows applications still under review with a status breakdown', () => {
-    const st = by('status');
-    expect(st.tab).toBe('Holatlar');
-    // yangi 2 + jarayonda 2 (har tumanda 1)
-    expect(st.value).toEqual({ n: 4, format: 'count' });
-    expect(st.note).toBe('6 ta arizadan 4 tasi hali hal qilinmagan (67%).');
-    expect(st.list.map((i) => [i.label, i.value])).toEqual([
-      ['Yangi', '2'],
-      ['Jarayonda', '2'],
-      ['Hal qilingan', '4'],
-      ['Rad etilgan', '0'],
+  it('counts repeat applications and ranks districts by them', () => {
+    const r = by('repeat');
+    expect(r.tab).toBe('Takroriy');
+    expect(r.value).toEqual({ n: 2, format: 'count' });
+    expect(r.note).toBe('6 ta arizadan 33%. Kechagidan 1 ta ko‘p (+100%).');
+    expect(r.tone).toBe('bad');
+    expect(r.list).toEqual([
+      expect.objectContaining({ label: 'Nishon t.', value: '2', rank: 1, hot: true }),
     ]);
-    expect(st.map.get('nishon')?.value).toBe(3);
+    expect(r.link).toContain('repeat_type=REPEAT');
   });
 
   it('names the most used method by district', () => {
@@ -216,10 +208,10 @@ describe('buildScenes with a district picked on the map', () => {
     ]);
   });
 
-  it('uses the district row for loss, status, cases and result', () => {
+  it('uses the district row for loss, repeat, cases and result', () => {
     expect(by('loss').value).toEqual({ n: 9_500_000, format: 'money' });
     expect(by('loss').list[0]).toMatchObject({ label: 'Qarshi sh.', hot: true });
-    expect(by('status').value).toEqual({ n: 1, format: 'count' });
+    expect(by('repeat').value).toEqual({ n: 0, format: 'count' });
     expect(by('cases').value).toEqual({ n: 0, format: 'count' });
     expect(by('cases').note).toContain('Aniqlangan jinoyatlar: 3 ta.');
     expect(by('result').value?.n).toBe(100);
