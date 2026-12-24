@@ -193,7 +193,7 @@ export function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="h-screen w-screen max-h-screen max-w-full overflow-hidden flex flex-row text-foreground antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="h-screen w-screen max-h-screen max-w-full overflow-hidden flex flex-row print:block print:h-auto print:max-h-none print:w-auto print:overflow-visible text-foreground antialiased selection:bg-primary/20 selection:text-primary">
       {/* 1. SIDEBAR (Fixed window, scrollable nav list, fixed bottom logout) */}
       <AppSidebar />
       <GlobalSearchModal />
@@ -204,7 +204,7 @@ export function AppLayout() {
       <ExtensionsBootstrap />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}
-      <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0">
+      <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0 print:block print:h-auto print:overflow-visible">
         {/* Global Top Progress Bar (alohida komponent — layout va sahifalarni re-render qilmaydi) */}
         <GlobalTopLoadingBar />
         <AppearanceSync />
@@ -216,7 +216,7 @@ export function AppLayout() {
         <main
           ref={mainRef}
           className={cn(
-            'flex-1 min-w-0 w-full',
+            'flex-1 min-w-0 w-full print:overflow-visible print:p-0',
             isFinancialFlow
               ? 'overflow-hidden p-1.5 sm:p-2 flex flex-col min-h-0'
               : isReferences

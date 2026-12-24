@@ -36,6 +36,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ApplicationChainCard } from '@/components/applications/application-chain-card';
+import { ApplicationPrintDocument } from '@/components/applications/application-print-document';
 import { SlaProgressCard, StatusTimelineCard } from '@/components/applications/sla-components';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { EntityHistorySection } from '@/components/audit/entity-history-section';
@@ -49,6 +50,7 @@ import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { toast } from '@/components/ui/sonner';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePrintDocument } from '@/hooks/use-print-document';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationsApi,
@@ -213,6 +215,8 @@ export function ApplicationDetailPage() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+
+  const printDoc = usePrintDocument(`Ariza ${app?.application_number || ''}`.trim());
 
   const currentTrailItem = useMemo(
     () => ({
@@ -634,6 +638,12 @@ export function ApplicationDetailPage() {
 
   return (
     <div className="w-full space-y-4 pb-16">
+      {printDoc.printing && (
+        <ApplicationPrintDocument
+          app={app}
+          transfers={allTransfersList.filter((t) => !t.isTransit)}
+        />
+      )}
       {/* ===================================================================== */}
       {/* 1. YUQORI NAVIGATSIYA VA AMALLAR QATORI */}
       {/* ===================================================================== */}
@@ -681,7 +691,8 @@ export function ApplicationDetailPage() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
+            onClick={printDoc.start}
+            title="Arizani rasmiy hujjat (A4) ko‘rinishida chop etish yoki PDF saqlash"
             className="h-8 px-2.5 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5 text-primary" />

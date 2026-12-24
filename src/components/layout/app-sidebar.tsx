@@ -306,6 +306,7 @@ export const AppSidebar = memo(function AppSidebar() {
   return (
     <SidebarTooltipProvider>
       <aside
+        data-print-hide
         style={{ width }}
         className={cn(
           'relative z-20 border-r border-border/80 bg-card/60 backdrop-blur-md flex flex-col h-full shrink-0 select-none',

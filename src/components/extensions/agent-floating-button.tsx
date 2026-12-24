@@ -45,7 +45,7 @@ export const AgentFloatingButton = memo(function AgentFloatingButton() {
           : 'E-Cyber AI Agent — Chatni ochish'
       }
       className={cn(
-        'fixed bottom-5 right-5 z-40 h-13 w-13 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer border',
+        'print:hidden fixed bottom-5 right-5 z-40 h-13 w-13 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 cursor-pointer border',
         'hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
         isArmed
           ? 'bg-destructive text-destructive-foreground border-destructive/60 shadow-destructive/30 animate-pulse'
