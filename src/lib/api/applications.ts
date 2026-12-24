@@ -202,7 +202,7 @@ export const applicationsApi = {
     const res = await apiClient.get<
       Pick<
         DashboardStatistics,
-        'byDistrict' | 'unassignedCount' | 'byNeighborhood' | 'scopedDistrictNames'
+        'byDistrict' | 'unassignedCount' | 'byNeighborhood' | 'byOccupation' | 'scopedDistrictNames'
       >
     >('/applications/map-stats', { params });
     return res.data;
@@ -491,6 +491,13 @@ export interface DashboardStatistics {
     crimeBreakdown?: { fraud: number; theft: number; other: number };
     crimeLoss?: { fraud: number; theft: number; other: number };
     methodCounts?: Record<string, number>;
+  }>;
+  /** Kasb toifasi × tuman (fuqaroning kasb toifasi; yo'q bo'lsa "Ko'rsatilmagan") */
+  byOccupation?: Array<{
+    name: string;
+    district_id: string | null;
+    count: number;
+    totalLoss: number;
   }>;
   byCrime: Array<{
     id: string;

@@ -36,6 +36,7 @@ export const SCENE_KEYS = [
   'methods',
   'cases',
   'result',
+  'occupations',
 ] as const;
 export type SceneKey = (typeof SCENE_KEYS)[number];
 export type SceneTone = 'good' | 'bad' | 'same';
@@ -62,6 +63,16 @@ export interface MahallaStat {
   district_name: string | null;
   count: number;
 }
+
+/** Kasb toifasi × tuman (map-stats `byOccupation`) */
+export interface OccupationStat {
+  name: string;
+  district_id: string | null;
+  count: number;
+}
+
+/** Fuqaroning kasb toifasi kiritilmagan arizalar guruhi (server shu nom bilan qaytaradi) */
+export const UNSPECIFIED_OCCUPATION = 'Ko‘rsatilmagan';
 
 export interface MapValue {
   /** Bazadagi tuman nomi */
@@ -122,6 +133,9 @@ export interface SceneInput {
   /** Mahallalar kesimi — tuman tanlanganda "Tumanlar" sahnasi mahallalarni ko'rsatadi */
   mahallasA?: readonly MahallaStat[];
   mahallasB?: readonly MahallaStat[];
+  /** Kasb toifalari kesimi — tuman tanlansa shu tuman bo'yicha yig'iladi */
+  occupationsA?: readonly OccupationStat[];
+  occupationsB?: readonly OccupationStat[];
 }
 
 const MONTHS = [
@@ -507,6 +521,62 @@ export function buildScenes(input: SceneInput): Scene[] {
       map: mapFrom(rows, 'percent'),
       scale: 'rate',
       link: '/reports',
+    });
+  }
+
+  // 8. Kasb toifalari — jabrlanuvchilar kim (tuman tanlansa — shu tuman bo'yicha)
+  {
+    const inScope = (o: OccupationStat) => !sel || (selId ? o.district_id === selId : false);
+    const sum = (list: readonly OccupationStat[] | undefined) => {
+      const m = new Map<string, number>();
+      for (const o of list ?? []) if (inScope(o)) m.set(o.name, (m.get(o.name) ?? 0) + o.count);
+      return [...m].map(([name, count]) => ({ name, count }));
+    };
+    const { list, rows } = fullList(sum(input.occupationsA), sum(input.occupationsB));
+    // "Ko'rsatilmagan" — ro'yxat oxirida, eng ko'p toifa deb ko'rsatilmaydi
+    const known = rows.filter((r) => r.name !== UNSPECIFIED_OCCUPATION && r.count.current > 0);
+    const unknown = rows.find((r) => r.name === UNSPECIFIED_OCCUPATION)?.count.current ?? 0;
+    const total = rows.reduce((n, r) => n + r.count.current, 0);
+    const top = known[0];
+    const ordered = [
+      ...list
+        .filter((i) => i.label !== UNSPECIFIED_OCCUPATION)
+        .map((i, n) => ({ ...i, rank: n + 1, hot: n === 0 && Boolean(top) })),
+      ...list
+        .filter((i) => i.label === UNSPECIFIED_OCCUPATION)
+        .map((i) => ({ ...i, hot: false, rank: undefined })),
+    ];
+    // Xaritada — eng ko'p toifadagi jabrlanuvchilar soni tumanlar bo'yicha
+    const nameById = new Map(appsA.map((d) => [d.id, d.name]));
+    const perDistrict = new Map<string, number>();
+    if (top)
+      for (const o of input.occupationsA ?? []) {
+        const name = o.district_id ? nameById.get(o.district_id) : undefined;
+        if (name && o.name === top.name)
+          perDistrict.set(name, (perDistrict.get(name) ?? 0) + o.count);
+      }
+    const mapRows = [...perDistrict].map(([name, value]) => ({ name, value }));
+    scenes.push({
+      key: 'occupations',
+      tab: 'Kasblar',
+      title: 'Jabrlanuvchilarning kasb toifasi',
+      big: top ? top.name : 'Ma’lumot yo‘q',
+      note: top
+        ? [
+            `${fmtInt(total)} ta arizadan ${fmtInt(top.count.current)} tasi (${Math.round((top.count.current / total) * 100)}%).`,
+            unknown ? `Kasbi ko‘rsatilmagan: ${fmtInt(unknown)} ta.` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        : total
+          ? 'Arizalarda fuqaroning kasb toifasi ko‘rsatilmagan.'
+          : 'Bu davrda ariza yo‘q.',
+      tone: 'same',
+      listTitle: 'Kasb toifalari',
+      list: ordered,
+      scroll: true,
+      map: mapFrom(mapRows, 'count'),
+      link: appsLink,
     });
   }
 

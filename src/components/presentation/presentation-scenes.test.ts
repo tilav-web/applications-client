@@ -231,6 +231,49 @@ describe('buildScenes with a district picked on the map', () => {
   });
 });
 
+describe('occupation scene', () => {
+  const occ = (name: string, district_id: string | null, count: number) => ({
+    name,
+    district_id,
+    count,
+  });
+  const extra = {
+    occupationsA: [
+      occ('Ko‘rsatilmagan', 'd1', 5),
+      occ('Talaba', 'd1', 2),
+      occ('Talaba', 'd2', 1),
+      occ('Nafaqaxo‘r', 'd2', 2),
+    ],
+    occupationsB: [occ('Talaba', 'd1', 1)],
+  };
+
+  it('names the biggest known category, keeps “not set” last and maps that category', () => {
+    const s = buildScenes({ ...input(), ...extra }).find((x) => x.key === 'occupations')!;
+    expect(s.big).toBe('Talaba');
+    expect(s.note).toBe('10 ta arizadan 3 tasi (30%). Kasbi ko‘rsatilmagan: 5 ta.');
+    expect(s.list.map((i) => [i.label, i.value, i.rank, i.delta?.text])).toEqual([
+      ['Talaba', '3', 1, '+2'],
+      ['Nafaqaxo‘r', '2', 2, '+2'],
+      ['Ko‘rsatilmagan', '5', undefined, '+5'],
+    ]);
+    expect([...s.map.values()].map((v) => [v.name, v.value])).toEqual([
+      ['Nishon t.', 2],
+      ['Qarshi sh.', 1],
+    ]);
+  });
+
+  it('counts only the picked district', () => {
+    const s = buildScenes({ ...input(), ...extra, district: 'Qarshi sh.' }).find(
+      (x) => x.key === 'occupations',
+    )!;
+    expect(s.big).toBe('Nafaqaxo‘r');
+    expect(s.list.map((i) => [i.label, i.value])).toEqual([
+      ['Nafaqaxo‘r', '2'],
+      ['Talaba', '1'],
+    ]);
+  });
+});
+
 describe('periodWords', () => {
   it('names the period in Uzbek', () => {
     const r = { startDate: '2026-12-01', endDate: '2026-12-22' };

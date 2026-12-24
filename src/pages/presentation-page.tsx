@@ -200,9 +200,23 @@ export function PresentationPage() {
             district: selected,
             mahallasA: A.neighborhoods,
             mahallasB: B.neighborhoods,
+            occupationsA: A.occupations,
+            occupationsB: B.occupations,
           })
         : [],
-    [cmp, preset, A.set, B.set, A.report, B.report, selected, A.neighborhoods, B.neighborhoods],
+    [
+      cmp,
+      preset,
+      A.set,
+      B.set,
+      A.report,
+      B.report,
+      selected,
+      A.neighborhoods,
+      B.neighborhoods,
+      A.occupations,
+      B.occupations,
+    ],
   );
   const count = scenes.length;
   // idx < 0 — oldingi davrga qaytilganda uning oxirgi sahnasi

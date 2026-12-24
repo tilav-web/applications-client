@@ -9,6 +9,9 @@ import { queryKeys } from '@/lib/query-keys';
 const EMPTY_NEIGHBORHOODS: NonNullable<
   Awaited<ReturnType<typeof applicationsApi.getMapStats>>['byNeighborhood']
 > = [];
+const EMPTY_OCCUPATIONS: NonNullable<
+  Awaited<ReturnType<typeof applicationsApi.getMapStats>>['byOccupation']
+> = [];
 
 /**
  * Bitta davr uchun: arizalar / qo'zg'atilgan / aniqlangan jinoyatlarning tuman kesimi
@@ -57,6 +60,8 @@ export function usePeriodStats(range: DateRange | null, options?: { refetchInter
     report: report.data,
     /** Arizalarning mahalla kesimi (faqat arizasi bor mahallalar) */
     neighborhoods: app.data?.byNeighborhood ?? EMPTY_NEIGHBORHOODS,
+    /** Kasb toifalari kesimi (tuman bo'yicha) */
+    occupations: app.data?.byOccupation ?? EMPTY_OCCUPATIONS,
     scoped: app.data?.scopedDistrictNames ?? null,
     isFetching: app.isFetching || cc.isFetching || dc.isFetching || report.isFetching,
     isLoading: app.isLoading || report.isLoading,
