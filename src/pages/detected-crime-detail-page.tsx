@@ -32,6 +32,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { EntityHistorySection } from '@/components/audit/entity-history-section';
+import { DetectedCrimePrintDocument } from '@/components/detected-crimes/detected-crime-print-document';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
@@ -61,6 +62,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePrintDocument } from '@/hooks/use-print-document';
 import { detectedCrimesApi, documentsApi, filesApi } from '@/lib/api';
 import { formatDateDMY } from '@/lib/date';
 import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
@@ -129,6 +131,8 @@ export function DetectedCrimeDetailPage() {
     staleTime: 0,
     refetchOnMount: 'always',
   });
+
+  const printDoc = usePrintDocument(`Bildirgi ${item?.case_number || ''}`.trim());
 
   const { data: crimeDocuments = [], refetch: refetchDocuments } = useQuery({
     queryKey: ['detected-crime-documents', id],
@@ -347,6 +351,13 @@ export function DetectedCrimeDetailPage() {
 
   return (
     <div className="w-full space-y-6 pb-16">
+      {printDoc.printing && (
+        <DetectedCrimePrintDocument
+          item={item}
+          articleLabel={fullArticleLabel}
+          qualificationLabel={qualLabel}
+        />
+      )}
       {/* ===================================================================== */}
       {/* 1. TOP NAVIGATSIYA VA AMALLAR PANELI                                  */}
       {/* ===================================================================== */}
@@ -410,7 +421,8 @@ export function DetectedCrimeDetailPage() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
+            onClick={printDoc.start}
+            title="Bildirgini rasmiy hujjat (A4) ko‘rinishida chop etish yoki PDF saqlash"
             className="h-9 px-3 text-xs gap-1.5 border-border/80 hover:bg-muted font-medium cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5 text-primary" />

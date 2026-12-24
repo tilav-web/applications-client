@@ -701,6 +701,36 @@ html.drag-scrolling * {
   font-weight: bold;
   letter-spacing: 0.35em;
 }
+.print-document .pd-subtitle {
+  margin: -4mm 0 6mm;
+  text-align: center;
+  font-weight: bold;
+}
+.print-document table.pd-facts {
+  margin: 2mm 0 1mm;
+  font-size: 13pt;
+  line-height: 1.35;
+}
+.print-document table.pd-facts th,
+.print-document table.pd-facts td {
+  border: none;
+  padding: 0.6mm 0;
+  text-align: left;
+}
+.print-document table.pd-facts th {
+  width: 52mm;
+  padding-right: 3mm;
+}
+.print-document .pd-list {
+  margin: 0;
+  padding-left: 7mm;
+}
+.print-document .pd-list li {
+  margin-bottom: 1mm;
+}
+.print-document .pd-plain {
+  font-weight: normal;
+}
 .print-document .pd-body p {
   margin: 0 0 2mm;
   text-align: justify;

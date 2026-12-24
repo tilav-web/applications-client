@@ -1,29 +1,16 @@
 import { createPortal } from 'react-dom';
 
+import { PrintDamagesTable, PrintTransfersTable } from '@/components/print/print-tables';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import {
   DEFAULT_HEAD_TITLE,
   formatLetterDate,
   joinParts,
-  money,
+  type PrintTransferRow,
   shortName,
   sumByCurrency,
 } from '@/lib/print-format';
-import { type Application, APPLICATION_DAMAGE_TYPE_LABELS } from '@/types/models';
-
-export interface PrintTransferRow {
-  amount: number | null;
-  currency: string;
-  transferDate: string | null;
-  transferTime: string | null;
-  senderCardNumber: string | null;
-  senderBankName: string | null;
-  receiverCardNumber: string | null;
-  receiverFullName: string | null;
-  receiverBankName: string | null;
-  providerName: string | null;
-  destinationLabel: string | null;
-}
+import type { Application } from '@/types/models';
 
 interface ApplicationPrintDocumentProps {
   app: Application;
@@ -94,76 +81,8 @@ export function ApplicationPrintDocument({
         )}
       </div>
 
-      {transfers.length > 0 && (
-        <>
-          <p className="pd-section-title">Pul o‘tkazmalari:</p>
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: '7mm' }}>№</th>
-                <th>Sana</th>
-                <th>Qaysi kartadan</th>
-                <th>Qayerga (oluvchi)</th>
-                <th>Summa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {transfers.map((t, i) => (
-                <tr key={i}>
-                  <td className="pd-num">{i + 1}</td>
-                  <td>
-                    {formatDateDMY(t.transferDate, '—')}
-                    {t.transferTime ? ` ${t.transferTime.slice(0, 5)}` : ''}
-                  </td>
-                  <td>{joinParts(t.senderCardNumber, t.senderBankName) || '—'}</td>
-                  <td>
-                    {joinParts(
-                      t.receiverCardNumber || t.destinationLabel,
-                      t.receiverFullName,
-                      t.receiverBankName || t.providerName,
-                    ) || '—'}
-                  </td>
-                  <td className="pd-num">{money(t.amount, t.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      {damages.length > 0 && (
-        <>
-          <p className="pd-section-title">Boshqa moddiy zararlar:</p>
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: '7mm' }}>№</th>
-                <th>Turi</th>
-                <th>Tashkilot / izoh</th>
-                <th>Sana</th>
-                <th>Summa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {damages.map((d, i) => (
-                <tr key={d.id}>
-                  <td className="pd-num">{i + 1}</td>
-                  <td>{APPLICATION_DAMAGE_TYPE_LABELS[d.damage_type] || d.damage_type}</td>
-                  <td>
-                    {joinParts(
-                      d.organization_name || d.bank?.name || d.payment_provider?.name,
-                      d.contract_number ? `shartnoma № ${d.contract_number}` : null,
-                      d.description,
-                    ) || '—'}
-                  </td>
-                  <td>{formatDateDMY(d.damage_date, '—')}</td>
-                  <td className="pd-num">{money(d.amount, d.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
+      <PrintTransfersTable rows={transfers} />
+      <PrintDamagesTable damages={damages} />
 
       {total && <p className="pd-section-title">Jami yetkazilgan moddiy zarar: {total}.</p>}
 

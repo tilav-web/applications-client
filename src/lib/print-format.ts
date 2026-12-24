@@ -1,4 +1,37 @@
 import { formatAmountInput } from '@/lib/formatters';
+import type { Transfer } from '@/types/models';
+
+export interface PrintTransferRow {
+  amount: number | null;
+  currency: string;
+  transferDate: string | null;
+  transferTime: string | null;
+  senderCardNumber: string | null;
+  senderBankName: string | null;
+  receiverCardNumber: string | null;
+  receiverFullName: string | null;
+  receiverBankName: string | null;
+  providerName: string | null;
+  destinationLabel: string | null;
+}
+
+/** API dagi o'tkazmani chop etish qatoriga aylantirish */
+export function transferToPrintRow(t: Transfer): PrintTransferRow {
+  const sender = t.sender_card || t.card;
+  return {
+    amount: t.amount ?? null,
+    currency: t.currency || 'UZS',
+    transferDate: t.transfer_date || null,
+    transferTime: t.transfer_time || null,
+    senderCardNumber: sender?.card_number || sender?.masked_number || null,
+    senderBankName: sender?.bank?.name || null,
+    receiverCardNumber: t.receiver_card?.card_number || t.receiver_card?.masked_number || null,
+    receiverFullName: t.receiver_card?.full_name || null,
+    receiverBankName: t.receiver_card?.bank?.name || null,
+    providerName: t.payment_provider?.name || null,
+    destinationLabel: t.destination_label || null,
+  };
+}
 
 /**
  * Shablonlardagi standart "Kimga" (server: template-data.builder.ts → buildOfficerAndHeadContext).
