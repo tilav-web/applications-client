@@ -399,6 +399,11 @@ export function PresentationPage() {
         <div className="ml-[1.5vw] text-[clamp(32px,min(3.4vw,7vh),64px)] font-bold leading-none tabular-nums tracking-tight">
           {p2(now.getHours())}:{p2(now.getMinutes())}
         </div>
+        <div className={cn('ml-[1vw] transition-opacity duration-500', hideChrome && 'opacity-0')}>
+          <StageButton label="Taqdimotdan chiqish (Esc)" onClick={exit}>
+            <X className="h-5 w-5" />
+          </StageButton>
+        </div>
       </header>
 
       {/* Sahna */}
@@ -671,12 +676,6 @@ export function PresentationPage() {
               <StageButton label="Yaqinlashtirish" onClick={() => map3dRef.current?.zoom(1.3)}>
                 <ZoomIn className="h-5 w-5" />
               </StageButton>
-              <StageButton
-                label="Xaritani asl holatga qaytarish"
-                onClick={() => map3dRef.current?.reset()}
-              >
-                <RotateCcw className="h-5 w-5" />
-              </StageButton>
             </>
           )}
           <StageButton
@@ -685,9 +684,14 @@ export function PresentationPage() {
           >
             {fullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
           </StageButton>
-          <StageButton label="Taqdimotdan chiqish (Esc)" onClick={exit}>
-            <X className="h-5 w-5" />
-          </StageButton>
+          {use3d && (
+            <StageButton
+              label="Xaritani asl holatga qaytarish"
+              onClick={() => map3dRef.current?.reset()}
+            >
+              <RotateCcw className="h-5 w-5" />
+            </StageButton>
+          )}
         </div>
       </footer>
     </div>
