@@ -53,7 +53,24 @@ export interface SceneListItem {
   color?: string;
   /** Oldingi davrga nisbatan o'zgarish ("+4", "−2") */
   delta?: { text: string; tone: SceneTone };
+  /** Ikonka nomi (kasb toifalari) */
+  icon?: string | null;
 }
+
+/** Xarita ostidagi katta kartochka (eng ko'p toifalar) */
+export interface SceneTile {
+  label: string;
+  value: string;
+  /** Jami ichidagi ulush, % */
+  share: number;
+  icon: string | null;
+  rank: number;
+  hot: boolean;
+  delta?: { text: string; tone: SceneTone };
+}
+
+/** Xarita ostida ko'rsatiladigan kartochkalar soni */
+export const SCENE_TILE_LIMIT = 8;
 
 /** Mahalla kesimi (map-stats `byNeighborhood`) */
 export interface MahallaStat {
@@ -67,6 +84,8 @@ export interface MahallaStat {
 /** Kasb toifasi × tuman (map-stats `byOccupation`) */
 export interface OccupationStat {
   name: string;
+  /** Toifa ikonkasi (lucide nomi) */
+  icon?: string | null;
   district_id: string | null;
   count: number;
 }
@@ -101,6 +120,8 @@ export interface Scene {
    * 'rate' — foiz ko'rsatkichi, yuqori bo'lsa yashil (`rateColor`).
    */
   scale?: 'risk' | 'rate';
+  /** Xarita ostidagi kartochkalar (eng ko'plari); qolganlari `list` da */
+  tiles?: SceneTile[];
   map: ReadonlyMap<string, MapValue>;
   /** Xaritada ajratib ko'rsatiladigan tuman */
   highlight?: string | null;
@@ -538,13 +559,36 @@ export function buildScenes(input: SceneInput): Scene[] {
     const unknown = rows.find((r) => r.name === UNSPECIFIED_OCCUPATION)?.count.current ?? 0;
     const total = rows.reduce((n, r) => n + r.count.current, 0);
     const top = known[0];
+    const iconOf = new Map<string, string>();
+    for (const o of [...(input.occupationsA ?? []), ...(input.occupationsB ?? [])])
+      if (o.icon && !iconOf.has(o.name)) iconOf.set(o.name, o.icon);
+    const ranked = list
+      .filter((i) => i.label !== UNSPECIFIED_OCCUPATION)
+      .map((i, n) => ({
+        ...i,
+        rank: n + 1,
+        hot: n === 0 && Boolean(top),
+        icon: iconOf.get(i.label) ?? null,
+      }));
+    // Eng ko'p toifalar — xarita ostida kartochka; qolganlari chapdagi ro'yxatda
+    const tileCount = Math.min(SCENE_TILE_LIMIT, known.length);
+    const tiles: SceneTile[] = ranked.slice(0, tileCount).map((i) => {
+      const n = rows.find((r) => r.name === i.label)?.count.current ?? 0;
+      return {
+        label: i.label,
+        value: i.value,
+        share: total ? Math.round((n / total) * 100) : 0,
+        icon: i.icon,
+        rank: i.rank,
+        hot: i.hot,
+        delta: i.delta,
+      };
+    });
     const ordered = [
-      ...list
-        .filter((i) => i.label !== UNSPECIFIED_OCCUPATION)
-        .map((i, n) => ({ ...i, rank: n + 1, hot: n === 0 && Boolean(top) })),
+      ...ranked.slice(tileCount),
       ...list
         .filter((i) => i.label === UNSPECIFIED_OCCUPATION)
-        .map((i) => ({ ...i, hot: false, rank: undefined })),
+        .map((i) => ({ ...i, hot: false, rank: undefined, icon: null })),
     ];
     // Xaritada — eng ko'p toifadagi jabrlanuvchilar soni tumanlar bo'yicha
     const nameById = new Map(appsA.map((d) => [d.id, d.name]));
@@ -572,8 +616,9 @@ export function buildScenes(input: SceneInput): Scene[] {
           ? 'Arizalarda fuqaroning kasb toifasi ko‘rsatilmagan.'
           : 'Bu davrda ariza yo‘q.',
       tone: 'same',
-      listTitle: 'Kasb toifalari',
+      listTitle: tiles.length ? 'Boshqa toifalar' : 'Kasb toifalari',
       list: ordered,
+      tiles,
       scroll: true,
       map: mapFrom(mapRows, 'count'),
       link: appsLink,

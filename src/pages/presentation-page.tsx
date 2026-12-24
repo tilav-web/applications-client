@@ -35,6 +35,8 @@ import {
   type SceneTone,
 } from '@/components/presentation/presentation-scenes';
 import { STAGE } from '@/components/presentation/presentation-stage';
+import { PresentationTiles } from '@/components/presentation/presentation-tiles';
+import { OccupationIcon } from '@/components/ui/occupation-icon';
 import { usePeriodStats } from '@/hooks/use-period-stats';
 import {
   createDefaultWeekSelection,
@@ -126,7 +128,7 @@ const EMPTY_MAP: ReadonlyMap<string, MapValue> = new Map();
 export function PresentationPage() {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
-  const mapSlotRef = useRef<HTMLElement>(null);
+  const mapSlotRef = useRef<HTMLDivElement>(null);
   const map3dRef = useRef<PresentationMap3DHandle>(null);
   // 3D xarita (namunadagi kabi); WebGL yoki modul bo'lmasa Yandex xaritasiga qaytiladi
   const [map3dFailed, setMap3dFailed] = useState(false);
@@ -533,8 +535,19 @@ export function PresentationPage() {
                         >
                           {item.rank}
                         </span>
-                        <span className={cn('truncate', !item.rank && 'col-span-2')}>
-                          {item.label}
+                        <span
+                          className={cn(
+                            'flex min-w-0 items-center gap-2',
+                            !item.rank && 'col-span-2',
+                          )}
+                        >
+                          {item.icon && (
+                            <OccupationIcon
+                              icon={item.icon}
+                              className="h-[1.1em] w-[1.1em] shrink-0 text-white/70"
+                            />
+                          )}
+                          <span className="truncate">{item.label}</span>
                         </span>
                         <span className="h-2 overflow-hidden rounded-full bg-white/10">
                           {item.bar !== null && (
@@ -567,28 +580,36 @@ export function PresentationPage() {
           )}
         </section>
 
-        <section
-          ref={mapSlotRef}
-          className={cn(
-            'relative my-[2vh] min-h-0 max-md:min-h-[240px]',
-            use3d
-              ? 'cursor-grab active:cursor-grabbing'
-              : 'overflow-hidden rounded-[28px] ring-1 ring-white/10',
-          )}
-          title={
-            use3d
-              ? 'Tumanni tanlash uchun bosing. Ushlab aylantiring, g‘ildirak bilan yaqinlashtiring, ikki marta bosing — asl holat'
-              : 'Tumanni tanlash uchun bosing'
-          }
-        >
-          {!use3d && scene && (
-            <PresentationMap
-              values={scene.map}
-              highlight={scene.highlight}
-              allowedDistrictNames={A.scoped}
-              mapType={prefs.mapType}
-              sceneKey={`${scene.key}-${current}-${selected ?? ''}`}
-              onSelect={setDistrict}
+        <section className="my-[2vh] flex min-h-0 flex-col gap-[1.6vh] max-md:min-h-[240px]">
+          <div
+            ref={mapSlotRef}
+            className={cn(
+              'relative min-h-0 flex-1',
+              use3d
+                ? 'cursor-grab active:cursor-grabbing'
+                : 'overflow-hidden rounded-[28px] ring-1 ring-white/10',
+            )}
+            title={
+              use3d
+                ? 'Tumanni tanlash uchun bosing. Ushlab aylantiring, g‘ildirak bilan yaqinlashtiring, ikki marta bosing — asl holat'
+                : 'Tumanni tanlash uchun bosing'
+            }
+          >
+            {!use3d && scene && (
+              <PresentationMap
+                values={scene.map}
+                highlight={scene.highlight}
+                allowedDistrictNames={A.scoped}
+                mapType={prefs.mapType}
+                sceneKey={`${scene.key}-${current}-${selected ?? ''}`}
+                onSelect={setDistrict}
+              />
+            )}
+          </div>
+          {scene?.tiles && scene.tiles.length > 0 && (
+            <PresentationTiles
+              key={`${scene.key}-${preset}-${selected ?? ''}`}
+              tiles={scene.tiles}
             />
           )}
         </section>

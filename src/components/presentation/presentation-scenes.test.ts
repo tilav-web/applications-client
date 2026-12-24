@@ -240,25 +240,40 @@ describe('occupation scene', () => {
   const extra = {
     occupationsA: [
       occ('Ko‘rsatilmagan', 'd1', 5),
-      occ('Talaba', 'd1', 2),
+      { ...occ('Talaba', 'd1', 2), icon: 'GraduationCap' },
       occ('Talaba', 'd2', 1),
       occ('Nafaqaxo‘r', 'd2', 2),
     ],
     occupationsB: [occ('Talaba', 'd1', 1)],
   };
 
-  it('names the biggest known category, keeps “not set” last and maps that category', () => {
+  it('puts the biggest categories into tiles with icons, keeps “not set” in the list', () => {
     const s = buildScenes({ ...input(), ...extra }).find((x) => x.key === 'occupations')!;
     expect(s.big).toBe('Talaba');
     expect(s.note).toBe('10 ta arizadan 3 tasi (30%). Kasbi ko‘rsatilmagan: 5 ta.');
-    expect(s.list.map((i) => [i.label, i.value, i.rank, i.delta?.text])).toEqual([
-      ['Talaba', '3', 1, '+2'],
-      ['Nafaqaxo‘r', '2', 2, '+2'],
-      ['Ko‘rsatilmagan', '5', undefined, '+5'],
+    expect(s.tiles?.map((t) => [t.label, t.value, t.share, t.icon, t.rank, t.delta?.text])).toEqual(
+      [
+        ['Talaba', '3', 30, 'GraduationCap', 1, '+2'],
+        ['Nafaqaxo‘r', '2', 20, null, 2, '+2'],
+      ],
+    );
+    expect(s.listTitle).toBe('Boshqa toifalar');
+    expect(s.list.map((i) => [i.label, i.value, i.rank])).toEqual([
+      ['Ko‘rsatilmagan', '5', undefined],
     ]);
     expect([...s.map.values()].map((v) => [v.name, v.value])).toEqual([
       ['Nishon t.', 2],
       ['Qarshi sh.', 1],
+    ]);
+  });
+
+  it('shows only the top eight as tiles, the rest stay in the list with their rank', () => {
+    const many = Array.from({ length: 10 }, (_, i) => occ(`T${i + 1}`, 'd1', 20 - i));
+    const s = buildScenes({ ...input(), occupationsA: many }).find((x) => x.key === 'occupations')!;
+    expect(s.tiles).toHaveLength(8);
+    expect(s.list.map((i) => [i.label, i.rank])).toEqual([
+      ['T9', 9],
+      ['T10', 10],
     ]);
   });
 
@@ -267,7 +282,7 @@ describe('occupation scene', () => {
       (x) => x.key === 'occupations',
     )!;
     expect(s.big).toBe('Nafaqaxo‘r');
-    expect(s.list.map((i) => [i.label, i.value])).toEqual([
+    expect(s.tiles?.map((t) => [t.label, t.value])).toEqual([
       ['Nafaqaxo‘r', '2'],
       ['Talaba', '1'],
     ]);

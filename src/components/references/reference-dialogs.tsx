@@ -13,6 +13,7 @@ import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { Input } from '@/components/ui/input';
 import type { Crime, District, OccupationCategory, Region } from '@/types/models';
 
+import { OccupationIconPicker } from './occupation-icon-picker';
 import type { ReferenceFormData, ReferenceItem, ReferenceTabKey } from './reference-types';
 
 interface ReferenceDialogsProps {
@@ -1033,6 +1034,19 @@ export function ReferenceDialogs({
                     </select>
                   </div>
                 )}
+                <OccupationIconPicker
+                  value={(formData.icon as string | null | undefined) ?? null}
+                  onChange={(icon) => setFormData({ ...formData, icon })}
+                  fallback={
+                    occupationMode === 'occupations'
+                      ? (allCategoriesList.find(
+                          (c) =>
+                            c.id ===
+                            ((formData.category_id as string) || selectedOccupCatFilter || ''),
+                        )?.icon ?? null)
+                      : null
+                  }
+                />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground">

@@ -495,6 +495,7 @@ export interface DashboardStatistics {
   /** Kasb toifasi × tuman (fuqaroning kasb toifasi; yo'q bo'lsa "Ko'rsatilmagan") */
   byOccupation?: Array<{
     name: string;
+    icon?: string | null;
     district_id: string | null;
     count: number;
     totalLoss: number;

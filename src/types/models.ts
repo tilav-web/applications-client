@@ -206,6 +206,8 @@ export interface OccupationCategory {
   id: string;
   name: string;
   code?: string | null;
+  /** Lucide ikonka nomi (masalan, "Landmark") */
+  icon?: string | null;
   sort_order?: number;
   is_active?: boolean;
   occupations?: Occupation[];
@@ -218,6 +220,8 @@ export interface Occupation {
   category_id: string;
   name: string;
   code?: string | null;
+  /** Lucide ikonka nomi; null — toifa ikonkasi ishlatiladi */
+  icon?: string | null;
   sort_order?: number;
   is_active?: boolean;
   category?: OccupationCategory | null;

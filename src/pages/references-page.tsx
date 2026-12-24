@@ -9,6 +9,7 @@ import { DetectionSourcesReferenceTab } from '@/components/references/detection-
 import { ExternalSystemsReferenceTab } from '@/components/references/external-systems-reference-tab';
 import { InvestigatingOrgansReferenceTab } from '@/components/references/investigating-organs-reference-tab';
 import { InvestigatorsReferenceTab } from '@/components/references/investigators-reference-tab';
+import { OccupationIconBadge } from '@/components/references/occupation-icon-badge';
 import { invalidateReferenceTabCaches } from '@/components/references/reference-cache.util';
 import { ReferenceDialogs } from '@/components/references/reference-dialogs';
 import { ReferenceFinanceTabs } from '@/components/references/reference-finance-tabs';
@@ -469,6 +470,7 @@ export function ReferencesPage() {
           return occupationCategoriesApi.create({
             name: formData.name || '',
             code: formData.code || undefined,
+            icon: (formData.icon as string | null | undefined) ?? null,
             sort_order: formData.sort_order ? Number(formData.sort_order) : 0,
             is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : true,
           });
@@ -481,6 +483,7 @@ export function ReferencesPage() {
             '',
           name: formData.name || '',
           code: formData.code || undefined,
+          icon: (formData.icon as string | null | undefined) ?? null,
           sort_order: formData.sort_order ? Number(formData.sort_order) : 0,
           is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : true,
         });
@@ -643,6 +646,7 @@ export function ReferencesPage() {
           return occupationCategoriesApi.update(targetItem.id, {
             name: formData.name || undefined,
             code: formData.code || undefined,
+            icon: (formData.icon as string | null | undefined) ?? null,
             sort_order: formData.sort_order !== undefined ? Number(formData.sort_order) : undefined,
             is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : undefined,
           });
@@ -651,6 +655,7 @@ export function ReferencesPage() {
           category_id: (formData.category_id as string) || undefined,
           name: formData.name || undefined,
           code: formData.code || undefined,
+          icon: (formData.icon as string | null | undefined) ?? null,
           sort_order: formData.sort_order !== undefined ? Number(formData.sort_order) : undefined,
           is_active: formData.is_active !== undefined ? Boolean(formData.is_active) : undefined,
         });
@@ -1662,7 +1667,10 @@ export function ReferencesPage() {
                           .map((cat) => (
                             <TableRow key={cat.id}>
                               <TableCell className="font-semibold text-foreground">
-                                {cat.name}
+                                <span className="inline-flex items-center gap-2">
+                                  <OccupationIconBadge name={cat.icon} />
+                                  {cat.name}
+                                </span>
                               </TableCell>
                               <TableCell className="font-mono text-xs text-muted-foreground">
                                 {cat.code || '—'}
@@ -1734,7 +1742,17 @@ export function ReferencesPage() {
                           .map((occup) => (
                             <TableRow key={occup.id}>
                               <TableCell className="font-semibold text-foreground">
-                                {occup.name}
+                                <span className="inline-flex items-center gap-2">
+                                  <OccupationIconBadge
+                                    name={
+                                      occup.icon ??
+                                      occup.category?.icon ??
+                                      allCategoriesList.find((c) => c.id === occup.category_id)
+                                        ?.icon
+                                    }
+                                  />
+                                  {occup.name}
+                                </span>
                               </TableCell>
                               <TableCell className="text-xs text-muted-foreground">
                                 {occup.category?.name ||
