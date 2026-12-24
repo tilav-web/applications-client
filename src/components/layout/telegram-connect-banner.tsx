@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Loader2, Send, X } from 'lucide-react';
+import { Loader2, Send, X } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { notificationsApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
@@ -60,53 +59,35 @@ export const TelegramConnectBanner = memo(function TelegramConnectBanner() {
 
   if (!data || dismissed || !data.bot_available || connected) return null;
 
+  // Bir qatorli, ko'zga tashlanmaydigan havola (header ostida)
   return (
     <div
-      className="flex shrink-0 items-center gap-3 border-b border-info/20 bg-info/10 px-3 py-1.5 text-xs sm:px-5 print:hidden"
+      className="flex shrink-0 items-center justify-center gap-1.5 border-b border-border/60 px-3 py-1 text-[11.5px] text-muted-foreground print:hidden"
       role="status"
       data-testid="telegram-connect-banner"
     >
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-info text-info-foreground">
-        <Send className="h-3 w-3" />
-      </span>
-      <span className="min-w-0 flex-1 text-foreground">
-        {deepLink ? (
-          <span className="inline-flex items-center gap-1.5">
-            <Loader2 className="h-3 w-3 animate-spin text-info" />
-            Telegramda <b>@{data.bot_username}</b> botida <b>Start</b> tugmasini bosing — ulanish
-            avtomatik tekshirilmoqda…
-          </span>
-        ) : (
-          <>
-            <b>Telegram ulanmagan.</b>{' '}
-            <span className="text-muted-foreground">
-              Yangi arizalar, muddatlar va muhim ogohlantirishlar telefoningizga ham kelsin.
-            </span>
-          </>
-        )}
-      </span>
+      <Send className="h-3 w-3 text-info" />
       {deepLink ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => window.open(deepLink, '_blank', 'noopener,noreferrer')}
-          className="h-7 shrink-0 gap-1 border-info/30 text-xs cursor-pointer"
-        >
-          <ExternalLink className="h-3 w-3" />
-          Havolani ochish
-        </Button>
+        <span className="inline-flex items-center gap-1">
+          <Loader2 className="h-3 w-3 animate-spin text-info" />
+          Botda <b className="text-foreground">Start</b> ni bosing…{' '}
+          <button
+            type="button"
+            onClick={() => window.open(deepLink, '_blank', 'noopener,noreferrer')}
+            className="text-info underline underline-offset-2 hover:text-info/80 cursor-pointer"
+          >
+            havolani qayta ochish
+          </button>
+        </span>
       ) : (
-        <Button
+        <button
           type="button"
-          size="sm"
           onClick={() => linkMut.mutate()}
-          loading={linkMut.isPending}
-          className="h-7 shrink-0 gap-1.5 bg-info text-xs text-info-foreground hover:bg-info/90 cursor-pointer"
+          disabled={linkMut.isPending}
+          className="text-info underline underline-offset-2 hover:text-info/80 disabled:opacity-60 cursor-pointer"
         >
-          <Send className="h-3 w-3" />
-          Telegramni ulash
-        </Button>
+          Telegram botga ulaning — muhim xabarlar telefoningizga ham kelsin
+        </button>
       )}
       <button
         type="button"
@@ -118,11 +99,11 @@ export const TelegramConnectBanner = memo(function TelegramConnectBanner() {
           }
           setDismissed(true);
         }}
-        className="shrink-0 rounded p-1 text-muted-foreground hover:bg-info/15 hover:text-foreground cursor-pointer"
+        className="ml-1 rounded p-0.5 text-muted-foreground/70 hover:text-foreground cursor-pointer"
         aria-label="Bu seans davomida yashirish"
         title="Bu seans davomida yashirish"
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="h-3 w-3" />
       </button>
     </div>
   );

@@ -426,6 +426,14 @@ export const notificationsApi = {
     );
     return res.data;
   },
+  /** Hodim o'z bildirishnoma yo'nalishlarini (jinoyat usullarini) tanlaydi */
+  updateMyCrimeMethods: async (crimeMethodIds: string[]) => {
+    const res = await apiClient.put<MyNotificationPrefsResponse>(
+      '/notifications/preferences/crime-methods',
+      { crime_method_ids: crimeMethodIds },
+    );
+    return res.data;
+  },
   generateTelegramLink: async () => {
     const res = await apiClient.post<{
       available: boolean;

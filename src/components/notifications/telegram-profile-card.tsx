@@ -1,65 +1,168 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellRing, CheckCircle2, Copy, ExternalLink, Send, Unlink } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  Banknote,
+  Bell,
+  CalendarDays,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  ExternalLink,
+  FilePlus2,
+  Loader2,
+  type LucideIcon,
+  RefreshCw,
+  Send,
+  Target,
+  Timer,
+  Unlink,
+} from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/sonner';
-import { type NotificationPrefs, notificationsApi } from '@/lib/api';
+import { Switch } from '@/components/ui/switch';
+import {
+  type MyNotificationPrefsResponse,
+  type NotificationPrefs,
+  notificationsApi,
+} from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { getErrorMessage } from '@/lib/error';
+import { cn } from '@/lib/utils';
 
 import { AppFeedSettings } from './app-feed-settings';
+import { MyCrimeMethods } from './my-crime-methods';
 
-type BoolPrefKey = Exclude<keyof NotificationPrefs, 'app_feed'>;
+const PREFS_KEY = ['my-notification-prefs'] as const;
+const EMPTY_METHODS: Array<{ id: string; name: string }> = [];
 
-const PREF_ITEMS: Array<{ key: BoolPrefKey; label: string; desc: string }> = [
+type BoolPrefKey = Exclude<keyof NotificationPrefs, 'app_feed' | 'telegram_enabled' | 'security'>;
+
+interface PrefItem {
+  key: BoolPrefKey;
+  icon: LucideIcon;
+  label: string;
+  desc: string;
+}
+
+const PREF_GROUPS: Array<{ title: string; items: PrefItem[] }> = [
   {
-    key: 'crime_method_assigned',
-    label: 'Biriktirilgan jinoyat usullari',
-    desc: 'Sizga biriktirilgan jinoyat usuli bo‘yicha yangi ariza kiritilganda yoki o‘tkazilganda',
+    title: 'Arizalar',
+    items: [
+      {
+        key: 'new_application',
+        icon: FilePlus2,
+        label: 'Yangi arizalar',
+        desc: 'Qaysilari kelishi — pastdagi “Ariza xabarlari” da',
+      },
+      {
+        key: 'crime_method_assigned',
+        icon: Target,
+        label: 'Mening jinoyat usullarim',
+        desc: 'Tanlagan usullaringiz bo‘yicha ariza kiritilsa yoki o‘tkazilsa',
+      },
+      {
+        key: 'status_changed',
+        icon: RefreshCw,
+        label: 'Holat o‘zgarishlari',
+        desc: 'Ariza holati yangilanganda',
+      },
+    ],
   },
   {
-    key: 'high_value',
-    label: 'Yirik zararli arizalar',
-    desc: 'Belgilangan limitdan yuqori zararli yangi arizalar',
+    title: 'Ogohlantirishlar',
+    items: [
+      {
+        key: 'high_value',
+        icon: Banknote,
+        label: 'Yirik zararli arizalar',
+        desc: 'Belgilangan limitdan yuqori zarar',
+      },
+      {
+        key: 'cross_case',
+        icon: CreditCard,
+        label: 'Takroriy firibgar kartalari',
+        desc: 'Bir karta 2+ arizada yoki boshqa tumanda chiqqanda',
+      },
+      {
+        key: 'sla',
+        icon: Timer,
+        label: 'Muddat nazorati (SLA)',
+        desc: 'Muddat tugashiga 1–2 kun qolganda yoki o‘tganda',
+      },
+    ],
   },
   {
-    key: 'cross_case',
-    label: 'Takroriy firibgar kartalari',
-    desc: 'Bir xil karta 2+ arizada yoki boshqa tumanda chiqqanda',
-  },
-  {
-    key: 'sla',
-    label: 'Muddat nazorati (SLA)',
-    desc: 'Ariza muddati tugashiga 1-2 kun qolganda yoki o‘tib ketganda',
-  },
-  {
-    key: 'new_application',
-    label: 'Yangi arizalar',
-    desc: 'Yangi ariza tushganda — qaysilari kelishini pastdagi “Ariza xabarlari” da sozlang',
-  },
-  {
-    key: 'status_changed',
-    label: 'Holat o‘zgarishlari',
-    desc: 'Ariza holati yangilanganda',
-  },
-  {
-    key: 'daily_digest',
-    label: 'Kunlik svodka',
-    desc: 'Har kuni kechki qisqa statistik hisobot',
+    title: 'Hisobot',
+    items: [
+      {
+        key: 'daily_digest',
+        icon: CalendarDays,
+        label: 'Kunlik svodka',
+        desc: 'Har kuni kechqurun qisqa statistik hisobot',
+      },
+    ],
   },
 ];
+
+/** Bo'lim sarlavhasi: raqam, nom, izoh, o'ngda amal */
+function Section({
+  n,
+  title,
+  desc,
+  action,
+  children,
+}: {
+  n: number;
+  title: string;
+  desc?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
+            {n}
+          </span>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+            {desc && <p className="text-[11.5px] text-muted-foreground">{desc}</p>}
+          </div>
+        </div>
+        {action}
+      </div>
+      <div className="pl-0 sm:pl-7">{children}</div>
+    </section>
+  );
+}
+
+/** O'chiq kalitga bog'liq bo'lim: xiralashadi va sababini aytadi */
+function DependsOn({ on, hint, children }: { on: boolean; hint: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      {!on && (
+        <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-[11.5px] text-foreground">
+          {hint}
+        </p>
+      )}
+      <div className={cn(!on && 'pointer-events-none select-none opacity-50')} aria-disabled={!on}>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function TelegramProfileCard() {
   const queryClient = useQueryClient();
   const [deepLink, setDeepLink] = useState<string | null>(null);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['my-notification-prefs'],
+    queryKey: PREFS_KEY,
     queryFn: () => notificationsApi.getPreferences(),
-    refetchInterval: deepLink ? 5000 : false,
+    refetchInterval: (q) => (deepLink && !q.state.data?.telegram_connected ? 5000 : false),
   });
 
   const generateLinkMut = useMutation({
@@ -71,7 +174,6 @@ export function TelegramProfileCard() {
       }
       setDeepLink(res.deep_link);
       window.open(res.deep_link, '_blank', 'noopener,noreferrer');
-      toast.success('Telegram havolasi ochildi — botda "Start" tugmasini bosing');
     },
     onError: (err) => {
       toast.error('Havola yaratishda xatolik', { description: getErrorMessage(err) });
@@ -82,7 +184,7 @@ export function TelegramProfileCard() {
     mutationFn: () => notificationsApi.unlinkTelegram(),
     onSuccess: () => {
       setDeepLink(null);
-      void queryClient.invalidateQueries({ queryKey: ['my-notification-prefs'] });
+      void queryClient.invalidateQueries({ queryKey: PREFS_KEY });
       toast.success('Telegram hisobi uzildi');
     },
     onError: (err) => {
@@ -90,13 +192,25 @@ export function TelegramProfileCard() {
     },
   });
 
+  // Kalitlar darhol (optimistik) o'zgaradi; xato bo'lsa — qaytariladi
   const updatePrefsMut = useMutation({
     mutationFn: (patch: Partial<NotificationPrefs>) => notificationsApi.updatePreferences(patch),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['my-notification-prefs'] });
-      toast.success('Sozlamalar saqlandi');
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: PREFS_KEY });
+      const prev = queryClient.getQueryData<MyNotificationPrefsResponse>(PREFS_KEY);
+      if (prev)
+        queryClient.setQueryData<MyNotificationPrefsResponse>(PREFS_KEY, {
+          ...prev,
+          prefs: { ...prev.prefs, ...patch },
+        });
+      return { prev };
     },
-    onError: (err) => {
+    onSuccess: (res, patch) => {
+      queryClient.setQueryData(PREFS_KEY, res);
+      if (patch.app_feed) toast.success('Ariza xabarlari saqlandi');
+    },
+    onError: (err, _patch, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(PREFS_KEY, ctx.prev);
       toast.error('Saqlashda xatolik', { description: getErrorMessage(err) });
     },
   });
@@ -107,7 +221,7 @@ export function TelegramProfileCard() {
       void queryClient.invalidateQueries({ queryKey: ['my-notifications'] });
       toast.success(
         res.sentToTelegram
-          ? 'Sinov xabari tizimga va Telegramga yuborildi!'
+          ? 'Sinov xabari tizimga va Telegramga yuborildi'
           : 'Sinov xabari tizim ichida yuborildi',
       );
     },
@@ -118,29 +232,27 @@ export function TelegramProfileCard() {
 
   const prefs = data?.prefs;
   const isConnected = Boolean(data?.telegram_connected);
-
-  useEffect(() => {
-    if (isConnected && deepLink) {
-      setDeepLink(null);
-    }
-  }, [isConnected, deepLink]);
+  const linking = Boolean(deepLink) && !isConnected;
+  const enabledCount = prefs
+    ? PREF_GROUPS.flatMap((g) => g.items).filter((i) => prefs[i.key]).length
+    : 0;
+  const totalCount = PREF_GROUPS.flatMap((g) => g.items).length;
 
   return (
-    <Card className="border-border/80 bg-card/60 backdrop-blur-sm">
+    <Card className="border-border/80 bg-card/60">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600">
-              <Send className="h-4 w-4" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Bell className="h-4 w-4" />
             </div>
             <div>
-              <CardTitle className="text-base">Bildirishnomalar & Telegram Bot</CardTitle>
+              <CardTitle className="text-base">Bildirishnomalar</CardTitle>
               <CardDescription className="text-xs">
-                Muhim ogohlantirishlarni tizim ichida va Telegram orqali real vaqtda qabul qiling
+                Qaysi hodisalar haqida, qayerga va qanday ma’lumot bilan xabar kelishini sozlang
               </CardDescription>
             </div>
           </div>
-
           <Button
             type="button"
             variant="outline"
@@ -149,216 +261,233 @@ export function TelegramProfileCard() {
             loading={testMut.isPending}
             className="gap-1.5 text-xs cursor-pointer"
           >
-            <Bell className="h-3.5 w-3.5" />
+            <Send className="h-3.5 w-3.5" />
             Sinov xabari
           </Button>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        {isLoading ? (
-          <div className="h-24 rounded-xl bg-muted/40 animate-pulse" />
+      <CardContent className="space-y-6">
+        {isLoading || !prefs ? (
+          <div className="space-y-3">
+            <div className="h-20 rounded-xl bg-muted/40 animate-pulse" />
+            <div className="h-40 rounded-xl bg-muted/40 animate-pulse" />
+          </div>
         ) : (
           <>
-            {data?.assigned_crime_methods && data.assigned_crime_methods.length > 0 && (
-              <div className="p-3.5 rounded-xl border border-warning/30 bg-warning/[0.06] space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <BellRing className="h-3.5 w-3.5 text-warning" />
-                  <span>Sizga biriktirilgan bildirishnoma yo‘nalishlari</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.assigned_crime_methods.map((method) => (
-                    <Badge
-                      key={method.id}
-                      variant="outline"
-                      className="text-[11px] font-semibold bg-background/80 text-warning border-warning/40"
-                    >
-                      {method.name}
-                    </Badge>
-                  ))}
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Tizimdagi barcha arizalarni ko‘ra olasiz, lekin bildirishnomalar (tizim va
-                  Telegram Bot) faqat yuqoridagi yo‘nalishlar bo‘yicha yuboriladi.
-                </p>
-              </div>
-            )}
-
-            {/* Telegram connection status */}
-            <div className="p-4 rounded-xl border border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold">Telegram holati:</span>
-                  {isConnected ? (
-                    <Badge className="bg-success/15 text-success border-success/30 gap-1">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Ulangan
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-muted-foreground">
-                      Ulanmagan
-                    </Badge>
-                  )}
-                </div>
-
+            {/* 1. Telegram */}
+            <Section
+              n={1}
+              title="Telegram"
+              desc="Xabarlar tizimdagi qo‘ng‘iroqcha (🔔) bilan birga telefoningizga ham keladi"
+            >
+              <div
+                className={cn(
+                  'rounded-xl border p-3.5',
+                  isConnected ? 'border-success/30 bg-success/5' : 'border-info/30 bg-info/5',
+                )}
+              >
                 {isConnected ? (
-                  <p className="text-xs text-muted-foreground">
-                    Hisob:{' '}
-                    <span className="font-mono font-semibold text-foreground">
-                      {data?.telegram_username
-                        ? `@${data.telegram_username}`
-                        : data?.telegram_first_name || 'Telegram foydalanuvchi'}
-                    </span>
-                    {data?.bot_username && (
-                      <>
-                        {' '}
-                        &bull; Bot: <span className="font-mono">@{data.bot_username}</span>
-                      </>
-                    )}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-foreground">Ulangan</div>
+                      <div className="text-xs text-muted-foreground">
+                        <span className="font-mono text-foreground">
+                          {data?.telegram_username
+                            ? `@${data.telegram_username}`
+                            : data?.telegram_first_name || 'Telegram foydalanuvchi'}
+                        </span>
+                        {data?.bot_username && <> · bot @{data.bot_username}</>}
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                      Telegramga yuborish
+                      <Switch
+                        checked={prefs.telegram_enabled}
+                        onCheckedChange={(v) => updatePrefsMut.mutate({ telegram_enabled: v })}
+                        aria-label="Telegramga yuborish"
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => unlinkMut.mutate()}
+                      loading={unlinkMut.isPending}
+                      className="h-7 gap-1 text-xs text-danger hover:bg-danger/10 hover:text-danger cursor-pointer"
+                    >
+                      <Unlink className="h-3 w-3" />
+                      Uzish
+                    </Button>
+                  </div>
                 ) : data?.bot_available ? (
-                  <p className="text-xs text-muted-foreground">
-                    Bot (<span className="font-mono font-medium">@{data.bot_username}</span>) faol.
-                    Telegramingizni ulash uchun tugmani bosing va botda <b>Start</b> ni bosing.
-                  </p>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <ol className="flex-1 space-y-1 text-xs text-foreground">
+                      <li className={cn(linking && 'text-muted-foreground line-through')}>
+                        <b>1.</b> “Telegramni ulash” tugmasini bosing
+                      </li>
+                      <li className={cn(linking && 'font-semibold')}>
+                        <b>2.</b> Ochilgan <span className="font-mono">@{data.bot_username}</span>{' '}
+                        botida <b>Start</b> ni bosing
+                      </li>
+                      <li className="text-muted-foreground">
+                        <b>3.</b> Shu sahifa o‘zi “Ulangan” ga o‘tadi
+                      </li>
+                    </ol>
+                    {linking ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-xs text-info">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Kutilmoqda…
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            void copyTextToClipboard(deepLink!).then((ok) =>
+                              ok
+                                ? toast.success('Havola nusxalandi')
+                                : toast.error('Havolani nusxalab bo‘lmadi'),
+                            );
+                          }}
+                          className="h-7 gap-1 text-xs cursor-pointer"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Nusxa
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => window.open(deepLink!, '_blank', 'noopener,noreferrer')}
+                          className="h-7 gap-1 text-xs cursor-pointer"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Qayta ochish
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void refetch()}
+                          className="h-7 text-xs cursor-pointer"
+                        >
+                          Tekshirish
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        type="button"
+                        onClick={() => generateLinkMut.mutate()}
+                        loading={generateLinkMut.isPending}
+                        className="gap-1.5 bg-info text-info-foreground hover:bg-info/90 cursor-pointer"
+                      >
+                        <Send className="h-4 w-4" />
+                        Telegramni ulash
+                      </Button>
+                    )}
+                  </div>
                 ) : (
                   <p className="text-xs text-warning">
-                    Telegram Bot hali Super Admin tomonidan sozlanmagan. Hozircha bildirishnomalar
-                    tizim ichida (🔔) ishlaydi.
+                    Telegram Bot hali Super Admin tomonidan sozlanmagan. Hozircha xabarlar faqat
+                    tizim ichida (🔔) keladi.
                   </p>
                 )}
               </div>
+            </Section>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {isConnected ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => unlinkMut.mutate()}
-                    loading={unlinkMut.isPending}
-                    className="gap-1.5 text-xs text-destructive hover:text-destructive border-destructive/30 cursor-pointer"
-                  >
-                    <Unlink className="h-3.5 w-3.5" />
-                    Telegramni uzish
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={!data?.bot_available}
-                    onClick={() => generateLinkMut.mutate()}
-                    loading={generateLinkMut.isPending}
-                    className="gap-1.5 text-xs bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Telegramni ulash
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Deep link box if generated */}
-            {deepLink && !isConnected && (
-              <div className="p-3 rounded-xl border border-sky-500/30 bg-sky-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="min-w-0">
-                  <p className="font-semibold text-sky-700 dark:text-sky-400">
-                    1 martalik bog‘lash havolasi (15 daqiqa amal qiladi):
-                  </p>
-                  <p className="font-mono text-[11px] text-muted-foreground truncate">{deepLink}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      void copyTextToClipboard(deepLink).then((ok) => {
-                        if (ok) toast.success('Havola nusxalandi');
-                        else toast.error('Havolani nusxalab bo‘lmadi');
-                      });
-                    }}
-                    className="h-8 gap-1 text-xs cursor-pointer"
-                  >
-                    <Copy className="h-3 w-3" />
-                    Nusxa
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => window.open(deepLink, '_blank', 'noopener,noreferrer')}
-                    className="h-8 gap-1 text-xs bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Ochish
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void refetch()}
-                    className="h-8 text-xs cursor-pointer"
-                  >
-                    Tekshirish
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Preferences checkboxes */}
-            {prefs && (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Bildirishnoma turlari (tizim va Telegram)
+            {/* 2. Hodisalar */}
+            <Section
+              n={2}
+              title="Nimalar haqida xabar olaman"
+              desc={`${enabledCount} / ${totalCount} ta yoqilgan · o‘zgarish darhol saqlanadi`}
+              action={
+                updatePrefsMut.isPending && !updatePrefsMut.variables?.app_feed ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Saqlanmoqda
                   </span>
-                  <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={prefs.telegram_enabled}
-                      onChange={(e) =>
-                        updatePrefsMut.mutate({ telegram_enabled: e.target.checked })
-                      }
-                      className="rounded border-input accent-primary h-4 w-4"
-                    />
-                    Telegram xabarlarini yoqish
-                  </label>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {PREF_ITEMS.map((item) => (
-                    <label
-                      key={item.key}
-                      className={`flex items-start gap-2.5 p-2.5 rounded-lg border border-border/70 bg-background/60 transition-colors cursor-pointer ${
-                        updatePrefsMut.isPending ? 'opacity-70' : 'hover:border-primary/40'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={updatePrefsMut.isPending}
-                        checked={Boolean(prefs[item.key])}
-                        onChange={(e) => updatePrefsMut.mutate({ [item.key]: e.target.checked })}
-                        className="mt-0.5 rounded border-input accent-primary h-4 w-4"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-foreground">{item.label}</div>
-                        <div className="text-[11px] text-muted-foreground">{item.desc}</div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
+                ) : null
+              }
+            >
+              <div className="grid gap-3 lg:grid-cols-3">
+                {PREF_GROUPS.map((g) => (
+                  <div
+                    key={g.title}
+                    className="rounded-xl border border-border/70 bg-background/60"
+                  >
+                    <div className="border-b border-border/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {g.title}
+                    </div>
+                    <ul className="divide-y divide-border/50">
+                      {g.items.map((item) => {
+                        const Icon = item.icon;
+                        const on = Boolean(prefs[item.key]);
+                        return (
+                          <li key={item.key}>
+                            <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2.5 hover:bg-muted/40">
+                              <span
+                                className={cn(
+                                  'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors',
+                                  on
+                                    ? 'bg-primary/10 text-primary'
+                                    : 'bg-muted text-muted-foreground',
+                                )}
+                              >
+                                <Icon className="h-3.5 w-3.5" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-xs font-semibold text-foreground">
+                                  {item.label}
+                                </span>
+                                <span className="block text-[11px] leading-snug text-muted-foreground">
+                                  {item.desc}
+                                </span>
+                              </span>
+                              <Switch
+                                checked={on}
+                                onCheckedChange={(v) => updatePrefsMut.mutate({ [item.key]: v })}
+                                aria-label={item.label}
+                              />
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
               </div>
-            )}
+            </Section>
 
-            {prefs && (
-              <AppFeedSettings
-                key={JSON.stringify(prefs.app_feed)}
-                value={prefs.app_feed}
-                districtScope={data?.district_scope}
-                saving={updatePrefsMut.isPending}
-                onSave={(app_feed) => updatePrefsMut.mutate({ app_feed })}
-              />
-            )}
+            {/* 3. Arizalar bo'yicha batafsil */}
+            <Section
+              n={3}
+              title="Yangi arizalar — batafsil"
+              desc="Qaysi arizalar haqida va xabarda qaysi ma’lumotlar bo‘lishini o‘zingiz belgilang"
+            >
+              <div className="space-y-3">
+                <DependsOn
+                  on={prefs.crime_method_assigned}
+                  hint="“Mening jinoyat usullarim” xabarlari o‘chiq — yuqorida yoqing, aks holda bu usullar bo‘yicha xabar kelmaydi."
+                >
+                  <MyCrimeMethods assigned={data?.assigned_crime_methods ?? EMPTY_METHODS} />
+                </DependsOn>
+                <DependsOn
+                  on={prefs.new_application}
+                  hint="“Yangi arizalar” o‘chiq — yuqorida yoqing, aks holda bu qoida bo‘yicha xabar kelmaydi."
+                >
+                  <AppFeedSettings
+                    key={JSON.stringify(prefs.app_feed)}
+                    value={prefs.app_feed}
+                    districtScope={data?.district_scope}
+                    saving={updatePrefsMut.isPending && Boolean(updatePrefsMut.variables?.app_feed)}
+                    onSave={(app_feed) => updatePrefsMut.mutate({ app_feed })}
+                  />
+                </DependsOn>
+              </div>
+            </Section>
           </>
         )}
       </CardContent>

@@ -34,7 +34,7 @@ describe('TelegramConnectBanner', () => {
       bot_username: 'e_cyber_bot',
     });
     renderBanner();
-    expect(await screen.findByText('Telegramni ulash')).toBeInTheDocument();
+    expect(await screen.findByText(/Telegram botga ulaning/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Bu seans davomida yashirish'));
     expect(screen.queryByTestId('telegram-connect-banner')).not.toBeInTheDocument();
     expect(sessionStorage.getItem('tg-connect-banner-dismissed')).toBe('1');
