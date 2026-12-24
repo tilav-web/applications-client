@@ -8,6 +8,12 @@ import type { IGraphEdge, IGraphNode } from '@/types/models';
 
 import { GraphMinimap } from './graph-minimap';
 
+/** Katta tarmoqni (yuzlab karta) to'liq ko'rish uchun 5% gacha kichraytirish mumkin */
+const GRAPH_MIN_ZOOM = 0.05;
+const GRAPH_MAX_ZOOM = 3.0;
+/** Shundan kichik masshtabda karta/summa yozuvlari chizilmaydi (o'qib bo'lmaydi) */
+const GRAPH_LABEL_MIN_ZOOM = 0.18;
+
 interface Props {
   nodes: IGraphNode[];
   edges: IGraphEdge[];
@@ -844,6 +850,9 @@ export const GraphCanvas: React.FC<Props> = ({
           ctx.fill();
         }
 
+        // Juda kichik masshtabda yozuv o'qilmaydi — chizilmaydi (tezroq ham)
+        if (curTransform.k < GRAPH_LABEL_MIN_ZOOM) return;
+
         // Amount label & provider badge on edge
         const midX = (startX + lineEndX) / 2;
         const midY = (startY + lineEndY) / 2;
@@ -1114,58 +1123,60 @@ export const GraphCanvas: React.FC<Props> = ({
           }
         }
 
-        // Card number & bank label below node with clean backdrop (faqat real 16 xonali plastik kartalarni 4x4 formatlaymiz)
-        const isNonCardChannelNode =
-          Boolean(node.destinationType && node.destinationType !== 'CARD') ||
-          node.role === 'CRYPTO_CASHOUT' ||
-          node.role === 'ATM_TERMINAL' ||
-          node.role === 'PLATFORM_CASHOUT' ||
-          node.role === 'BANK_ACCOUNT_OUT';
-        const rawLabelStr = (node.cardNumber || node.maskedCard || '').trim();
-        const strippedCardCandidate = rawLabelStr.replace(/[\s-]+/g, '');
-        const fullCardDisplay =
-          !isNonCardChannelNode && /^\d{16}$/.test(strippedCardCandidate)
-            ? `${strippedCardCandidate.substring(0, 4)} ${strippedCardCandidate.substring(4, 8)} ${strippedCardCandidate.substring(8, 12)} ${strippedCardCandidate.substring(12, 16)}`
-            : rawLabelStr;
+        if (curTransform.k >= GRAPH_LABEL_MIN_ZOOM) {
+          // Card number & bank label below node with clean backdrop (faqat real 16 xonali plastik kartalarni 4x4 formatlaymiz)
+          const isNonCardChannelNode =
+            Boolean(node.destinationType && node.destinationType !== 'CARD') ||
+            node.role === 'CRYPTO_CASHOUT' ||
+            node.role === 'ATM_TERMINAL' ||
+            node.role === 'PLATFORM_CASHOUT' ||
+            node.role === 'BANK_ACCOUNT_OUT';
+          const rawLabelStr = (node.cardNumber || node.maskedCard || '').trim();
+          const strippedCardCandidate = rawLabelStr.replace(/[\s-]+/g, '');
+          const fullCardDisplay =
+            !isNonCardChannelNode && /^\d{16}$/.test(strippedCardCandidate)
+              ? `${strippedCardCandidate.substring(0, 4)} ${strippedCardCandidate.substring(4, 8)} ${strippedCardCandidate.substring(8, 12)} ${strippedCardCandidate.substring(12, 16)}`
+              : rawLabelStr;
 
-        const labelY = node.y + node.radius + 15;
-        const cardFont = 'bold 11px monospace';
-        const bankFont = '9px sans-serif';
-        const cardWidth = getTextWidth(ctx, fullCardDisplay, cardFont);
-        // Karta egasining F.I.O si ma'lum bo'lsa uni, aks holda bank nomini ko'rsatamiz
-        const ownerLabel =
-          isNonCardChannelNode || node.isCluster ? '' : (node.ownerName || '').trim();
-        const subLabel = ownerLabel || (node.bankName || '').trim();
-        const bankDisplay = subLabel.length > 30 ? `${subLabel.substring(0, 29)}…` : subLabel;
-        const bankWidth = getTextWidth(ctx, bankDisplay, bankFont);
-        const badgeW = Math.max(cardWidth, bankWidth) + 16;
-        const badgeH = 28;
-        const badgeX = node.x - badgeW / 2;
-        const badgeY = labelY - 11;
+          const labelY = node.y + node.radius + 15;
+          const cardFont = 'bold 11px monospace';
+          const bankFont = '9px sans-serif';
+          const cardWidth = getTextWidth(ctx, fullCardDisplay, cardFont);
+          // Karta egasining F.I.O si ma'lum bo'lsa uni, aks holda bank nomini ko'rsatamiz
+          const ownerLabel =
+            isNonCardChannelNode || node.isCluster ? '' : (node.ownerName || '').trim();
+          const subLabel = ownerLabel || (node.bankName || '').trim();
+          const bankDisplay = subLabel.length > 30 ? `${subLabel.substring(0, 29)}…` : subLabel;
+          const bankWidth = getTextWidth(ctx, bankDisplay, bankFont);
+          const badgeW = Math.max(cardWidth, bankWidth) + 16;
+          const badgeH = 28;
+          const badgeX = node.x - badgeW / 2;
+          const badgeY = labelY - 11;
 
-        // Clean backdrop badge so edge lines behind don't collide with text
-        ctx.fillStyle = pal.labelBg;
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 5);
-        } else {
-          ctx.rect(badgeX, badgeY, badgeW, badgeH);
+          // Clean backdrop badge so edge lines behind don't collide with text
+          ctx.fillStyle = pal.labelBg;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 5);
+          } else {
+            ctx.rect(badgeX, badgeY, badgeW, badgeH);
+          }
+          ctx.fill();
+          ctx.strokeStyle = isSelected ? pal.primary : pal.border;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+
+          // Card number (to'q qora)
+          ctx.font = 'bold 11px monospace';
+          ctx.fillStyle = pal.text;
+          ctx.textAlign = 'center';
+          ctx.fillText(fullCardDisplay, node.x, labelY);
+
+          // Bank name (kulrang)
+          ctx.font = '9px sans-serif';
+          ctx.fillStyle = pal.muted;
+          ctx.fillText(bankDisplay, node.x, labelY + 12);
         }
-        ctx.fill();
-        ctx.strokeStyle = isSelected ? pal.primary : pal.border;
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
-
-        // Card number (to'q qora)
-        ctx.font = 'bold 11px monospace';
-        ctx.fillStyle = pal.text;
-        ctx.textAlign = 'center';
-        ctx.fillText(fullCardDisplay, node.x, labelY);
-
-        // Bank name (kulrang)
-        ctx.font = '9px sans-serif';
-        ctx.fillStyle = pal.muted;
-        ctx.fillText(bankDisplay, node.x, labelY + 12);
 
         ctx.restore();
       });
@@ -1260,7 +1271,7 @@ export const GraphCanvas: React.FC<Props> = ({
 
       const cur = transformRef.current;
       const zoomFactor = e.deltaY < 0 ? 1.12 : 0.88;
-      const newK = Math.min(Math.max(cur.k * zoomFactor, 0.3), 3.0);
+      const newK = Math.min(Math.max(cur.k * zoomFactor, GRAPH_MIN_ZOOM), GRAPH_MAX_ZOOM);
 
       const newX = mouseX - (mouseX - cur.x) * (newK / cur.k);
       const newY = mouseY - (mouseY - cur.y) * (newK / cur.k);
@@ -1417,7 +1428,7 @@ export const GraphCanvas: React.FC<Props> = ({
     const centerX = width / 2;
     const centerY = height / 2;
 
-    const newK = Math.min(Math.max(transform.k * factor, 0.3), 3.0);
+    const newK = Math.min(Math.max(transform.k * factor, GRAPH_MIN_ZOOM), GRAPH_MAX_ZOOM);
     const newX = centerX - (centerX - transform.x) * (newK / transform.k);
     const newY = centerY - (centerY - transform.y) * (newK / transform.k);
 
