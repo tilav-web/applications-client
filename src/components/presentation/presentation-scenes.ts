@@ -48,6 +48,8 @@ export interface SceneListItem {
   bar: number | null;
   rank?: number;
   hot?: boolean;
+  /** Chiziq rangi (berilmasa — oddiy / eng kattasi qizil) */
+  color?: string;
   /** Oldingi davrga nisbatan o'zgarish ("+4", "−2") */
   delta?: { text: string; tone: SceneTone };
 }
@@ -83,11 +85,26 @@ export interface Scene {
   list: SceneListItem[];
   /** Ro'yxat to'liq (barcha hududlar) — ekranga sig'masa aylantiriladi */
   scroll?: boolean;
+  /**
+   * Xarita rang shkalasi: 'risk' (standart) — ko'p bo'lsa qizil (dashboard kabi);
+   * 'rate' — foiz ko'rsatkichi, yuqori bo'lsa yashil (`rateColor`).
+   */
+  scale?: 'risk' | 'rate';
   map: ReadonlyMap<string, MapValue>;
   /** Xaritada ajratib ko'rsatiladigan tuman */
   highlight?: string | null;
   /** "Batafsil" — tizimdagi tegishli sahifa */
   link: string;
+}
+
+/**
+ * Hal qilinganlik kabi "ko'p bo'lsa yaxshi" foiz uchun rang:
+ * 60% va undan yuqori — yashil, 30–60% — sariq, undan past — qizil (xarita xavf shkalasi ranglari).
+ */
+export function rateColor(rate: number): string {
+  if (rate >= 60) return '#10b981';
+  if (rate >= 30) return '#eab308';
+  return '#dc2626';
 }
 
 export type PeriodPreset = 'day' | 'week' | 'month' | 'year';
@@ -483,8 +500,12 @@ export function buildScenes(input: SceneInput): Scene[] {
             }`,
       tone: diff === 0 ? 'same' : diff > 0 ? 'good' : 'bad',
       listTitle: 'Eng yaxshi hududlar',
-      list: topList(rows, 'percent', 5, sel),
+      list: topList(rows, 'percent', 5, sel).map((item) => ({
+        ...item,
+        color: rateColor(rows.find((r) => r.name === item.label)?.value ?? 0),
+      })),
       map: mapFrom(rows, 'percent'),
+      scale: 'rate',
       link: '/reports',
     });
   }

@@ -158,6 +158,22 @@ describe('PresentationMap3D', () => {
     expect(land.data.mock.lastCall?.[1]).toBe('Qarshi t.');
   });
 
+  it('colours a rate scene green when high and leaves districts without data unpainted', async () => {
+    const rates = new Map<string, MapValue>([
+      ['qarshi sh.', { name: 'Qarshi sh.', value: 75, label: '75%' }],
+      ['qarshi', { name: 'Qarshi t.', value: 40, label: '40%' }],
+      ['nishon', { name: 'Nishon', value: 1, label: '1%' }],
+    ]);
+    renderMap({ values: rates, scale: 'rate', highlight: null });
+    await waitFor(() => expect(land.fill).toHaveBeenCalled());
+    const list = land.fill.mock.lastCall?.[0] as Array<{ name: string; color: number | null }>;
+    const byName = Object.fromEntries(list.map((d) => [d.name, d.color]));
+    expect(byName['Qarshi sh.']).toBe(0x10b981);
+    expect(byName['Qarshi t.']).toBe(0xeab308);
+    expect(byName.Nishon).toBe(0xdc2626);
+    expect(byName['Ko\u02BBkdala']).toBeNull();
+  });
+
   it('zeroes districts outside the officer scope', async () => {
     renderMap({ allowedDistrictNames: ['Qarshi sh.'], highlight: null });
     await waitFor(() => expect(land.data).toHaveBeenCalled());

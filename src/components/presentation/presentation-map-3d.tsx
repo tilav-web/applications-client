@@ -15,7 +15,7 @@ import {
 } from '@/components/dashboard/map-risk-scale';
 import { type E3DLand, type E3DPin, hasWebGL2, loadE3D } from '@/lib/e3d/load-e3d';
 
-import type { MapValue } from './presentation-scenes';
+import { type MapValue, rateColor } from './presentation-scenes';
 
 /**
  * Taqdimotning 3D xaritasi (E-cyber-namuna.html dagi "Rahbar rejimi" xaritasi):
@@ -44,6 +44,8 @@ interface Props {
   /** Sahna fonining rangi — chapdagi matn o'qilishi uchun gradient */
   backdrop: string;
   onUnavailable: () => void;
+  /** 'rate' — foiz (yuqori — yashil, ma'lumoti yo'q tuman bo'yalmaydi); standart — xavf shkalasi */
+  scale?: 'risk' | 'rate';
   /** Xaritadan tanlangan tuman — qolganlari xiralashadi */
   selected?: string | null;
   /** Tuman ustiga bosilganda (bo'sh joy yoki hududdan tashqari — null) */
@@ -66,6 +68,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   selected,
   onSelect,
   handleRef,
+  scale = 'risk',
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const pinsRef = useRef<HTMLDivElement>(null);
@@ -178,8 +181,22 @@ export const PresentationMap3D = memo(function PresentationMap3D({
       const key = normName(name);
       const inScope = !allowed || allowed.has(key);
       const v = inScope ? values.get(key) : undefined;
-      return { name, key, inScope, value: v?.value ?? 0, label: v?.label ?? '0', hot: key === hl };
+      return {
+        name,
+        key,
+        inScope,
+        has: Boolean(v),
+        value: v?.value ?? 0,
+        label: v?.label ?? '0',
+        hot: key === hl,
+      };
     });
+    if (scale === 'rate') {
+      return rows.map((r) => {
+        const color = r.inScope && r.has ? rateColor(r.value) : null;
+        return { ...r, risk: color ? ('MEDIUM' as const) : null, color };
+      });
+    }
     const stats = rows.filter((r) => r.inScope).map((r) => ({ name: r.name, count: r.value }));
     const summary = computeMapRiskSummary(stats);
     return rows.map((r) => {
@@ -188,7 +205,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
         : null;
       return { ...r, risk: risk?.level ?? null, color: risk?.colors.fillColor ?? null };
     });
-  }, [geoNames, values, highlight, allowed, selKey]);
+  }, [geoNames, values, highlight, allowed, selKey, scale]);
 
   const pins = useMemo(() => districts.filter((d) => d.value > 0 || d.hot), [districts]);
 

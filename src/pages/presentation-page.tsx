@@ -163,6 +163,17 @@ export function PresentationPage() {
   }, []);
 
   const today = formatLocalDateISO(now);
+  // "Oy" va "Yil" o'rniga aniq oy nomi va yil: Kun · Hafta · Dekabr · 2026
+  const presets = useMemo(() => {
+    const month = MONTHS_GEN[now.getMonth()];
+    const labels: Record<PeriodPreset, string> = {
+      day: 'Kun',
+      week: 'Hafta',
+      month: month.charAt(0).toUpperCase() + month.slice(1),
+      year: String(now.getFullYear()),
+    };
+    return PRESETS.map((p) => ({ ...p, label: labels[p.key] }));
+  }, [now]);
   const cmp = useStageRange(preset, today);
   const A = usePeriodStats(cmp?.primary ?? null, { refetchInterval: 60_000 });
   const B = usePeriodStats(cmp?.compare ?? null, { refetchInterval: 5 * 60_000 });
@@ -333,6 +344,7 @@ export function PresentationPage() {
       {use3d && (
         <PresentationMap3D
           values={scene?.map ?? EMPTY_MAP}
+          scale={scene?.scale}
           highlight={scene?.highlight}
           allowedDistrictNames={A.scoped}
           night={prefs.mapType === 'yandex#map'}
@@ -378,7 +390,7 @@ export function PresentationPage() {
           role="group"
           aria-label="Davr"
         >
-          {PRESETS.map((p) => (
+          {presets.map((p) => (
             <button
               key={p.key}
               type="button"
@@ -516,7 +528,7 @@ export function PresentationPage() {
                               className="block h-full rounded-full"
                               style={{
                                 width: `${Math.max(3, item.bar)}%`,
-                                background: item.hot ? STAGE.bad : STAGE.accent,
+                                background: item.color ?? (item.hot ? STAGE.bad : STAGE.accent),
                               }}
                             />
                           )}

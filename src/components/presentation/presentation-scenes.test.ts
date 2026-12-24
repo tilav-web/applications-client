@@ -164,7 +164,9 @@ describe('buildScenes', () => {
     expect(r.value?.n).toBeCloseTo(66.67, 1);
     expect(r.note).toBe('6 ta arizadan 4 tasi hal qilingan. Oldingi davrdan 67 foiz punkt yuqori.');
     expect(r.tone).toBe('good');
-    expect(r.list[0]).toMatchObject({ label: 'Qarshi sh.', value: '100%' });
+    expect(r.list[0]).toMatchObject({ label: 'Qarshi sh.', value: '100%', color: '#10b981' });
+    expect(r.list[1]).toMatchObject({ label: 'Nishon t.', value: '50%', color: '#eab308' });
+    expect(r.scale).toBe('rate');
   });
 });
 

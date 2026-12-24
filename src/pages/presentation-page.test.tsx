@@ -100,6 +100,13 @@ describe('PresentationPage', () => {
     expect(screen.getByRole('button', { name: 'Kun' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Hafta' }));
     expect(await screen.findByText('Shu hafta tushgan arizalar')).toBeInTheDocument();
+    // "Oy" / "Yil" o'rnida aniq oy nomi va yil
+    const now = new Date();
+    expect(screen.getByRole('button', { name: String(now.getFullYear()) })).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: 'Davr' }).querySelectorAll('button')[2].textContent,
+    ).toMatch(/^[A-Z][a-z]+$/);
+    expect(screen.queryByRole('button', { name: 'Oy' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true');
   });
 
