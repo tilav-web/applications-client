@@ -39,6 +39,9 @@ function report(
       resolvedCount: resolved,
       resolutionRate: total ? (resolved / total) * 100 : 0,
       slaOverdueCount: sum((r) => r.overdue),
+      newCount: sum((r) => r.overdue),
+      inProgressCount: rows.length,
+      rejectedCount: 0,
       methodCounts: { c1: { m1: sum((r) => r.m1), m2: sum((r) => r.m2) } },
     } as unknown as DistrictReportResponse['summary'],
     rows: rows.map((r) => ({
@@ -47,6 +50,10 @@ function report(
       totalCount: r.total,
       resolutionRate: r.rate,
       slaOverdueCount: r.overdue,
+      newCount: r.overdue,
+      inProgressCount: 1,
+      resolvedCount: Math.round((r.rate / 100) * r.total),
+      rejectedCount: 0,
       methodCounts: mk(r),
     })) as unknown as DistrictReportResponse['rows'],
   };
@@ -134,9 +141,22 @@ describe('buildScenes', () => {
     expect(s.list[0]).toMatchObject({ label: 'Qarshi sh.', value: '9,5 mln' });
   });
 
-  it('lists overdue districts and the most used method by district', () => {
-    expect(by('overdue').value).toEqual({ n: 2, format: 'count' });
-    expect(by('overdue').list).toHaveLength(1);
+  it('shows applications still under review with a status breakdown', () => {
+    const st = by('status');
+    expect(st.tab).toBe('Holatlar');
+    // yangi 2 + jarayonda 2 (har tumanda 1)
+    expect(st.value).toEqual({ n: 4, format: 'count' });
+    expect(st.note).toBe('6 ta arizadan 4 tasi hali hal qilinmagan (67%).');
+    expect(st.list.map((i) => [i.label, i.value])).toEqual([
+      ['Yangi', '2'],
+      ['Jarayonda', '2'],
+      ['Hal qilingan', '4'],
+      ['Rad etilgan', '0'],
+    ]);
+    expect(st.map.get('nishon')?.value).toBe(3);
+  });
+
+  it('names the most used method by district', () => {
     const m = by('methods');
     expect(m.big).toBe('Soxta bank xodimi');
     expect(m.note).toBe('Bugun: 3 ta, oldingi davrda 2 ta edi.');
@@ -196,10 +216,10 @@ describe('buildScenes with a district picked on the map', () => {
     ]);
   });
 
-  it('uses the district row for loss, overdue, cases and result', () => {
+  it('uses the district row for loss, status, cases and result', () => {
     expect(by('loss').value).toEqual({ n: 9_500_000, format: 'money' });
     expect(by('loss').list[0]).toMatchObject({ label: 'Qarshi sh.', hot: true });
-    expect(by('overdue').value).toEqual({ n: 0, format: 'count' });
+    expect(by('status').value).toEqual({ n: 1, format: 'count' });
     expect(by('cases').value).toEqual({ n: 0, format: 'count' });
     expect(by('cases').note).toContain('Aniqlangan jinoyatlar: 3 ta.');
     expect(by('result').value?.n).toBe(100);

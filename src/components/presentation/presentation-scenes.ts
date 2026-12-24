@@ -32,7 +32,7 @@ export const SCENE_KEYS = [
   'apps',
   'districts',
   'loss',
-  'overdue',
+  'status',
   'methods',
   'cases',
   'result',
@@ -376,24 +376,45 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 4. Muddat
+  // 4. Holatlar — davrda tushgan arizalardan hali ko'rib chiqilayotganlari
   {
-    const nA = rowA?.slaOverdueCount ?? 0;
-    const nB = rowB?.slaOverdueCount ?? 0;
-    const c = changeNote(preset, nA, nB);
+    const total = rowA?.totalCount ?? 0;
+    const fresh = rowA?.newCount ?? 0;
+    const progress = rowA?.inProgressCount ?? 0;
+    const resolved = rowA?.resolvedCount ?? 0;
+    const rejected = rowA?.rejectedCount ?? 0;
+    const open = fresh + progress;
+    const max = Math.max(fresh, progress, resolved, rejected, 1);
+    const statusRows = [
+      { label: 'Yangi', n: fresh },
+      { label: 'Jarayonda', n: progress },
+      { label: 'Hal qilingan', n: resolved },
+      { label: 'Rad etilgan', n: rejected },
+    ];
     const rows = (reportA?.rows ?? []).map((r) => ({
       name: r.districtName,
-      value: r.slaOverdueCount,
+      value: (r.newCount ?? 0) + (r.inProgressCount ?? 0),
     }));
     scenes.push({
-      key: 'overdue',
-      tab: 'Muddat',
-      title: 'Muddati o‘tgan arizalar',
-      value: { n: nA, format: 'count' },
-      note: nA === 0 ? 'Muddati o‘tgan ariza yo‘q.' : c.text,
-      tone: nA === 0 ? 'good' : toneOf(c.dir),
-      listTitle: 'Birinchi ko‘riladigan hududlar',
-      list: topList(rows, 'count', 5, sel),
+      key: 'status',
+      tab: 'Holatlar',
+      title: 'Ko‘rib chiqilayotgan arizalar',
+      value: { n: open, format: 'count' },
+      note:
+        total === 0
+          ? 'Bu davrda ariza yo‘q.'
+          : open === 0
+            ? `${fmtInt(total)} ta arizaning barchasi ko‘rib chiqilgan.`
+            : `${fmtInt(total)} ta arizadan ${fmtInt(open)} tasi hali hal qilinmagan (${Math.round(
+                (open / total) * 100,
+              )}%).`,
+      tone: total === 0 || open === 0 ? 'good' : 'same',
+      listTitle: 'Holatlar bo‘yicha',
+      list: statusRows.map((r) => ({
+        label: r.label,
+        value: fmtInt(r.n),
+        bar: (r.n / max) * 100,
+      })),
       map: mapFrom(rows, 'count'),
       link: appsLink,
     });
