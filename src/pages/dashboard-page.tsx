@@ -114,7 +114,7 @@ export function DashboardPage() {
   const currentYear = nowRef.getFullYear();
 
   // Filter state
-  const [period, setPeriod] = useState<CalendarPeriodKey>('month');
+  const [period, setPeriod] = useState<CalendarPeriodKey>('today');
   const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
