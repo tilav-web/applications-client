@@ -7,6 +7,7 @@
  * - `land.fill()` — tumanlarni rangga bo'yash: relyef shader'iga `fc[17]` (rang) va `fw[17]`
  *   (kuch) uniform'lari, tuman ustunlari ham shu rangda;
  * - tuman chegaralari qalinroq (`vh(..., .038, .03)`) va deyarli shaffofsiz (opacity .92).
+ * - ustunlar pastroq: balandlik `.08 + v/max*1.6` (asli `.1 + v/max*3.8`).
  * Modulni namunadan qayta olinsa, bu o'zgartirishlar qayta kiritilishi kerak.
  */
 import sahnaUrl from './vendor/sahna3d.js?url';

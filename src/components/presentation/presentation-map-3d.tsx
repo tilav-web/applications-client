@@ -1,4 +1,12 @@
-import { memo, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  type RefObject,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { normName } from '@/components/comparison/comparison-utils';
 import {
@@ -17,7 +25,14 @@ import type { MapValue } from './presentation-scenes';
  * joylashadi — atrofi xira bo'lib ko'rinadi. WebGL yoki modul bo'lmasa `onUnavailable` chaqiriladi.
  */
 
+/** Sahifadagi tugmalar uchun boshqaruv */
+export interface PresentationMap3DHandle {
+  /** Aylantirish va yaqinlashtirishni bekor qilib, asl ko'rinishga qaytarish */
+  reset: () => void;
+}
+
 interface Props {
+  handleRef?: RefObject<PresentationMap3DHandle | null>;
   values: ReadonlyMap<string, MapValue>;
   highlight?: string | null;
   allowedDistrictNames?: readonly string[] | null;
@@ -48,6 +63,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   onUnavailable,
   selected,
   onSelect,
+  handleRef,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const pinsRef = useRef<HTMLDivElement>(null);
@@ -57,6 +73,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   onUnavailableRef.current = onUnavailable;
   const nightRef = useRef(night);
   nightRef.current = night;
+  useImperativeHandle(handleRef, () => ({ reset: () => landRef.current?.reset() }), []);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 

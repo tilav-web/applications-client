@@ -9,6 +9,7 @@ import {
   Moon,
   Pause,
   Play,
+  RotateCcw,
   Satellite,
   Sun,
   X,
@@ -18,7 +19,10 @@ import { useNavigate } from 'react-router-dom';
 
 import { normName } from '@/components/comparison/comparison-utils';
 import { PresentationMap, type StageMapType } from '@/components/presentation/presentation-map';
-import { PresentationMap3D } from '@/components/presentation/presentation-map-3d';
+import {
+  PresentationMap3D,
+  type PresentationMap3DHandle,
+} from '@/components/presentation/presentation-map-3d';
 import {
   buildScenes,
   formatValue,
@@ -121,6 +125,7 @@ export function PresentationPage() {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
   const mapSlotRef = useRef<HTMLElement>(null);
+  const map3dRef = useRef<PresentationMap3DHandle>(null);
   // 3D xarita (namunadagi kabi); WebGL yoki modul bo'lmasa Yandex xaritasiga qaytiladi
   const [map3dFailed, setMap3dFailed] = useState(false);
   const use3d = !map3dFailed;
@@ -332,6 +337,7 @@ export function PresentationPage() {
           onUnavailable={onMap3dUnavailable}
           selected={selected}
           onSelect={setDistrict}
+          handleRef={map3dRef}
         />
       )}
 
@@ -620,6 +626,14 @@ export function PresentationPage() {
               <Satellite className="h-5 w-5" />
             )}
           </StageButton>
+          {use3d && (
+            <StageButton
+              label="Xaritani asl holatga qaytarish"
+              onClick={() => map3dRef.current?.reset()}
+            >
+              <RotateCcw className="h-5 w-5" />
+            </StageButton>
+          )}
           <StageButton
             label={fullscreen ? 'To‘liq ekrandan chiqish (F)' : 'To‘liq ekran (F)'}
             onClick={toggleFullscreen}
