@@ -33,6 +33,8 @@ interface Props {
   mapType: StageMapType;
   /** Sahna kaliti — yorliqlar qayta "o'sib" chiqishi uchun */
   sceneKey: string;
+  /** Tuman ustiga bosilganda (bo'sh joyga — null) */
+  onSelect?: (name: string | null) => void;
 }
 
 const MARGIN = [36, 36, 36, 36];
@@ -44,7 +46,10 @@ export const PresentationMap = memo(function PresentationMap({
   allowedDistrictNames,
   mapType,
   sceneKey,
+  onSelect,
 }: Props) {
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
   const [retry, setRetry] = useState(0);
   const { ready, error } = useYandexMaps(retry);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -94,6 +99,9 @@ export const PresentationMap = memo(function PresentationMap({
         zoomMargin: MARGIN,
       });
     fit();
+    map.events.add('click', (e) => {
+      if (e.get('target') === map) selectRef.current?.(null);
+    });
     mapRef.current = map;
     setMapReady(true);
     const box = boxRef.current;
@@ -158,27 +166,29 @@ export const PresentationMap = memo(function PresentationMap({
     let delay = 0;
 
     for (const f of features) {
-      const key = normName(f.properties.name);
+      const name = f.properties.name;
+      const key = normName(name);
       const v = values.get(key);
       const value = v?.value ?? 0;
       const isHl = key === hl;
       const ratio = value / max;
       for (const rings of toYmapsParts(f.geometry.type, f.geometry.coordinates)) {
-        add(
-          new ymaps.Polygon(
-            rings,
-            {},
-            {
-              fillColor: STAGE.accent,
-              fillOpacity: isHl ? 0.62 : value > 0 ? 0.08 + 0.4 * ratio : 0.02,
-              strokeColor: isHl ? '#ffffff' : STAGE.line,
-              strokeOpacity: isHl ? 1 : 0.55,
-              strokeWidth: isHl ? 2.5 : 1.1,
-              interactive: false,
-              zIndex: isHl ? 4 : 2,
-            },
-          ),
+        const poly = new ymaps.Polygon(
+          rings,
+          {},
+          {
+            fillColor: STAGE.accent,
+            fillOpacity: isHl ? 0.62 : value > 0 ? 0.08 + 0.4 * ratio : 0.02,
+            strokeColor: isHl ? '#ffffff' : STAGE.line,
+            strokeOpacity: isHl ? 1 : 0.55,
+            strokeWidth: isHl ? 2.5 : 1.1,
+            interactive: true,
+            cursor: 'pointer',
+            zIndex: isHl ? 4 : 2,
+          },
         );
+        poly.events.add('click', () => selectRef.current?.(name));
+        add(poly);
       }
 
       const center = f.properties.center;

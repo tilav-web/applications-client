@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Loader2,
   Map as MapIcon,
+  MapPin,
   Maximize,
   Minimize,
   Moon,
@@ -15,6 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { normName } from '@/components/comparison/comparison-utils';
 import { PresentationMap, type StageMapType } from '@/components/presentation/presentation-map';
 import { PresentationMap3D } from '@/components/presentation/presentation-map-3d';
 import {
@@ -125,6 +127,8 @@ export function PresentationPage() {
   const onMap3dUnavailable = useCallback(() => setMap3dFailed(true), []);
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const [preset, setPreset] = useState<PeriodPreset>('day');
+  // Xaritadan tanlangan tuman — barcha sahnalar shu tuman bo'yicha hisoblanadi
+  const [district, setDistrict] = useState<string | null>(null);
   // ?scene=loss — kerakli sahnadan ochish
   const [idx, setIdx] = useState(() =>
     Math.max(
@@ -156,6 +160,14 @@ export function PresentationPage() {
   const A = usePeriodStats(cmp?.primary ?? null, { refetchInterval: 60_000 });
   const B = usePeriodStats(cmp?.compare ?? null, { refetchInterval: 5 * 60_000 });
 
+  // Hodimga biriktirilgan hududdan tashqaridagi tuman tanlanmaydi
+  const selected = useMemo(() => {
+    if (!district) return null;
+    if (!A.scoped?.length) return district;
+    const key = normName(district);
+    return A.scoped.some((n) => normName(n) === key) ? district : null;
+  }, [district, A.scoped]);
+
   const scenes: Scene[] = useMemo(
     () =>
       cmp
@@ -167,9 +179,10 @@ export function PresentationPage() {
             b: B.set,
             reportA: A.report,
             reportB: B.report,
+            district: selected,
           })
         : [],
-    [cmp, preset, A.set, B.set, A.report, B.report],
+    [cmp, preset, A.set, B.set, A.report, B.report, selected],
   );
   const count = scenes.length;
   // idx < 0 — oldingi davrga qaytilganda uning oxirgi sahnasi
@@ -263,9 +276,9 @@ export function PresentationPage() {
   }, []);
 
   // Klaviatura
-  const keysRef = useRef({ next, prev, toggleFullscreen, exit });
+  const keysRef = useRef({ next, prev, toggleFullscreen, exit, selected });
   useEffect(() => {
-    keysRef.current = { next, prev, toggleFullscreen, exit };
+    keysRef.current = { next, prev, toggleFullscreen, exit, selected };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -275,6 +288,8 @@ export function PresentationPage() {
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') k.prev();
       else if (e.key === ' ') setPlaying((p) => !p);
       else if (e.key === 'f' || e.key === 'F') k.toggleFullscreen();
+      // Esc: avval tuman tanlovi bekor qilinadi, keyin taqdimotdan chiqiladi
+      else if (e.key === 'Escape' && k.selected) setDistrict(null);
       else if (e.key === 'Escape' && !document.fullscreenElement) k.exit();
       else return;
       e.preventDefault();
@@ -283,8 +298,9 @@ export function PresentationPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const scopeName =
-    A.scoped?.length === 1
+  const scopeName = selected
+    ? selected
+    : A.scoped?.length === 1
       ? A.scoped[0]
       : A.scoped?.length
         ? 'Biriktirilgan hududlar'
@@ -314,6 +330,8 @@ export function PresentationPage() {
           anchorRef={mapSlotRef}
           backdrop={STAGE.bg}
           onUnavailable={onMap3dUnavailable}
+          selected={selected}
+          onSelect={setDistrict}
         />
       )}
 
@@ -328,6 +346,20 @@ export function PresentationPage() {
           <div className="text-[26px] font-bold leading-tight tracking-tight">E-cyber</div>
           <div className="truncate text-[17px] text-white/70">{dateLine}</div>
         </div>
+        {selected && (
+          <button
+            type="button"
+            onClick={() => setDistrict(null)}
+            title="Butun hududga qaytish (Esc)"
+            className="ml-2 inline-flex h-10 max-w-[40vw] items-center gap-2 rounded-full bg-white px-4 text-[15px] font-semibold text-black shadow-lg transition-colors hover:bg-white/85 cursor-pointer"
+            data-testid="presentation-district-chip"
+          >
+            <MapPin className="h-4 w-4 shrink-0" />
+            <span className="truncate">{selected}</span>
+            <X className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+            <span className="sr-only">— tanlovni bekor qilish</span>
+          </button>
+        )}
         <div
           className={cn(
             'ml-auto flex items-center gap-1 rounded-full bg-white/[0.07] p-1 ring-1 ring-white/10 transition-opacity duration-500',
@@ -372,7 +404,7 @@ export function PresentationPage() {
             </div>
           ) : (
             <div
-              key={`${scene.key}-${preset}`}
+              key={`${scene.key}-${preset}-${selected ?? ''}`}
               className="animate-in fade-in slide-in-from-bottom-3 duration-500"
             >
               <h1 className="text-[clamp(22px,min(2.6vw,4.6vh),46px)] font-semibold leading-tight tracking-tight">
@@ -465,8 +497,8 @@ export function PresentationPage() {
           )}
           title={
             use3d
-              ? 'Ushlab aylantiring, g‘ildirak bilan yaqinlashtiring, ikki marta bosing — asl holat'
-              : undefined
+              ? 'Tumanni tanlash uchun bosing. Ushlab aylantiring, g‘ildirak bilan yaqinlashtiring, ikki marta bosing — asl holat'
+              : 'Tumanni tanlash uchun bosing'
           }
         >
           {!use3d && scene && (
@@ -475,7 +507,8 @@ export function PresentationPage() {
               highlight={scene.highlight}
               allowedDistrictNames={A.scoped}
               mapType={prefs.mapType}
-              sceneKey={`${scene.key}-${current}`}
+              sceneKey={`${scene.key}-${current}-${selected ?? ''}`}
+              onSelect={setDistrict}
             />
           )}
         </section>

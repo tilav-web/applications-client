@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,6 +110,52 @@ describe('PresentationMap3D', () => {
     expect(byName['Qarshi t.'].color).toBe(0xfde047);
     expect(byName.Nishon.color).toBe(0x10b981);
     expect(byName.Nishon.w).toBeLessThan(byName['Qarshi sh.'].w);
+  });
+
+  it('selects the clicked district, ignores drags and clears on empty ground', async () => {
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = renderMap({ onSelect });
+    await waitFor(() => expect(land.fill).toHaveBeenCalled());
+    const anchor = container.querySelector('section')!;
+
+    land.pick.mockReturnValue('Nishon');
+    fireEvent.pointerDown(anchor, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(anchor, { clientX: 12, clientY: 11 });
+    expect(onSelect).toHaveBeenLastCalledWith('Nishon');
+
+    // Surib aylantirish — tanlov emas
+    onSelect.mockClear();
+    fireEvent.pointerDown(anchor, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(anchor, { clientX: 80, clientY: 10 });
+    fireEvent.pointerUp(anchor, { clientX: 80, clientY: 10 });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    land.pick.mockReturnValue('');
+    fireEvent.pointerDown(anchor, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(anchor, { clientX: 10, clientY: 10 });
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  it('does not select a district outside the officer scope', async () => {
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = renderMap({ onSelect, allowedDistrictNames: ['Qarshi sh.'] });
+    await waitFor(() => expect(land.fill).toHaveBeenCalled());
+    const anchor = container.querySelector('section')!;
+    land.pick.mockReturnValue('Nishon');
+    fireEvent.pointerDown(anchor, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(anchor, { clientX: 10, clientY: 10 });
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps the selected district bright and dims the rest', async () => {
+    renderMap({ selected: 'Qarshi t.' });
+    await waitFor(() => expect(land.fill).toHaveBeenCalled());
+    const list = land.fill.mock.lastCall?.[0] as Array<{ name: string; w: number }>;
+    const w = Object.fromEntries(list.map((d) => [d.name, d.w]));
+    expect(w['Qarshi t.']).toBeGreaterThan(w['Qarshi sh.']);
+    expect(land.data.mock.lastCall?.[1]).toBe('Qarshi t.');
   });
 
   it('zeroes districts outside the officer scope', async () => {

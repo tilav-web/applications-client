@@ -149,6 +149,51 @@ describe('buildScenes', () => {
   });
 });
 
+describe('buildScenes with a district picked on the map', () => {
+  const scenes = buildScenes({ ...input(), district: 'Qarshi sh.' });
+  const by = (k: string) => scenes.find((s) => s.key === k)!;
+
+  it('counts only that district and highlights it in every scene', () => {
+    const s = by('apps');
+    expect(s.value).toEqual({ n: 2, format: 'count' });
+    expect(s.note).toBe('Kechagidan 1 ta kam (−33%).');
+    expect(s.tone).toBe('good');
+    expect(s.list.map((i) => [i.label, i.value])).toEqual([['Zararli APK fayl', '2']]);
+    expect(s.link).toBe('/applications?date_from=2026-12-22&date_to=2026-12-22&district_id=d2');
+    expect(scenes.every((x) => x.highlight === 'Qarshi sh.')).toBe(true);
+  });
+
+  it('shows the district place in the regional ranking', () => {
+    const s = by('districts');
+    expect(s.title).toBe('Hududning o‘rni');
+    expect(s.big).toBe('2-o‘rin');
+    expect(s.list.map((i) => [i.label, i.rank, i.hot])).toEqual([
+      ['Nishon t.', 1, false],
+      ['Qarshi sh.', 2, true],
+    ]);
+  });
+
+  it('uses the district row for loss, overdue, cases and result', () => {
+    expect(by('loss').value).toEqual({ n: 9_500_000, format: 'money' });
+    expect(by('loss').list[0]).toMatchObject({ label: 'Qarshi sh.', hot: true });
+    expect(by('overdue').value).toEqual({ n: 0, format: 'count' });
+    expect(by('cases').value).toEqual({ n: 0, format: 'count' });
+    expect(by('cases').note).toContain('Aniqlangan jinoyatlar: 3 ta.');
+    expect(by('result').value?.n).toBe(100);
+    expect(by('result').note).toBe(
+      '2 ta arizadan 2 tasi hal qilingan. Oldingi davrdan 100 foiz punkt yuqori.',
+    );
+  });
+
+  it('marks the picked district with its own rank in other lists', () => {
+    const s = buildScenes({ ...input(), district: 'Nishon t.' }).find((x) => x.key === 'loss')!;
+    expect(s.list.map((i) => [i.label, i.rank, i.hot])).toEqual([
+      ['Qarshi sh.', 1, false],
+      ['Nishon t.', 2, true],
+    ]);
+  });
+});
+
 describe('periodWords', () => {
   it('names the period in Uzbek', () => {
     const r = { startDate: '2026-12-01', endDate: '2026-12-22' };

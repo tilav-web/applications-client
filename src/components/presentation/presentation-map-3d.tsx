@@ -27,6 +27,10 @@ interface Props {
   /** Sahna fonining rangi — chapdagi matn o'qilishi uchun gradient */
   backdrop: string;
   onUnavailable: () => void;
+  /** Xaritadan tanlangan tuman — qolganlari xiralashadi */
+  selected?: string | null;
+  /** Tuman ustiga bosilganda (bo'sh joy yoki hududdan tashqari — null) */
+  onSelect?: (name: string | null) => void;
 }
 
 const shortName = (n: string) => n.replace(/\s+(t\.?|tumani)$/i, '');
@@ -42,6 +46,8 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   anchorRef,
   backdrop,
   onUnavailable,
+  selected,
+  onSelect,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const pinsRef = useRef<HTMLDivElement>(null);
@@ -51,6 +57,8 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   onUnavailableRef.current = onUnavailable;
   const nightRef = useRef(night);
   nightRef.current = night;
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
 
   // 1. Modulni yuklash va sahnani yaratish (bir marta)
   useEffect(() => {
@@ -133,10 +141,13 @@ export const PresentationMap3D = memo(function PresentationMap3D({
     () => (allowedDistrictNames?.length ? new Set(allowedDistrictNames.map(normName)) : null),
     [allowedDistrictNames],
   );
+  const allowedRef = useRef(allowed);
+  allowedRef.current = allowed;
+  const selKey = selected ? normName(selected) : null;
 
   // 3. Sahna qiymatlari → Dashboard'dagi kabi xavf rangi (qizil / sariq / yashil), ustun va yorliq
   const districts = useMemo(() => {
-    const hl = highlight ? normName(highlight) : null;
+    const hl = selKey ?? (highlight ? normName(highlight) : null);
     const rows = geoNames.map((name) => {
       const key = normName(name);
       const inScope = !allowed || allowed.has(key);
@@ -151,7 +162,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
         : null;
       return { ...r, risk: risk?.level ?? null, color: risk?.colors.fillColor ?? null };
     });
-  }, [geoNames, values, highlight, allowed]);
+  }, [geoNames, values, highlight, allowed, selKey]);
 
   const pins = useMemo(() => districts.filter((d) => d.value > 0 || d.hot), [districts]);
 
@@ -162,15 +173,16 @@ export const PresentationMap3D = memo(function PresentationMap3D({
       districts.map((d) => ({
         name: d.name,
         color: d.color ? parseInt(d.color.slice(1), 16) : null,
-        // Arizasi yo'q (yashil) tuman yengilroq bo'yaladi — e'tibor qizil/sariqda bo'lsin
-        w: d.risk === 'LOW' ? 0.38 : 0.62,
+        // Arizasi yo'q (yashil) tuman yengilroq bo'yaladi — e'tibor qizil/sariqda bo'lsin;
+        // tuman tanlangan bo'lsa — u to'liq, qolganlari xira
+        w: selKey ? (d.key === selKey ? 0.78 : 0.16) : d.risk === 'LOW' ? 0.38 : 0.62,
       })),
     );
     land.data(
       districts.map((d) => ({ name: d.name, v: d.inScope ? d.value : 0 })),
       districts.find((d) => d.hot)?.name ?? '',
     );
-  }, [districts]);
+  }, [districts, selKey]);
 
   // 4. Ushlab aylantirish, g'ildirak bilan yaqinlashtirish, ikki marta bosish — asl holat
   useEffect(() => {
@@ -178,6 +190,15 @@ export const PresentationMap3D = memo(function PresentationMap3D({
     const wrap = wrapRef.current;
     if (!anchor || !wrap) return;
     let drag: [number, number] | null = null;
+    let start: [number, number] | null = null;
+    let hoverRaf = 0;
+    let hovered = '';
+    /** Hududdagi tuman nomi (tanlash mumkin bo'lsa), aks holda '' */
+    const pickAt = (x: number, y: number) => {
+      const name = landRef.current?.pick(x, y) ?? '';
+      const scope = allowedRef.current;
+      return name && (!scope || scope.has(normName(name))) ? name : '';
+    };
     const local = (e: MouseEvent) => {
       const r = wrap.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top] as const;
@@ -185,6 +206,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
     const down = (e: PointerEvent) => {
       if (e.button !== 0) return;
       drag = [e.clientX, e.clientY];
+      start = [e.clientX, e.clientY];
       anchor.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
@@ -199,10 +221,33 @@ export const PresentationMap3D = memo(function PresentationMap3D({
           ((e.clientX - r.left) / r.width) * 2 - 1,
           ((e.clientY - r.top) / r.height) * 2 - 1,
         );
+        if (!onSelectRef.current || hoverRaf) return;
+        const [x, y] = local(e);
+        hoverRaf = requestAnimationFrame(() => {
+          hoverRaf = 0;
+          const name = pickAt(x, y);
+          if (name === hovered) return;
+          hovered = name;
+          landRef.current?.hover(name);
+          anchor.style.cursor = name ? 'pointer' : '';
+        });
       }
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      const s = start;
       drag = null;
+      start = null;
+      // Joyida bosish (surmasdan) — tumanni tanlash
+      if (!s || e.type !== 'pointerup' || !onSelectRef.current) return;
+      if (Math.hypot(e.clientX - s[0], e.clientY - s[1]) > 5) return;
+      const [x, y] = local(e);
+      onSelectRef.current(pickAt(x, y) || null);
+    };
+    const leave = () => {
+      if (!hovered) return;
+      hovered = '';
+      landRef.current?.hover('');
+      anchor.style.cursor = '';
     };
     const wheel = (e: WheelEvent) => {
       const land = landRef.current;
@@ -218,7 +263,10 @@ export const PresentationMap3D = memo(function PresentationMap3D({
     anchor.addEventListener('pointercancel', up);
     anchor.addEventListener('wheel', wheel, { passive: false });
     anchor.addEventListener('dblclick', reset);
+    anchor.addEventListener('pointerleave', leave);
     return () => {
+      cancelAnimationFrame(hoverRaf);
+      anchor.removeEventListener('pointerleave', leave);
       anchor.removeEventListener('pointerdown', down);
       anchor.removeEventListener('pointermove', move);
       anchor.removeEventListener('pointerup', up);
