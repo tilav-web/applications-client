@@ -28,9 +28,13 @@ export const PresentationTiles = memo(function PresentationTiles({
           className="flex min-w-0 items-center gap-[0.8vw] rounded-2xl px-[0.9vw] py-[1.1vh] ring-1 animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-500"
           style={{
             animationDelay: `${i * 70}ms`,
-            background: t.hot ? `${STAGE.bad}26` : 'rgba(255,255,255,0.06)',
-            boxShadow: 'none',
-            ['--tw-ring-color' as string]: t.hot ? `${STAGE.bad}66` : 'rgba(255,255,255,0.12)',
+            // To'q, deyarli shaffof bo'lmagan fon: ostidagi xaritaning oq (bulut) qismi
+            // yozuvni o'qib bo'lmaydigan qilmasin
+            background: t.hot
+              ? `linear-gradient(${STAGE.bad}38, ${STAGE.bad}38), ${STAGE.bg}f2`
+              : `${STAGE.bg}eb`,
+            boxShadow: `0 10px 30px -12px ${STAGE.bg}`,
+            ['--tw-ring-color' as string]: t.hot ? `${STAGE.bad}80` : 'rgba(255,255,255,0.14)',
           }}
         >
           <span
@@ -49,7 +53,7 @@ export const PresentationTiles = memo(function PresentationTiles({
           </span>
           <span className="min-w-0 flex-1">
             <span
-              className="line-clamp-2 text-[clamp(11px,min(0.85vw,1.6vh),16px)] font-medium leading-tight text-white/80"
+              className="line-clamp-2 text-[clamp(11px,min(0.85vw,1.6vh),16px)] font-medium leading-tight text-white/90"
               title={t.label}
             >
               {t.label}
@@ -58,7 +62,7 @@ export const PresentationTiles = memo(function PresentationTiles({
               <b className="text-[clamp(18px,min(1.7vw,3.2vh),34px)] font-bold leading-none">
                 {t.value}
               </b>
-              <span className="text-[clamp(11px,min(0.8vw,1.5vh),15px)] text-white/55">
+              <span className="text-[clamp(11px,min(0.8vw,1.5vh),15px)] text-white/65">
                 {t.share}%
               </span>
               {t.delta && t.delta.text !== '0' && (
