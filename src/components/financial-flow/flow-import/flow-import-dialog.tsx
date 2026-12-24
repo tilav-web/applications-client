@@ -37,7 +37,13 @@ import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 
 import { EdgeRow } from './edge-row';
-import { EMPTY_EDGES, formatAmount, formatCard, OCR_LOW } from './flow-import-utils';
+import {
+  defaultAssignments,
+  EMPTY_EDGES,
+  formatAmount,
+  formatCard,
+  OCR_LOW,
+} from './flow-import-utils';
 import { PdfSourceView } from './pdf-source-view';
 import {
   type EdgeFilter,
@@ -77,21 +83,6 @@ function toApiInput(s: InputState): FlowImportInput {
     decisions: s.decisions,
     rootAssignments: s.rootAssignments,
   };
-}
-
-/** Ariza ichidan ochilganda: shu ariza jabrlanuvchi kartasiga mos root'larni oldindan tanlash */
-function defaultAssignments(
-  result: FlowPreviewResult,
-  applicationId?: string,
-): Record<string, string | null> {
-  if (!applicationId) return {};
-  const out: Record<string, string | null> = {};
-  for (const root of result.roots) {
-    if ((result.rootSuggestions[root] ?? []).some((s) => s.id === applicationId))
-      out[root] = applicationId;
-  }
-  if (!Object.keys(out).length && result.roots.length === 1) out[result.roots[0]] = applicationId;
-  return out;
 }
 
 function conflictBlockers(err: unknown): string[] | null {

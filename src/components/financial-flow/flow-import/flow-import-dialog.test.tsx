@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FlowEdgeView, FlowPreviewResult } from '@/lib/api/flow-import';
 
@@ -275,6 +275,11 @@ afterEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
 });
 
+beforeEach(() => {
+  // Avtomatik biriktirishdan keyingi qayta tekshiruv — preview qaytargan natijaning o'zi
+  api.revalidate.mockImplementation(() => api.preview.mock.results[0]?.value);
+});
+
 describe('FlowImportDialog', () => {
   it('uploads an Excel file and shows what will be written next to the file', async () => {
     api.listBatches.mockResolvedValue([]);
@@ -284,8 +289,10 @@ describe('FlowImportDialog', () => {
     const file = dropFile();
     expect(await screen.findByText('Bazaga shunday yoziladi')).toBeInTheDocument();
     expect(api.preview).toHaveBeenCalledWith(file, {});
-    // Faqat ariza konteksti bo'lmasa — avtomatik biriktirish yo'q
-    expect(api.revalidate).not.toHaveBeenCalled();
+    // Ariza konteksti yo'q, lekin jabrlanuvchi kartasiga bitta ariza mos — avtomatik tanlanadi
+    expect(api.revalidate).toHaveBeenCalledWith(makeResult().previewId, {
+      rootAssignments: { [ROOT]: 'app-1' },
+    });
     expect(screen.getByText('2 yangi yaratiladi')).toBeInTheDocument();
     // Fayl nusxasidagi katak ko'rinadi
     expect(screen.getAllByText('2 758 000,00').length).toBeGreaterThan(0);
@@ -351,8 +358,8 @@ describe('FlowImportDialog', () => {
     fireEvent.click(within(row).getAllByRole('button')[0]);
     fireEvent.click(await within(row).findByText('Importdan chiqarish'));
 
-    await waitFor(() => expect(api.revalidate).toHaveBeenCalledTimes(1), { timeout: 2000 });
-    expect(api.revalidate.mock.calls[0][1]).toMatchObject({ excludedEdgeIds: ['r3g2'] });
+    await waitFor(() => expect(api.revalidate).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    expect(api.revalidate.mock.calls[1][1]).toMatchObject({ excludedEdgeIds: ['r3g2'] });
   });
 
   it('blocks saving when the same file was already imported', async () => {

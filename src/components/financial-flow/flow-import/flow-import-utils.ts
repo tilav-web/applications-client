@@ -2,6 +2,7 @@ import type {
   FlowEdgeStatus,
   FlowEdgeView,
   FlowIssueSeverity,
+  FlowPreviewResult,
   FlowTargetKind,
 } from '@/lib/api/flow-import';
 
@@ -129,3 +130,38 @@ export function colLetter(col: number): string {
 
 /** PDF OCR ishonchi shundan past bo'lsa — sariq (server OCR_CONFIDENCE_WARN bilan bir xil) */
 export const OCR_LOW = 75;
+
+/**
+ * Zanjir boshidagi (jabrlanuvchi) kartani arizaga oldindan bog'lash:
+ * - ariza ichidan ochilganda — shu ariza;
+ * - aks holda: fayldagi birinchi o'tkazma arizada hodim kiritgan o'tkazmaga mos kelsa — o'sha ariza,
+ *   yoki karta faqat bitta arizada jabrlanuvchi kartasi bo'lsa — o'sha ariza.
+ * Hodim keyin ro'yxatdan boshqasini tanlashi yoki "Arizasiz" qilishi mumkin.
+ */
+export function defaultAssignments(
+  result: FlowPreviewResult,
+  applicationId?: string,
+): Record<string, string | null> {
+  if (!applicationId) {
+    const auto: Record<string, string | null> = {};
+    for (const root of result.roots) {
+      const anchored = new Set(
+        result.edges
+          .filter((e) => e.rootCard === root && e.depth === 0)
+          .map((e) => e.match?.exact?.applicationId)
+          .filter((id): id is string => Boolean(id)),
+      );
+      const suggestions = result.rootSuggestions[root] ?? [];
+      if (anchored.size === 1) auto[root] = [...anchored][0];
+      else if (anchored.size === 0 && suggestions.length === 1) auto[root] = suggestions[0].id;
+    }
+    return auto;
+  }
+  const out: Record<string, string | null> = {};
+  for (const root of result.roots) {
+    if ((result.rootSuggestions[root] ?? []).some((s) => s.id === applicationId))
+      out[root] = applicationId;
+  }
+  if (!Object.keys(out).length && result.roots.length === 1) out[result.roots[0]] = applicationId;
+  return out;
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   colLetter,
+  defaultAssignments,
   formatAmount,
   formatAt,
   formatCard,
@@ -40,5 +41,20 @@ describe('flow-import-utils', () => {
     expect(colLetter(1)).toBe('A');
     expect(colLetter(26)).toBe('Z');
     expect(colLetter(28)).toBe('AB');
+  });
+
+  it('auto-selects the application whose staff-entered transfer anchors the root', () => {
+    const result = {
+      roots: ['V', 'W', 'X'],
+      edges: [
+        { rootCard: 'V', depth: 0, match: { exact: { applicationId: 'a1' } } },
+        { rootCard: 'V', depth: 1, match: { exact: { applicationId: 'a9' } } },
+        { rootCard: 'W', depth: 0, match: null },
+        { rootCard: 'X', depth: 0, match: null },
+      ],
+      rootSuggestions: { V: [{ id: 'a2' }], W: [{ id: 'a3' }], X: [{ id: 'a4' }, { id: 'a5' }] },
+    } as unknown as Parameters<typeof defaultAssignments>[0];
+    expect(defaultAssignments(result)).toEqual({ V: 'a1', W: 'a3' });
+    expect(defaultAssignments(result, 'a3')).toEqual({ W: 'a3' });
   });
 });
