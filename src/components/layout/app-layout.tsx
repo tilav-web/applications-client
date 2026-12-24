@@ -16,6 +16,7 @@ import { GlobalSearchModal } from '@/components/intelligence/global-search-modal
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { AppearanceSync } from '@/components/layout/appearance-sync';
+import { TelegramConnectBanner } from '@/components/layout/telegram-connect-banner';
 import { DashboardSkeleton, PageSkeleton } from '@/components/ui/page-skeletons';
 import { SectionErrorBoundary } from '@/components/ui/section-error-boundary';
 import { extensionsApi, type MyExtensionItem } from '@/lib/api/extensions';
@@ -211,6 +212,7 @@ export function AppLayout() {
 
         {/* HEADER (Fixed height, right-side user info card) */}
         <AppHeader />
+        <TelegramConnectBanner />
 
         {/* 3. MAIN: FULL WIDTH OCCUPATION (Financial Flow / References bo'lsa ichki mustaqil scroll) */}
         <main

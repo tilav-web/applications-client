@@ -10,7 +10,11 @@ import { type NotificationPrefs, notificationsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { getErrorMessage } from '@/lib/error';
 
-const PREF_ITEMS: Array<{ key: keyof NotificationPrefs; label: string; desc: string }> = [
+import { AppFeedSettings } from './app-feed-settings';
+
+type BoolPrefKey = Exclude<keyof NotificationPrefs, 'app_feed'>;
+
+const PREF_ITEMS: Array<{ key: BoolPrefKey; label: string; desc: string }> = [
   {
     key: 'crime_method_assigned',
     label: 'Biriktirilgan jinoyat usullari',
@@ -34,7 +38,7 @@ const PREF_ITEMS: Array<{ key: keyof NotificationPrefs; label: string; desc: str
   {
     key: 'new_application',
     label: 'Yangi arizalar',
-    desc: 'Biriktirilgan tumanga yangi ariza tushganda',
+    desc: 'Yangi ariza tushganda — qaysilari kelishini pastdagi “Ariza xabarlari” da sozlang',
   },
   {
     key: 'status_changed',
@@ -344,6 +348,16 @@ export function TelegramProfileCard() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {prefs && (
+              <AppFeedSettings
+                key={JSON.stringify(prefs.app_feed)}
+                value={prefs.app_feed}
+                districtScope={data?.district_scope}
+                saving={updatePrefsMut.isPending}
+                onSave={(app_feed) => updatePrefsMut.mutate({ app_feed })}
+              />
             )}
           </>
         )}

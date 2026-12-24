@@ -318,6 +318,30 @@ export interface NotificationPrefs {
   status_changed: boolean;
   daily_digest: boolean;
   security: boolean;
+  /** Qaysi yangi arizalar haqida va qaysi ma'lumotlar bilan xabar kelishi */
+  app_feed: AppFeedPrefs;
+}
+
+export type AppFeedScope = 'auto' | 'all' | 'selected';
+export type AppFeedField =
+  | 'number'
+  | 'date'
+  | 'applicant'
+  | 'phone'
+  | 'district'
+  | 'mahalla'
+  | 'crime'
+  | 'method'
+  | 'amount'
+  | 'cards'
+  | 'status'
+  | 'fabula';
+
+export interface AppFeedPrefs {
+  scope: AppFeedScope;
+  crime_ids: string[];
+  crime_method_ids: string[];
+  fields: AppFeedField[];
 }
 
 export interface MyNotificationPrefsResponse {
@@ -328,6 +352,8 @@ export interface MyNotificationPrefsResponse {
   bot_username: string | null;
   bot_name: string | null;
   prefs: NotificationPrefs;
+  /** Hududiy huquq: tuman nomlari; null — butun viloyat */
+  district_scope?: string[] | null;
   assigned_crime_methods?: Array<{
     id: string;
     name: string;
