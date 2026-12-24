@@ -6,6 +6,10 @@ import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api'
 import type { DateRange } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
 
+const EMPTY_NEIGHBORHOODS: NonNullable<
+  Awaited<ReturnType<typeof applicationsApi.getMapStats>>['byNeighborhood']
+> = [];
+
 /**
  * Bitta davr uchun: arizalar / qo'zg'atilgan / aniqlangan jinoyatlarning tuman kesimi
  * + arizalar bo'yicha tuman hisoboti. Solishtirish va Taqdimot sahifalari shu hook'ni ishlatadi.
@@ -51,6 +55,8 @@ export function usePeriodStats(range: DateRange | null, options?: { refetchInter
   return {
     set,
     report: report.data,
+    /** Arizalarning mahalla kesimi (faqat arizasi bor mahallalar) */
+    neighborhoods: app.data?.byNeighborhood ?? EMPTY_NEIGHBORHOODS,
     scoped: app.data?.scopedDistrictNames ?? null,
     isFetching: app.isFetching || cc.isFetching || dc.isFetching || report.isFetching,
     isLoading: app.isLoading || report.isLoading,

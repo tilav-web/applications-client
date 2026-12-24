@@ -13,6 +13,8 @@ import {
   Satellite,
   Sun,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -185,9 +187,11 @@ export function PresentationPage() {
             reportA: A.report,
             reportB: B.report,
             district: selected,
+            mahallasA: A.neighborhoods,
+            mahallasB: B.neighborhoods,
           })
         : [],
-    [cmp, preset, A.set, B.set, A.report, B.report, selected],
+    [cmp, preset, A.set, B.set, A.report, B.report, selected, A.neighborhoods, B.neighborhoods],
   );
   const count = scenes.length;
   // idx < 0 — oldingi davrga qaytilganda uning oxirgi sahnasi
@@ -411,7 +415,7 @@ export function PresentationPage() {
           ) : (
             <div
               key={`${scene.key}-${preset}-${selected ?? ''}`}
-              className="animate-in fade-in slide-in-from-bottom-3 duration-500"
+              className="flex max-h-full min-h-0 flex-col animate-in fade-in slide-in-from-bottom-3 duration-500"
             >
               <h1 className="text-[clamp(22px,min(2.6vw,4.6vh),46px)] font-semibold leading-tight tracking-tight">
                 {scene.title}
@@ -445,15 +449,40 @@ export function PresentationPage() {
               </p>
 
               {scene.list.length > 0 && (
-                <div className="mt-[4vh] max-w-[760px]">
-                  <h2 className="mb-3 text-[clamp(14px,min(1.25vw,2.3vh),22px)] font-semibold text-white/80">
-                    {scene.listTitle}
+                <div
+                  className={cn(
+                    'flex min-h-0 max-w-[760px] flex-col',
+                    scene.scroll ? 'mt-[3vh]' : 'mt-[4vh]',
+                  )}
+                >
+                  <h2 className="mb-3 flex items-baseline gap-3 text-[clamp(14px,min(1.25vw,2.3vh),22px)] font-semibold text-white/80">
+                    <span className="truncate">{scene.listTitle}</span>
+                    {scene.scroll && (
+                      <span className="shrink-0 text-[0.8em] font-medium text-white/50">
+                        {scene.list.length} ta
+                      </span>
+                    )}
                   </h2>
-                  <ul className="space-y-[1.3vh]">
+                  <ul
+                    className={cn(
+                      scene.scroll
+                        ? 'min-h-0 space-y-[0.9vh] overflow-y-auto overscroll-contain pb-[2vh] pr-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-3vh),transparent)] [scrollbar-color:rgba(255,255,255,0.28)_transparent] [scrollbar-width:thin]'
+                        : 'space-y-[1.3vh]',
+                    )}
+                    data-testid="presentation-list"
+                  >
                     {scene.list.map((item) => (
                       <li
                         key={item.label}
-                        className="grid grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto] items-center gap-4 text-[clamp(14px,min(1.4vw,2.6vh),26px)]"
+                        className={cn(
+                          'grid items-center gap-4',
+                          item.delta
+                            ? 'grid-cols-[auto_minmax(0,1fr)_minmax(60px,26%)_auto_4ch]'
+                            : 'grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto]',
+                          scene.scroll
+                            ? 'text-[clamp(13px,min(1.2vw,2.2vh),22px)]'
+                            : 'text-[clamp(14px,min(1.4vw,2.6vh),26px)]',
+                        )}
                       >
                         <span
                           className={cn(
@@ -484,6 +513,14 @@ export function PresentationPage() {
                         <b className="min-w-[3ch] text-right font-bold tabular-nums">
                           {item.value}
                         </b>
+                        {item.delta && (
+                          <span
+                            className="text-right text-[0.85em] font-semibold tabular-nums"
+                            style={{ color: TONE_COLOR[item.delta.tone] }}
+                          >
+                            {item.delta.text}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -627,12 +664,20 @@ export function PresentationPage() {
             )}
           </StageButton>
           {use3d && (
-            <StageButton
-              label="Xaritani asl holatga qaytarish"
-              onClick={() => map3dRef.current?.reset()}
-            >
-              <RotateCcw className="h-5 w-5" />
-            </StageButton>
+            <>
+              <StageButton label="Uzoqlashtirish" onClick={() => map3dRef.current?.zoom(1 / 1.3)}>
+                <ZoomOut className="h-5 w-5" />
+              </StageButton>
+              <StageButton label="Yaqinlashtirish" onClick={() => map3dRef.current?.zoom(1.3)}>
+                <ZoomIn className="h-5 w-5" />
+              </StageButton>
+              <StageButton
+                label="Xaritani asl holatga qaytarish"
+                onClick={() => map3dRef.current?.reset()}
+              >
+                <RotateCcw className="h-5 w-5" />
+              </StageButton>
+            </>
           )}
           <StageButton
             label={fullscreen ? 'To‘liq ekrandan chiqish (F)' : 'To‘liq ekran (F)'}

@@ -20,7 +20,12 @@ import {
   totalsFor,
 } from '@/components/comparison/comparison-utils';
 import type { DistrictReportResponse } from '@/lib/api/applications';
-import { buildDistrictComparison, computeDelta, type DateRange } from '@/lib/period-compare';
+import {
+  buildDistrictComparison,
+  computeDelta,
+  type DateRange,
+  type DistrictComparisonRow,
+} from '@/lib/period-compare';
 
 /** Sahnalar tartibi (buildScenes shu tartibda qaytaradi) */
 export const SCENE_KEYS = [
@@ -43,6 +48,17 @@ export interface SceneListItem {
   bar: number | null;
   rank?: number;
   hot?: boolean;
+  /** Oldingi davrga nisbatan o'zgarish ("+4", "−2") */
+  delta?: { text: string; tone: SceneTone };
+}
+
+/** Mahalla kesimi (map-stats `byNeighborhood`) */
+export interface MahallaStat {
+  id: string;
+  name: string;
+  district_id: string;
+  district_name: string | null;
+  count: number;
 }
 
 export interface MapValue {
@@ -65,6 +81,8 @@ export interface Scene {
   tone: SceneTone;
   listTitle: string;
   list: SceneListItem[];
+  /** Ro'yxat to'liq (barcha hududlar) — ekranga sig'masa aylantiriladi */
+  scroll?: boolean;
   map: ReadonlyMap<string, MapValue>;
   /** Xaritada ajratib ko'rsatiladigan tuman */
   highlight?: string | null;
@@ -84,6 +102,9 @@ export interface SceneInput {
   reportB?: DistrictReportResponse;
   /** Xaritadan tanlangan tuman (bazadagi nomi); null — butun hudud */
   district?: string | null;
+  /** Mahallalar kesimi — tuman tanlanganda "Tumanlar" sahnasi mahallalarni ko'rsatadi */
+  mahallasA?: readonly MahallaStat[];
+  mahallasB?: readonly MahallaStat[];
 }
 
 const MONTHS = [
@@ -182,6 +203,50 @@ function topList(
   }));
 }
 
+/**
+ * Barcha hududlar (tuman yoki mahalla) soni bo'yicha, oldingi davrga nisbatan o'zgarishi bilan.
+ * Ikkala davrda ham nol bo'lganlari tashlab yuboriladi.
+ */
+function fullList(
+  a: ReadonlyArray<{ name: string; count: number }>,
+  b: ReadonlyArray<{ name: string; count: number }>,
+): { list: SceneListItem[]; rows: DistrictComparisonRow[] } {
+  const withLoss = (l: typeof a) => l.map((r) => ({ name: r.name, count: r.count, totalLoss: 0 }));
+  const rows = buildDistrictComparison(withLoss(a), withLoss(b))
+    .filter((r) => r.count.current > 0 || r.count.previous > 0)
+    .sort((x, y) => y.count.current - x.count.current || x.name.localeCompare(y.name));
+  const max = rows[0]?.count.current || 1;
+  const list = rows.map((r, i) => ({
+    label: r.name,
+    value: fmtInt(r.count.current),
+    bar: (r.count.current / max) * 100,
+    rank: i + 1,
+    hot: i === 0 && r.count.current > 0,
+    delta: {
+      text:
+        r.count.diff > 0
+          ? `+${fmtInt(r.count.diff)}`
+          : r.count.diff < 0
+            ? `−${fmtInt(-r.count.diff)}`
+            : '0',
+      tone: toneOf(r.count.direction),
+    },
+  }));
+  return { list, rows };
+}
+
+/** "Eng ko'p o'sgan: Koson t. (+4). Eng yaxshi natija: Qarshi sh., 14 ta kam." */
+function growthNote(rows: readonly DistrictComparisonRow[]): string {
+  const worst = [...rows].sort((x, y) => y.count.diff - x.count.diff)[0];
+  const best = [...rows].sort((x, y) => x.count.diff - y.count.diff)[0];
+  const parts: string[] = [];
+  if (worst && worst.count.diff > 0)
+    parts.push(`Eng ko‘p o‘sgan: ${worst.name} (+${fmtInt(worst.count.diff)}).`);
+  if (best && best.count.diff < 0)
+    parts.push(`Eng yaxshi natija: ${best.name}, ${fmtInt(-best.count.diff)} ta kam.`);
+  return parts.join(' ');
+}
+
 /** Tuman bo'yicha bitta usulning soni (district-report: methodCounts[crimeId][methodId]) */
 function methodCountOf(
   row: DistrictReportResponse['rows'][number] | undefined,
@@ -234,53 +299,61 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 2. Tumanlar — eng ko'p o'sgan hudud (tuman tanlansa — uning viloyatdagi o'rni)
+  // 2. Tumanlar — barcha tumanlar ro'yxati (tuman tanlansa — uning mahallalari)
   if (sel) {
     const place = rankOf(a.applications, 'all', sel);
-    const c = changeNote(preset, totA.count, totB.count);
+    const key = normName(sel);
+    const inDistrict = (m: MahallaStat) =>
+      selId ? m.district_id === selId : normName(m.district_name ?? '') === key;
+    const { list, rows } = fullList(
+      (input.mahallasA ?? []).filter(inDistrict),
+      (input.mahallasB ?? []).filter(inDistrict),
+    );
+    const active = rows.filter((r) => r.count.current > 0).length;
+    const top = rows[0];
     scenes.push({
       key: 'districts',
-      tab: 'Tumanlar',
-      title: 'Hududning o‘rni',
-      big: place ? `${place.rank}-o‘rin` : 'Ariza yo‘q',
-      note: place
-        ? `${fmtInt(place.of)} ta hudud ichida arizalar soni bo‘yicha. ${c.text}`
-        : 'Bu davrda tumandan ariza tushmadi.',
-      tone: place ? toneOf(c.dir) : 'good',
-      listTitle: 'Arizalar soni bo‘yicha',
-      list: topList(countRows, 'count', 5, sel),
+      tab: 'Mahallalar',
+      title: 'Mahallalar bo‘yicha arizalar',
+      big: top && top.count.current > 0 ? top.name : 'Ariza yo‘q',
+      note: [
+        active
+          ? `${fmtInt(active)} ta mahallada ariza bor.`
+          : 'Bu davrda mahallalardan ariza yo‘q.',
+        place ? `Tuman viloyatda ${place.rank}-o‘rinda (${fmtInt(place.of)} ta hududdan).` : '',
+        growthNote(rows),
+      ]
+        .filter(Boolean)
+        .join(' '),
+      tone: active ? 'bad' : 'good',
+      listTitle: `${sel} mahallalari`,
+      list,
+      scroll: true,
       map: countMap,
       link: appsLink,
     });
   } else {
-    const rows = buildDistrictComparison(appsA, appsB);
-    const up = rows.filter((r) => r.count.diff > 0).sort((x, y) => y.count.diff - x.count.diff);
-    const down = rows.filter((r) => r.count.diff < 0).sort((x, y) => x.count.diff - y.count.diff);
-    const worst = up[0];
-    const best = down[0];
-    const maxUp = worst?.count.diff || 1;
-    const districtId = worst ? findDistrict(appsA, worst.name)?.id : undefined;
+    const { list, rows } = fullList(
+      appsA.map((d) => ({ name: d.name, count: Number(d.count) || 0 })),
+      appsB.map((d) => ({ name: d.name, count: Number(d.count) || 0 })),
+    );
+    const top = rows[0];
+    const has = Boolean(top && top.count.current > 0);
+    const districtId = has ? findDistrict(appsA, top.name)?.id : undefined;
     scenes.push({
       key: 'districts',
       tab: 'Tumanlar',
-      title: worst ? 'Eng ko‘p o‘sgan hudud' : 'Hududlar holati',
-      big: worst ? worst.name : 'O‘sish yo‘q',
-      note: worst
-        ? `${fmtInt(worst.count.previous)} tadan ${fmtInt(worst.count.current)} taga chiqdi.${
-            best ? ` Eng yaxshi natija: ${best.name}, ${fmtInt(-best.count.diff)} ta kam.` : ''
-          }`
-        : 'Birorta hududda arizalar ko‘paymadi.',
-      tone: worst ? 'bad' : 'good',
-      listTitle: 'O‘sish',
-      list: up.slice(0, 5).map((r, i) => ({
-        label: r.name,
-        value: `+${fmtInt(r.count.diff)}`,
-        bar: (r.count.diff / maxUp) * 100,
-        rank: i + 1,
-        hot: i === 0,
-      })),
+      title: 'Tumanlar bo‘yicha arizalar',
+      big: has ? top.name : 'Ariza yo‘q',
+      note: has
+        ? `Eng ko‘p ariza: ${fmtInt(top.count.current)} ta. ${growthNote(rows)}`.trim()
+        : 'Bu davrda ariza tushmadi.',
+      tone: rows.some((r) => r.count.diff > 0) ? 'bad' : 'good',
+      listTitle: 'Barcha tumanlar',
+      list,
+      scroll: true,
       map: countMap,
-      highlight: worst?.name ?? null,
+      highlight: has ? top.name : null,
       link: districtId ? listLink('/applications', primary, { district_id: districtId }) : appsLink,
     });
   }

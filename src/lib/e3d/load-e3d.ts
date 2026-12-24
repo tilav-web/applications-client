@@ -8,6 +8,7 @@
  *   (kuch) uniform'lari, tuman ustunlari ham shu rangda;
  * - tuman chegaralari qalinroq (`vh(..., .038, .03)`) va deyarli shaffofsiz (opacity .92).
  * - ustunlar pastroq: balandlik `.08 + v/max*1.6` (asli `.1 + v/max*3.8`).
+ * - uzoqlashtirish: `zoom()` pastki chegarasi `.6` (tuman tanlanganda `.4`, asli `1`).
  * Modulni namunadan qayta olinsa, bu o'zgartirishlar qayta kiritilishi kerak.
  */
 import sahnaUrl from './vendor/sahna3d.js?url';

@@ -111,12 +111,19 @@ describe('buildScenes', () => {
     expect(s.map.get('nishon')).toMatchObject({ name: 'Nishon t.', value: 4, label: '4' });
   });
 
-  it('names the district that grew most and links to its applications', () => {
+  it('lists every district with its change and links to the busiest one', () => {
     const s = by('districts');
+    expect(s.title).toBe('Tumanlar bo‘yicha arizalar');
     expect(s.big).toBe('Nishon t.');
-    expect(s.note).toBe('1 tadan 4 taga chiqdi. Eng yaxshi natija: Qarshi sh., 1 ta kam.');
+    expect(s.note).toBe(
+      'Eng ko‘p ariza: 4 ta. Eng ko‘p o‘sgan: Nishon t. (+3). Eng yaxshi natija: Qarshi sh., 1 ta kam.',
+    );
+    expect(s.scroll).toBe(true);
     expect(s.highlight).toBe('Nishon t.');
-    expect(s.list[0]).toMatchObject({ label: 'Nishon t.', value: '+3', rank: 1, hot: true });
+    expect(s.list.map((i) => [i.label, i.value, i.delta?.text, i.delta?.tone])).toEqual([
+      ['Nishon t.', '4', '+3', 'bad'],
+      ['Qarshi sh.', '2', '−1', 'good'],
+    ]);
     expect(s.link).toBe('/applications?date_from=2026-12-22&date_to=2026-12-22&district_id=d1');
   });
 
@@ -163,13 +170,29 @@ describe('buildScenes with a district picked on the map', () => {
     expect(scenes.every((x) => x.highlight === 'Qarshi sh.')).toBe(true);
   });
 
-  it('shows the district place in the regional ranking', () => {
-    const s = by('districts');
-    expect(s.title).toBe('Hududning o‘rni');
-    expect(s.big).toBe('2-o‘rin');
-    expect(s.list.map((i) => [i.label, i.rank, i.hot])).toEqual([
-      ['Nishon t.', 1, false],
-      ['Qarshi sh.', 2, true],
+  it('lists the mahallas of the picked district instead of districts', () => {
+    const mah = (id: string, name: string, district_id: string, count: number) => ({
+      id,
+      name,
+      district_id,
+      district_name: district_id === 'd2' ? 'Qarshi sh.' : 'Nishon t.',
+      count,
+    });
+    const s = buildScenes({
+      ...input(),
+      district: 'Qarshi sh.',
+      mahallasA: [mah('m1', 'Bog‘ishamol', 'd2', 2), mah('m3', 'Tinchlik', 'd1', 4)],
+      mahallasB: [mah('m1', 'Bog‘ishamol', 'd2', 1), mah('m2', 'Navro‘z', 'd2', 2)],
+    }).find((x) => x.key === 'districts')!;
+    expect(s.tab).toBe('Mahallalar');
+    expect(s.listTitle).toBe('Qarshi sh. mahallalari');
+    expect(s.big).toBe('Bog‘ishamol');
+    expect(s.note).toBe(
+      '1 ta mahallada ariza bor. Tuman viloyatda 2-o‘rinda (2 ta hududdan). Eng ko‘p o‘sgan: Bog‘ishamol (+1). Eng yaxshi natija: Navro‘z, 2 ta kam.',
+    );
+    expect(s.list.map((i) => [i.label, i.value, i.delta?.text])).toEqual([
+      ['Bog‘ishamol', '2', '+1'],
+      ['Navro‘z', '0', '−2'],
     ]);
   });
 

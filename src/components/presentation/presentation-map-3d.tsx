@@ -29,6 +29,8 @@ import type { MapValue } from './presentation-scenes';
 export interface PresentationMap3DHandle {
   /** Aylantirish va yaqinlashtirishni bekor qilib, asl ko'rinishga qaytarish */
   reset: () => void;
+  /** Yaqinlashtirish (>1) yoki uzoqlashtirish (<1) */
+  zoom: (factor: number) => void;
 }
 
 interface Props {
@@ -73,7 +75,14 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   onUnavailableRef.current = onUnavailable;
   const nightRef = useRef(night);
   nightRef.current = night;
-  useImperativeHandle(handleRef, () => ({ reset: () => landRef.current?.reset() }), []);
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      reset: () => landRef.current?.reset(),
+      zoom: (factor: number) => landRef.current?.zoom(factor),
+    }),
+    [],
+  );
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 

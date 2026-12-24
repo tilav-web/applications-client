@@ -85,7 +85,8 @@ describe('PresentationPage', () => {
     expect(screen.getByText('Kechagidan 2 ta ko‘p (+100%).')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Keyingi sahna/ }));
-    expect(await screen.findByText('Eng ko‘p o‘sgan hudud')).toBeInTheDocument();
+    expect(await screen.findByText('Tumanlar bo‘yicha arizalar')).toBeInTheDocument();
+    expect(screen.getByText('Barcha tumanlar')).toBeInTheDocument();
     expect(screen.getByTestId('presentation-map')).toHaveTextContent('Nishon t.');
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
