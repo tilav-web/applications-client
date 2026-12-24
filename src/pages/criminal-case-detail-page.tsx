@@ -19,6 +19,7 @@ import {
   MapPin,
   Phone,
   Plus,
+  Printer,
   ShieldAlert,
   Unlink,
   User,
@@ -176,7 +177,7 @@ export function CriminalCaseDetailPage() {
   return (
     <div className="space-y-5">
       {/* Top action bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Button
           type="button"
           variant="outline"
@@ -190,6 +191,17 @@ export function CriminalCaseDetailPage() {
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            title="Jinoyat ishi ma’lumotlarini chop etish yoki PDF saqlash"
+            className="h-9 gap-1.5"
+          >
+            <Printer className="h-3.5 w-3.5 text-primary" />
+            <span>Chop etish</span>
+          </Button>
           {canWrite && (
             <>
               <Button

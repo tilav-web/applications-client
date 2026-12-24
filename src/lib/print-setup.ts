@@ -17,6 +17,10 @@ export const PORTRAIT_WIDTH_PX = Math.floor((210 - 24) * MM);
 export const LANDSCAPE_WIDTH_PX = Math.floor((297 - 24) * MM);
 /** Shundan kengroq bo'lsa tik sahifada juda mayda chiqadi — yotiqqa o'tiladi */
 const LANDSCAPE_THRESHOLD = 1.12;
+/** Kartochka ichki chetlari uchun zaxira */
+const FIXED_SAFETY_PX = 32;
+/** O'lchami JS bilan piksellarda qotiriladigan bloklar — print paytida o'zi qayta o'lchanmaydi */
+const FIXED_WIDTH_SELECTOR = '.recharts-wrapper, canvas, [class*="ymaps"][class*="-map"]';
 
 function isWideScroller(el: HTMLElement): boolean {
   if (el.scrollWidth <= el.clientWidth + 2) return false;
@@ -86,6 +90,18 @@ function beforePrint() {
       el.style.zoom = String(zooms[i]);
     }
   });
+
+  // 2b. Ekrandagi piksel kengligida qotib qoladigan grafik/xarita/canvas (Recharts, Yandex)
+  const target = (landscape ? LANDSCAPE_WIDTH_PX : PORTRAIT_WIDTH_PX) - FIXED_SAFETY_PX;
+  const fixed = outermostOnly(
+    Array.from(main.querySelectorAll<HTMLElement>(FIXED_WIDTH_SELECTOR)).filter(
+      (el) => !scrollers.some((s) => s.contains(el)) && el.getBoundingClientRect().width > target,
+    ),
+  );
+  for (const el of fixed) {
+    saved.zoomed.push({ el, zoom: el.style.zoom });
+    el.style.zoom = String(Math.max(0.3, target / el.getBoundingClientRect().width));
+  }
 
   // 3. Sahifa nomi va vaqti
   const title = document.querySelector('[data-page-title]')?.textContent?.trim();

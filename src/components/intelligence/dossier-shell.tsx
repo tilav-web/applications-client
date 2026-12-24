@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Printer, ShieldAlert } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,8 @@ interface DossierTopBarProps {
   onBack: () => void;
   onBreadcrumbClick: (index: number) => void;
   actions?: ReactNode;
+  /** "Chop etish" tugmasi (standart: bor) */
+  printable?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export function DossierTopBar({
   onBack,
   onBreadcrumbClick,
   actions,
+  printable = true,
 }: DossierTopBarProps) {
   const resolvedBackTo =
     backTo ?? (breadcrumbs.length >= 2 ? breadcrumbs[breadcrumbs.length - 2].to : undefined);
@@ -38,7 +41,7 @@ export function DossierTopBar({
           size="sm"
           data-nav-to={resolvedBackTo}
           onClick={onBack}
-          className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 shrink-0"
+          className="h-8 px-2 gap-1.5 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 shrink-0 print:hidden"
           title={`Orqaga: ${backLabel}`}
         >
           <ArrowLeft className="h-4 w-4 shrink-0" />
@@ -76,8 +79,23 @@ export function DossierTopBar({
         )}
       </div>
 
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>
+      {(actions || printable) && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
+          {actions}
+          {printable && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              title="Dosyeni chop etish yoki PDF saqlash"
+              className="h-8 text-xs gap-1.5 cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5 text-primary" />
+              Chop etish
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -806,7 +806,7 @@ export function ReferencesPage() {
     activeTab === 'row_colors';
 
   return (
-    <div className="w-full h-full flex-1 flex flex-col min-h-0 overflow-hidden">
+    <div className="w-full h-full flex-1 flex flex-col min-h-0 overflow-hidden print:block print:h-auto print:overflow-visible">
       {/* Mobil ekranlar uchun qulay bo'lim tanlash */}
       <div className="lg:hidden space-y-2 p-3 pb-2 border-b border-border/60 shrink-0 bg-card/60">
         <div className="flex items-center justify-between gap-3">
@@ -838,11 +838,11 @@ export function ReferencesPage() {
       <Tabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as ReferenceTabKey)}
-        className="w-full flex-1 flex flex-col min-h-0 overflow-hidden gap-0"
+        className="w-full flex-1 flex flex-col min-h-0 overflow-hidden gap-0 print:block print:overflow-visible"
       >
-        <div className="flex-1 flex flex-col lg:flex-row-reverse min-h-0 overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row-reverse min-h-0 overflow-hidden print:block print:overflow-visible">
           {/* O'ng tomondagi FIXED vertikal sidebar — faqat o'z ichi scroll bo'ladi */}
-          <aside className="hidden lg:flex flex-col w-64 shrink-0 h-full border-l border-border/80 bg-card/70 backdrop-blur-sm overflow-y-auto p-3 space-y-4">
+          <aside className="hidden lg:flex print:hidden flex-col w-64 shrink-0 h-full border-l border-border/80 bg-card/70 backdrop-blur-sm overflow-y-auto p-3 space-y-4">
             {REFERENCE_NAV_GROUPS.map((group) => (
               <div key={group.title} className="space-y-1">
                 <p className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
@@ -879,7 +879,7 @@ export function ReferencesPage() {
           </aside>
 
           {/* Chap tomondagi asosiy tarkib — alohida mustaqil scroll */}
-          <div className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-5 space-y-4">
+          <div className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden print:h-auto print:overflow-visible p-3 sm:p-4 lg:p-5 space-y-4">
             <div className="hidden lg:flex items-center justify-between gap-4 pb-1 border-b border-border/60">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">

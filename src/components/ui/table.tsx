@@ -196,6 +196,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
         {scrollMetrics.canScrollX && (
           <div
             ref={topScrollRef}
+            data-print-hide
             onScroll={handleTopScroll}
             aria-label="Jadvalni gorizontal siljitish"
             className="w-full overflow-x-auto overflow-y-hidden border-b border-border/50 bg-muted/20"
