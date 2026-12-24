@@ -103,6 +103,19 @@ describe('PresentationPage', () => {
     expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('stays on the current scene when the period changes', async () => {
+    setup();
+    await screen.findByText('Bugun tushgan arizalar');
+    fireEvent.click(screen.getByRole('button', { name: /Keyingi sahna/ }));
+    expect(await screen.findByText('Tumanlar bo‘yicha arizalar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hafta' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true'),
+    );
+    expect(screen.getByText('Tumanlar bo‘yicha arizalar')).toBeInTheDocument();
+    expect(screen.queryByText('Shu hafta tushgan arizalar')).not.toBeInTheDocument();
+  });
+
   it('moves to the next period after the last scene and back', async () => {
     setup();
     await screen.findByText('Bugun tushgan arizalar');

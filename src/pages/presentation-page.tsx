@@ -384,8 +384,9 @@ export function PresentationPage() {
               type="button"
               aria-pressed={preset === p.key}
               onClick={() => {
+                // Davr almashganda joriy sahnada qolinadi (masalan, Usullar → Usullar)
                 setPreset(p.key);
-                setIdx(0);
+                setIdx(current);
               }}
               className={cn(
                 'h-9 rounded-full px-4 text-[15px] font-semibold transition-colors cursor-pointer',
