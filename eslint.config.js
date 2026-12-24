@@ -14,7 +14,7 @@ const STATUS_PALETTE_MSG =
   "Xom holat rangi o'rniga semantik token ishlating: text-success / bg-warning/10 / border-danger/30, text-muted-foreground / border-border / bg-muted, bg-primary / text-info (+ *-foreground to'liq fonda).";
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules']),
+  globalIgnores(['dist', 'node_modules', 'src/lib/e3d/vendor']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

@@ -5,18 +5,22 @@ import {
   Map as MapIcon,
   Maximize,
   Minimize,
+  Moon,
   Pause,
   Play,
   Satellite,
+  Sun,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { PresentationMap, type StageMapType } from '@/components/presentation/presentation-map';
+import { PresentationMap3D } from '@/components/presentation/presentation-map-3d';
 import {
   buildScenes,
   formatValue,
+  type MapValue,
   type PeriodPreset,
   type Scene,
   SCENE_KEYS,
@@ -109,9 +113,16 @@ const TONE_COLOR: Record<SceneTone, string> = {
 
 const p2 = (n: number) => String(n).padStart(2, '0');
 
+const EMPTY_MAP: ReadonlyMap<string, MapValue> = new Map();
+
 export function PresentationPage() {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
+  const mapSlotRef = useRef<HTMLElement>(null);
+  // 3D xarita (namunadagi kabi); WebGL yoki modul bo'lmasa Yandex xaritasiga qaytiladi
+  const [map3dFailed, setMap3dFailed] = useState(false);
+  const use3d = !map3dFailed;
+  const onMap3dUnavailable = useCallback(() => setMap3dFailed(true), []);
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const [preset, setPreset] = useState<PeriodPreset>('day');
   // ?scene=loss — kerakli sahnadan ochish
@@ -294,8 +305,20 @@ export function PresentationPage() {
       }}
       data-testid="presentation-stage"
     >
+      {use3d && (
+        <PresentationMap3D
+          values={scene?.map ?? EMPTY_MAP}
+          highlight={scene?.highlight}
+          allowedDistrictNames={A.scoped}
+          night={prefs.mapType === 'yandex#map'}
+          anchorRef={mapSlotRef}
+          backdrop={STAGE.bg}
+          onUnavailable={onMap3dUnavailable}
+        />
+      )}
+
       {/* Yuqori qator */}
-      <header className="flex shrink-0 items-center gap-4 px-[4vw] pt-[3.2vh]">
+      <header className="relative z-10 flex shrink-0 items-center gap-4 px-[4vw] pt-[3.2vh]">
         <img
           src="/photo_2026-11-30_09-54-11.jpg"
           alt="E-cyber logotipi"
@@ -337,7 +360,7 @@ export function PresentationPage() {
       </header>
 
       {/* Sahna */}
-      <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] grid-rows-[minmax(0,1fr)] gap-[2vw] px-[4vw] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
+      <main className="relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] grid-rows-[minmax(0,1fr)] gap-[2vw] px-[4vw] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
         <section
           className="flex min-h-0 min-w-0 flex-col justify-center overflow-hidden py-[3vh]"
           aria-live="polite"
@@ -432,8 +455,21 @@ export function PresentationPage() {
           )}
         </section>
 
-        <section className="relative my-[2vh] min-h-0 overflow-hidden rounded-[28px] ring-1 ring-white/10 max-md:min-h-[240px]">
-          {scene && (
+        <section
+          ref={mapSlotRef}
+          className={cn(
+            'relative my-[2vh] min-h-0 max-md:min-h-[240px]',
+            use3d
+              ? 'cursor-grab active:cursor-grabbing'
+              : 'overflow-hidden rounded-[28px] ring-1 ring-white/10',
+          )}
+          title={
+            use3d
+              ? 'Ushlab aylantiring, g‘ildirak bilan yaqinlashtiring, ikki marta bosing — asl holat'
+              : undefined
+          }
+        >
+          {!use3d && scene && (
             <PresentationMap
               values={scene.map}
               highlight={scene.highlight}
@@ -448,7 +484,7 @@ export function PresentationPage() {
       {/* Pastki boshqaruv */}
       <footer
         className={cn(
-          'flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 px-[4vw] pb-[3.5vh] pt-[2vh] transition-opacity duration-500',
+          'relative z-10 flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 px-[4vw] pb-[3.5vh] pt-[2vh] transition-opacity duration-500',
           hideChrome && 'opacity-30',
         )}
       >
@@ -524,14 +560,28 @@ export function PresentationPage() {
             {prefs.dur} soniya
           </button>
           <StageButton
-            label={prefs.mapType === 'yandex#satellite' ? 'Sxema xarita' : 'Sputnik xarita'}
+            label={
+              use3d
+                ? prefs.mapType === 'yandex#map'
+                  ? 'Kunduzgi xarita'
+                  : 'Tungi xarita'
+                : prefs.mapType === 'yandex#satellite'
+                  ? 'Sxema xarita'
+                  : 'Sputnik xarita'
+            }
             onClick={() =>
               updatePrefs({
                 mapType: prefs.mapType === 'yandex#satellite' ? 'yandex#map' : 'yandex#satellite',
               })
             }
           >
-            {prefs.mapType === 'yandex#satellite' ? (
+            {use3d ? (
+              prefs.mapType === 'yandex#map' ? (
+                <Sun className="h-5 w-5" />
+              ) : (
+                <Moon className="h-5 w-5" />
+              )
+            ) : prefs.mapType === 'yandex#satellite' ? (
               <MapIcon className="h-5 w-5" />
             ) : (
               <Satellite className="h-5 w-5" />

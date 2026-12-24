@@ -1,0 +1,127 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import { createRef } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { E3DLand } from '@/lib/e3d/load-e3d';
+
+import { PresentationMap3D } from './presentation-map-3d';
+import type { MapValue } from './presentation-scenes';
+
+const land = {
+  data: vi.fn(),
+  fit: vi.fn(),
+  pose: vi.fn(),
+  theme: vi.fn(),
+  wide: vi.fn(),
+  rest: vi.fn(),
+  turn: vi.fn(),
+  zoom: vi.fn(),
+  reset: vi.fn(),
+  look: vi.fn(),
+  hover: vi.fn(),
+  pick: vi.fn(),
+  freeze: vi.fn(),
+} satisfies E3DLand;
+
+const mocks = vi.hoisted(() => ({ webgl: true, ok: true }));
+
+vi.mock('@/lib/e3d/load-e3d', () => ({
+  hasWebGL2: () => mocks.webgl,
+  loadE3D: () =>
+    Promise.resolve({
+      ok: mocks.ok,
+      land: () => land,
+      geo: {
+        d: [{ n: 'Ko\u02BBkdala' }, { n: 'Qarshi sh.' }, { n: 'Qarshi t.' }, { n: 'Nishon' }],
+      },
+    }),
+}));
+
+class RO {
+  observe() {}
+  disconnect() {}
+}
+
+const values = new Map<string, MapValue>([
+  ['kokdala', { name: "Ko'kdala t.", value: 3, label: '3' }],
+  ['qarshi sh.', { name: 'Qarshi sh.', value: 5, label: '5' }],
+  ['qarshi', { name: 'Qarshi t.', value: 1, label: '1' }],
+]);
+
+function renderMap(props: Partial<Parameters<typeof PresentationMap3D>[0]> = {}) {
+  const anchorRef = createRef<HTMLElement>();
+  const onUnavailable = vi.fn();
+  const utils = render(
+    <div>
+      <section ref={anchorRef} />
+      <PresentationMap3D
+        values={values}
+        highlight="Qarshi sh."
+        night={false}
+        anchorRef={anchorRef}
+        backdrop="#07111f"
+        onUnavailable={onUnavailable}
+        {...props}
+      />
+    </div>,
+  );
+  return { ...utils, onUnavailable };
+}
+
+describe('PresentationMap3D', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.webgl = true;
+    mocks.ok = true;
+    vi.stubGlobal('ResizeObserver', RO);
+  });
+
+  it('feeds scene values to the 3D land matching geo names and highlights the district', async () => {
+    const { unmount } = renderMap();
+    await waitFor(() => expect(land.data).toHaveBeenCalled());
+    expect(land.wide).toHaveBeenCalledWith(true);
+    expect(land.theme).toHaveBeenCalledWith(false);
+    expect(land.data).toHaveBeenLastCalledWith(
+      [
+        { name: 'Ko\u02BBkdala', v: 3 },
+        { name: 'Qarshi sh.', v: 5 },
+        { name: 'Qarshi t.', v: 1 },
+        { name: 'Nishon', v: 0 },
+      ],
+      'Qarshi sh.',
+    );
+    // Faqat qiymati bor tumanlar yorliq oladi
+    expect(screen.getByText('Ko\u02BBkdala')).toBeInTheDocument();
+    expect(screen.queryByText('Nishon')).not.toBeInTheDocument();
+
+    unmount();
+    expect(land.freeze).toHaveBeenCalled();
+  });
+
+  it('zeroes districts outside the officer scope', async () => {
+    renderMap({ allowedDistrictNames: ['Qarshi sh.'], highlight: null });
+    await waitFor(() => expect(land.data).toHaveBeenCalled());
+    expect(land.data).toHaveBeenLastCalledWith(
+      [
+        { name: 'Ko\u02BBkdala', v: 0 },
+        { name: 'Qarshi sh.', v: 5 },
+        { name: 'Qarshi t.', v: 0 },
+        { name: 'Nishon', v: 0 },
+      ],
+      '',
+    );
+  });
+
+  it('falls back when WebGL2 is missing, without loading the module', async () => {
+    mocks.webgl = false;
+    const { onUnavailable } = renderMap();
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalled());
+    expect(land.data).not.toHaveBeenCalled();
+  });
+
+  it('falls back when the module reports no WebGL support', async () => {
+    mocks.ok = false;
+    const { onUnavailable } = renderMap();
+    await waitFor(() => expect(onUnavailable).toHaveBeenCalled());
+  });
+});

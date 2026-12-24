@@ -4,3 +4,6 @@ coverage
 playwright-report
 test-results
 .husky
+
+# Minifikatsiya qilingan uchinchi tomon moduli (3D xarita) — formatlanmaydi
+src/lib/e3d/vendor
