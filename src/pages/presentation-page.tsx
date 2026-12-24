@@ -422,12 +422,12 @@ export function PresentationPage() {
               key={`${scene.key}-${preset}-${selected ?? ''}`}
               className="flex max-h-full min-h-0 flex-col animate-in fade-in slide-in-from-bottom-3 duration-500"
             >
-              <h1 className="text-[clamp(22px,min(2.6vw,4.6vh),46px)] font-semibold leading-tight tracking-tight">
+              <h1 className="shrink-0 text-[clamp(22px,min(2.6vw,4.6vh),46px)] font-semibold leading-tight tracking-tight">
                 {scene.title}
               </h1>
               {scene.value ? (
                 <div
-                  className="mt-[1.5vh] font-bold leading-[0.9] tracking-[-0.04em] tabular-nums"
+                  className="mt-[1.5vh] shrink-0 font-bold leading-[0.9] tracking-[-0.04em] tabular-nums"
                   style={{
                     fontSize:
                       scene.value.format === 'money'
@@ -440,14 +440,19 @@ export function PresentationPage() {
                 </div>
               ) : (
                 <div
-                  className="mt-[2vh] line-clamp-4 font-bold leading-[1.02] tracking-[-0.03em] [overflow-wrap:anywhere]"
-                  style={{ fontSize: bigTextSize(scene.big) }}
+                  className="mt-[2vh] line-clamp-4 shrink-0 font-bold leading-[1.02] tracking-[-0.03em] [overflow-wrap:anywhere]"
+                  style={{ fontSize: bigTextSize(scene.big, scene.scroll) }}
                 >
                   {scene.big}
                 </div>
               )}
               <p
-                className="mt-[2.5vh] max-w-[40ch] text-[clamp(16px,min(1.75vw,3.2vh),32px)] font-semibold leading-snug"
+                className={cn(
+                  'max-w-[40ch] shrink-0 font-semibold leading-snug',
+                  scene.scroll
+                    ? 'mt-[1.8vh] text-[clamp(14px,min(1.45vw,2.6vh),26px)]'
+                    : 'mt-[2.5vh] text-[clamp(16px,min(1.75vw,3.2vh),32px)]',
+                )}
                 style={{ color: TONE_COLOR[scene.tone] }}
               >
                 {scene.note}
@@ -460,7 +465,7 @@ export function PresentationPage() {
                     scene.scroll ? 'mt-[3vh]' : 'mt-[4vh]',
                   )}
                 >
-                  <h2 className="mb-3 flex items-baseline gap-3 text-[clamp(14px,min(1.25vw,2.3vh),22px)] font-semibold text-white/80">
+                  <h2 className="mb-3 flex shrink-0 items-baseline gap-3 text-[clamp(14px,min(1.25vw,2.3vh),22px)] font-semibold text-white/80">
                     <span className="truncate">{scene.listTitle}</span>
                     {scene.scroll && (
                       <span className="shrink-0 text-[0.8em] font-medium text-white/50">
@@ -565,11 +570,11 @@ export function PresentationPage() {
       {/* Pastki boshqaruv */}
       <footer
         className={cn(
-          'relative z-10 flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 px-[4vw] pb-[3.5vh] pt-[2vh] transition-opacity duration-500',
+          'relative z-10 flex shrink-0 flex-wrap items-end gap-x-[1.5vw] gap-y-3 px-[4vw] pb-[3.5vh] pt-[2vh] transition-opacity duration-500',
           hideChrome && 'opacity-30',
         )}
       >
-        <nav className="flex min-w-[min(100%,420px)] flex-1 gap-[0.6vw]" aria-label="Sahnalar">
+        <nav className="flex min-w-[min(100%,560px)] flex-1 gap-[0.6vw]" aria-label="Sahnalar">
           {scenes.map((s, i) => (
             <button
               key={s.key}
@@ -577,7 +582,7 @@ export function PresentationPage() {
               onClick={() => setIdx(i)}
               aria-current={i === current ? 'step' : undefined}
               className={cn(
-                'group min-w-0 flex-1 rounded-xl px-3 pb-2 pt-2.5 text-left transition-colors cursor-pointer',
+                'group min-w-0 flex-1 rounded-xl px-2 pb-2 pt-2.5 2xl:px-3 text-left transition-colors cursor-pointer',
                 i === current ? 'bg-white/[0.12] ring-1 ring-white/25' : 'hover:bg-white/[0.05]',
               )}
             >
@@ -602,7 +607,7 @@ export function PresentationPage() {
               </span>
               <span
                 className={cn(
-                  'mt-2 block truncate text-[clamp(14px,min(1.15vw,2.2vh),20px)] transition-colors',
+                  'mt-2 block truncate text-[clamp(12px,min(1.05vw,2.2vh),20px)] transition-colors',
                   i === current
                     ? 'font-bold text-white'
                     : i < current
@@ -616,7 +621,7 @@ export function PresentationPage() {
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 2xl:gap-2">
           <StageButton label="Oldingi sahna (←)" onClick={prev}>
             <ChevronLeft className="h-5 w-5" />
           </StageButton>
@@ -636,7 +641,7 @@ export function PresentationPage() {
               const i = DURATIONS.indexOf(prefs.dur as (typeof DURATIONS)[number]);
               updatePrefs({ dur: DURATIONS[(i + 1) % DURATIONS.length] });
             }}
-            className="h-11 rounded-full bg-white/[0.08] px-4 text-[15px] font-semibold ring-1 ring-white/10 hover:bg-white/15 cursor-pointer"
+            className="h-10 rounded-full bg-white/[0.08] px-3 text-[14px] 2xl:h-11 2xl:px-4 2xl:text-[15px] font-semibold ring-1 ring-white/10 hover:bg-white/15 cursor-pointer"
           >
             {prefs.dur} soniya
           </button>
@@ -699,8 +704,11 @@ export function PresentationPage() {
 }
 
 /** Uzun matnli sahna (masalan, usul nomi) — uzunligiga qarab shrift kichrayadi, balandlikka ham sig'adi */
-function bigTextSize(text: string | undefined): string {
+function bigTextSize(text: string | undefined, compact = false): string {
   const len = text?.length ?? 0;
+  // Uzun ro'yxatli sahna — katta yozuv kichikroq, ro'yxatga joy qolsin
+  if (compact)
+    return len <= 18 ? 'clamp(30px, min(4.2vw, 8vh), 80px)' : 'clamp(24px, min(3vw, 5.4vh), 60px)';
   if (len <= 18) return 'clamp(36px, min(5.2vw, 10vh), 100px)';
   if (len <= 40) return 'clamp(30px, min(4.2vw, 7.5vh), 84px)';
   return 'clamp(26px, min(3.3vw, 5.6vh), 68px)';
@@ -721,7 +729,7 @@ function StageButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.08] ring-1 ring-white/10 transition-colors hover:bg-white/15 cursor-pointer"
+      className="flex h-10 w-10 shrink-0 items-center 2xl:h-11 2xl:w-11 justify-center rounded-full bg-white/[0.08] ring-1 ring-white/10 transition-colors hover:bg-white/15 cursor-pointer"
     >
       {children}
     </button>
