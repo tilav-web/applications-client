@@ -16,12 +16,18 @@ import { regionalSummariesApi, type RegionalSummaryEnrichStats } from '@/lib/api
 import { appealsReportApi, type AppealsReportScript } from '@/lib/api/appeals-report';
 import { formatLocalDateISO } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
+import { cn } from '@/lib/utils';
 
 import { saveBlob } from './summary-utils';
 
 interface AppealsReportDialogProps {
   onClose: () => void;
 }
+
+const SCRIPTS: { value: AppealsReportScript; label: string }[] = [
+  { value: 'krill', label: 'Кирилл' },
+  { value: 'lotin', label: 'Lotin' },
+];
 
 function httpStatus(err: unknown): number | undefined {
   return (err as { response?: { status?: number } } | null)?.response?.status;
@@ -35,13 +41,16 @@ function fileName(date: string, script: AppealsReportScript) {
 /**
  * Tanlangan sanaga yuklangan svodkaning "АХБОРОТ ТЕХНОЛОГИЯЛАРИ ... МУРОЖААТЛАР" bo'limini
  * asl ko'rinishida, har bir ariza ostida tizim ma'lumotlari bilan yuklab olish.
- * Svodka yuklanmagan bo'lsa — faqat tizim ma'lumotidan tuzilgan hisobot taklif qilinadi.
+ * Svodka yuklanmagan bo'lsa — o'sha tugma faqat tizim ma'lumotidan tuzilgan hisobotni oladi.
  */
 export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
   const [date, setDate] = useState(() => formatLocalDateISO());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [script, setScript] = useState<AppealsReportScript>('krill');
+  const [busy, setBusy] = useState(false);
   const [stats, setStats] = useState<RegionalSummaryEnrichStats | null>(null);
   const [missingFor, setMissingFor] = useState<string | null>(null);
+
+  const missing = missingFor === date;
 
   const changeDate = (value: string) => {
     setDate(value);
@@ -49,41 +58,29 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
     setMissingFor(null);
   };
 
-  const download = async (script: AppealsReportScript) => {
+  const download = async () => {
     if (!date || busy) return;
-    setBusy(script);
+    setBusy(true);
     try {
+      if (missing) {
+        const blob = await appealsReportApi.downloadDocx(date, script);
+        saveBlob(blob, fileName(date, script));
+        return;
+      }
       const res = await regionalSummariesApi.downloadAppeals(date, script);
       saveBlob(res.blob, fileName(date, script));
       setStats(res.stats);
-      setMissingFor(null);
     } catch (err) {
-      if (httpStatus(err) === 404) {
+      if (!missing && httpStatus(err) === 404) {
         setMissingFor(date);
         setStats(null);
       } else {
         toast.error(getErrorMessage(err, 'Hisobotni yaratib bo‘lmadi'));
       }
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
-
-  const downloadSystem = async (script: AppealsReportScript) => {
-    if (!date || busy) return;
-    setBusy(`system-${script}`);
-    try {
-      const blob = await appealsReportApi.downloadDocx(date, script);
-      saveBlob(blob, fileName(date, script));
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Hisobotni yaratib bo‘lmadi'));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const icon = (key: string) =>
-    busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -96,17 +93,47 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
             ostida tizimdagi zarar, usul, kasb, ish joyi, izoh va targ‘ibot.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium" htmlFor="appeals-report-date">
-            Sana
-          </label>
-          <Input
-            id="appeals-report-date"
-            type="date"
-            value={date}
-            max={formatLocalDateISO()}
-            onChange={(e) => changeDate(e.target.value)}
-          />
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium" htmlFor="appeals-report-date">
+              Sana
+            </label>
+            <Input
+              id="appeals-report-date"
+              type="date"
+              value={date}
+              max={formatLocalDateISO()}
+              onChange={(e) => changeDate(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium">Yozuv</span>
+            <div
+              role="radiogroup"
+              aria-label="Yozuv"
+              className="grid h-9 grid-cols-2 gap-1 rounded-md border bg-muted/40 p-1"
+            >
+              {SCRIPTS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={script === opt.value}
+                  disabled={busy}
+                  onClick={() => setScript(opt.value)}
+                  className={cn(
+                    'rounded text-sm font-medium transition-colors',
+                    script === opt.value
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {stats && (
@@ -130,36 +157,10 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
           </div>
         )}
 
-        {missingFor === date && (
-          <div className="space-y-2 rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">
-            <p>
-              Bu sanaga viloyat svodkasi yuklanmagan. Avval svodkani yuklang yoki faqat tizimdagi
-              arizalardan tuzilgan hisobotni oling.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                disabled={busy !== null}
-                onClick={() => downloadSystem('lotin')}
-              >
-                {icon('system-lotin')}
-                Tizimdan · Lotin
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="gap-1.5"
-                disabled={busy !== null}
-                onClick={() => downloadSystem('krill')}
-              >
-                {icon('system-krill')}
-                Tizimdan · Кирилл
-              </Button>
-            </div>
+        {missing && (
+          <div className="rounded-md border border-warning/30 bg-warning/10 p-3 text-sm">
+            Bu sanaga viloyat svodkasi yuklanmagan. Avval svodkani yuklang yoki faqat tizimdagi
+            arizalardan tuzilgan hisobotni oling.
           </div>
         )}
 
@@ -167,24 +168,9 @@ export function AppealsReportDialog({ onClose }: AppealsReportDialogProps) {
           <Button type="button" variant="outline" onClick={onClose}>
             Yopish
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            className="gap-1.5"
-            disabled={!date || busy !== null}
-            onClick={() => download('lotin')}
-          >
-            {icon('lotin')}
-            Lotin
-          </Button>
-          <Button
-            type="button"
-            className="gap-1.5"
-            disabled={!date || busy !== null}
-            onClick={() => download('krill')}
-          >
-            {icon('krill')}
-            Кирилл
+          <Button type="button" className="gap-1.5" disabled={!date || busy} onClick={download}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {missing ? 'Tizimdan yuklab olish' : 'Yuklab olish'}
           </Button>
         </DialogFooter>
       </DialogContent>
