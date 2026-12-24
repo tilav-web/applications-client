@@ -93,7 +93,10 @@ export const AppHeader = memo(function AppHeader() {
       {/* Left: Page Title & Breadcrumb */}
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <div className="flex flex-col min-w-0">
-          <h1 className="text-sm sm:text-base font-bold tracking-tight text-foreground truncate">
+          <h1
+            data-page-title
+            className="text-sm sm:text-base font-bold tracking-tight text-foreground truncate"
+          >
             {currentItem?.title || 'Boshqaruv Paneli'}
           </h1>
           <span className="text-[11px] text-muted-foreground hidden md:block truncate">

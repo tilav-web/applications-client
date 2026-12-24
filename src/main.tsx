@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import { tryReloadOnceOnChunkError } from '@/components/ui/route-error-boundary';
 import { installDragScroll } from '@/lib/drag-scroll';
+import { installPrintSetup } from '@/lib/print-setup';
 
 import { App } from './App';
 
@@ -16,6 +17,8 @@ window.addEventListener('vite:preloadError', (event) => {
 
 // Gorizontal scroll bloklarini sichqoncha bilan ushlab surish (barcha sahifalarda)
 installDragScroll();
+// Chop etishda yorug' mavzu, keng jadvallarni sahifaga sig'dirish va landscape
+installPrintSetup();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -6,6 +6,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Printer,
   RefreshCw,
   Search,
   Table as TableIcon,
@@ -598,7 +599,8 @@ export function ReportsPage() {
     <div
       className={cn(
         'space-y-3 transition-all duration-200',
-        isFullscreen && 'fixed inset-0 z-50 overflow-auto bg-background p-4 sm:p-6',
+        isFullscreen &&
+          'fixed inset-0 z-50 overflow-auto bg-background p-4 sm:p-6 print:static print:overflow-visible print:p-0',
       )}
     >
       {/* 1. Zamonaviy bir qatorli hisobot bo'limlari (Tabs) */}
@@ -748,7 +750,7 @@ export function ReportsPage() {
                 size="sm"
                 onClick={handleRefresh}
                 disabled={isLoading || isFetching}
-                className="h-8 gap-1.5 text-xs cursor-pointer"
+                className="h-8 gap-1.5 text-xs cursor-pointer print:hidden"
               >
                 <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} />
                 <span>Yangilash</span>
@@ -760,7 +762,7 @@ export function ReportsPage() {
                 size="sm"
                 onClick={handleExportExcel}
                 disabled={isExporting || isLoading}
-                className="h-8 gap-1.5 text-xs border-success/40 text-success hover:bg-success/10 cursor-pointer"
+                className="h-8 gap-1.5 text-xs print:hidden border-success/40 text-success hover:bg-success/10 cursor-pointer"
               >
                 {isExporting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -772,10 +774,23 @@ export function ReportsPage() {
 
               <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => window.print()}
+                disabled={isLoading}
+                title="Hisobotni chop etish yoki PDF saqlash (keng jadval sahifaga sig'diriladi)"
+                className="h-8 gap-1.5 text-xs cursor-pointer print:hidden"
+              >
+                <Printer className="h-3.5 w-3.5 text-primary" />
+                <span>Chop etish</span>
+              </Button>
+
+              <Button
+                type="button"
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsFullscreen((v) => !v)}
-                className="h-8 w-8 cursor-pointer"
+                className="h-8 w-8 cursor-pointer print:hidden"
                 title={isFullscreen ? 'Oddiy ekran' : 'To‘liq ekran'}
                 aria-label={isFullscreen ? 'Oddiy ekran' : 'To‘liq ekran'}
               >

@@ -660,6 +660,64 @@ html.drag-scrolling * {
     display: block;
     page: official;
   }
+
+  /* Keng jadvalli sahifa — A4 yotiq (lib/print-setup.ts qaror qiladi) */
+  html.print-landscape main {
+    page: wide;
+  }
+
+  main {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Ichki scroll bloklar qog'ozda to'liq ochiladi (kesilib qolmaydi) */
+  main .overflow-auto,
+  main .overflow-y-auto,
+  main .overflow-x-auto,
+  main [data-print-fit] {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* Yopishqoq sarlavha/ustunlar qog'ozda oddiy joylashadi */
+  main .sticky,
+  main [style*='sticky'] {
+    position: static !important;
+  }
+
+  main * {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Jadval sarlavhasi har sahifada takrorlanadi, qator ikki sahifaga bo'linmaydi */
+  thead {
+    display: table-header-group;
+  }
+  tfoot {
+    display: table-footer-group;
+  }
+  tr,
+  img,
+  svg {
+    break-inside: avoid;
+  }
+
+  .print-page-heading {
+    margin: 0 0 4mm;
+    padding-bottom: 2mm;
+    border-bottom: 1px solid #000;
+    color: #000;
+    font-size: 13pt;
+    font-weight: bold;
+  }
+}
+
+@page wide {
+  size: A4 landscape;
+  margin: 12mm;
 }
 
 /* Rasmiy hujjat: brauzer kolontitullari (URL, sana) chiqmasligi uchun sahifa cheti 0,

@@ -17,6 +17,7 @@ import {
   MapPin,
   Phone,
   Plus,
+  Printer,
   RefreshCw,
   Sparkles,
   Trash2,
@@ -415,6 +416,16 @@ export function CitizenDossierPage() {
             >
               <FileText className="h-3.5 w-3.5" />
               Word
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              title="Dosyeni chop etish yoki PDF saqlash"
+              className="h-8 text-xs gap-1.5 cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5 text-primary" />
+              Chop etish
             </Button>
           </>
         }
