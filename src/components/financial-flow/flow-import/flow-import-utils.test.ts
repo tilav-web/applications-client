@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildFlowTree,
   colLetter,
   defaultAssignments,
   formatAmount,
@@ -56,5 +57,32 @@ describe('flow-import-utils', () => {
     } as unknown as Parameters<typeof defaultAssignments>[0];
     expect(defaultAssignments(result)).toEqual({ V: 'a1', W: 'a3' });
     expect(defaultAssignments(result, 'a3')).toEqual({ W: 'a3' });
+  });
+
+  it('builds the flow tree: one sender cell with two transfers, a split card, cycles stay safe', () => {
+    const e = (id: string, parentId: string | null, amount: number, extra = {}) => ({
+      id,
+      parentId,
+      depth: parentId ? 1 : 0,
+      rootCard: 'R',
+      fromCard: 'R',
+      amount,
+      status: 'new',
+      ...extra,
+    });
+    const edges = [
+      e('a', null, 100),
+      e('a1', 'a', 60),
+      e('a2', 'a', 40),
+      e('b', null, 50, { status: 'excluded' }),
+      e('x', 'y', 1, { rootCard: 'Q', fromCard: 'Q' }),
+      e('y', 'x', 2, { rootCard: 'Q', fromCard: 'Q' }),
+    ] as unknown as Parameters<typeof buildFlowTree>[0];
+    const roots = buildFlowTree(edges);
+    expect(roots.map((r) => [r.card, r.nodes.length, r.count, r.outflow])).toEqual([
+      ['R', 2, 4, 100],
+      ['Q', 1, 2, 2],
+    ]);
+    expect(roots[0].nodes[0].children.map((c) => c.edge.id)).toEqual(['a1', 'a2']);
   });
 });

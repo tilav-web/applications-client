@@ -165,3 +165,58 @@ export function defaultAssignments(
   if (!Object.keys(out).length && result.roots.length === 1) out[result.roots[0]] = applicationId;
   return out;
 }
+
+export interface FlowTreeNode {
+  edge: FlowEdgeView;
+  children: FlowTreeNode[];
+}
+
+export interface FlowTreeRoot {
+  /** Zanjir boshidagi (jabrlanuvchi) karta; null — kartasiz boshlangan qatorlar */
+  card: string | null;
+  nodes: FlowTreeNode[];
+  /** Shu zanjirdagi barcha o'tkazmalar soni */
+  count: number;
+  /** Jabrlanuvchi kartasidan chiqim (1-bosqich summalari) */
+  outflow: number;
+}
+
+/**
+ * O'tkazmalarni oqim daraxtiga yig'ish: `parentId` bo'yicha ota → bolalar,
+ * zanjirlar `rootCard` bo'yicha guruhlanadi. Fayldagi tartib saqlanadi.
+ */
+export function buildFlowTree(edges: readonly FlowEdgeView[]): FlowTreeRoot[] {
+  const byId = new Map<string, FlowTreeNode>();
+  for (const e of edges) byId.set(e.id, { edge: e, children: [] });
+  const tops: FlowTreeNode[] = [];
+  /** Haqiqatda ulangan ota (aylana bo'lsa — uziladi) */
+  const attached = new Map<string, string>();
+  for (const e of edges) {
+    const node = byId.get(e.id)!;
+    const parent = e.parentId && e.parentId !== e.id ? byId.get(e.parentId) : undefined;
+    // Aylana bog'lanish bo'lsa ham daraxt buzilmasin: ota zanjirida o'zi bo'lmasligi kerak
+    let cyclic = false;
+    for (let id = parent?.edge.id; id; id = attached.get(id)) {
+      if (id === e.id) {
+        cyclic = true;
+        break;
+      }
+    }
+    if (parent && !cyclic) {
+      parent.children.push(node);
+      attached.set(e.id, parent.edge.id);
+    } else tops.push(node);
+  }
+  const roots = new Map<string, FlowTreeRoot>();
+  const count = (n: FlowTreeNode): number => n.children.reduce((s, c) => s + count(c), 1);
+  for (const node of tops) {
+    const card = node.edge.rootCard ?? node.edge.fromCard ?? null;
+    const key = card ?? '';
+    const root = roots.get(key) ?? { card, nodes: [], count: 0, outflow: 0 };
+    root.nodes.push(node);
+    root.count += count(node);
+    if (node.edge.status !== 'excluded') root.outflow += node.edge.amount ?? 0;
+    roots.set(key, root);
+  }
+  return [...roots.values()];
+}

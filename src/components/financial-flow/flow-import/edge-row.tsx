@@ -42,6 +42,10 @@ interface EdgeRowProps {
   toInfo?: FlowCardMatch;
   issues: FlowIssue[];
   selected: boolean;
+  /** Chapda tanlangan katakdan chiqqan boshqa o'tkazmalar ham yonadi (birlashtirilgan katak) */
+  related?: boolean;
+  /** Ro'yxatda chuqurlik bo'yicha surish; daraxt ko'rinishida o'chiriladi */
+  indent?: boolean;
   readOnly: boolean;
   terminalKnown: boolean;
   onSelect: (id: string) => void;
@@ -164,6 +168,8 @@ export const EdgeRow = memo(function EdgeRow({
   toInfo,
   issues,
   selected,
+  related = false,
+  indent = true,
   readOnly,
   terminalKnown,
   onSelect,
@@ -185,10 +191,11 @@ export const EdgeRow = memo(function EdgeRow({
         'border border-border border-l-4 bg-card transition-colors',
         meta.row,
         selected && 'ring-1 ring-primary bg-primary/5',
+        !selected && related && 'ring-1 ring-info/60 bg-info/5',
         edge.status === 'excluded' && 'opacity-60',
       )}
       style={{
-        marginLeft: Math.min(edge.depth, 8) * 14,
+        marginLeft: indent ? Math.min(edge.depth, 8) * 14 : 0,
         contentVisibility: 'auto',
         containIntrinsicSize: 'auto 64px',
       }}

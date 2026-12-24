@@ -38,12 +38,14 @@ import { cn } from '@/lib/utils';
 
 import { EdgeRow } from './edge-row';
 import {
+  buildFlowTree,
   defaultAssignments,
   EMPTY_EDGES,
   formatAmount,
   formatCard,
   OCR_LOW,
 } from './flow-import-utils';
+import { FlowTree } from './flow-tree';
 import { PdfSourceView } from './pdf-source-view';
 import {
   type EdgeFilter,
@@ -361,6 +363,14 @@ export default function FlowImportDialog({
     }
     return map;
   }, [result, sheet]);
+
+  const tree = useMemo(() => buildFlowTree(edges), [edges]);
+
+  /** Tanlangan katakdan (masalan, birlashtirilgan karta katagi) chiqqan barcha o'tkazmalar */
+  const relatedIds = useMemo<ReadonlySet<string>>(() => {
+    const ids = selectedCell ? marks.get(selectedCell)?.edgeIds : undefined;
+    return new Set(ids && ids.length > 1 ? ids : []);
+  }, [selectedCell, marks]);
 
   const selectedCells = useMemo(() => {
     const set = new Set<string>();
@@ -768,7 +778,50 @@ export default function FlowImportDialog({
                   )}
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto p-1.5">
-                  {tab === 'edges' && (
+                  {tab === 'edges' && relatedIds.size > 1 && selectedCell && (
+                    <div className="mb-1.5 flex flex-wrap items-center gap-1 border border-info/30 bg-info/10 px-2 py-1 text-[11px] text-foreground">
+                      <span>
+                        <b className="font-mono">{selectedCell}</b> katagidan {relatedIds.size} ta
+                        o‘tkazma chiqadi:
+                      </span>
+                      {edges
+                        .filter((e) => relatedIds.has(e.id))
+                        .map((e) => (
+                          <button
+                            key={e.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedEdgeId(e.id);
+                              scrollEdgeIntoView(e.id);
+                            }}
+                            className={cn(
+                              'px-1 border font-mono cursor-pointer',
+                              selectedEdgeId === e.id
+                                ? 'border-primary bg-card'
+                                : 'border-info/30 bg-card/60',
+                            )}
+                          >
+                            {e.sourceRef.row}-q · {formatAmount(e.amount)}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                  {tab === 'edges' && filter === 'all' && (
+                    <FlowTree
+                      roots={tree}
+                      cards={result.cards}
+                      issuesByEdge={issuesByEdge}
+                      terminalsKnown={terminalsKnown}
+                      selectedEdgeId={selectedEdgeId}
+                      relatedIds={relatedIds}
+                      readOnly={busy}
+                      onSelect={selectEdge}
+                      onToggleExclude={onToggleExclude}
+                      onEdit={onEdit}
+                      onDecide={onDecide}
+                    />
+                  )}
+                  {tab === 'edges' && filter !== 'all' && (
                     <div className="space-y-1">
                       {visibleEdges.map((e: FlowEdgeView) => (
                         <div key={e.id} data-edge-id={e.id}>
@@ -778,6 +831,7 @@ export default function FlowImportDialog({
                             toInfo={e.toCard ? result.cards[e.toCard] : undefined}
                             issues={issuesByEdge.get(e.id) ?? EMPTY_ISSUES}
                             selected={selectedEdgeId === e.id}
+                            related={relatedIds.has(e.id)}
                             readOnly={busy}
                             terminalKnown={!!e.terminal && terminalsKnown.has(e.terminal)}
                             onSelect={selectEdge}
