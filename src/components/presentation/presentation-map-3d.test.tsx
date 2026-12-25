@@ -13,6 +13,7 @@ const land = {
   fit: vi.fn(),
   pose: vi.fn(),
   theme: vi.fn(),
+  scene: vi.fn(),
   wide: vi.fn(),
   rest: vi.fn(),
   turn: vi.fn(),
@@ -81,6 +82,7 @@ describe('PresentationMap3D', () => {
     const { unmount } = renderMap();
     await waitFor(() => expect(land.data).toHaveBeenCalled());
     expect(land.wide).toHaveBeenCalledWith(true);
+    expect(land.scene).toHaveBeenCalledWith(0);
     expect(land.theme).toHaveBeenCalledWith(false);
     expect(land.data).toHaveBeenLastCalledWith(
       [

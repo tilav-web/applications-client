@@ -20,6 +20,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { normName } from '@/components/comparison/comparison-utils';
+import { PresentationBackdropPicker } from '@/components/presentation/presentation-backdrop-picker';
+import {
+  type BackdropKey,
+  DEFAULT_BACKDROP,
+  nextBackdrop,
+  parseBackdrop,
+} from '@/components/presentation/presentation-backdrops';
 import { PresentationMap, type StageMapType } from '@/components/presentation/presentation-map';
 import {
   PresentationMap3D,
@@ -50,7 +57,7 @@ import { cn } from '@/lib/utils';
 /**
  * Taqdimot (rahbar rejimi) — tadbir, majlis va devordagi monitor uchun to'liq ekranli sahifa.
  * Sahnalar o'zi aylanadi; ma'lumot har daqiqada yangilanadi.
- * Boshqaruv: ← → (sahna), Bo'sh joy (to'xtatish), F (to'liq ekran), Esc (chiqish).
+ * Boshqaruv: ← → (sahna), Bo'sh joy (to'xtatish), F (to'liq ekran), B (keyingi fon), Esc (chiqish).
  */
 
 const PRESETS: ReadonlyArray<{ key: PeriodPreset; label: string }> = [
@@ -81,8 +88,13 @@ const IDLE_MS = 3000;
 interface Prefs {
   dur: number;
   mapType: StageMapType;
+  scenery: BackdropKey;
 }
-const DEFAULT_PREFS: Prefs = { dur: 10, mapType: 'yandex#satellite' };
+const DEFAULT_PREFS: Prefs = {
+  dur: 10,
+  mapType: 'yandex#satellite',
+  scenery: DEFAULT_BACKDROP,
+};
 
 function readPrefs(): Prefs {
   try {
@@ -92,6 +104,7 @@ function readPrefs(): Prefs {
     return {
       dur: DURATIONS.includes(p.dur as (typeof DURATIONS)[number]) ? (p.dur as number) : 10,
       mapType: p.mapType === 'yandex#map' ? 'yandex#map' : 'yandex#satellite',
+      scenery: parseBackdrop(p.scenery),
     };
   } catch {
     return DEFAULT_PREFS;
@@ -151,6 +164,7 @@ export function PresentationPage() {
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
 
   const updatePrefs = useCallback((patch: Partial<Prefs>) => {
@@ -323,9 +337,29 @@ export function PresentationPage() {
   }, []);
 
   // Klaviatura
-  const keysRef = useRef({ next, prev, toggleFullscreen, exit, selected });
+  const cycleScenery = useCallback(
+    () => updatePrefs({ scenery: nextBackdrop(prefs.scenery) }),
+    [prefs.scenery, updatePrefs],
+  );
+  const keysRef = useRef({
+    next,
+    prev,
+    toggleFullscreen,
+    exit,
+    selected,
+    pickerOpen,
+    cycleScenery,
+  });
   useEffect(() => {
-    keysRef.current = { next, prev, toggleFullscreen, exit, selected };
+    keysRef.current = {
+      next,
+      prev,
+      toggleFullscreen,
+      exit,
+      selected,
+      pickerOpen,
+      cycleScenery,
+    };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -335,7 +369,9 @@ export function PresentationPage() {
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') k.prev();
       else if (e.key === ' ') setPlaying((p) => !p);
       else if (e.key === 'f' || e.key === 'F') k.toggleFullscreen();
-      // Esc: avval tuman tanlovi bekor qilinadi, keyin taqdimotdan chiqiladi
+      else if ((e.key === 'b' || e.key === 'B') && !e.ctrlKey && !e.metaKey) k.cycleScenery();
+      // Esc: avval fon oynasi yopiladi, so'ng tuman tanlovi bekor qilinadi, keyin taqdimotdan chiqiladi
+      else if (e.key === 'Escape' && k.pickerOpen) setPickerOpen(false);
       else if (e.key === 'Escape' && k.selected) setDistrict(null);
       else if (e.key === 'Escape' && !document.fullscreenElement) k.exit();
       else return;
@@ -353,7 +389,7 @@ export function PresentationPage() {
         ? 'Biriktirilgan hududlar'
         : 'Qashqadaryo viloyati';
   const dateLine = `${now.getDate()}-${MONTHS_GEN[now.getMonth()]}, ${scopeName}`;
-  const hideChrome = idle && playing;
+  const hideChrome = idle && playing && !pickerOpen;
   const loading = A.isLoading && !scene;
 
   return (
@@ -375,6 +411,7 @@ export function PresentationPage() {
           highlight={scene?.highlight}
           allowedDistrictNames={A.scoped}
           night={prefs.mapType === 'yandex#map'}
+          scenery={prefs.scenery}
           anchorRef={mapSlotRef}
           backdrop={STAGE.bg}
           onUnavailable={onMap3dUnavailable}
@@ -506,7 +543,8 @@ export function PresentationPage() {
               {scene.list.length > 0 && (
                 <div
                   className={cn(
-                    'flex min-h-0 max-w-[760px] flex-col',
+                    'flex min-h-0 flex-col',
+                    !scene.twoColumns && 'max-w-[760px]',
                     scene.scroll ? 'mt-[3vh]' : 'mt-[4vh]',
                   )}
                 >
@@ -521,19 +559,37 @@ export function PresentationPage() {
                   <ul
                     className={cn(
                       scene.scroll
-                        ? 'min-h-0 space-y-[0.9vh] overflow-y-auto overscroll-contain pb-[2vh] pr-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-3vh),transparent)] [scrollbar-color:rgba(255,255,255,0.28)_transparent] [scrollbar-width:thin]'
+                        ? 'min-h-0 overflow-y-auto overscroll-contain pr-3 [scrollbar-color:rgba(255,255,255,0.28)_transparent] [scrollbar-width:thin]'
                         : 'space-y-[1.3vh]',
+                      scene.scroll &&
+                        (scene.twoColumns
+                          ? 'grid grid-flow-col grid-cols-2 gap-x-[2.2vw] gap-y-[1vh]'
+                          : 'space-y-[0.9vh]'),
+                      // 16 tagacha (tumanlar) ikki ustunda to'liq sig'adi — pastki xiralik kerak emas
+                      scene.scroll &&
+                        !(scene.twoColumns && scene.list.length <= 16) &&
+                        'pb-[2vh] [mask-image:linear-gradient(to_bottom,black_calc(100%-3vh),transparent)]',
                     )}
+                    style={
+                      scene.twoColumns
+                        ? {
+                            gridTemplateRows: `repeat(${Math.ceil(scene.list.length / 2)}, auto)`,
+                          }
+                        : undefined
+                    }
                     data-testid="presentation-list"
                   >
                     {scene.list.map((item) => (
                       <li
                         key={item.label}
                         className={cn(
-                          'grid items-center gap-4',
-                          item.delta
-                            ? 'grid-cols-[auto_minmax(0,1fr)_minmax(60px,26%)_auto_4ch]'
-                            : 'grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto]',
+                          'grid items-center',
+                          scene.twoColumns ? 'gap-2.5' : 'gap-4',
+                          scene.twoColumns
+                            ? 'grid-cols-[auto_minmax(0,1fr)_minmax(24px,14%)_auto_4ch]'
+                            : item.delta
+                              ? 'grid-cols-[auto_minmax(0,1fr)_minmax(60px,26%)_auto_4ch]'
+                              : 'grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto]',
                           scene.scroll
                             ? 'text-[clamp(13px,min(1.2vw,2.2vh),22px)]'
                             : 'text-[clamp(14px,min(1.4vw,2.6vh),26px)]',
@@ -541,7 +597,10 @@ export function PresentationPage() {
                       >
                         <span
                           className={cn(
-                            'flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-bold tabular-nums',
+                            'flex items-center justify-center rounded-full font-bold tabular-nums',
+                            scene.twoColumns
+                              ? 'h-[1.6em] w-[1.6em] text-[0.8em]'
+                              : 'h-8 w-8 text-[15px]',
                             item.rank
                               ? item.hot
                                 ? 'bg-white text-black'
@@ -576,7 +635,12 @@ export function PresentationPage() {
                             />
                           )}
                         </span>
-                        <b className="min-w-[3ch] text-right font-bold tabular-nums">
+                        <b
+                          className={cn(
+                            'text-right font-bold tabular-nums',
+                            scene.twoColumns ? 'min-w-[2ch]' : 'min-w-[3ch]',
+                          )}
+                        >
                           {item.value}
                         </b>
                         {item.delta && (
@@ -741,6 +805,12 @@ export function PresentationPage() {
           </StageButton>
           {use3d && (
             <>
+              <PresentationBackdropPicker
+                value={prefs.scenery}
+                onChange={(scenery) => updatePrefs({ scenery })}
+                open={pickerOpen}
+                onOpenChange={setPickerOpen}
+              />
               <StageButton label="Uzoqlashtirish" onClick={() => map3dRef.current?.zoom(1 / 1.3)}>
                 <ZoomOut className="h-5 w-5" />
               </StageButton>

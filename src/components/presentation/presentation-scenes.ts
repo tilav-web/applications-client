@@ -179,6 +179,8 @@ export interface Scene {
   list: SceneListItem[];
   /** Ro'yxat to'liq (barcha hududlar) — ekranga sig'masa aylantiriladi */
   scroll?: boolean;
+  /** Qisqa nomli uzun ro'yxat ikki ustunda — tumanlar aylantirmasdan bir ekranga sig'adi */
+  twoColumns?: boolean;
   /**
    * Xarita rang shkalasi: 'risk' (standart) — ko'p bo'lsa qizil (dashboard kabi);
    * 'rate' — foiz ko'rsatkichi, yuqori bo'lsa yashil (`rateColor`).
@@ -582,6 +584,7 @@ export function buildScenes(input: SceneInput): Scene[] {
       listTitle: `${sel} mahallalari`,
       list,
       scroll: true,
+      twoColumns: list.length > 8,
       map: countMap,
       link: appsLink,
     });
@@ -605,6 +608,7 @@ export function buildScenes(input: SceneInput): Scene[] {
       listTitle: 'Barcha tumanlar',
       list,
       scroll: true,
+      twoColumns: list.length > 8,
       map: countMap,
       highlight: has ? top.name : null,
       link: districtId ? listLink('/applications', primary, { district_id: districtId }) : appsLink,

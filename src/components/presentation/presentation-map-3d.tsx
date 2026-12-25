@@ -15,6 +15,7 @@ import {
 } from '@/components/dashboard/map-risk-scale';
 import { type E3DLand, type E3DPin, hasWebGL2, loadE3D } from '@/lib/e3d/load-e3d';
 
+import { backdropId, type BackdropKey, DEFAULT_BACKDROP } from './presentation-backdrops';
 import { type MapValue, rateColor } from './presentation-scenes';
 
 /**
@@ -39,6 +40,8 @@ interface Props {
   highlight?: string | null;
   allowedDistrictNames?: readonly string[] | null;
   night: boolean;
+  /** Viloyat atrofidagi harakatlanuvchi fon */
+  scenery?: BackdropKey;
   /** Xarita joylashadigan blok (sahna ichida) */
   anchorRef: RefObject<HTMLElement | null>;
   /** Sahna fonining rangi — chapdagi matn o'qilishi uchun gradient */
@@ -69,6 +72,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   onSelect,
   handleRef,
   scale = 'risk',
+  scenery = DEFAULT_BACKDROP,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const pinsRef = useRef<HTMLDivElement>(null);
@@ -78,6 +82,9 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   onUnavailableRef.current = onUnavailable;
   const nightRef = useRef(night);
   nightRef.current = night;
+  const sceneryId = backdropId(scenery);
+  const sceneryRef = useRef(sceneryId);
+  sceneryRef.current = sceneryId;
   useImperativeHandle(
     handleRef,
     () => ({
@@ -139,6 +146,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
         wrap.prepend(canvas);
         land = E3D.land(canvas, { calm: prefersCalm(), onFrame: placePins });
         landRef.current = land;
+        land.scene(sceneryRef.current);
         land.wide(true);
         land.theme(nightRef.current);
         layout();
@@ -165,6 +173,11 @@ export const PresentationMap3D = memo(function PresentationMap3D({
   useEffect(() => {
     landRef.current?.theme(night);
   }, [night]);
+
+  // Fon uslubi
+  useEffect(() => {
+    landRef.current?.scene(sceneryId);
+  }, [sceneryId]);
 
   const allowed = useMemo(
     () => (allowedDistrictNames?.length ? new Set(allowedDistrictNames.map(normName)) : null),

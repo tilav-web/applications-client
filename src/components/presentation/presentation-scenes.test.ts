@@ -127,6 +127,7 @@ describe('buildScenes', () => {
       'Eng ko‘p murojaat: 4 ta. Eng ko‘p o‘sgan: Nishon t. (+3). Eng yaxshi natija: Qarshi sh., 1 ta kam.',
     );
     expect(s.scroll).toBe(true);
+    expect(s.twoColumns).toBe(s.list.length > 8);
     expect(s.highlight).toBe('Nishon t.');
     expect(s.list.map((i) => [i.label, i.value, i.delta?.text, i.delta?.tone])).toEqual([
       ['Nishon t.', '4', '+3', 'bad'],
