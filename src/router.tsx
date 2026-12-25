@@ -6,6 +6,7 @@ import { PublicRoute } from '@/components/auth/public-route';
 import { AppLayout } from '@/components/layout/app-layout';
 import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { RouteErrorBoundary } from '@/components/ui/route-error-boundary';
+import { STAFF_ACTIVITY_ROLES } from '@/lib/staff-activity';
 
 // Code-splitting (har bir sahifa alohida yengil chunk sifatida yuklanadi — tez sahifa almashishi + skeleton)
 const AgentLogsPage = lazy(() =>
@@ -97,6 +98,12 @@ const ReportsPage = lazy(() =>
 );
 const ResponsibilitiesPage = lazy(() =>
   import('@/pages/responsibilities-page').then((m) => ({ default: m.ResponsibilitiesPage })),
+);
+const StaffActivityPage = lazy(() =>
+  import('@/pages/staff-activity-page').then((m) => ({ default: m.StaffActivityPage })),
+);
+const StaffActivityUserPage = lazy(() =>
+  import('@/pages/staff-activity-user-page').then((m) => ({ default: m.StaffActivityUserPage })),
 );
 const TemplatesPage = lazy(() =>
   import('@/pages/templates-page').then((m) => ({ default: m.TemplatesPage })),
@@ -329,6 +336,22 @@ export const router = createBrowserRouter([
             element: (
               <RoleRoute allowedRoles={['SUPER_ADMIN']} requiresRoot>
                 <ResponsibilitiesPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'staff-activity',
+            element: (
+              <RoleRoute allowedRoles={STAFF_ACTIVITY_ROLES}>
+                <StaffActivityPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'staff-activity/:userId',
+            element: (
+              <RoleRoute allowedRoles={STAFF_ACTIVITY_ROLES}>
+                <StaffActivityUserPage />
               </RoleRoute>
             ),
           },

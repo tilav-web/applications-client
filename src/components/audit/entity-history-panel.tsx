@@ -14,6 +14,7 @@ import {
 } from '@/lib/api';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
+import { STAFF_ACTIVITY_ROLES } from '@/lib/staff-activity';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 
@@ -21,7 +22,6 @@ import { ChangeFields } from './change-fields';
 
 const EMPTY_VIEWERS: RecordViewer[] = [];
 const PAGE_SIZE = 10;
-const VIEWER_ROLES = ['SUPER_ADMIN', 'BOSS'];
 
 const ACTION_ICONS: Record<HistoryAction, typeof Pencil> = {
   CREATE: Plus,
@@ -237,7 +237,7 @@ interface EntityHistoryPanelProps {
 
 /** Yozuv sahifasidagi «Tarix»: o'zgarishlar vaqt chizig'i va (rahbariyatga) kim ko'rgani. */
 function EntityHistoryPanel(props: EntityHistoryPanelProps) {
-  const canSeeViewers = useAuthStore((s) => VIEWER_ROLES.includes(s.user?.role ?? ''));
+  const canSeeViewers = useAuthStore((s) => STAFF_ACTIVITY_ROLES.includes(s.user?.role ?? ''));
   if (!canSeeViewers) return <ChangesTimeline {...props} />;
 
   return (

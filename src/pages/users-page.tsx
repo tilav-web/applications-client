@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,7 @@ import {
   type EntityCounts,
   responsibilityOverviewQueryOptions,
 } from '@/lib/responsibility-overview';
+import { STAFF_ACTIVITY_ROLES } from '@/lib/staff-activity';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 
@@ -604,6 +606,15 @@ export function UsersPage() {
                   <span>Tahrirlash</span>
                   <TableShortcutKbd>F2</TableShortcutKbd>
                 </DropdownMenuItem>
+
+                {currentUser && STAFF_ACTIVITY_ROLES.includes(currentUser.role) && (
+                  <DropdownMenuItem asChild className="gap-2 cursor-pointer text-xs py-2">
+                    <Link to={`/staff-activity/${selection.singleSelected.id}?period=month`}>
+                      <UserCheck className="h-3.5 w-3.5 text-primary" />
+                      <span>Faoliyati</span>
+                    </Link>
+                  </DropdownMenuItem>
+                )}
 
                 <DropdownMenuSeparator />
 

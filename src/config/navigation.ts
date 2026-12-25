@@ -20,9 +20,11 @@ import {
   Settings,
   Share2,
   ShieldCheck,
+  UserCheck,
   Users,
 } from 'lucide-react';
 
+import { STAFF_ACTIVITY_ROLES } from '@/lib/staff-activity';
 import type { NavItem } from '@/types/navigation';
 
 export const navigationConfig: NavItem[] = [
@@ -195,6 +197,15 @@ export const navigationConfig: NavItem[] = [
     allowedRoles: ['SUPER_ADMIN'],
     requiresRoot: true,
     description: 'Qaysi jinoyat turi uchun kim mas’ul, egasizlari',
+  },
+  {
+    id: 'staff-activity',
+    title: 'Hodimlar faoliyati',
+    path: '/staff-activity',
+    icon: UserCheck,
+    category: 'management',
+    allowedRoles: [...STAFF_ACTIVITY_ROLES],
+    description: 'Kim qachon ishlagan, nima kiritgan va nimani o‘zgartirgan',
   },
   {
     id: 'audit',
