@@ -121,6 +121,44 @@ export interface EntityChangeItem {
   request_id: string | null;
   source: 'HTTP' | 'IMPORT' | 'JOB' | 'SCRIPT' | 'SYSTEM';
   summary: string | null;
+  /** Serverda tayyorlangan ko'rinish: nomlar, sana va summa formatlangan, ichki kodlarsiz */
+  display: {
+    actor: string;
+    role: string;
+    entity: string;
+    record: string | null;
+    action: string;
+    source: string;
+    fields: ChangeDisplayField[];
+  };
+}
+
+export interface ChangeDisplayField {
+  field: string;
+  label: string;
+  old: string | null;
+  new: string | null;
+}
+
+export type HistoryEntityType = 'application' | 'criminal_case' | 'detected_crime' | 'citizen';
+export type HistoryAction = EntityChangeAction | 'LINK' | 'UNLINK';
+
+/** Yozuv tarixidagi bitta saqlash */
+export interface HistoryBlock {
+  id: string;
+  at: string;
+  actor: string;
+  role: string;
+  source: string | null;
+  action: HistoryAction;
+  title: string;
+  changes: Array<{
+    entity_type: string;
+    entity: string;
+    action: HistoryAction;
+    record: string | null;
+    fields: ChangeDisplayField[];
+  }>;
 }
 
 export interface EntityChangesParams {
@@ -208,6 +246,18 @@ export const auditApi = {
     const res = await apiClient.get<PaginatedResponse<EntityChangeItem>>('/audit/changes', {
       params,
     });
+    return res.data;
+  },
+  /** Yozuv sahifasidagi «Tarix»: saqlashlar bo'yicha guruhlangan. */
+  getHistory: async (params: {
+    entity_type: HistoryEntityType;
+    entity_id: string;
+    page: number;
+    limit: number;
+  }) => {
+    const res = await apiClient.get<
+      PaginatedResponse<HistoryBlock> & { tracked_since: string | null }
+    >('/audit/history', { params });
     return res.data;
   },
   /** O'zgarishlar Excel eksporti (SUPER_ADMIN, ADMIN); cheklangan bo'lsa truncated=true. */

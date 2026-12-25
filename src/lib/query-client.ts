@@ -1,7 +1,15 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 
-export const queryClient = new QueryClient({
+import { queryKeys } from './query-keys';
+
+export const queryClient: QueryClient = new QueryClient({
+  // Har qanday saqlash yozuv tarixini o'zgartirishi mumkin: ochiq turgan «Tarix» yangilanadi
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recordHistory.all });
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 30_000, // 30 soniya kesh — sahifalar o'rtasida keraksiz qayta so'rovlarni kamaytiradi

@@ -74,6 +74,11 @@ export const queryKeys = {
     rowColorsAll: ['row-colors-all'] as const,
     rowColorsActive: ['row-colors-active'] as const,
   },
+  recordHistory: {
+    all: ['record-history'] as const,
+    changes: (type: string, id: string) => ['record-history', 'changes', type, id] as const,
+    viewers: (type: string, id: string) => ['record-history', 'viewers', type, id] as const,
+  },
   responsibilities: {
     all: ['responsibilities'] as const,
     mine: ['responsibilities', 'me'] as const,

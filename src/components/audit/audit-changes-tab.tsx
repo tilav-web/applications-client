@@ -198,7 +198,7 @@ function AuditChangesTab() {
           ) : items.length === 0 ? (
             <p className="text-xs text-muted-foreground py-6 text-center">O‘zgarishlar topilmadi</p>
           ) : (
-            items.map((item) => <EntityChangeRow key={item.id} item={item} showEntity />)
+            items.map((item) => <EntityChangeRow key={item.id} item={item} />)
           )}
         </CardContent>
         {data?.meta && (

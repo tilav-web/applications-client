@@ -1,10 +1,11 @@
+// Audit sahifasi filtrlari uchun. Qatorlardagi nomlarni server beradi (audit-labels.ts).
 import type { EntityChangeAction } from '@/lib/api';
 
 export const CHANGE_ACTION_LABELS: Record<EntityChangeAction, string> = {
   CREATE: 'Yaratildi',
   UPDATE: 'Tahrirlandi',
   DELETE: 'O‘chirildi',
-  SOFT_DELETE: 'Arxivlandi',
+  SOFT_DELETE: 'O‘chirildi (arxiv)',
   RESTORE: 'Tiklandi',
 };
 
@@ -17,7 +18,7 @@ export const CHANGE_SOURCE_LABELS: Record<string, string> = {
 };
 
 export const ENTITY_TYPE_LABELS: Record<string, string> = {
-  application: 'Ariza',
+  application: 'Murojaat',
   citizen: 'Fuqaro',
   criminal_case: 'Jinoyat ishi',
   detected_crime: 'Aniqlangan jinoyat',
@@ -26,7 +27,7 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   application_damage: 'Zarar',
   user: 'Hodim',
   auth: 'Hisob (login/rol)',
-  application_status: 'Ariza statusi',
+  application_status: 'Murojaat statusi',
   import_job: 'Excel import',
   notification: 'Bildirishnoma',
   extension: 'Kengaytma',
@@ -41,7 +42,7 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   payment_provider: 'To‘lov provayderi',
   awareness_status: 'Xabardorlik statusi',
   rejection_reason: 'Rad etish sababi',
-  application_source: 'Ariza manbasi',
+  application_source: 'Murojaat manbasi',
   occupation_category: 'Kasb toifasi',
   occupation: 'Kasb',
   workplace: 'Ish joyi',
@@ -54,49 +55,6 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   investigating_organ: 'Tergov organi',
   investigator: 'Tergovchi',
   document_template: 'Hujjat shabloni',
+  regional_summary: 'Hudud ma’lumotnomasi',
+  user_responsibility: 'Hodim mas’uliyati',
 };
-
-const FIELD_LABELS: Record<string, string> = {
-  status_id: 'Status',
-  status: 'Status (kod)',
-  application_number: 'Ariza raqami',
-  case_number: 'Ish raqami',
-  full_name: 'F.I.SH.',
-  phone_number: 'Telefon',
-  passport: 'Pasport',
-  pinfl: 'JSHSHIR',
-  card_number: 'Karta raqami',
-  district_id: 'Tuman',
-  neighborhood_id: 'Mahalla',
-  crime_id: 'Modda',
-  crime_method_id: 'Usul',
-  criminal_case_id: 'Jinoyat ishi',
-  citizen_id: 'Fuqaro',
-  is_deleted: 'O‘chirilgan',
-  deleted_at: 'O‘chirilgan vaqt',
-  decision_number: 'Qaror raqami',
-  decision_date: 'Qaror sanasi',
-  deadline_at: 'Muddat',
-  is_solved: 'Ochilgan',
-  amount: 'Summa',
-  fabula: 'Fabula',
-  role: 'Rol',
-  username: 'Login',
-  password: 'Parol',
-  name: 'Nomi',
-};
-
-export function changeFieldLabel(field: string): string {
-  return FIELD_LABELS[field] ?? field;
-}
-
-export function formatChangeValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? 'Ha' : 'Yo‘q';
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return '[obyekt]';
-  }
-}

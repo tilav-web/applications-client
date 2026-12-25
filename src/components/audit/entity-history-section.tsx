@@ -2,12 +2,13 @@ import { ChevronDown, ChevronRight, History } from 'lucide-react';
 import { lazy, memo, Suspense, useState } from 'react';
 
 import { Card, CardContent } from '@/components/ui/card';
+import type { HistoryEntityType } from '@/lib/api';
 
 // Og'ir qism faqat «Tarix» ochilganda yuklanadi
 const EntityHistoryPanel = lazy(() => import('./entity-history-panel'));
 
 interface EntityHistorySectionProps {
-  entityType: 'application' | 'criminal_case' | 'detected_crime' | 'citizen';
+  entityType: HistoryEntityType;
   entityId: string;
   /** Tab ichida ishlatilganda sarlavha va yig'ish tugmasi kerak emas */
   defaultOpen?: boolean;

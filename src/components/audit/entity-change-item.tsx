@@ -2,73 +2,45 @@ import { memo } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import type { EntityChangeItem } from '@/lib/api';
-import {
-  CHANGE_ACTION_LABELS,
-  CHANGE_SOURCE_LABELS,
-  changeFieldLabel,
-  ENTITY_TYPE_LABELS,
-  formatChangeValue,
-} from '@/lib/audit-labels';
 import { formatDateTimeDMY } from '@/lib/date';
+
+import { ChangeFields } from './change-fields';
 
 const MAX_VISIBLE_FIELDS = 12;
 
-interface EntityChangeRowProps {
-  item: EntityChangeItem;
-  /** Global ro'yxatda yozuv turi va raqamini ham ko'rsatish */
-  showEntity?: boolean;
-}
-
-/** Bitta o'zgarish yozuvi: kim, qachon, qaysi maydon eski -> yangi. */
-export const EntityChangeRow = memo(function EntityChangeRow({
-  item,
-  showEntity = false,
-}: EntityChangeRowProps) {
-  const fields = item.changes ? Object.entries(item.changes) : [];
-  const visible = fields.slice(0, MAX_VISIBLE_FIELDS);
-  const hidden = fields.length - visible.length;
+/** Audit sahifasidagi bitta o'zgarish qatori: kim, qachon, qaysi yozuv, qaysi maydon eski -> yangi. */
+export const EntityChangeRow = memo(function EntityChangeRow({ item }: { item: EntityChangeItem }) {
+  const { display } = item;
+  const hidden = display.fields.length - MAX_VISIBLE_FIELDS;
 
   return (
-    <div className="rounded-md border bg-background p-2.5 space-y-1.5 text-xs">
+    <div className="space-y-2 rounded-md border bg-background p-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-mono text-[11px] text-muted-foreground">
           {formatDateTimeDMY(item.created_at)}
         </span>
-        <span className="font-semibold">{item.username || 'Tizim'}</span>
-        {item.role && <span className="text-[10px] text-muted-foreground">{item.role}</span>}
-        <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-          {CHANGE_ACTION_LABELS[item.action] ?? item.action}
+        <span className="font-semibold">{display.actor}</span>
+        {display.role && <span className="text-muted-foreground">{display.role}</span>}
+        <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+          {display.action}
         </Badge>
         {item.source !== 'HTTP' && (
-          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-            {CHANGE_SOURCE_LABELS[item.source] ?? item.source}
+          <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+            {display.source}
           </Badge>
         )}
-        {showEntity && (
-          <span className="text-muted-foreground">
-            {ENTITY_TYPE_LABELS[item.entity_type] ?? item.entity_type}
-            {item.summary ? ` · ${item.summary}` : ''}
-          </span>
-        )}
+        <span className="text-muted-foreground">
+          {display.entity}
+          {display.record ? ` · ${display.record}` : ''}
+        </span>
       </div>
-
-      {visible.length > 0 && (
-        <ul className="space-y-0.5">
-          {visible.map(([field, change]) => (
-            <li key={field} className="flex flex-wrap items-baseline gap-1.5">
-              <span className="text-muted-foreground">{changeFieldLabel(field)}:</span>
-              <span className="line-through decoration-danger/60 text-danger/90 break-all">
-                {formatChangeValue(change.old)}
-              </span>
-              <span aria-hidden="true">→</span>
-              <span className="font-medium text-success break-all">
-                {formatChangeValue(change.new)}
-              </span>
-            </li>
-          ))}
-          {hidden > 0 && <li className="text-muted-foreground">… yana {hidden} ta maydon</li>}
-        </ul>
+      {display.fields.length > 0 && (
+        <ChangeFields
+          fields={display.fields.slice(0, MAX_VISIBLE_FIELDS)}
+          removed={item.action === 'DELETE'}
+        />
       )}
+      {hidden > 0 && <p className="text-muted-foreground">… yana {hidden} ta maydon</p>}
     </div>
   );
 });
