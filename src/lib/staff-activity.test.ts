@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { StaffActivityRow, StaffTimelineItem } from '@/lib/api';
+import type { StaffOverviewRow, StaffTimelineItem } from '@/lib/api';
 
 import {
   filterStaff,
@@ -14,7 +14,7 @@ import {
   workText,
 } from './staff-activity';
 
-const row = (name: string, v: Partial<StaffActivityRow> = {}): StaffActivityRow => ({
+const row = (name: string, v: Partial<StaffOverviewRow> = {}): StaffOverviewRow => ({
   id: name,
   name,
   role: 'STAFF',
@@ -28,6 +28,7 @@ const row = (name: string, v: Partial<StaffActivityRow> = {}): StaffActivityRow 
   viewed: 0,
   exported: 0,
   imported: 0,
+  responsible: null,
   ...v,
 });
 const item = (v: Partial<StaffTimelineItem>): StaffTimelineItem => ({
@@ -60,13 +61,22 @@ describe('jadval', () => {
     row('Bek', { active: false, changed: 3 }),
     row('Doni', { active: false, last_active_at: null }),
   ];
-  const names = (r: StaffActivityRow[]) => r.map((x) => x.name);
+  const names = (r: StaffOverviewRow[]) => r.map((x) => x.name);
 
   it('saralash: teng bo‘lsa ism, ma’lumoti yo‘g‘i doim oxirida', () => {
     expect(names(sortStaff(rows, 'name', false))).toEqual(['Ali', 'Bek', 'Doni', 'Vali']);
     expect(names(sortStaff(rows, 'created', true))).toEqual(['Ali', 'Vali', 'Bek', 'Doni']);
     expect(names(sortStaff(rows, 'changed', true))).toEqual(['Bek', 'Doni', 'Vali', 'Ali']);
     expect(names(sortStaff(rows, 'changed', false))).toEqual(['Doni', 'Vali', 'Bek', 'Ali']);
+  });
+
+  it('mas’uliyat: belgilanmagani oxirida', () => {
+    const own = [
+      row('A'),
+      row('B', { responsible: { total: 9, worked: 1 } }),
+      row('C', { responsible: { total: 3, worked: 2 } }),
+    ];
+    expect(names(sortStaff(own, 'responsible', true))).toEqual(['C', 'B', 'A']);
   });
 
   it('holat va ism filtri', () => {

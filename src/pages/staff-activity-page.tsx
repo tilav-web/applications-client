@@ -4,6 +4,7 @@ import { memo, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { MetricValue, StatTile } from '@/components/staff-activity/metric-value';
+import { StaffExportButton } from '@/components/staff-activity/staff-export-button';
 import { StaffPeriodFilter } from '@/components/staff-activity/staff-period-filter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,7 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { staffActivityApi, type StaffActivityRow, type StaffPeriodParams } from '@/lib/api';
+import { staffActivityApi, type StaffOverviewRow, type StaffPeriodParams } from '@/lib/api';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -37,7 +38,7 @@ import {
 } from '@/lib/staff-activity';
 import { cn } from '@/lib/utils';
 
-const EMPTY_ROWS: StaffActivityRow[] = [];
+const EMPTY_ROWS: StaffOverviewRow[] = [];
 
 const COLUMNS: { key: StaffSortKey; label: string; hint: string }[] = [
   { key: 'name', label: 'Hodim', hint: '' },
@@ -71,13 +72,18 @@ const COLUMNS: { key: StaffSortKey; label: string; hint: string }[] = [
     label: 'Ko‘rgan',
     hint: 'Ochib ko‘rilgan turli yozuvlar va dosyelar.',
   },
+  {
+    key: 'responsible',
+    label: 'Mas’uliyati',
+    hint: 'Davrda tushgan va hodim mas’uliyatiga mos yozuvlardan nechtasini u ochgan yoki o‘zgartirgan. Bitta yozuvga bir necha hodim mas’ul bo‘lishi mumkin.',
+  },
 ];
 
 const StaffRowView = memo(function StaffRowView({
   row,
   search,
 }: {
-  row: StaffActivityRow;
+  row: StaffOverviewRow;
   search: string;
 }) {
   return (
@@ -103,6 +109,13 @@ const StaffRowView = memo(function StaffRowView({
           <MetricValue value={row[k]} minutes={k === 'active_minutes'} />
         </TableCell>
       ))}
+      <TableCell className="whitespace-nowrap text-right text-[13px] tabular-nums">
+        {row.responsible ? (
+          `${row.responsible.worked} / ${row.responsible.total}`
+        ) : (
+          <span className="text-[11px] text-muted-foreground">belgilanmagan</span>
+        )}
+      </TableCell>
     </TableRow>
   );
 });
@@ -188,6 +201,13 @@ export function StaffActivityPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StaffPeriodFilter value={period} onChange={setPeriod} />
+          <StaffExportButton
+            fileName="hodimlar_faoliyati"
+            disabled={!visible.length}
+            load={() =>
+              staffActivityApi.exportOverview({ ...period, ids: visible.map((r) => r.id) })
+            }
+          />
           <Button
             type="button"
             variant="outline"

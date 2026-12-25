@@ -41,8 +41,36 @@ interface StaffActivityMeta {
   tracked_since: { changed: string | null; audit: string | null; active: string | null };
 }
 
+export interface StaffOverviewRow extends StaffActivityRow {
+  /** null — mas'uliyat belgilanmagan */
+  responsible: { total: number; worked: number } | null;
+}
+
+export type StaffResponsibleState = 'changed' | 'opened' | 'other' | 'untouched';
+export type StaffResponsibleFilter = StaffResponsibleState | 'overdue';
+
+export interface StaffResponsibleItem {
+  entity_type: string;
+  entity_id: string;
+  entity: string;
+  record: string | null;
+  created_at: string;
+  deadline_at: string | null;
+  overdue: boolean;
+  state: StaffResponsibleState;
+  reasons: string[];
+  others: string[];
+}
+
+export interface StaffResponsibility {
+  assigned: boolean;
+  totals: Record<StaffResponsibleFilter | 'total', number>;
+  items: StaffResponsibleItem[];
+  meta: { total: number; page: number; hasNextPage: boolean };
+}
+
 export interface StaffOverview extends StaffActivityMeta {
-  items: StaffActivityRow[];
+  items: StaffOverviewRow[];
 }
 
 export interface StaffDay {
@@ -90,6 +118,29 @@ export interface StaffTimelinePage {
 }
 
 export const staffActivityApi = {
+  getResponsibility: async (
+    id: string,
+    params: StaffPeriodParams & { state?: StaffResponsibleFilter; page: number; limit: number },
+  ): Promise<StaffResponsibility> =>
+    (
+      await apiClient.get<StaffResponsibility>(`/staff-activity/users/${id}/responsibility`, {
+        params,
+      })
+    ).data,
+  /** `ids` — ekranda ko'rinib turgan hodimlar, o'sha tartibda */
+  exportOverview: async (body: StaffPeriodParams & { ids: string[] }): Promise<Blob> =>
+    (await apiClient.post<Blob>('/staff-activity/export/excel', body, { responseType: 'blob' }))
+      .data,
+  exportUser: async (
+    id: string,
+    params: StaffPeriodParams & { kind?: StaffTimelineFilter },
+  ): Promise<Blob> =>
+    (
+      await apiClient.get<Blob>(`/staff-activity/users/${id}/export/excel`, {
+        params,
+        responseType: 'blob',
+      })
+    ).data,
   getOverview: async (params: StaffPeriodParams): Promise<StaffOverview> =>
     (await apiClient.get<StaffOverview>('/staff-activity/overview', { params })).data,
   getUser: async (id: string, params: StaffPeriodParams): Promise<StaffUserActivity> =>

@@ -1,8 +1,10 @@
 import type {
   StaffActivityRow,
   StaffOverview,
+  StaffOverviewRow,
   StaffPeriodKey,
   StaffPeriodParams,
+  StaffResponsibleFilter,
   StaffTimelineFilter,
   StaffTimelineItem,
 } from '@/lib/api';
@@ -72,13 +74,14 @@ export const SORT_KEYS = [
   'changed',
   'status_changed',
   'viewed',
+  'responsible',
 ] as const;
 export type StaffSortKey = (typeof SORT_KEYS)[number];
 
 export function filterStaff(
-  rows: readonly StaffActivityRow[],
+  rows: readonly StaffOverviewRow[],
   f: { search: string; role: string; state: StaffState },
-): StaffActivityRow[] {
+): StaffOverviewRow[] {
   const q = f.search.trim().toLowerCase();
   return rows.filter(
     (r) =>
@@ -90,15 +93,15 @@ export function filterStaff(
 
 /** Ma'lumoti yo'q qatorlar yo'nalishdan qat'i nazar oxirida; teng bo'lsa ism bo'yicha */
 export function sortStaff(
-  rows: readonly StaffActivityRow[],
+  rows: readonly StaffOverviewRow[],
   key: StaffSortKey,
   desc: boolean,
-): StaffActivityRow[] {
-  const byName = (a: StaffActivityRow, b: StaffActivityRow) => a.name.localeCompare(b.name, 'uz');
+): StaffOverviewRow[] {
+  const byName = (a: StaffOverviewRow, b: StaffOverviewRow) => a.name.localeCompare(b.name, 'uz');
   return [...rows].sort((a, b) => {
     if (key === 'name') return desc ? byName(b, a) : byName(a, b);
-    const x = a[key];
-    const y = b[key];
+    const x = key === 'responsible' ? (a.responsible?.worked ?? null) : a[key];
+    const y = key === 'responsible' ? (b.responsible?.worked ?? null) : b[key];
     if (x === null || y === null) return x === y ? byName(a, b) : x === null ? 1 : -1;
     const diff = x < y ? -1 : x > y ? 1 : 0;
     return (desc ? -diff : diff) || byName(a, b);
@@ -153,6 +156,15 @@ export const TIMELINE_FILTERS: { value: StaffTimelineFilter | 'all'; label: stri
   { value: 'export', label: 'Eksport va import' },
 ];
 
+export const RESPONSIBLE_FILTERS: { value: StaffResponsibleFilter | 'total'; label: string }[] = [
+  { value: 'untouched', label: 'Tegmagan' },
+  { value: 'overdue', label: 'Muddati o‘tgan' },
+  { value: 'other', label: 'Boshqa mas’ul ishlagan' },
+  { value: 'opened', label: 'Ochib ko‘rgan' },
+  { value: 'changed', label: 'O‘zgartirgan' },
+  { value: 'total', label: 'Hammasi' },
+];
+
 const RECORD_PATHS: Record<string, string> = {
   application: '/applications/',
   criminal_case: '/criminal-cases/',
@@ -163,7 +175,11 @@ const RECORD_PATHS: Record<string, string> = {
   identifier: '/dossier/identifier/',
 };
 
-export function recordPath(item: StaffTimelineItem): string | null {
+export function recordPath(item: {
+  entity_type: string | null;
+  entity_id: string | null;
+  deleted?: boolean;
+}): string | null {
   const base = item.entity_type && RECORD_PATHS[item.entity_type];
   return base && item.entity_id && !item.deleted ? base + item.entity_id : null;
 }

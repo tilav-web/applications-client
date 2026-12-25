@@ -4,7 +4,9 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { StatTile } from '@/components/staff-activity/metric-value';
+import { StaffExportButton } from '@/components/staff-activity/staff-export-button';
 import { StaffPeriodFilter } from '@/components/staff-activity/staff-period-filter';
+import { StaffResponsibility } from '@/components/staff-activity/staff-responsibility';
 import { StaffTimeline } from '@/components/staff-activity/staff-timeline';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -87,7 +89,19 @@ export function StaffActivityUserPage() {
             )}
           </div>
         </div>
-        <StaffPeriodFilter value={period} onChange={setPeriod} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StaffPeriodFilter value={period} onChange={setPeriod} />
+          <StaffExportButton
+            fileName="hodim_faoliyati"
+            disabled={!data}
+            load={() =>
+              staffActivityApi.exportUser(userId, {
+                ...period,
+                ...(filter === 'all' ? {} : { kind: filter }),
+              })
+            }
+          />
+        </div>
       </div>
 
       {query.isError && !data ? (
@@ -166,6 +180,8 @@ export function StaffActivityUserPage() {
           {notes.length > 0 && (
             <p className="text-[11.5px] text-muted-foreground">{notes.join('. ')}.</p>
           )}
+
+          <StaffResponsibility userId={userId} period={period} />
 
           <Card className="gap-3 border-border/80 bg-card/60 p-4">
             <h2 className="text-sm font-semibold text-foreground">Nima qilgan</h2>

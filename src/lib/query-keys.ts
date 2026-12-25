@@ -78,6 +78,8 @@ export const queryKeys = {
     all: ['staff-activity'] as const,
     overview: (params: object) => ['staff-activity', 'overview', params] as const,
     user: (id: string, params: object) => ['staff-activity', 'user', id, params] as const,
+    responsibility: (id: string, params: object) =>
+      ['staff-activity', 'responsibility', id, params] as const,
     timeline: (id: string, params: object) => ['staff-activity', 'timeline', id, params] as const,
   },
   recordHistory: {
