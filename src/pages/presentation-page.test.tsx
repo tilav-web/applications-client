@@ -80,26 +80,29 @@ afterEach(() => {
 describe('PresentationPage', () => {
   it('shows today’s applications and moves between scenes', async () => {
     setup();
-    expect(await screen.findByText('Bugun tushgan arizalar')).toBeInTheDocument();
+    expect(await screen.findByText('Bugun tushgan murojaatlar')).toBeInTheDocument();
     expect(await screen.findByText('4')).toBeInTheDocument();
     expect(screen.getByText('Kechagidan 2 ta ko‘p (+100%).')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Keyingi sahna/ }));
-    expect(await screen.findByText('Tumanlar bo‘yicha arizalar')).toBeInTheDocument();
-    expect(screen.getByText('Barcha tumanlar')).toBeInTheDocument();
-    expect(screen.getByTestId('presentation-map')).toHaveTextContent('Nishon t.');
+    expect(await screen.findByText('Takroriy murojaatlar')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    expect(await screen.findByText('Bugun tushgan arizalar')).toBeInTheDocument();
+    expect(await screen.findByText('Bugun tushgan murojaatlar')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Tumanlar/ }));
+    expect(await screen.findByText('Tumanlar bo‘yicha murojaatlar')).toBeInTheDocument();
+    expect(screen.getByText('Barcha tumanlar')).toBeInTheDocument();
+    expect(screen.getByTestId('presentation-map')).toHaveTextContent('Nishon t.');
   });
 
   it('switches the period but always opens on today', async () => {
     localStorage.setItem('uvd_presentation_prefs', JSON.stringify({ preset: 'week', dur: 10 }));
     setup();
-    await screen.findByText('Bugun tushgan arizalar');
+    await screen.findByText('Bugun tushgan murojaatlar');
     expect(screen.getByRole('button', { name: 'Kun' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Hafta' }));
-    expect(await screen.findByText('Shu hafta tushgan arizalar')).toBeInTheDocument();
+    expect(await screen.findByText('Shu hafta tushgan murojaatlar')).toBeInTheDocument();
     // "Oy" / "Yil" o'rnida aniq oy nomi va yil
     const now = new Date();
     expect(screen.getByRole('button', { name: String(now.getFullYear()) })).toBeInTheDocument();
@@ -112,25 +115,25 @@ describe('PresentationPage', () => {
 
   it('stays on the current scene when the period changes', async () => {
     setup();
-    await screen.findByText('Bugun tushgan arizalar');
+    await screen.findByText('Bugun tushgan murojaatlar');
     fireEvent.click(screen.getByRole('button', { name: /Keyingi sahna/ }));
-    expect(await screen.findByText('Tumanlar bo‘yicha arizalar')).toBeInTheDocument();
+    expect(await screen.findByText('Takroriy murojaatlar')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hafta' }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true'),
     );
-    expect(screen.getByText('Tumanlar bo‘yicha arizalar')).toBeInTheDocument();
-    expect(screen.queryByText('Shu hafta tushgan arizalar')).not.toBeInTheDocument();
+    expect(screen.getByText('Takroriy murojaatlar')).toBeInTheDocument();
+    expect(screen.queryByText('Shu hafta tushgan murojaatlar')).not.toBeInTheDocument();
   });
 
   it('moves to the next period after the last scene and back', async () => {
     setup();
-    await screen.findByText('Bugun tushgan arizalar');
+    await screen.findByText('Bugun tushgan murojaatlar');
     const steps = screen
       .getAllByRole('button', { name: /./ })
       .filter((b) => b.closest('nav[aria-label="Sahnalar"]')).length;
     for (let i = 0; i < steps; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(await screen.findByText('Shu hafta tushgan arizalar')).toBeInTheDocument();
+    expect(await screen.findByText('Shu hafta tushgan murojaatlar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
@@ -141,7 +144,7 @@ describe('PresentationPage', () => {
 
   it('starts paused, plays with Space and exits with Escape', async () => {
     setup();
-    await screen.findByText('Bugun tushgan arizalar');
+    await screen.findByText('Bugun tushgan murojaatlar');
     expect(screen.getByRole('button', { name: /Davom ettirish/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Batafsil/ })).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: ' ' });

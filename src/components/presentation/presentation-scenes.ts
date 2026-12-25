@@ -20,6 +20,7 @@ import {
   totalsFor,
 } from '@/components/comparison/comparison-utils';
 import type { DistrictReportResponse } from '@/lib/api/applications';
+import type { ArticleStat } from '@/lib/api/criminal-cases';
 import {
   buildDistrictComparison,
   computeDelta,
@@ -30,13 +31,13 @@ import {
 /** Sahnalar tartibi (buildScenes shu tartibda qaytaradi) */
 export const SCENE_KEYS = [
   'apps',
+  'repeat',
+  'cases',
   'districts',
   'loss',
-  'repeat',
   'methods',
-  'cases',
   'result',
-  'occupations',
+  'victims',
 ] as const;
 export type SceneKey = (typeof SCENE_KEYS)[number];
 export type SceneTone = 'good' | 'bad' | 'same';
@@ -90,7 +91,49 @@ export interface OccupationStat {
   count: number;
 }
 
-/** Fuqaroning kasb toifasi kiritilmagan arizalar guruhi (server shu nom bilan qaytaradi) */
+export type VictimGender = 'male' | 'female';
+export type VictimAge = '0-15' | '16-17' | '18-29' | '30-59' | '60+';
+
+/** Jabrlanuvchi jinsi × yosh guruhi × tuman (map-stats `byVictim`) */
+export interface VictimStat {
+  district_id: string | null;
+  gender: VictimGender | null;
+  age: VictimAge | null;
+  count: number;
+}
+
+/** Yosh guruhlari kesishmaydi: 18 yosh — "18–29", 30 yosh — "30–59", 60 yosh — "60+" */
+export const VICTIM_AGES: ReadonlyArray<{ key: VictimAge; label: string }> = [
+  { key: '0-15', label: '15 yoshgacha' },
+  { key: '16-17', label: '16–17 yosh' },
+  { key: '18-29', label: '18–29 yosh' },
+  { key: '30-59', label: '30–59 yosh' },
+  { key: '60+', label: '60 yosh va katta' },
+];
+
+/** "Jabrlanuvchilar" sahnasining jins va yosh bloklari (ulushlar — ma'lum bo'lganlari ichida) */
+export interface VictimSummary {
+  genders: Array<{
+    key: VictimGender;
+    label: string;
+    count: number;
+    share: number;
+    delta: { text: string; tone: SceneTone };
+  }>;
+  genderUnknown: number;
+  ages: Array<{
+    key: VictimAge;
+    label: string;
+    count: number;
+    share: number;
+    male: number;
+    female: number;
+  }>;
+  ageUnknown: number;
+  occupationUnknown: number;
+}
+
+/** Fuqaroning kasb toifasi kiritilmagan murojaatlar guruhi (server shu nom bilan qaytaradi) */
 export const UNSPECIFIED_OCCUPATION = 'Ko‘rsatilmagan';
 
 export interface MapValue {
@@ -122,6 +165,8 @@ export interface Scene {
   scale?: 'risk' | 'rate';
   /** Xarita ostidagi kartochkalar (eng ko'plari); qolganlari `list` da */
   tiles?: SceneTile[];
+  /** Jins va yosh bloklari (faqat "Jabrlanuvchilar" sahnasi) */
+  victims?: VictimSummary;
   map: ReadonlyMap<string, MapValue>;
   /** Xaritada ajratib ko'rsatiladigan tuman */
   highlight?: string | null;
@@ -157,6 +202,12 @@ export interface SceneInput {
   /** Kasb toifalari kesimi — tuman tanlansa shu tuman bo'yicha yig'iladi */
   occupationsA?: readonly OccupationStat[];
   occupationsB?: readonly OccupationStat[];
+  /** Jabrlanuvchilarning jinsi va yoshi */
+  victimsA?: readonly VictimStat[];
+  victimsB?: readonly VictimStat[];
+  /** Qo'zg'atilgan jinoyat ishlarining modda kesimi */
+  articlesA?: readonly ArticleStat[];
+  articlesB?: readonly ArticleStat[];
 }
 
 const MONTHS = [
@@ -255,6 +306,50 @@ function topList(
   }));
 }
 
+/** Oldingi davrga nisbatan farq: "+4" (yomon), "−2" (yaxshi), "0" */
+function deltaOf(diff: number): { text: string; tone: SceneTone } {
+  if (diff > 0) return { text: `+${fmtInt(diff)}`, tone: 'bad' };
+  if (diff < 0) return { text: `−${fmtInt(-diff)}`, tone: 'good' };
+  return { text: '0', tone: 'same' };
+}
+
+const shareOf = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+
+function victimSummary(
+  a: readonly VictimStat[],
+  b: readonly VictimStat[],
+): Omit<VictimSummary, 'occupationUnknown'> {
+  const sum = (list: readonly VictimStat[], match: (v: VictimStat) => boolean) =>
+    list.reduce((n, v) => (match(v) ? n + v.count : n), 0);
+  const genderKnown = sum(a, (v) => v.gender !== null);
+  const ageKnown = sum(a, (v) => v.age !== null);
+  return {
+    genders: (['male', 'female'] as const).map((key) => {
+      const count = sum(a, (v) => v.gender === key);
+      return {
+        key,
+        label: key === 'male' ? 'Erkaklar' : 'Ayollar',
+        count,
+        share: shareOf(count, genderKnown),
+        delta: deltaOf(count - sum(b, (v) => v.gender === key)),
+      };
+    }),
+    genderUnknown: sum(a, (v) => v.gender === null),
+    ages: VICTIM_AGES.map(({ key, label }) => {
+      const count = sum(a, (v) => v.age === key);
+      return {
+        key,
+        label,
+        count,
+        share: shareOf(count, ageKnown),
+        male: sum(a, (v) => v.age === key && v.gender === 'male'),
+        female: sum(a, (v) => v.age === key && v.gender === 'female'),
+      };
+    }),
+    ageUnknown: sum(a, (v) => v.age === null),
+  };
+}
+
 /**
  * Barcha hududlar (tuman yoki mahalla) soni bo'yicha, oldingi davrga nisbatan o'zgarishi bilan.
  * Ikkala davrda ham nol bo'lganlari tashlab yuboriladi.
@@ -274,15 +369,7 @@ function fullList(
     bar: (r.count.current / max) * 100,
     rank: i + 1,
     hot: i === 0 && r.count.current > 0,
-    delta: {
-      text:
-        r.count.diff > 0
-          ? `+${fmtInt(r.count.diff)}`
-          : r.count.diff < 0
-            ? `−${fmtInt(-r.count.diff)}`
-            : '0',
-      tone: toneOf(r.count.direction),
-    },
+    delta: deltaOf(r.count.diff),
   }));
   return { list, rows };
 }
@@ -332,17 +419,17 @@ export function buildScenes(input: SceneInput): Scene[] {
   const rowB = reportRowFor(reportB, sel);
   const scenes: Scene[] = [];
 
-  // 1. Arizalar
+  // 1. Murojaatlar
   {
     const c = changeNote(preset, totA.count, totB.count);
     const top = methods.filter((m) => m.a > 0).slice(0, 5);
     const max = top[0]?.a || 1;
     scenes.push({
       key: 'apps',
-      tab: 'Arizalar',
-      title: `${when} tushgan arizalar`,
+      tab: 'Murojaatlar',
+      title: `${when} tushgan murojaatlar`,
       value: { n: totA.count, format: 'count' },
-      note: totA.count === 0 && totB.count === 0 ? 'Bu davrda ariza tushmadi.' : c.text,
+      note: totA.count === 0 && totB.count === 0 ? 'Bu davrda murojaat tushmadi.' : c.text,
       tone: toneOf(c.dir),
       listTitle: 'Usullar',
       list: top.map((m) => ({ label: m.name, value: fmtInt(m.a), bar: (m.a / max) * 100 })),
@@ -351,7 +438,71 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 2. Tumanlar — barcha tumanlar ro'yxati (tuman tanlansa — uning mahallalari)
+  // 2. Takroriy murojaatlar — avval ham murojaat qilgan fuqarolar
+  {
+    const nA = rowA?.repeatCount ?? 0;
+    const nB = rowB?.repeatCount ?? 0;
+    const total = rowA?.totalCount ?? 0;
+    const c = changeNote(preset, nA, nB);
+    const rows = (reportA?.rows ?? []).map((r) => ({
+      name: r.districtName,
+      value: r.repeatCount ?? 0,
+    }));
+    scenes.push({
+      key: 'repeat',
+      tab: 'Takroriylar',
+      title: 'Takroriy murojaatlar',
+      value: { n: nA, format: 'count' },
+      note:
+        nA === 0 && nB === 0
+          ? 'Takroriy murojaat qayd etilmagan.'
+          : `${total ? `${fmtInt(total)} ta murojaatdan ${Math.round((nA / total) * 100)}%. ` : ''}${c.text}`,
+      tone: nA === 0 ? 'good' : toneOf(c.dir),
+      listTitle: 'Eng ko‘p takroriy murojaat',
+      list: topList(rows, 'count', 5, sel),
+      map: mapFrom(rows, 'count'),
+      link: listLink('/applications', primary, {
+        repeat_type: 'REPEAT',
+        ...(selId ? { district_id: selId } : {}),
+      }),
+    });
+  }
+
+  // 3. Jinoyat ishlari
+  {
+    const ccA = totalsFor(a.criminal_cases, 'all', sel).count;
+    const ccB = totalsFor(b.criminal_cases, 'all', sel).count;
+    const dcA = totalsFor(a.detected_crimes, 'all', sel).count;
+    const c = changeNote(preset, ccA, ccB);
+    const rows = (a.criminal_cases?.byDistrict ?? []).map((d) => ({
+      name: d.name,
+      value: Number(d.count) || 0,
+    }));
+    // Chapda — moddalar; tumanlar kesimi xaritaning o'zida ko'rinadi
+    const ccDistrictId = sel ? findDistrict(a.criminal_cases?.byDistrict, sel)?.id : undefined;
+    const byArticle = (stats: readonly ArticleStat[] | undefined) => {
+      const m = new Map<string, number>();
+      for (const x of stats ?? [])
+        if (!sel || (ccDistrictId && x.district_id === ccDistrictId))
+          m.set(x.article, (m.get(x.article) ?? 0) + x.count);
+      return [...m].map(([name, count]) => ({ name, count }));
+    };
+    scenes.push({
+      key: 'cases',
+      tab: 'Jinoyatlar',
+      title: 'Qo‘zg‘atilgan jinoyat ishlari',
+      value: { n: ccA, format: 'count' },
+      note: `${ccA === 0 && ccB === 0 ? 'Bu davrda jinoyat ishi qo‘zg‘atilmadi.' : c.text} Aniqlangan jinoyatlar: ${fmtInt(dcA)} ta.`,
+      tone: toneOf(c.dir),
+      listTitle: 'Moddalar kesimida',
+      list: fullList(byArticle(input.articlesA), byArticle(input.articlesB)).list,
+      scroll: true,
+      map: mapFrom(rows, 'count'),
+      link: listLink('/criminal-cases', primary, selId ? { district_id: selId } : undefined),
+    });
+  }
+
+  // 4. Tumanlar — barcha tumanlar ro'yxati (tuman tanlansa — uning mahallalari)
   if (sel) {
     const place = rankOf(a.applications, 'all', sel);
     const key = normName(sel);
@@ -366,12 +517,12 @@ export function buildScenes(input: SceneInput): Scene[] {
     scenes.push({
       key: 'districts',
       tab: 'Mahallalar',
-      title: 'Mahallalar bo‘yicha arizalar',
-      big: top && top.count.current > 0 ? top.name : 'Ariza yo‘q',
+      title: 'Mahallalar bo‘yicha murojaatlar',
+      big: top && top.count.current > 0 ? top.name : 'Murojaat yo‘q',
       note: [
         active
-          ? `${fmtInt(active)} ta mahallada ariza bor.`
-          : 'Bu davrda mahallalardan ariza yo‘q.',
+          ? `${fmtInt(active)} ta mahallada murojaat bor.`
+          : 'Bu davrda mahallalardan murojaat yo‘q.',
         place ? `Tuman viloyatda ${place.rank}-o‘rinda (${fmtInt(place.of)} ta hududdan).` : '',
         growthNote(rows),
       ]
@@ -395,11 +546,11 @@ export function buildScenes(input: SceneInput): Scene[] {
     scenes.push({
       key: 'districts',
       tab: 'Tumanlar',
-      title: 'Tumanlar bo‘yicha arizalar',
-      big: has ? top.name : 'Ariza yo‘q',
+      title: 'Tumanlar bo‘yicha murojaatlar',
+      big: has ? top.name : 'Murojaat yo‘q',
       note: has
-        ? `Eng ko‘p ariza: ${fmtInt(top.count.current)} ta. ${growthNote(rows)}`.trim()
-        : 'Bu davrda ariza tushmadi.',
+        ? `Eng ko‘p murojaat: ${fmtInt(top.count.current)} ta. ${growthNote(rows)}`.trim()
+        : 'Bu davrda murojaat tushmadi.',
       tone: rows.some((r) => r.count.diff > 0) ? 'bad' : 'good',
       listTitle: 'Barcha tumanlar',
       list,
@@ -410,7 +561,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 3. Zarar
+  // 5. Zarar
   {
     const c = changeNote(preset, totA.loss, totB.loss, true);
     const rows = appsA.map((d) => ({ name: d.name, value: Number(d.totalLoss) || 0 }));
@@ -428,37 +579,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 4. Takroriy murojaatlar — avval ham murojaat qilgan fuqarolar
-  {
-    const nA = rowA?.repeatCount ?? 0;
-    const nB = rowB?.repeatCount ?? 0;
-    const total = rowA?.totalCount ?? 0;
-    const c = changeNote(preset, nA, nB);
-    const rows = (reportA?.rows ?? []).map((r) => ({
-      name: r.districtName,
-      value: r.repeatCount ?? 0,
-    }));
-    scenes.push({
-      key: 'repeat',
-      tab: 'Takroriy',
-      title: 'Takroriy murojaatlar',
-      value: { n: nA, format: 'count' },
-      note:
-        nA === 0 && nB === 0
-          ? 'Takroriy murojaat qayd etilmagan.'
-          : `${total ? `${fmtInt(total)} ta arizadan ${Math.round((nA / total) * 100)}%. ` : ''}${c.text}`,
-      tone: nA === 0 ? 'good' : toneOf(c.dir),
-      listTitle: 'Eng ko‘p takroriy murojaat',
-      list: topList(rows, 'count', 5, sel),
-      map: mapFrom(rows, 'count'),
-      link: listLink('/applications', primary, {
-        repeat_type: 'REPEAT',
-        ...(selId ? { district_id: selId } : {}),
-      }),
-    });
-  }
-
-  // 5. Usullar — eng ko'p ishlatilgan
+  // 6. Usullar — eng ko'p ishlatilgan
   {
     const top = [...methods].sort((x, y) => y.a - x.a)[0];
     const rows = top
@@ -477,7 +598,7 @@ export function buildScenes(input: SceneInput): Scene[] {
       note:
         top && top.a > 0
           ? `${when}: ${fmtInt(top.a)} ta, oldingi davrda ${fmtInt(top.b)} ta edi.`
-          : 'Bu davrda usul ko‘rsatilgan ariza yo‘q.',
+          : 'Bu davrda usul ko‘rsatilgan murojaat yo‘q.',
       tone: top && top.a > 0 ? toneOf(computeDelta(top.a, top.b).direction) : 'same',
       listTitle: 'Barcha usullar',
       list: list.map((m) => ({ label: m.name, value: fmtInt(m.a), bar: (m.a / max) * 100 })),
@@ -486,31 +607,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 6. Jinoyat ishlari
-  {
-    const ccA = totalsFor(a.criminal_cases, 'all', sel).count;
-    const ccB = totalsFor(b.criminal_cases, 'all', sel).count;
-    const dcA = totalsFor(a.detected_crimes, 'all', sel).count;
-    const c = changeNote(preset, ccA, ccB);
-    const rows = (a.criminal_cases?.byDistrict ?? []).map((d) => ({
-      name: d.name,
-      value: Number(d.count) || 0,
-    }));
-    scenes.push({
-      key: 'cases',
-      tab: 'Jinoyatlar',
-      title: 'Qo‘zg‘atilgan jinoyat ishlari',
-      value: { n: ccA, format: 'count' },
-      note: `${ccA === 0 && ccB === 0 ? 'Bu davrda jinoyat ishi qo‘zg‘atilmadi.' : c.text} Aniqlangan jinoyatlar: ${fmtInt(dcA)} ta.`,
-      tone: toneOf(c.dir),
-      listTitle: 'Hududlar',
-      list: topList(rows, 'count', 5, sel),
-      map: mapFrom(rows, 'count'),
-      link: listLink('/criminal-cases', primary, selId ? { district_id: selId } : undefined),
-    });
-  }
-
-  // 7. Natija — hal qilingan arizalar ulushi
+  // 7. Natija — hal qilingan murojaatlar ulushi
   {
     const rA = rowA?.resolutionRate ?? 0;
     const rB = rowB?.resolutionRate ?? 0;
@@ -523,12 +620,12 @@ export function buildScenes(input: SceneInput): Scene[] {
     scenes.push({
       key: 'result',
       tab: 'Natija',
-      title: 'Hal qilingan arizalar',
+      title: 'Hal qilingan murojaatlar',
       value: { n: rA, format: 'percent' },
       note:
         total === 0 && rA === 0
-          ? 'Bu davrda ariza yo‘q.'
-          : `${fmtInt(total)} ta arizadan ${fmtInt(resolved)} tasi hal qilingan.${
+          ? 'Bu davrda murojaat yo‘q.'
+          : `${fmtInt(total)} ta murojaatdan ${fmtInt(resolved)} tasi hal qilingan.${
               diff
                 ? ` Oldingi davrdan ${Math.abs(diff)} foiz punkt ${diff > 0 ? 'yuqori' : 'past'}.`
                 : ''
@@ -545,82 +642,79 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 8. Kasb toifalari — jabrlanuvchilar kim (tuman tanlansa — shu tuman bo'yicha)
+  // 8. Jabrlanuvchilar — jinsi, yoshi va kasb toifasi (tuman tanlansa — shu tuman bo'yicha)
   {
-    const inScope = (o: OccupationStat) => !sel || (selId ? o.district_id === selId : false);
+    const inScope = (o: { district_id: string | null }) =>
+      !sel || (selId ? o.district_id === selId : false);
     const sum = (list: readonly OccupationStat[] | undefined) => {
       const m = new Map<string, number>();
       for (const o of list ?? []) if (inScope(o)) m.set(o.name, (m.get(o.name) ?? 0) + o.count);
       return [...m].map(([name, count]) => ({ name, count }));
     };
-    const { list, rows } = fullList(sum(input.occupationsA), sum(input.occupationsB));
-    // "Ko'rsatilmagan" — ro'yxat oxirida, eng ko'p toifa deb ko'rsatilmaydi
+    const { rows } = fullList(sum(input.occupationsA), sum(input.occupationsB));
+    // "Ko'rsatilmagan" toifa emas — soni alohida yoziladi
     const known = rows.filter((r) => r.name !== UNSPECIFIED_OCCUPATION && r.count.current > 0);
-    const unknown = rows.find((r) => r.name === UNSPECIFIED_OCCUPATION)?.count.current ?? 0;
-    const total = rows.reduce((n, r) => n + r.count.current, 0);
-    const top = known[0];
+    const occupationUnknown =
+      rows.find((r) => r.name === UNSPECIFIED_OCCUPATION)?.count.current ?? 0;
+    const knownTotal = known.reduce((n, r) => n + r.count.current, 0);
     const iconOf = new Map<string, string>();
     for (const o of [...(input.occupationsA ?? []), ...(input.occupationsB ?? [])])
       if (o.icon && !iconOf.has(o.name)) iconOf.set(o.name, o.icon);
-    const ranked = list
-      .filter((i) => i.label !== UNSPECIFIED_OCCUPATION)
-      .map((i, n) => ({
-        ...i,
-        rank: n + 1,
-        hot: n === 0 && Boolean(top),
-        icon: iconOf.get(i.label) ?? null,
-      }));
-    // Eng ko'p toifalar — xarita ostida kartochka; qolganlari chapdagi ro'yxatda
-    const tileCount = Math.min(SCENE_TILE_LIMIT, known.length);
-    const tiles: SceneTile[] = ranked.slice(0, tileCount).map((i) => {
-      const n = rows.find((r) => r.name === i.label)?.count.current ?? 0;
-      return {
-        label: i.label,
-        value: i.value,
-        share: total ? Math.round((n / total) * 100) : 0,
-        icon: i.icon,
-        rank: i.rank,
-        hot: i.hot,
-        delta: i.delta,
-      };
-    });
-    const ordered = [
-      ...ranked.slice(tileCount),
-      ...list
-        .filter((i) => i.label === UNSPECIFIED_OCCUPATION)
-        .map((i) => ({ ...i, hot: false, rank: undefined, icon: null })),
-    ];
-    // Xaritada — eng ko'p toifadagi jabrlanuvchilar soni tumanlar bo'yicha
-    const nameById = new Map(appsA.map((d) => [d.id, d.name]));
-    const perDistrict = new Map<string, number>();
-    if (top)
-      for (const o of input.occupationsA ?? []) {
-        const name = o.district_id ? nameById.get(o.district_id) : undefined;
-        if (name && o.name === top.name)
-          perDistrict.set(name, (perDistrict.get(name) ?? 0) + o.count);
-      }
-    const mapRows = [...perDistrict].map(([name, value]) => ({ name, value }));
+    // Hammasi sig'masa — oxirgi kartochka qolganlarining yig'indisi
+    const shown = known.length > SCENE_TILE_LIMIT ? known.slice(0, SCENE_TILE_LIMIT - 1) : known;
+    const rest = known.slice(shown.length);
+    const tiles: SceneTile[] = shown.map((r, i) => ({
+      label: r.name,
+      value: fmtInt(r.count.current),
+      share: shareOf(r.count.current, knownTotal),
+      icon: iconOf.get(r.name) ?? null,
+      rank: i + 1,
+      hot: i === 0,
+      delta: deltaOf(r.count.diff),
+    }));
+    if (rest.length) {
+      const n = rest.reduce((x, r) => x + r.count.current, 0);
+      tiles.push({
+        label: `Boshqa ${rest.length} ta toifa`,
+        value: fmtInt(n),
+        share: shareOf(n, knownTotal),
+        icon: null,
+        rank: shown.length + 1,
+        hot: false,
+        delta: deltaOf(rest.reduce((x, r) => x + r.count.diff, 0)),
+      });
+    }
+    const victims: VictimSummary = {
+      ...victimSummary(
+        (input.victimsA ?? []).filter(inScope),
+        (input.victimsB ?? []).filter(inScope),
+      ),
+      occupationUnknown,
+    };
+    const topAge = [...victims.ages].sort((x, y) => y.count - x.count)[0];
+    const leaders = [
+      topAge.count > 0 ? `${topAge.label} (${topAge.share}%)` : '',
+      tiles[0] ? `${tiles[0].label} (${tiles[0].share}%)` : '',
+    ].filter(Boolean);
     scenes.push({
-      key: 'occupations',
-      tab: 'Kasblar',
-      title: 'Jabrlanuvchilarning kasb toifasi',
-      big: top ? top.name : 'Ma’lumot yo‘q',
-      note: top
-        ? [
-            `${fmtInt(total)} ta arizadan ${fmtInt(top.count.current)} tasi (${Math.round((top.count.current / total) * 100)}%).`,
-            unknown ? `Kasbi ko‘rsatilmagan: ${fmtInt(unknown)} ta.` : '',
-          ]
-            .filter(Boolean)
-            .join(' ')
-        : total
-          ? 'Arizalarda fuqaroning kasb toifasi ko‘rsatilmagan.'
-          : 'Bu davrda ariza yo‘q.',
+      key: 'victims',
+      tab: 'Jabrlanuvchilar',
+      title: 'Jabrlanuvchilar',
+      note:
+        totA.count === 0
+          ? 'Bu davrda murojaat yo‘q.'
+          : [
+              `${when}: ${fmtInt(totA.count)} ta murojaat.`,
+              leaders.length ? `Eng ko‘p: ${leaders.join(', ')}.` : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
       tone: 'same',
-      listTitle: tiles.length ? 'Boshqa toifalar' : 'Kasb toifalari',
-      list: ordered,
+      listTitle: '',
+      list: [],
       tiles,
-      scroll: true,
-      map: mapFrom(mapRows, 'count'),
+      victims,
+      map: countMap,
       link: appsLink,
     });
   }

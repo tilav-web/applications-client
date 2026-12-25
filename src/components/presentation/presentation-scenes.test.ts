@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { DistrictReportResponse } from '@/lib/api/applications';
 
-import { buildScenes, periodWords, SCENE_KEYS, type SceneInput } from './presentation-scenes';
+import {
+  buildScenes,
+  periodWords,
+  SCENE_KEYS,
+  type SceneInput,
+  type VictimAge,
+} from './presentation-scenes';
 
 // Sintetik ma'lumot (haqiqiy fayllardan emas)
 function report(
@@ -102,7 +108,7 @@ describe('buildScenes', () => {
 
   it('counts applications and compares with yesterday', () => {
     const s = by('apps');
-    expect(s.title).toBe('Bugun tushgan arizalar');
+    expect(s.title).toBe('Bugun tushgan murojaatlar');
     expect(s.value).toEqual({ n: 6, format: 'count' });
     expect(s.note).toBe('Kechagidan 2 ta ko‘p (+50%).');
     expect(s.tone).toBe('bad');
@@ -115,10 +121,10 @@ describe('buildScenes', () => {
 
   it('lists every district with its change and links to the busiest one', () => {
     const s = by('districts');
-    expect(s.title).toBe('Tumanlar bo‘yicha arizalar');
+    expect(s.title).toBe('Tumanlar bo‘yicha murojaatlar');
     expect(s.big).toBe('Nishon t.');
     expect(s.note).toBe(
-      'Eng ko‘p ariza: 4 ta. Eng ko‘p o‘sgan: Nishon t. (+3). Eng yaxshi natija: Qarshi sh., 1 ta kam.',
+      'Eng ko‘p murojaat: 4 ta. Eng ko‘p o‘sgan: Nishon t. (+3). Eng yaxshi natija: Qarshi sh., 1 ta kam.',
     );
     expect(s.scroll).toBe(true);
     expect(s.highlight).toBe('Nishon t.');
@@ -138,9 +144,9 @@ describe('buildScenes', () => {
 
   it('counts repeat applications and ranks districts by them', () => {
     const r = by('repeat');
-    expect(r.tab).toBe('Takroriy');
+    expect(r.tab).toBe('Takroriylar');
     expect(r.value).toEqual({ n: 2, format: 'count' });
-    expect(r.note).toBe('6 ta arizadan 33%. Kechagidan 1 ta ko‘p (+100%).');
+    expect(r.note).toBe('6 ta murojaatdan 33%. Kechagidan 1 ta ko‘p (+100%).');
     expect(r.tone).toBe('bad');
     expect(r.list).toEqual([
       expect.objectContaining({ label: 'Nishon t.', value: '2', rank: 1, hot: true }),
@@ -162,7 +168,9 @@ describe('buildScenes', () => {
     expect(c.note).toContain('Aniqlangan jinoyatlar: 3 ta.');
     const r = by('result');
     expect(r.value?.n).toBeCloseTo(66.67, 1);
-    expect(r.note).toBe('6 ta arizadan 4 tasi hal qilingan. Oldingi davrdan 67 foiz punkt yuqori.');
+    expect(r.note).toBe(
+      '6 ta murojaatdan 4 tasi hal qilingan. Oldingi davrdan 67 foiz punkt yuqori.',
+    );
     expect(r.tone).toBe('good');
     expect(r.list[0]).toMatchObject({ label: 'Qarshi sh.', value: '100%', color: '#10b981' });
     expect(r.list[1]).toMatchObject({ label: 'Nishon t.', value: '50%', color: '#eab308' });
@@ -202,7 +210,7 @@ describe('buildScenes with a district picked on the map', () => {
     expect(s.listTitle).toBe('Qarshi sh. mahallalari');
     expect(s.big).toBe('Bog‘ishamol');
     expect(s.note).toBe(
-      '1 ta mahallada ariza bor. Tuman viloyatda 2-o‘rinda (2 ta hududdan). Eng ko‘p o‘sgan: Bog‘ishamol (+1). Eng yaxshi natija: Navro‘z, 2 ta kam.',
+      '1 ta mahallada murojaat bor. Tuman viloyatda 2-o‘rinda (2 ta hududdan). Eng ko‘p o‘sgan: Bog‘ishamol (+1). Eng yaxshi natija: Navro‘z, 2 ta kam.',
     );
     expect(s.list.map((i) => [i.label, i.value, i.delta?.text])).toEqual([
       ['Bog‘ishamol', '2', '+1'],
@@ -218,7 +226,7 @@ describe('buildScenes with a district picked on the map', () => {
     expect(by('cases').note).toContain('Aniqlangan jinoyatlar: 3 ta.');
     expect(by('result').value?.n).toBe(100);
     expect(by('result').note).toBe(
-      '2 ta arizadan 2 tasi hal qilingan. Oldingi davrdan 100 foiz punkt yuqori.',
+      '2 ta murojaatdan 2 tasi hal qilingan. Oldingi davrdan 100 foiz punkt yuqori.',
     );
   });
 
@@ -231,12 +239,55 @@ describe('buildScenes with a district picked on the map', () => {
   });
 });
 
-describe('occupation scene', () => {
+describe('criminal cases scene', () => {
+  it('lists cases by article, keeps districts on the map only', () => {
+    const base = input();
+    const cc = {
+      byDistrict: [
+        { id: 'd1', name: 'Nishon t.', count: 3, totalLoss: 0 },
+        { id: 'd2', name: 'Qarshi sh.', count: 2, totalLoss: 0 },
+      ],
+      unassignedCount: 0,
+    };
+    const over: SceneInput = {
+      ...base,
+      a: { ...base.a, criminal_cases: cc },
+      articlesA: [
+        { article: '168-modda', district_id: 'd1', count: 1 },
+        { article: '169-modda', district_id: 'd1', count: 2 },
+        { article: '169-modda', district_id: 'd2', count: 2 },
+      ],
+      articlesB: [{ article: '168-modda', district_id: 'd2', count: 3 }],
+    };
+    const cases = (i: SceneInput) => buildScenes(i).find((x) => x.key === 'cases')!;
+    const view = (i: SceneInput) => cases(i).list.map((x) => [x.label, x.value, x.delta?.text]);
+    expect(view(over)).toEqual([
+      ['169-modda', '4', '+4'],
+      ['168-modda', '1', '−2'],
+    ]);
+    expect([...cases(over).map.values()].map((v) => [v.name, v.value])).toEqual([
+      ['Nishon t.', 3],
+      ['Qarshi sh.', 2],
+    ]);
+    expect(view({ ...over, district: 'Qarshi sh.' })).toEqual([
+      ['169-modda', '2', '+2'],
+      ['168-modda', '0', '−3'],
+    ]);
+  });
+});
+
+describe('victims scene', () => {
   const occ = (name: string, district_id: string | null, count: number) => ({
     name,
     district_id,
     count,
   });
+  const victim = (
+    district_id: string | null,
+    gender: 'male' | 'female' | null,
+    age: VictimAge | null,
+    count: number,
+  ) => ({ district_id, gender, age, count });
   const extra = {
     occupationsA: [
       occ('Ko‘rsatilmagan', 'd1', 5),
@@ -245,47 +296,60 @@ describe('occupation scene', () => {
       occ('Nafaqaxo‘r', 'd2', 2),
     ],
     occupationsB: [occ('Talaba', 'd1', 1)],
+    victimsA: [
+      victim('d1', 'male', '18-29', 3),
+      victim('d1', 'female', '30-59', 1),
+      victim('d2', 'female', '18-29', 1),
+      victim('d2', null, null, 1),
+    ],
+    victimsB: [victim('d1', 'female', '60+', 4)],
   };
+  const scene = (over: Partial<SceneInput> = {}) =>
+    buildScenes({ ...input(), ...extra, ...over }).find((x) => x.key === 'victims')!;
 
-  it('puts the biggest categories into tiles with icons, keeps “not set” in the list', () => {
-    const s = buildScenes({ ...input(), ...extra }).find((x) => x.key === 'occupations')!;
-    expect(s.big).toBe('Talaba');
-    expect(s.note).toBe('10 ta arizadan 3 tasi (30%). Kasbi ko‘rsatilmagan: 5 ta.');
-    expect(s.tiles?.map((t) => [t.label, t.value, t.share, t.icon, t.rank, t.delta?.text])).toEqual(
-      [
-        ['Talaba', '3', 30, 'GraduationCap', 1, '+2'],
-        ['Nafaqaxo‘r', '2', 20, null, 2, '+2'],
-      ],
-    );
-    expect(s.listTitle).toBe('Boshqa toifalar');
-    expect(s.list.map((i) => [i.label, i.value, i.rank])).toEqual([
-      ['Ko‘rsatilmagan', '5', undefined],
+  it('splits victims by gender and age; shares are among the known ones', () => {
+    const s = scene();
+    expect(s.tab).toBe('Jabrlanuvchilar');
+    const v = s.victims!;
+    expect(v.genders.map((g) => [g.key, g.count, g.share, g.delta.text])).toEqual([
+      ['male', 3, 60, '+3'],
+      ['female', 2, 40, '−2'],
     ]);
-    expect([...s.map.values()].map((v) => [v.name, v.value])).toEqual([
-      ['Nishon t.', 2],
-      ['Qarshi sh.', 1],
+    expect(v.genderUnknown).toBe(1);
+    expect(v.ages.map((a) => [a.key, a.count, a.share, a.male, a.female])).toEqual([
+      ['0-15', 0, 0, 0, 0],
+      ['16-17', 0, 0, 0, 0],
+      ['18-29', 4, 80, 3, 1],
+      ['30-59', 1, 20, 0, 1],
+      ['60+', 0, 0, 0, 0],
     ]);
+    expect(v.ageUnknown).toBe(1);
+    expect(s.note).toBe('Bugun: 6 ta murojaat. Eng ko‘p: 18–29 yosh (80%), Talaba (60%).');
   });
 
-  it('shows only the top eight as tiles, the rest stay in the list with their rank', () => {
+  it('shows occupations as tiles and counts “not set” separately', () => {
+    const s = scene();
+    expect(s.tiles?.map((t) => [t.label, t.value, t.share, t.icon, t.delta?.text])).toEqual([
+      ['Talaba', '3', 60, 'GraduationCap', '+2'],
+      ['Nafaqaxo‘r', '2', 40, null, '+2'],
+    ]);
+    expect(s.victims?.occupationUnknown).toBe(5);
+  });
+
+  it('folds occupations that do not fit into the last tile', () => {
     const many = Array.from({ length: 10 }, (_, i) => occ(`T${i + 1}`, 'd1', 20 - i));
-    const s = buildScenes({ ...input(), occupationsA: many }).find((x) => x.key === 'occupations')!;
+    const s = scene({ occupationsA: many });
     expect(s.tiles).toHaveLength(8);
-    expect(s.list.map((i) => [i.label, i.rank])).toEqual([
-      ['T9', 9],
-      ['T10', 10],
-    ]);
+    expect(s.tiles?.at(-1)).toMatchObject({ label: 'Boshqa 3 ta toifa', value: '36' });
   });
 
-  it('counts only the picked district', () => {
-    const s = buildScenes({ ...input(), ...extra, district: 'Qarshi sh.' }).find(
-      (x) => x.key === 'occupations',
-    )!;
-    expect(s.big).toBe('Nafaqaxo‘r');
-    expect(s.tiles?.map((t) => [t.label, t.value])).toEqual([
-      ['Nafaqaxo‘r', '2'],
-      ['Talaba', '1'],
-    ]);
+  it('counts only the picked district and works without data', () => {
+    const s = scene({ district: 'Qarshi sh.' });
+    expect(s.tiles?.map((t) => t.label)).toEqual(['Nafaqaxo‘r', 'Talaba']);
+    expect(s.victims?.genders.map((g) => g.count)).toEqual([0, 1]);
+    const empty = scene({ occupationsA: [], victimsA: undefined, victimsB: undefined });
+    expect(empty.tiles).toEqual([]);
+    expect(empty.note).toBe('Bugun: 6 ta murojaat.');
   });
 });
 

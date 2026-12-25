@@ -202,7 +202,12 @@ export const applicationsApi = {
     const res = await apiClient.get<
       Pick<
         DashboardStatistics,
-        'byDistrict' | 'unassignedCount' | 'byNeighborhood' | 'byOccupation' | 'scopedDistrictNames'
+        | 'byDistrict'
+        | 'unassignedCount'
+        | 'byNeighborhood'
+        | 'byOccupation'
+        | 'byVictim'
+        | 'scopedDistrictNames'
       >
     >('/applications/map-stats', { params });
     return res.data;
@@ -499,6 +504,13 @@ export interface DashboardStatistics {
     district_id: string | null;
     count: number;
     totalLoss: number;
+  }>;
+  /** Jabrlanuvchi jinsi × yosh guruhi × tuman (murojaatlar soni) */
+  byVictim?: Array<{
+    district_id: string | null;
+    gender: 'male' | 'female' | null;
+    age: '0-15' | '16-17' | '18-29' | '30-59' | '60+' | null;
+    count: number;
   }>;
   byCrime: Array<{
     id: string;

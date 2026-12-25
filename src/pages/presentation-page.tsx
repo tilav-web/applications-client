@@ -36,6 +36,7 @@ import {
 } from '@/components/presentation/presentation-scenes';
 import { STAGE } from '@/components/presentation/presentation-stage';
 import { PresentationTiles } from '@/components/presentation/presentation-tiles';
+import { PresentationVictims } from '@/components/presentation/presentation-victims';
 import { OccupationIcon } from '@/components/ui/occupation-icon';
 import { usePeriodStats } from '@/hooks/use-period-stats';
 import {
@@ -204,6 +205,10 @@ export function PresentationPage() {
             mahallasB: B.neighborhoods,
             occupationsA: A.occupations,
             occupationsB: B.occupations,
+            victimsA: A.victims,
+            victimsB: B.victims,
+            articlesA: A.articles,
+            articlesB: B.articles,
           })
         : [],
     [
@@ -218,6 +223,10 @@ export function PresentationPage() {
       B.neighborhoods,
       A.occupations,
       B.occupations,
+      A.victims,
+      B.victims,
+      A.articles,
+      B.articles,
     ],
   );
   const count = scenes.length;
@@ -467,18 +476,18 @@ export function PresentationPage() {
                 >
                   {formatValue(scene.value.n, scene.value.format)}
                 </div>
-              ) : (
+              ) : scene.big ? (
                 <div
                   className="mt-[2vh] line-clamp-4 shrink-0 font-bold leading-[1.02] tracking-[-0.03em] [overflow-wrap:anywhere]"
                   style={{ fontSize: bigTextSize(scene.big, scene.scroll) }}
                 >
                   {scene.big}
                 </div>
-              )}
+              ) : null}
               <p
                 className={cn(
                   'max-w-[40ch] shrink-0 font-semibold leading-snug',
-                  scene.scroll
+                  scene.scroll || scene.victims
                     ? 'mt-[1.8vh] text-[clamp(14px,min(1.45vw,2.6vh),26px)]'
                     : 'mt-[2.5vh] text-[clamp(16px,min(1.75vw,3.2vh),32px)]',
                 )}
@@ -486,6 +495,8 @@ export function PresentationPage() {
               >
                 {scene.note}
               </p>
+
+              {scene.victims && <PresentationVictims data={scene.victims} />}
 
               {scene.list.length > 0 && (
                 <div
@@ -609,6 +620,8 @@ export function PresentationPage() {
           {scene?.tiles && scene.tiles.length > 0 && (
             <PresentationTiles
               key={`${scene.key}-${preset}-${selected ?? ''}`}
+              title="Kasb toifasi"
+              unknown={scene.victims?.occupationUnknown ?? 0}
               tiles={scene.tiles}
             />
           )}
@@ -630,7 +643,7 @@ export function PresentationPage() {
               onClick={() => setIdx(i)}
               aria-current={i === current ? 'step' : undefined}
               className={cn(
-                'group min-w-0 flex-1 rounded-xl px-2 pb-2 pt-2.5 2xl:px-3 text-left transition-colors cursor-pointer',
+                'group min-w-0 flex-auto rounded-xl px-2 pb-2 pt-2.5 2xl:px-3 text-left transition-colors cursor-pointer',
                 i === current ? 'bg-white/[0.12] ring-1 ring-white/25' : 'hover:bg-white/[0.05]',
               )}
             >

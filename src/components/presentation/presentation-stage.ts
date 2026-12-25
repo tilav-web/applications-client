@@ -10,4 +10,7 @@ export const STAGE = {
   line: '#dbe7ff',
   bad: '#ff8f86',
   good: '#5fe3a1',
+  /** Jabrlanuvchi jinsi: erkak / ayol */
+  male: '#4c8dff',
+  female: '#f08cff',
 } as const;

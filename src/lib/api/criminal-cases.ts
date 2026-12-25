@@ -69,11 +69,19 @@ export interface NeighborhoodCriminalCaseItem {
   procedural_stage: string | null;
 }
 
+export interface ArticleStat {
+  article: string;
+  district_id: string | null;
+  count: number;
+}
+
 export interface CriminalCaseMapStatsResponse {
   total: number;
   totalDamage: number;
   /** Tuman ham, kiber-tuman ham ko'rsatilmagan ishlar soni */
   unassignedCount?: number;
+  /** Modda × tuman */
+  byArticle?: ArticleStat[];
   byDistrict: Array<{
     id: string;
     name: string;

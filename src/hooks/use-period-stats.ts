@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import type { CompareStatsSet } from '@/components/comparison/comparison-utils';
 import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
+import type { ArticleStat } from '@/lib/api/criminal-cases';
 import type { DateRange } from '@/lib/period-compare';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -12,6 +13,10 @@ const EMPTY_NEIGHBORHOODS: NonNullable<
 const EMPTY_OCCUPATIONS: NonNullable<
   Awaited<ReturnType<typeof applicationsApi.getMapStats>>['byOccupation']
 > = [];
+const EMPTY_VICTIMS: NonNullable<
+  Awaited<ReturnType<typeof applicationsApi.getMapStats>>['byVictim']
+> = [];
+const EMPTY_ARTICLES: ArticleStat[] = [];
 
 /**
  * Bitta davr uchun: arizalar / qo'zg'atilgan / aniqlangan jinoyatlarning tuman kesimi
@@ -62,6 +67,10 @@ export function usePeriodStats(range: DateRange | null, options?: { refetchInter
     neighborhoods: app.data?.byNeighborhood ?? EMPTY_NEIGHBORHOODS,
     /** Kasb toifalari kesimi (tuman bo'yicha) */
     occupations: app.data?.byOccupation ?? EMPTY_OCCUPATIONS,
+    /** Jabrlanuvchilarning jinsi va yoshi (tuman bo'yicha) */
+    victims: app.data?.byVictim ?? EMPTY_VICTIMS,
+    /** Qo'zg'atilgan ishlarning modda kesimi (tuman bo'yicha) */
+    articles: cc.data?.byArticle ?? EMPTY_ARTICLES,
     scoped: app.data?.scopedDistrictNames ?? null,
     isFetching: app.isFetching || cc.isFetching || dc.isFetching || report.isFetching,
     isLoading: app.isLoading || report.isLoading,
