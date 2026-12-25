@@ -329,7 +329,7 @@ export const PresentationMap3D = memo(function PresentationMap3D({
       <div
         className="absolute inset-y-0 left-0 w-[58%]"
         style={{
-          background: `linear-gradient(90deg, ${backdrop} 0%, ${backdrop}e6 55%, transparent 100%)`,
+          background: `linear-gradient(90deg, ${backdrop} 0%, ${backdrop}d9 50%, transparent 100%)`,
         }}
       />
       {/* Tepa va pastdagi boshqaruv (soat, davr, sahna tugmalari) yorug' xarita ustida ko'rinsin */}
