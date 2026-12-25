@@ -313,7 +313,7 @@ export const MethodsPanel = memo(function MethodsPanel({ rows }: { rows: MethodR
     <Panel title="Jinoyat usullari" aside={<PeriodLegend />}>
       {rows.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
-          Ikkala davrda ham usul ko‘rsatilgan arizalar yo‘q
+          Ikkala davrda ham usul bo‘yicha ma’lumot yo‘q
         </p>
       ) : (
         <ul className="space-y-3.5" data-testid="methods">

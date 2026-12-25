@@ -5,6 +5,7 @@
  */
 
 import type { DistrictReportResponse } from '@/lib/api/applications';
+import type { CriminalCaseDistrictReportResponse } from '@/lib/api/criminal-cases';
 import {
   type CompareCategory,
   computeDelta,
@@ -111,6 +112,16 @@ export function reportRowFor(
   return report.rows.find((r) => normName(r.districtName) === key);
 }
 
+/** Hudud uchun qo'zg'atilgan jinoyatlar hisoboti qatori (tuman yoki viloyat jami). */
+export function caseReportRowFor(
+  report: CriminalCaseDistrictReportResponse | undefined,
+  district: string | null,
+): CriminalCaseDistrictReportResponse['summary'] | undefined {
+  if (!report || !district) return report?.summary;
+  const key = normName(district);
+  return report.rows.find((r) => normName(r.districtName) === key);
+}
+
 export type IndicatorFormat = 'count' | 'money' | 'percent';
 
 export interface IndicatorRow {
@@ -206,6 +217,83 @@ export function buildIndicators(input: {
   return rows;
 }
 
+/** «Qo'zg'atilgan» tanlanganda: son va zarar jinoyat ishlaridan, qolgani ularning tergov holati. */
+export function buildCaseIndicators(input: {
+  a: CompareStatsSet;
+  b: CompareStatsSet;
+  reportA?: CriminalCaseDistrictReportResponse;
+  reportB?: CriminalCaseDistrictReportResponse;
+  category: CompareCategory;
+  district: string | null;
+}): IndicatorRow[] {
+  const { a, b, category, district } = input;
+  const caseA = totalsFor(a.criminal_cases, category, district);
+  const caseB = totalsFor(b.criminal_cases, category, district);
+  const rows: IndicatorRow[] = [
+    {
+      key: 'cases',
+      label: 'Qo‘zg‘atilgan jinoyatlar',
+      a: caseA.count,
+      b: caseB.count,
+      format: 'count',
+      higherIsWorse: true,
+    },
+    {
+      key: 'loss',
+      label: 'Zarar, so‘m',
+      a: caseA.loss,
+      b: caseB.loss,
+      format: 'money',
+      higherIsWorse: true,
+    },
+  ];
+  const ra = caseReportRowFor(input.reportA, district);
+  const rb = caseReportRowFor(input.reportB, district);
+  if (ra || rb) {
+    const row = (
+      key: string,
+      label: string,
+      field: 'solvedCount' | 'solvedRate' | 'sentToCourtCount',
+      format: IndicatorFormat,
+    ): IndicatorRow => ({
+      key,
+      label,
+      a: ra?.[field] ?? 0,
+      b: rb?.[field] ?? 0,
+      format,
+      higherIsWorse: false,
+      allCategories: true,
+    });
+    rows.push(
+      row('solved', 'Fosh etilgan', 'solvedCount', 'count'),
+      row('solvedRate', 'Fosh etish ulushi', 'solvedRate', 'percent'),
+      row('court', 'Sudga yuborilgan', 'sentToCourtCount', 'count'),
+    );
+  }
+  rows.push({
+    key: 'apps',
+    label: 'Arizalar',
+    a: totalsFor(a.applications, category, district).count,
+    b: totalsFor(b.applications, category, district).count,
+    format: 'count',
+    higherIsWorse: true,
+  });
+  return rows;
+}
+
+/** Server usuli yo'q yozuvlarni shu kalit bilan qaytaradi */
+const UNSPECIFIED_METHOD = '__unspecified';
+
+/** Usullar kesimi uchun hisobotning kerakli qismi (arizalar va jinoyat ishlariniki bir xil) */
+interface MethodRowSource {
+  methodCounts?: Record<string, Record<string, number>>;
+}
+export interface MethodReport {
+  crimeCatalog?: ReadonlyArray<{ methods: ReadonlyArray<{ id: string; name: string }> }>;
+  summary: MethodRowSource;
+  rows: ReadonlyArray<MethodRowSource & { districtName: string }>;
+}
+
 export interface MethodRow {
   id: string;
   name: string;
@@ -214,11 +302,11 @@ export interface MethodRow {
 }
 
 function methodTotals(
-  report: DistrictReportResponse | undefined,
+  report: MethodReport | undefined,
   district: string | null,
 ): Map<string, number> {
   const out = new Map<string, number>();
-  const row = reportRowFor(report, district);
+  const row = district ? findMethodRow(report, district) : report?.summary;
   if (!row) return out;
   for (const byMethod of Object.values(row.methodCounts ?? {})) {
     for (const [id, n] of Object.entries(byMethod ?? {})) {
@@ -228,14 +316,19 @@ function methodTotals(
   return out;
 }
 
+function findMethodRow(report: MethodReport | undefined, district: string) {
+  const key = normName(district);
+  return report?.rows.find((r) => normName(r.districtName) === key);
+}
+
 /** Jinoyat usullari: ikkala davrdagi soni, eng ko'p uchraganlari birinchi. */
 export function buildMethodRows(
-  reportA: DistrictReportResponse | undefined,
-  reportB: DistrictReportResponse | undefined,
+  reportA: MethodReport | undefined,
+  reportB: MethodReport | undefined,
   district: string | null,
   limit = 8,
 ): MethodRow[] {
-  const names = new Map<string, string>();
+  const names = new Map<string, string>([[UNSPECIFIED_METHOD, 'Usuli ko‘rsatilmagan']]);
   for (const r of [reportA, reportB]) {
     for (const crime of r?.crimeCatalog ?? []) {
       for (const m of crime.methods) names.set(m.id, m.name);
@@ -358,7 +451,7 @@ export function buildSummarySentence(input: {
   let sentence = parts.join(', ') + '.';
   const grown = methods
     .map((m) => ({ ...m, d: m.a - m.b }))
-    .filter((m) => m.d > 0)
+    .filter((m) => m.d > 0 && m.id !== UNSPECIFIED_METHOD)
     .sort((x, y) => y.d - x.d)[0];
   if (grown) sentence += ` Eng ko‘p o‘sgan usul — ${grown.name} (+${grown.d}).`;
   if (topRiser && topRiser.diff > 0) {

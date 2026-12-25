@@ -10,11 +10,12 @@ const api = vi.hoisted(() => ({
   ccMap: vi.fn(),
   dcMap: vi.fn(),
   report: vi.fn(),
+  ccReport: vi.fn(),
 }));
 
 vi.mock('@/lib/api', () => ({
   applicationsApi: { getMapStats: api.appMap, getDistrictReport: api.report },
-  criminalCasesApi: { getMapStats: api.ccMap },
+  criminalCasesApi: { getMapStats: api.ccMap, getDistrictReport: api.ccReport },
   detectedCrimesApi: { getMapStats: api.dcMap },
 }));
 
@@ -42,7 +43,7 @@ function isPrimary(params?: { startDate?: string }) {
   return params?.startDate?.startsWith(ym) ?? false;
 }
 
-function setup() {
+function setup(overrides?: () => void) {
   api.appMap.mockImplementation(async (p?: { startDate?: string }) =>
     isPrimary(p)
       ? {
@@ -69,6 +70,7 @@ function setup() {
     rows: [],
     crimeCatalog: [],
   });
+  overrides?.();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -115,6 +117,44 @@ describe('ComparisonPage', () => {
 
     fireEvent.click(within(a).getByRole('button', { name: /Arizalarni ko‘rish/ }));
     expect(mockNavigate).toHaveBeenCalledWith(expect.stringMatching(/district_id=d1/));
+  });
+
+  it('compares criminal cases with their own damage, methods and list link', async () => {
+    setup(() => {
+      api.ccMap.mockImplementation(async (p?: { startDate?: string }) => ({
+        byDistrict: [
+          { id: 'd1', name: 'Kitob', count: isPrimary(p) ? 30 : 20, totalLoss: 5_000_000 },
+        ],
+        unassignedCount: 0,
+      }));
+      api.ccReport.mockImplementation(async (p?: { startDate?: string }) => ({
+        summary: {
+          solvedCount: 3,
+          solvedRate: isPrimary(p) ? 10 : 15,
+          sentToCourtCount: 2,
+          methodCounts: { c1: { m1: isPrimary(p) ? 9 : 4, __unspecified: isPrimary(p) ? 21 : 1 } },
+        },
+        rows: [],
+        crimeCatalog: [{ id: 'c1', methods: [{ id: 'm1', name: 'Onlayn savdo' }] }],
+      }));
+    });
+    await within(screen.getByTestId('period-hero-1')).findByText('16');
+    expect(api.ccReport).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Qo‘zg‘atilgan' }));
+    const a = screen.getByTestId('period-hero-1');
+    expect(await within(a).findByText('Fosh etilgan')).toBeInTheDocument();
+    expect(within(a).getByText('10%')).toBeInTheDocument();
+    expect(within(a).getByText('5 mln so‘m')).toBeInTheDocument();
+    const methods = await screen.findByTestId('methods');
+    expect(within(methods).getByText('Usuli ko‘rsatilmagan')).toBeInTheDocument();
+    expect(screen.getByTestId('comparison-summary')).toHaveTextContent(
+      'Eng ko‘p o‘sgan usul — Onlayn savdo (+5)',
+    );
+    fireEvent.click(within(a).getByRole('button', { name: /Jinoyat ishlarini ko‘rish/ }));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/criminal-cases\?date_from=/),
+    );
   });
 
   it('swaps the two periods', async () => {

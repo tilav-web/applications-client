@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom';
 
 import { ComparisonMap, type MapDistrictValue } from '@/components/comparison/comparison-map';
 import {
+  buildCaseIndicators,
   buildIndicators,
   buildMethodRows,
   buildSummarySentence,
+  caseReportRowFor,
   CATEGORY_LABEL,
   type CompareEntity,
   type CompareStatsSet,
@@ -31,7 +33,7 @@ import {
 } from '@/components/comparison/comparison-widgets';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { usePeriodSelection } from '@/hooks/use-period-selection';
-import { usePeriodStats } from '@/hooks/use-period-stats';
+import { useCriminalCaseReport, usePeriodStats } from '@/hooks/use-period-stats';
 import { createDefaultWeekSelection, resolveCalendarPeriodParams } from '@/lib/date';
 import {
   buildDistrictComparison,
@@ -99,7 +101,11 @@ export function ComparisonPage() {
 
   const statsA = usePeriodStats(comparison?.primary ?? null);
   const statsB = usePeriodStats(comparison?.compare ?? null);
-  const loading = statsA.isFetching || statsB.isFetching;
+  const isCases = entity === 'criminal_cases';
+  const caseReportA = useCriminalCaseReport(comparison?.primary ?? null, isCases);
+  const caseReportB = useCriminalCaseReport(comparison?.compare ?? null, isCases);
+  const loading =
+    statsA.isFetching || statsB.isFetching || caseReportA.isFetching || caseReportB.isFetching;
 
   // Tez tanlashning faol holati (dashboard'dagi bilan bir xil qoida)
   const currentWeek = useMemo(
@@ -187,19 +193,41 @@ export function ComparisonPage() {
 
   const indicators = useMemo(
     () =>
-      buildIndicators({
-        a: statsA.set,
-        b: statsB.set,
-        reportA: statsA.report,
-        reportB: statsB.report,
-        category,
-        district,
-      }),
-    [statsA.set, statsB.set, statsA.report, statsB.report, category, district],
+      isCases
+        ? buildCaseIndicators({
+            a: statsA.set,
+            b: statsB.set,
+            reportA: caseReportA.data,
+            reportB: caseReportB.data,
+            category,
+            district,
+          })
+        : buildIndicators({
+            a: statsA.set,
+            b: statsB.set,
+            reportA: statsA.report,
+            reportB: statsB.report,
+            category,
+            district,
+          }),
+    [
+      isCases,
+      statsA.set,
+      statsB.set,
+      statsA.report,
+      statsB.report,
+      caseReportA.data,
+      caseReportB.data,
+      category,
+      district,
+    ],
   );
   const methods = useMemo(
-    () => buildMethodRows(statsA.report, statsB.report, district),
-    [statsA.report, statsB.report, district],
+    () =>
+      isCases
+        ? buildMethodRows(caseReportA.data, caseReportB.data, district)
+        : buildMethodRows(statsA.report, statsB.report, district),
+    [isCases, statsA.report, statsB.report, caseReportA.data, caseReportB.data, district],
   );
 
   const summary = useMemo(() => {
@@ -212,8 +240,8 @@ export function ComparisonPage() {
       scopeLabel,
       entity,
       count: computeDelta(totA.count, totB.count),
-      loss: entity === 'applications' ? computeDelta(totA.loss, totB.loss) : null,
-      methods: entity === 'applications' ? methods : [],
+      loss: entity === 'detected_crimes' ? null : computeDelta(totA.loss, totB.loss),
+      methods: entity === 'detected_crimes' ? [] : methods,
       topRiser: riser ? { name: riser.name, diff: riser.count.diff } : null,
     });
   }, [
@@ -231,14 +259,18 @@ export function ComparisonPage() {
   const factsFor = (
     set: CompareStatsSet,
     report: typeof statsA.report,
+    caseReport: typeof caseReportA.data,
     loss: number,
   ): PeriodFact[] => {
     const facts: PeriodFact[] = [];
-    if (entity === 'applications')
+    if (entity !== 'detected_crimes')
       facts.push({ label: 'Zarar', value: `${formatMoneyShort(loss)} so‘m` });
     if (district) {
       const r = rankOf(set[entity], category, district);
       facts.push({ label: 'Viloyatdagi o‘rni', value: r ? `${r.rank}-o‘rin` : '—' });
+    } else if (isCases) {
+      const row = caseReportRowFor(caseReport, null);
+      if (row) facts.push({ label: 'Fosh etilgan', value: `${Math.round(row.solvedRate)}%` });
     } else {
       const row = reportRowFor(report, null);
       if (row) facts.push({ label: 'Hal qilingan', value: `${Math.round(row.resolutionRate)}%` });
@@ -263,10 +295,16 @@ export function ComparisonPage() {
       const q = new URLSearchParams({ date_from: range.startDate, date_to: range.endDate });
       const id = district ? findDistrict(statsA.set.applications?.byDistrict, district)?.id : null;
       if (id) q.set('district_id', id);
-      navigate(`/applications?${q.toString()}`);
+      navigate(`${isCases ? '/criminal-cases' : '/applications'}?${q.toString()}`);
     },
-    [district, statsA.set.applications, navigate],
+    [district, statsA.set.applications, navigate, isCases],
   );
+
+  const listLabel = isCases
+    ? 'Jinoyat ishlarini ko‘rish'
+    : entity === 'applications'
+      ? 'Arizalarni ko‘rish'
+      : null;
 
   const caption = `${ENTITY_LABEL[entity]}${category === 'all' ? '' : ` · ${CATEGORY_LABEL[category]}`} · ${scopeLabel}`;
 
@@ -317,7 +355,7 @@ export function ComparisonPage() {
               value={totA.count}
               caption={caption}
               change={change}
-              facts={factsFor(statsA.set, statsA.report, totA.loss)}
+              facts={factsFor(statsA.set, statsA.report, caseReportA.data, totA.loss)}
               loading={statsA.isFetching}
               picker={
                 <PeriodFilterControl
@@ -327,9 +365,7 @@ export function ComparisonPage() {
                 />
               }
               action={
-                entity === 'applications'
-                  ? { label: 'Arizalarni ko‘rish', onClick: () => openList(comparison.primary) }
-                  : null
+                listLabel ? { label: listLabel, onClick: () => openList(comparison.primary) } : null
               }
             />
 
@@ -379,7 +415,7 @@ export function ComparisonPage() {
               rangeLabel={describeRange(comparison.compare)}
               value={totB.count}
               caption={caption}
-              facts={factsFor(statsB.set, statsB.report, totB.loss)}
+              facts={factsFor(statsB.set, statsB.report, caseReportB.data, totB.loss)}
               loading={statsB.isFetching}
               picker={
                 <div className="space-y-2">
@@ -399,9 +435,7 @@ export function ComparisonPage() {
                 </div>
               }
               action={
-                entity === 'applications'
-                  ? { label: 'Arizalarni ko‘rish', onClick: () => openList(comparison.compare) }
-                  : null
+                listLabel ? { label: listLabel, onClick: () => openList(comparison.compare) } : null
               }
             />
           </div>

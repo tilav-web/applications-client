@@ -18,6 +18,21 @@ const EMPTY_VICTIMS: NonNullable<
 > = [];
 const EMPTY_ARTICLES: ArticleStat[] = [];
 
+/** Qo'zg'atilgan jinoyatlar hisoboti (usul, fosh etish, sud) — faqat shu ko'rsatkich tanlanganda */
+export function useCriminalCaseReport(range: DateRange | null, enabled: boolean) {
+  const params = useMemo(
+    () => (range ? { period: 'custom', startDate: range.startDate, endDate: range.endDate } : null),
+    [range],
+  );
+  return useQuery({
+    queryKey: queryKeys.criminalCases.districtReport(params ?? {}),
+    queryFn: () => criminalCasesApi.getDistrictReport(params ?? undefined),
+    enabled: enabled && Boolean(params),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+}
+
 /**
  * Bitta davr uchun: arizalar / qo'zg'atilgan / aniqlangan jinoyatlarning tuman kesimi
  * + arizalar bo'yicha tuman hisoboti. Solishtirish va Taqdimot sahifalari shu hook'ni ishlatadi.
