@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { normName } from '@/components/comparison/comparison-utils';
+import { listColumns } from '@/components/presentation/list-columns';
 import { PresentationBackdropPicker } from '@/components/presentation/presentation-backdrop-picker';
 import {
   type BackdropKey,
@@ -585,15 +586,11 @@ export function PresentationPage() {
                         className={cn(
                           'grid items-center',
                           scene.twoColumns ? 'gap-2.5' : 'gap-4',
-                          scene.twoColumns
-                            ? 'grid-cols-[auto_minmax(0,1fr)_minmax(24px,14%)_auto_4ch]'
-                            : item.delta
-                              ? 'grid-cols-[auto_minmax(0,1fr)_minmax(60px,26%)_auto_4ch]'
-                              : 'grid-cols-[auto_minmax(0,1fr)_minmax(80px,32%)_auto]',
                           scene.scroll
                             ? 'text-[clamp(13px,min(1.2vw,2.2vh),22px)]'
                             : 'text-[clamp(14px,min(1.4vw,2.6vh),26px)]',
                         )}
+                        style={{ gridTemplateColumns: listColumns(scene.list, !!scene.twoColumns) }}
                       >
                         <span
                           className={cn(
@@ -635,17 +632,12 @@ export function PresentationPage() {
                             />
                           )}
                         </span>
-                        <b
-                          className={cn(
-                            'text-right font-bold tabular-nums',
-                            scene.twoColumns ? 'min-w-[2ch]' : 'min-w-[3ch]',
-                          )}
-                        >
+                        <b className="whitespace-nowrap text-right font-bold tabular-nums">
                           {item.value}
                         </b>
                         {item.delta && (
                           <span
-                            className="text-right text-[0.85em] font-semibold tabular-nums"
+                            className="whitespace-nowrap text-right text-[0.85em] font-semibold tabular-nums"
                             style={{ color: TONE_COLOR[item.delta.tone] }}
                           >
                             {item.delta.text}

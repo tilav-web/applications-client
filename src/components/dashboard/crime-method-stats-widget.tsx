@@ -399,14 +399,19 @@ export function CrimeMethodStatsWidget({
                                   style={{ width: `${widthPct}%` }}
                                 />
                               </div>
-                              {method.totalLoss > 0 && (
-                                <span
-                                  className="text-[10px] font-mono text-muted-foreground shrink-0"
-                                  title={formatFullCurrency(method.totalLoss)}
-                                >
-                                  {formatCompactCurrency(method.totalLoss)}
-                                </span>
-                              )}
+                              {/* Doimiy en: summa uzunligi chiziq uzunligiga ta'sir qilmasin */}
+                              <span
+                                className="w-24 shrink-0 whitespace-nowrap text-right text-[10px] font-mono text-muted-foreground"
+                                title={
+                                  method.totalLoss > 0
+                                    ? formatFullCurrency(method.totalLoss)
+                                    : undefined
+                                }
+                              >
+                                {method.totalLoss > 0
+                                  ? formatCompactCurrency(method.totalLoss)
+                                  : null}
+                              </span>
                             </div>
                           </div>
                         );
