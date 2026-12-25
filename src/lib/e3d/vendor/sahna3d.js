@@ -4267,20 +4267,6 @@ vec3 bgCode(vec2 cp,float px){
   float on=0.;if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.){ivec2 i=ivec2(q*vec2(3.,5.));on=float((gl16[g]>>(14-i.y*3-i.x))&1);vec2 e=abs(fract(q*vec2(3.,5.))-.5);on*=1.-.55*smoothstep(.36,.5,max(e.x,e.y));}
   on=mix(on,.38,smoothstep(.1,.3,px));float head=smoothstep(.955,.985,k)*step(.18,h);
   return vec3(.10,.85,.55)*on*(.07+.85*t)+vec3(.75,1.,.9)*on*head*.8+vec3(.03,.3,.2)*t*.35;}
-vec3 bgChip(vec2 cp,float px){
-  float z=1.5;vec2 p=cp/z,c=floor(p),f=fract(p)-.5;px/=z;float h=hs(c+2.),d,pad=0.;
-  if(h<.52){if(h<.26)f.x=-f.x;d=min(abs(f.x+f.y+.5),abs(f.x+f.y-.5))*.7071;}
-  else if(h<.86)d=min(abs(f.x),abs(f.y));
-  else{float r=length(f);d=max(min(abs(f.x),abs(f.y)),.17-r);d=min(d,abs(r-.15));pad=smoothstep(.15,.02,r);}
-  float w=.026,far=1.-smoothstep(.12,.4,px),line=(1.-smoothstep(w,w+px*1.3,d))*far,ph=ns(cp*.16)*1.7;
-  float a=pow(fract((cp.x+cp.y*.6)*.045-tm*.16+ph),12.),b=pow(fract((cp.y-cp.x*.5)*.05-tm*.12+ph*1.3+.4),14.),sig=max(a,b);
-  vec3 o=vec3(.08,.55,.62)*line*.62+vec3(.35,1.,.92)*(line*1.25+exp(-d*13.)*.22)*sig+vec3(1.,.72,.3)*pad*(.25+.75*sq(sin(tm*1.1+h*300.)));
-  vec2 bs=floor(p/5.),bf=(fract(p/5.)-.5)*5.;
-  if(hs(bs+31.)<.2){vec2 e=abs(bf);float bx=max(e.x,e.y),mn=min(e.x,e.y),in_=1.-smoothstep(1.45,1.45+px,bx);
-    float rimv=1.-smoothstep(.03,.03+px*1.3,abs(bx-1.45)),pin=step(1.45,bx)*step(bx,1.72)*step(mn,1.3)*step(.5,fract(mn*3.+.25));
-    float core=1.-smoothstep(.02,.02+px*1.3,abs(bx-.72)),beat=.35+.65*sq(sin(tm*.8+hs(bs)*40.));
-    o=mix(o,vec3(.02,.10,.15)+vec3(.1,.7,.75)*core*beat+vec3(.1,.6,.65)*smoothstep(.72,.0,bx)*beat*.4,in_);o+=vec3(.2,.85,.85)*(rimv*.8+pin*.5)*far;}
-  return o;}
 vec3 bgRadar(vec2 cp,float px){
   float r=length(cp),a=atan(cp.y,cp.x)/6.2831853,k=fract(a-tm*.055),sw=pow(1.-k,7.);
   float ring=1.-smoothstep(.02,.02+px*1.4,abs(fract(r/4.-.5)-.5)*4.),fine=(1.-smoothstep(.0,px*1.3,abs(fract(r-.5)-.5)))*(1.-smoothstep(.15,.5,px));
@@ -4289,18 +4275,23 @@ vec3 bgRadar(vec2 cp,float px){
   float blip=step(.78,bh)*bk*(smoothstep(.2,.08,bd)+(1.-smoothstep(.03,.03+px*1.3,abs(bd-fract(tm*.7+bh*9.)*1.1)))*.6*(1.-fract(tm*.7+bh*9.)));
   vec3 bc=bh>.93?vec3(1.,.38,.34):vec3(.45,1.,.9);
   return vec3(.12,.62,.72)*(ring*.6+sp12*.26+fine*.13+tick*.4)*(.65+1.5*sw)+vec3(.10,.62,.68)*sw*.55+vec3(.5,1.,.95)*pow(1.-k,160.)*.5+bc*blip*1.5;}
-vec3 bgDots(vec2 cp,float px){
-  float z=.62;vec2 c=(floor(cp/z)+.5)*z;float d=length(cp-c),r=length(c);
-  float w=.5+.5*sin(r*.55-tm*1.1+ns(c*.13)*5.),u=.5+.5*sin(c.x*.21+c.y*.13+tm*.45),v=w*w*(.35+.65*u);
-  float s=z*(.09+.30*v),m=mix(1.-smoothstep(s-px*.7,s+px*.7,d),3.14*s*s/(z*z),smoothstep(.2,.5,px));
-  return mix(vec3(.16,.42,1.),vec3(.78,.40,1.),smoothstep(.2,.9,u))*m*(.22+1.15*v);}
-vec3 bgFlow(vec2 cp){
-  vec2 q=cp*.085;float n=ns(q+vec2(tm*.03,-tm*.02)+ns(q*1.7-tm*.025)*1.1)*.75+ns(q*2.6+tm*.03)*.25,v=n*15.,w=fwidth(v),i=floor(v+.5),l=abs(fract(v-.5)-.5);
-  float line=(1.-smoothstep(w*.5,w*1.7,l))*(1.-smoothstep(.25,.7,w)),big=step(mod(i,5.),.5),run=pow(.5+.5*sin(cp.x*.22+i*1.9-tm*1.2),8.);
-  vec3 c=mix(vec3(.05,.65,.85),vec3(.72,.38,1.),smoothstep(.25,.75,n));
-  return c*line*(.38+.35*big+1.1*run)+c*exp(-l*7.)*(.05+.14*run);}
+float snow(vec2 f){float o=0.;for(int i=0;i<3;i++){float k=float(i),z=86.-k*22.;vec2 p=f/z+vec2(sin(tm*(.22+.05*k)+k*2.)*.7+k*3.7,tm*(.62-.11*k));
+  vec2 c=floor(p);float h=hs(c+k*19.),h2=hs(c+7.+k*5.),r=(.04+.06*h2);vec2 q=fract(p)-vec2(.2+.6*h,.2+.6*h2);q.x+=.08*sin(tm*1.3+h*40.);
+  o+=step(.35,h)*smoothstep(r,r*.25,length(q))*(.85-.2*k);}return o;}
+vec3 bgIce(vec2 cp,float px){
+  const float Z=6.2;vec2 s=vec2(1.,1.7320508),p=cp/Z,a=mod(p,s)-s*.5,b=mod(p-s*.5,s)-s*.5,g=dot(a,a)<dot(b,b)?a:b,id=floor((p-g)/vec2(.5,.8660254)+.5);px/=Z;
+  float h=hs(id+3.),r=length(g),t=atan(g.y,g.x),u=mod(t+.5235988,1.0471976)-.5235988;vec2 q=r*vec2(cos(u),abs(sin(u)));
+  float R=h<.42?.035:.15+.27*fract(h*11.3),d=q.y+step(R,q.x)*9.,w=.0042,far=1.-smoothstep(.02,.10,px),tip=9.;
+  for(int i=0;i<3;i++){float x=R*(.36+.24*float(i)),l=R*(.34-.07*float(i))*(.75+.5*fract(h*(7.+float(i)*3.)));vec2 e=q-vec2(x,0.);float m=dot(e,vec2(.5,.8660254));
+    d=min(d,length(e-vec2(.5,.8660254)*clamp(m,0.,l)));tip=min(tip,length(e-vec2(.5,.8660254)*l));}
+  d=min(d,abs(q.x-R*.2)+step(.12*R,q.y)*step(R*.24,q.y)*9.);tip=min(tip,length(q-vec2(R,0.)));
+  float ice=(1.-smoothstep(w,w+px*1.3,d)),link=(1.-smoothstep(.0015,.0015+px*1.2,q.y))*step(R,q.x),nod=(1.-smoothstep(.009,.009+px*1.3,tip))*step(.1,R)+(1.-smoothstep(.02,.02+px*1.5,r))*step(R,.1);
+  float ru=pow(fract(q.x*1.6-tm*.22+h*5.),16.),wave=scan(rad((p-g)*Z)),bl=.45+.55*sq(sin(tm*.45+h*60.));
+  float frost=smoothstep(.35,.85,ns(cp*.21+4.)*.7+ns(cp*.9)*.3),gl=step(.985,hs(floor(cp*5.)))*smoothstep(.45,.1,length(fract(cp*5.)-.5))*pow(max(0.,sin(tm*1.6+hs(floor(cp*5.)+2.)*80.)),12.)*(1.-smoothstep(.02,.06,px));
+  return vec3(.55,.84,1.)*ice*far*(.16+.34*bl+.7*wave)*step(.1,R)+vec3(.25,.60,.95)*link*far*.55+vec3(.75,1.,1.)*(ice+link)*far*ru*1.1+vec3(.85,.97,1.)*nod*far*(.2+.5*bl)
+    +vec3(.30,.62,.95)*exp(-d*34.)*(.05+.12*bl+.3*wave)+vec3(.20,.34,.50)*frost*.55+vec3(.8,.95,1.)*gl*.7+vec3(.86,.94,1.)*snow(gl_FragCoord.xy)*.95;}
 vec3 bgAny(float k,vec2 cp,vec2 cw){float px=max(cw.x,cw.y);vec3 o;
-  if(k<.5)o=bgGrid(cp,cw);else if(k<1.5)o=bgHex(cp,px);else if(k<2.5)o=bgCode(cp,px);else if(k<3.5)o=bgChip(cp,px);else if(k<4.5)o=bgRadar(cp,px);else if(k<5.5)o=bgDots(cp,px);else o=bgFlow(cp);
+  if(k<.5)o=bgGrid(cp,cw);else if(k<1.5)o=bgHex(cp,px);else if(k<2.5)o=bgCode(cp,px);else if(k<3.5)o=bgRadar(cp,px);else o=bgIce(cp,px);
   return o;}`).replace("#include <map_fragment>",`vec2 mu=vP.xz/vec2(${bn.toFixed(4)},${Un.toFixed(4)})+.5;if(mu.x>0.&&mu.y>0.&&mu.x<1.&&mu.y<1.&&texture2D(mk,mu).r*255.>.5)discard;
 `).replace("#include <dithering_fragment>",`vec2 cp=vP.xz,cw=fwidth(cp);vec3 ce=bgAny(st,cp,cw);
       if(sx<.999){float cr=rad(cp),R=sx*64.;ce=mix(bgAny(sp,cp,cw),ce,smoothstep(R+.3,R-.3,cr))+vec3(.35,.8,1.)*exp(-abs(cr-R)*1.1)*.7*(1.-sx);}

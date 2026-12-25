@@ -6,10 +6,8 @@ export const BACKDROPS = [
   { id: 0, key: 'grid', label: 'Raqamli to‘r' },
   { id: 1, key: 'hex', label: 'Himoya qalqoni' },
   { id: 2, key: 'code', label: 'Kod oqimi' },
-  { id: 3, key: 'chip', label: 'Mikrosxema' },
-  { id: 4, key: 'radar', label: 'Radar' },
-  { id: 5, key: 'dots', label: 'Nuqtali to‘lqin' },
-  { id: 6, key: 'flow', label: 'Neon oqim' },
+  { id: 3, key: 'radar', label: 'Radar' },
+  { id: 4, key: 'winter', label: 'Qishki tarmoq' },
 ] as const;
 
 export type BackdropKey = (typeof BACKDROPS)[number]['key'];

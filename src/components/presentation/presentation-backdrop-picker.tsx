@@ -1,18 +1,16 @@
 import { Check, Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
-import chip from '@/assets/presentation-bg/chip.webp';
 import code from '@/assets/presentation-bg/code.webp';
-import dots from '@/assets/presentation-bg/dots.webp';
-import flow from '@/assets/presentation-bg/flow.webp';
 import grid from '@/assets/presentation-bg/grid.webp';
 import hex from '@/assets/presentation-bg/hex.webp';
 import radar from '@/assets/presentation-bg/radar.webp';
+import winter from '@/assets/presentation-bg/winter.webp';
 import { cn } from '@/lib/utils';
 
 import { type BackdropKey, BACKDROPS } from './presentation-backdrops';
 
-const PREVIEW: Record<BackdropKey, string> = { grid, hex, code, chip, radar, dots, flow };
+const PREVIEW: Record<BackdropKey, string> = { grid, hex, code, radar, winter };
 
 interface Props {
   value: BackdropKey;
@@ -56,13 +54,13 @@ export function PresentationBackdropPicker({ value, onChange, open, onOpenChange
         <div
           role="group"
           aria-label="Fon uslubini tanlash"
-          className="absolute bottom-[calc(100%+12px)] right-0 w-[min(452px,88vw)] rounded-2xl bg-[#0a1a30] p-3 shadow-2xl ring-1 ring-white/15"
+          className="absolute bottom-[calc(100%+12px)] right-0 w-[min(570px,88vw)] rounded-2xl bg-[#0a1a30] p-3 shadow-2xl ring-1 ring-white/15"
         >
           <div className="mb-2.5 flex items-baseline justify-between px-1">
             <span className="text-[15px] font-semibold">Fon uslubi</span>
             <span className="text-[13px] text-white/60">B — keyingisi</span>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {BACKDROPS.map((b) => {
               const active = b.key === value;
               return (
