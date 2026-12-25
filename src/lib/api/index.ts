@@ -11,4 +11,5 @@ export * from './references';
 export * from './regional-summaries';
 export * from './reports';
 export * from './responsibilities';
+export * from './staff-activity';
 export * from './system';

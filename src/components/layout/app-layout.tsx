@@ -13,6 +13,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { AgentFloatingButton } from '@/components/extensions/agent-floating-button';
 import { GlobalImportTracker } from '@/components/import/global-import-tracker';
 import { GlobalSearchModal } from '@/components/intelligence/global-search-modal';
+import { ActivityHeartbeat } from '@/components/layout/activity-heartbeat';
 import { AppHeader } from '@/components/layout/app-header';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { AppearanceSync } from '@/components/layout/appearance-sync';
@@ -203,6 +204,7 @@ export function AppLayout() {
       <AgentAnalystHudGate />
       <AgentConfirmDialogGate />
       <ExtensionsBootstrap />
+      <ActivityHeartbeat />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}
       <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0 print:block print:h-auto print:overflow-visible">
