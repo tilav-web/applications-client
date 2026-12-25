@@ -64,6 +64,7 @@ export const queryKeys = {
     suspectFieldsActive: ['suspect-field-configs-active'] as const,
     occupationCategories: ['occupation-categories-all'] as const,
     occupationCategoriesSelect: ['occupation-categories-select'] as const,
+    customIcons: ['custom-icons'] as const,
     occupations: ['occupations-all'] as const,
     occupationsSelect: ['occupations-select'] as const,
     sources: ['application-sources-all'] as const,

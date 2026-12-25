@@ -206,7 +206,7 @@ export interface OccupationCategory {
   id: string;
   name: string;
   code?: string | null;
-  /** Lucide ikonka nomi (masalan, "Landmark") */
+  /** Lucide ikonka nomi (masalan, "Landmark") yoki yuklangan SVG (`svg:<id>`) */
   icon?: string | null;
   sort_order?: number;
   is_active?: boolean;

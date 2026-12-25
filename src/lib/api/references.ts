@@ -1,3 +1,4 @@
+import type { CustomIcon } from '@/lib/custom-icon';
 import type { GeoJsonPolygon } from '@/lib/geo/polygon-geometry.util';
 import type {
   ApplicationSource,
@@ -492,6 +493,24 @@ export const occupationsApi = {
   },
   delete: async (id: string) => {
     const res = await apiClient.delete<{ success: boolean; message: string }>(`/occupations/${id}`);
+    return res.data;
+  },
+};
+
+// 11.1. Yuklangan SVG ikonkalar
+export const customIconsApi = {
+  getAll: async () => {
+    const res = await apiClient.get<CustomIcon[]>('/custom-icons');
+    return res.data;
+  },
+  create: async (data: { svg: string; name?: string }) => {
+    const res = await apiClient.post<CustomIcon>('/custom-icons', data);
+    return res.data;
+  },
+  delete: async (id: string) => {
+    const res = await apiClient.delete<{ success: boolean; message: string }>(
+      `/custom-icons/${id}`,
+    );
     return res.data;
   },
 };

@@ -1,10 +1,21 @@
-import { ChevronDown, CircleSlash } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, CircleSlash, Upload, X } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Input } from '@/components/ui/input';
-import { OccupationIcon } from '@/components/ui/occupation-icon';
+import { OccupationIcon, SvgIcon } from '@/components/ui/occupation-icon';
+import { useCustomIcons } from '@/hooks/use-custom-icons';
+import { customIconsApi } from '@/lib/api';
+import { type CustomIconView, isCustomIcon } from '@/lib/custom-icon';
+import { getErrorMessage } from '@/lib/error';
 import { getOccupationIcon, OCCUPATION_ICON_GROUPS } from '@/lib/occupation-icons';
+import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
+
+import { SvgIconUpload } from './svg-icon-upload';
+
+const EMPTY_ICONS: CustomIconView[] = [];
 
 interface OccupationIconPickerProps {
   value: string | null | undefined;
@@ -22,7 +33,34 @@ export const OccupationIconPicker = memo(function OccupationIconPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const q = useDeferredValue(query.trim().toLowerCase());
-  const hasIcon = Boolean(getOccupationIcon(value) ?? getOccupationIcon(fallback));
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const { data: customIcons = EMPTY_ICONS } = useCustomIcons();
+
+  const iconLabel = (icon: string) =>
+    isCustomIcon(icon)
+      ? (customIcons.find((i) => i.value === icon)?.name ?? 'Yuklangan SVG')
+      : icon;
+  const exists = (icon: string | null | undefined) =>
+    isCustomIcon(icon)
+      ? customIcons.some((i) => i.value === icon)
+      : Boolean(getOccupationIcon(icon));
+  const hasIcon = exists(value) || exists(fallback);
+
+  const visibleCustom = useMemo(
+    () => (q ? customIcons.filter((i) => i.name.toLowerCase().includes(q)) : customIcons),
+    [customIcons, q],
+  );
+
+  const remove = useMutation({
+    mutationFn: (icon: CustomIconView) => customIconsApi.delete(icon.id),
+    onSuccess: (_res, icon) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.references.customIcons });
+      if (value === icon.value) onChange(null);
+      toast.success('Ikonka o‘chirildi');
+    },
+    onError: (err) => toast.error('O‘chirib bo‘lmadi', { description: getErrorMessage(err) }),
+  });
 
   const groups = useMemo(
     () =>
@@ -50,7 +88,11 @@ export const OccupationIconPicker = memo(function OccupationIconPicker({
           )}
         </span>
         <span className="font-medium text-foreground">
-          {value ?? (fallback ? `Toifa ikonkasi (${fallback})` : 'Tanlanmagan')}
+          {value
+            ? iconLabel(value)
+            : fallback
+              ? `Toifa ikonkasi (${iconLabel(fallback)})`
+              : 'Tanlanmagan'}
         </span>
         <ChevronDown
           className={cn('ml-auto h-4 w-4 text-muted-foreground transition', open && 'rotate-180')}
@@ -77,8 +119,70 @@ export const OccupationIconPicker = memo(function OccupationIconPicker({
             >
               Ikonkasiz
             </button>
+            <button
+              type="button"
+              onClick={() => setUploadOpen((v) => !v)}
+              aria-expanded={uploadOpen}
+              className={cn(
+                'flex shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] cursor-pointer',
+                uploadOpen
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-border text-foreground hover:bg-muted',
+              )}
+            >
+              <Upload className="h-3.5 w-3.5" /> SVG yuklash
+            </button>
           </div>
+          {uploadOpen && (
+            <SvgIconUpload
+              onUploaded={(v) => {
+                onChange(v);
+                setUploadOpen(false);
+                setOpen(false);
+              }}
+            />
+          )}
           <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+            {visibleCustom.length > 0 && (
+              <div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Yuklangan · {visibleCustom.length}
+                </div>
+                <div className="grid grid-cols-8 sm:grid-cols-10 gap-1">
+                  {visibleCustom.map((icon) => (
+                    <div key={icon.id} className="group relative">
+                      <button
+                        type="button"
+                        title={icon.name}
+                        aria-label={icon.name}
+                        onClick={() => {
+                          onChange(icon.value);
+                          setOpen(false);
+                        }}
+                        className={cn(
+                          'flex h-8 w-full items-center justify-center rounded-md border cursor-pointer transition-colors',
+                          value === icon.value
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-transparent text-foreground hover:border-border hover:bg-muted',
+                        )}
+                      >
+                        <SvgIcon uri={icon.uri} mono={icon.mono} className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title="To‘plamdan o‘chirish"
+                        aria-label={`${icon.name} ikonkasini o‘chirish`}
+                        disabled={remove.isPending}
+                        onClick={() => remove.mutate(icon)}
+                        className="absolute right-0 top-0 rounded-full bg-danger p-0.5 text-danger-foreground opacity-0 cursor-pointer focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {groups.map((g) => (
               <div key={g.title}>
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -110,7 +214,7 @@ export const OccupationIconPicker = memo(function OccupationIconPicker({
                 </div>
               </div>
             ))}
-            {!groups.length && (
+            {!groups.length && !visibleCustom.length && (
               <div className="py-4 text-center text-xs text-muted-foreground">
                 Bunday ikonka topilmadi
               </div>
