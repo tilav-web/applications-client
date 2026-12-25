@@ -1,8 +1,14 @@
+import { ShieldCheck, ShieldX } from 'lucide-react';
 import { memo } from 'react';
 
 import { fmtInt } from '@/components/comparison/comparison-utils';
 
-import type { SceneTone, VictimGender, VictimSummary } from './presentation-scenes';
+import type {
+  AwarenessSummary,
+  SceneTone,
+  VictimGender,
+  VictimSummary,
+} from './presentation-scenes';
 import { STAGE } from './presentation-stage';
 
 const GENDER_COLOR: Record<VictimGender, string> = { male: STAGE.male, female: STAGE.female };
@@ -39,7 +45,66 @@ function BlockTitle({ children, unknown }: { children: string; unknown: number }
   );
 }
 
-/** "Jabrlanuvchilar" sahnasi: jins kartochkalari va yosh guruhlari (jins bo'yicha bo'lingan chiziqlar) */
+/** Targ'ibot qilingan / qilinmagan: ikki tomonlama yozuv va bitta bo'lingan chiziq */
+function AwarenessBlock({ data }: { data: AwarenessSummary }) {
+  const sides = [
+    {
+      key: 'informed',
+      label: 'Qilingan',
+      Icon: ShieldCheck,
+      count: data.informed,
+      share: data.informedShare,
+      color: STAGE.good,
+    },
+    {
+      key: 'not-informed',
+      label: 'Qilinmagan',
+      Icon: ShieldX,
+      count: data.notInformed,
+      share: data.notInformedShare,
+      color: STAGE.bad,
+    },
+  ];
+  return (
+    <section data-testid="victims-awareness">
+      <BlockTitle unknown={data.unknown}>Targ‘ibot</BlockTitle>
+      <div className="mt-[1vh] flex items-baseline justify-between gap-4">
+        {sides.map(({ key, label, Icon, count, share, color }) => (
+          <span
+            key={key}
+            className="flex min-w-0 items-baseline gap-2 whitespace-nowrap text-[clamp(13px,min(1.2vw,2.2vh),22px)]"
+            data-testid={`victims-awareness-${key}`}
+          >
+            <Icon
+              className="h-[1.15em] w-[1.15em] shrink-0 self-center"
+              style={{ color }}
+              aria-hidden
+            />
+            {label}
+            <b className="text-[1.35em] font-bold leading-none tabular-nums">{fmtInt(count)}</b>
+            <span className="font-semibold tabular-nums" style={{ color }}>
+              {share}%
+            </span>
+            {/* Targ'ibot qilinganlar qaysi kanal orqali */}
+            {key === 'informed' && data.channels.length > 0 && (
+              <span className="ml-1 truncate text-[0.82em] text-white/65">
+                {data.channels.map((c) => `${c.label} ${fmtInt(c.count)}`).join(' · ')}
+              </span>
+            )}
+          </span>
+        ))}
+      </div>
+      <div className="mt-[0.9vh] flex h-[clamp(10px,1.9vh,20px)] gap-[2px] overflow-hidden rounded-md bg-white/10">
+        {sides.map(
+          ({ key, count, color }) =>
+            count > 0 && <span key={key} style={{ flex: `${count} 0 0`, background: color }} />,
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** "Jabrlanuvchilar" sahnasi: jins kartochkalari, yosh guruhlari (jins bo'yicha bo'lingan chiziqlar) va targ'ibot */
 export const PresentationVictims = memo(function PresentationVictims({
   data,
 }: {
@@ -47,14 +112,14 @@ export const PresentationVictims = memo(function PresentationVictims({
 }) {
   const maxAge = Math.max(1, ...data.ages.map((a) => a.count));
   return (
-    <div className="mt-[2.5vh] flex max-w-[760px] flex-col gap-[2.8vh]">
+    <div className="mt-[2vh] flex max-w-[760px] flex-col gap-[2.1vh]">
       <section>
         <BlockTitle unknown={data.genderUnknown}>Jinsi</BlockTitle>
-        <ul className="mt-[1.2vh] grid grid-cols-2 gap-[0.9vw]">
+        <ul className="mt-[1vh] grid grid-cols-2 gap-[0.9vw]">
           {data.genders.map((g) => (
             <li
               key={g.key}
-              className="flex min-w-0 items-center gap-[1vw] rounded-2xl px-[1.1vw] py-[1.5vh] ring-1"
+              className="flex min-w-0 items-center gap-[1vw] rounded-2xl px-[1.1vw] py-[1vh] ring-1"
               style={{
                 background: `${GENDER_COLOR[g.key]}1f`,
                 ['--tw-ring-color' as string]: `${GENDER_COLOR[g.key]}59`,
@@ -62,17 +127,17 @@ export const PresentationVictims = memo(function PresentationVictims({
               data-testid={`victims-${g.key}`}
             >
               <span className="shrink-0" style={{ color: GENDER_COLOR[g.key] }}>
-                <GenderIcon gender={g.key} className="h-[clamp(48px,9.5vh,104px)] w-auto" />
+                <GenderIcon gender={g.key} className="h-[clamp(38px,7vh,80px)] w-auto" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[clamp(13px,min(1.15vw,2.1vh),21px)] font-medium text-white/85">
                   {g.label}
                 </span>
-                <b className="block text-[clamp(28px,min(3.2vw,6vh),62px)] font-bold leading-none tabular-nums tracking-tight">
-                  {fmtInt(g.count)}
-                </b>
-                <span className="mt-[0.6vh] flex items-baseline gap-2 text-[clamp(13px,min(1.1vw,2vh),20px)] font-semibold tabular-nums text-white/80">
-                  {g.share}%
+                <span className="mt-[0.5vh] flex flex-wrap items-baseline gap-x-[0.7vw] text-[clamp(13px,min(1.1vw,2vh),20px)] font-semibold tabular-nums text-white/80">
+                  <b className="text-[clamp(26px,min(2.8vw,4.8vh),54px)] font-bold leading-none tracking-tight text-white">
+                    {fmtInt(g.count)}
+                  </b>
+                  <span>{g.share}%</span>
                   {g.delta.text !== '0' && (
                     <span style={{ color: TONE_COLOR[g.delta.tone] }}>{g.delta.text}</span>
                   )}
@@ -85,7 +150,7 @@ export const PresentationVictims = memo(function PresentationVictims({
 
       <section>
         <BlockTitle unknown={data.ageUnknown}>Yoshi</BlockTitle>
-        <ul className="mt-[1.2vh] space-y-[1.1vh]">
+        <ul className="mt-[1vh] space-y-[0.7vh]">
           {data.ages.map((a) => (
             <li
               key={a.key}
@@ -119,6 +184,8 @@ export const PresentationVictims = memo(function PresentationVictims({
           ))}
         </ul>
       </section>
+
+      {data.awareness && <AwarenessBlock data={data.awareness} />}
     </div>
   );
 });

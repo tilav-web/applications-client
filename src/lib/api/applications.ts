@@ -209,6 +209,7 @@ export const applicationsApi = {
         | 'byNeighborhood'
         | 'byOccupation'
         | 'byVictim'
+        | 'byAwareness'
         | 'scopedDistrictNames'
       >
     >('/applications/map-stats', { params });
@@ -512,6 +513,13 @@ export interface DashboardStatistics {
     district_id: string | null;
     gender: 'male' | 'female' | null;
     age: '0-15' | '16-17' | '18-29' | '30-59' | '60+' | null;
+    count: number;
+  }>;
+  /** Targ'ibot holati × kanal × tuman (`informed: null` — ko'rsatilmagan) */
+  byAwareness?: Array<{
+    district_id: string | null;
+    informed: boolean | null;
+    channel: string | null;
     count: number;
   }>;
   byCrime: Array<{

@@ -207,6 +207,7 @@ export function PresentationPage() {
             occupationsB: B.occupations,
             victimsA: A.victims,
             victimsB: B.victims,
+            awarenessA: A.awareness,
             articlesA: A.articles,
             articlesB: B.articles,
           })
@@ -225,6 +226,7 @@ export function PresentationPage() {
       B.occupations,
       A.victims,
       B.victims,
+      A.awareness,
       A.articles,
       B.articles,
     ],
@@ -447,7 +449,10 @@ export function PresentationPage() {
       {/* Sahna */}
       <main className="relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] grid-rows-[minmax(0,1fr)] gap-[2vw] px-[4vw] max-md:grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)]">
         <section
-          className="flex min-h-0 min-w-0 flex-col justify-center overflow-hidden py-[3vh]"
+          className={cn(
+            'flex min-h-0 min-w-0 flex-col justify-center overflow-hidden',
+            scene?.victims ? 'py-[1vh]' : 'py-[3vh]',
+          )}
           aria-live="polite"
         >
           {loading || !scene ? (

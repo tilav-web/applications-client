@@ -102,6 +102,26 @@ export interface VictimStat {
   count: number;
 }
 
+/** Targ'ibot holati × kanal × tuman (map-stats `byAwareness`) */
+export interface AwarenessStat {
+  district_id: string | null;
+  /** null — ko'rsatilmagan */
+  informed: boolean | null;
+  channel: string | null;
+  count: number;
+}
+
+/** Targ'ibot qilingan / qilinmagan (ulushlar — holati ma'lum bo'lganlari ichida) */
+export interface AwarenessSummary {
+  informed: number;
+  informedShare: number;
+  notInformed: number;
+  notInformedShare: number;
+  unknown: number;
+  /** Targ'ibot qilinganlar kanallar bo'yicha, ko'pi birinchi */
+  channels: Array<{ label: string; count: number }>;
+}
+
 /** Yosh guruhlari kesishmaydi: 18 yosh — "18–29", 30 yosh — "30–59", 60 yosh — "60+" */
 export const VICTIM_AGES: ReadonlyArray<{ key: VictimAge; label: string }> = [
   { key: '0-15', label: '15 yoshgacha' },
@@ -131,6 +151,7 @@ export interface VictimSummary {
   }>;
   ageUnknown: number;
   occupationUnknown: number;
+  awareness?: AwarenessSummary;
 }
 
 /** Fuqaroning kasb toifasi kiritilmagan murojaatlar guruhi (server shu nom bilan qaytaradi) */
@@ -205,6 +226,8 @@ export interface SceneInput {
   /** Jabrlanuvchilarning jinsi va yoshi */
   victimsA?: readonly VictimStat[];
   victimsB?: readonly VictimStat[];
+  /** Jabrlanuvchilar bilan targ'ibot o'tkazilganligi */
+  awarenessA?: readonly AwarenessStat[];
   /** Qo'zg'atilgan jinoyat ishlarining modda kesimi */
   articlesA?: readonly ArticleStat[];
   articlesB?: readonly ArticleStat[];
@@ -318,7 +341,7 @@ const shareOf = (n: number, total: number) => (total ? Math.round((n / total) * 
 function victimSummary(
   a: readonly VictimStat[],
   b: readonly VictimStat[],
-): Omit<VictimSummary, 'occupationUnknown'> {
+): Omit<VictimSummary, 'occupationUnknown' | 'awareness'> {
   const sum = (list: readonly VictimStat[], match: (v: VictimStat) => boolean) =>
     list.reduce((n, v) => (match(v) ? n + v.count : n), 0);
   const genderKnown = sum(a, (v) => v.gender !== null);
@@ -347,6 +370,33 @@ function victimSummary(
       };
     }),
     ageUnknown: sum(a, (v) => v.age === null),
+  };
+}
+
+function awarenessSummary(list: readonly AwarenessStat[]): AwarenessSummary {
+  let informed = 0;
+  let notInformed = 0;
+  let unknown = 0;
+  const channels = new Map<string, number>();
+  for (const r of list) {
+    if (r.informed === null) unknown += r.count;
+    else if (!r.informed) notInformed += r.count;
+    else {
+      informed += r.count;
+      const label = r.channel ?? 'Boshqa';
+      channels.set(label, (channels.get(label) ?? 0) + r.count);
+    }
+  }
+  const informedShare = shareOf(informed, informed + notInformed);
+  return {
+    informed,
+    informedShare,
+    notInformed,
+    notInformedShare: informed + notInformed ? 100 - informedShare : 0,
+    unknown,
+    channels: Array.from(channels, ([label, count]) => ({ label, count })).sort(
+      (x, y) => y.count - x.count || x.label.localeCompare(y.label),
+    ),
   };
 }
 
@@ -690,6 +740,7 @@ export function buildScenes(input: SceneInput): Scene[] {
         (input.victimsB ?? []).filter(inScope),
       ),
       occupationUnknown,
+      awareness: input.awarenessA && awarenessSummary(input.awarenessA.filter(inScope)),
     };
     const topAge = [...victims.ages].sort((x, y) => y.count - x.count)[0];
     const leaders = [

@@ -327,6 +327,48 @@ describe('victims scene', () => {
     expect(s.note).toBe('Bugun: 6 ta murojaat. Eng ko‘p: 18–29 yosh (80%), Talaba (60%).');
   });
 
+  it('summarises awareness work by channel, shares are among the known ones', () => {
+    const aw = (
+      district_id: string,
+      informed: boolean | null,
+      channel: string | null,
+      count: number,
+    ) => ({
+      district_id,
+      informed,
+      channel,
+      count,
+    });
+    const awarenessA = [
+      aw('d1', true, 'Onlayn', 1),
+      aw('d1', true, 'IIB', 2),
+      aw('d2', true, 'IIB', 3),
+      aw('d1', false, null, 3),
+      aw('d2', null, null, 4),
+    ];
+    expect(scene({ awarenessA }).victims?.awareness).toEqual({
+      informed: 6,
+      informedShare: 67,
+      notInformed: 3,
+      notInformedShare: 33,
+      unknown: 4,
+      channels: [
+        { label: 'IIB', count: 5 },
+        { label: 'Onlayn', count: 1 },
+      ],
+    });
+    expect(scene({ awarenessA, district: 'Qarshi sh.' }).victims?.awareness).toMatchObject({
+      informed: 3,
+      informedShare: 100,
+      notInformedShare: 0,
+    });
+    expect(scene({ awarenessA: [] }).victims?.awareness).toMatchObject({
+      informedShare: 0,
+      notInformedShare: 0,
+    });
+    expect(scene().victims?.awareness).toBeUndefined();
+  });
+
   it('shows occupations as tiles and counts “not set” separately', () => {
     const s = scene();
     expect(s.tiles?.map((t) => [t.label, t.value, t.share, t.icon, t.delta?.text])).toEqual([

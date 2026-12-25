@@ -69,6 +69,8 @@ export function usePeriodStats(range: DateRange | null, options?: { refetchInter
     occupations: app.data?.byOccupation ?? EMPTY_OCCUPATIONS,
     /** Jabrlanuvchilarning jinsi va yoshi (tuman bo'yicha) */
     victims: app.data?.byVictim ?? EMPTY_VICTIMS,
+    /** Targ'ibot holati (tuman bo'yicha); server qaytarmasa — undefined, blok ko'rsatilmaydi */
+    awareness: app.data?.byAwareness,
     /** Qo'zg'atilgan ishlarning modda kesimi (tuman bo'yicha) */
     articles: cc.data?.byArticle ?? EMPTY_ARTICLES,
     scoped: app.data?.scopedDistrictNames ?? null,
