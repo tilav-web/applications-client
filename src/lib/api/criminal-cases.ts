@@ -134,6 +134,8 @@ export interface CriminalCaseListParams {
   has_data_quality_warning?: 'true' | 'false' | '';
   link_state?: 'all' | 'linked' | 'unlinked';
   is_solved?: 'true' | 'false' | '';
+  /** '1' — faqat joriy hodim mas'uliyatiga mos yozuvlar */
+  mine?: string;
   date_from?: string;
   date_to?: string;
   committed_from?: string;

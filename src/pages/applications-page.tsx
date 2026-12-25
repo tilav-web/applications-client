@@ -32,6 +32,7 @@ import {
   RowColorSwatchRow,
 } from '@/components/applications/row-color-picker';
 import { SlaBadge } from '@/components/applications/sla-components';
+import { MineFilterHint, MineFilterToggle } from '@/components/responsibilities/mine-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -88,6 +89,7 @@ import {
 } from '@/hooks/use-applications-realtime';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import { useMineFilter } from '@/hooks/use-mine-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
@@ -407,6 +409,7 @@ export function ApplicationsPage() {
   };
 
   const [page, setPage] = useState(1);
+  const { mine, setMine, mineParam } = useMineFilter(setPage);
   const [limit, setLimit] = useState(25);
   const [isExporting, setIsExporting] = useState(false);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
@@ -460,6 +463,7 @@ export function ApplicationsPage() {
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
         row_color: rowColorFilter || undefined,
         informed: informedFilter || undefined,
+        mine: mineParam,
         date_from: dateFromFilter || undefined,
         date_to: dateToFilter || undefined,
         min_amount: parseAmountParam(debouncedMinAmount),
@@ -1029,6 +1033,7 @@ export function ApplicationsPage() {
 
   // Faol filtrlar soni va mavjudligi
   const activeFiltersCount = [
+    mine,
     Boolean(districtFilter),
     Boolean(crimeFilter),
     Boolean(crimeMethodFilter),
@@ -1077,6 +1082,7 @@ export function ApplicationsPage() {
     setMaxAmountFilter('');
     setSortState(null);
     const urlKeysToClear = [
+      'mine',
       'sla_filter',
       'crime_id',
       'crime_method_id',
@@ -1717,6 +1723,7 @@ export function ApplicationsPage() {
     row_color: rowColorFilter || undefined,
     has_criminal_case: hasCriminalCaseFilter || undefined,
     informed: informedFilter || undefined,
+    mine: mineParam,
     sort_by: sortState?.by || undefined,
     sort_order: sortState?.order || undefined,
   };
@@ -1758,6 +1765,7 @@ export function ApplicationsPage() {
         row_color: rowColorFilter,
         has_criminal_case: hasCriminalCaseFilter,
         informed: informedFilter,
+        mine: mineParam || '',
         sort_by: sortState?.by || '',
         sort_order: sortState?.order || '',
       },
@@ -2150,358 +2158,365 @@ export function ApplicationsPage() {
           ) : null
         }
         selectionSlot={
-          <TableActionSelect
-            selectedCount={selection.effectiveSelectedCount}
-            singleLabel={
-              selection.singleSelected
-                ? `№ ${selection.singleSelected.application_number || 'Raqamsiz'}`
-                : null
-            }
-            onClear={selection.clearSelection}
-            shortcuts={(() => {
-              const list: TableShortcutItem[] = [];
-              const single = selection.singleSelected;
-              if (single) {
-                list.push(
-                  {
-                    code: 'Enter',
-                    action: () => navigate(`/applications/${single.id}`),
-                  },
-                  {
-                    code: 'KeyB',
-                    action: () => navigate(`/applications/${single.id}/relations`),
-                  },
-                  {
-                    code: 'F2',
-                    enabled: canWrite,
-                    action: () => navigate(`/applications/edit/${single.id}`),
-                  },
-                  {
-                    code: 'KeyW',
-                    action: () => setBulkDocxModal({ isOpen: true, mode: 'ids' }),
-                  },
-                  {
-                    code: 'KeyX',
-                    enabled: !isExportingCyberControl,
-                    action: () => handleExportCyberControl([single.id]),
-                  },
-                  {
-                    code: 'KeyT',
-                    enabled: canWrite,
-                    action: () => setTemplateGenForApp(single),
-                  },
-                  {
-                    code: 'KeyN',
-                    enabled: canWrite,
-                    action: () => setCreateWordForApp(single),
-                  },
-                  {
-                    code: 'Delete',
-                    enabled: canWrite,
-                    action: () => setDeleteTargetId(single.id),
-                  },
-                );
-                if (canWrite) {
-                  activeRowColorOptions.slice(0, 9).forEach((opt, idx) => {
+          <>
+            <MineFilterToggle mine={mine} onChange={setMine} />
+            <TableActionSelect
+              selectedCount={selection.effectiveSelectedCount}
+              singleLabel={
+                selection.singleSelected
+                  ? `№ ${selection.singleSelected.application_number || 'Raqamsiz'}`
+                  : null
+              }
+              onClear={selection.clearSelection}
+              shortcuts={(() => {
+                const list: TableShortcutItem[] = [];
+                const single = selection.singleSelected;
+                if (single) {
+                  list.push(
+                    {
+                      code: 'Enter',
+                      action: () => navigate(`/applications/${single.id}`),
+                    },
+                    {
+                      code: 'KeyB',
+                      action: () => navigate(`/applications/${single.id}/relations`),
+                    },
+                    {
+                      code: 'F2',
+                      enabled: canWrite,
+                      action: () => navigate(`/applications/edit/${single.id}`),
+                    },
+                    {
+                      code: 'KeyW',
+                      action: () => setBulkDocxModal({ isOpen: true, mode: 'ids' }),
+                    },
+                    {
+                      code: 'KeyX',
+                      enabled: !isExportingCyberControl,
+                      action: () => handleExportCyberControl([single.id]),
+                    },
+                    {
+                      code: 'KeyT',
+                      enabled: canWrite,
+                      action: () => setTemplateGenForApp(single),
+                    },
+                    {
+                      code: 'KeyN',
+                      enabled: canWrite,
+                      action: () => setCreateWordForApp(single),
+                    },
+                    {
+                      code: 'Delete',
+                      enabled: canWrite,
+                      action: () => setDeleteTargetId(single.id),
+                    },
+                  );
+                  if (canWrite) {
+                    activeRowColorOptions.slice(0, 9).forEach((opt, idx) => {
+                      list.push({
+                        code: `Digit${idx + 1}`,
+                        enabled: !rowColorMutation.isPending,
+                        action: () => {
+                          rowColorMutation.mutate({
+                            id: single.id,
+                            row_color: single.row_color === opt.key ? null : opt.key,
+                          });
+                          selection.clearSelection();
+                        },
+                      });
+                    });
                     list.push({
-                      code: `Digit${idx + 1}`,
+                      code: 'Digit0',
                       enabled: !rowColorMutation.isPending,
                       action: () => {
-                        rowColorMutation.mutate({
-                          id: single.id,
-                          row_color: single.row_color === opt.key ? null : opt.key,
-                        });
+                        rowColorMutation.mutate({ id: single.id, row_color: null });
                         selection.clearSelection();
                       },
                     });
-                  });
-                  list.push({
-                    code: 'Digit0',
-                    enabled: !rowColorMutation.isPending,
-                    action: () => {
-                      rowColorMutation.mutate({ id: single.id, row_color: null });
-                      selection.clearSelection();
+                  }
+                } else if (selection.effectiveSelectedCount > 0) {
+                  list.push(
+                    {
+                      code: 'KeyW',
+                      action: () =>
+                        setBulkDocxModal({
+                          isOpen: true,
+                          mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
+                        }),
                     },
-                  });
-                }
-              } else if (selection.effectiveSelectedCount > 0) {
-                list.push(
-                  {
-                    code: 'KeyW',
-                    action: () =>
-                      setBulkDocxModal({
-                        isOpen: true,
-                        mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
-                      }),
-                  },
-                  {
-                    code: 'KeyX',
-                    enabled: selection.selectionScope === 'ids' && !isExportingCyberControl,
-                    action: () => handleExportCyberControl(selection.selectedIds),
-                  },
-                  {
-                    code: 'Delete',
-                    enabled: canWrite,
-                    action: () => setIsBulkDeleteOpen(true),
-                  },
-                );
-                if (canWrite) {
-                  activeRowColorOptions.slice(0, 9).forEach((opt, idx) => {
+                    {
+                      code: 'KeyX',
+                      enabled: selection.selectionScope === 'ids' && !isExportingCyberControl,
+                      action: () => handleExportCyberControl(selection.selectedIds),
+                    },
+                    {
+                      code: 'Delete',
+                      enabled: canWrite,
+                      action: () => setIsBulkDeleteOpen(true),
+                    },
+                  );
+                  if (canWrite) {
+                    activeRowColorOptions.slice(0, 9).forEach((opt, idx) => {
+                      list.push({
+                        code: `Digit${idx + 1}`,
+                        enabled: !bulkRowColorMutation.isPending,
+                        action: () =>
+                          bulkRowColorMutation.mutate({
+                            payload: selection.getBulkPayload(currentFiltersPayload),
+                            row_color: opt.key,
+                          }),
+                      });
+                    });
                     list.push({
-                      code: `Digit${idx + 1}`,
+                      code: 'Digit0',
                       enabled: !bulkRowColorMutation.isPending,
                       action: () =>
                         bulkRowColorMutation.mutate({
                           payload: selection.getBulkPayload(currentFiltersPayload),
-                          row_color: opt.key,
+                          row_color: null,
                         }),
                     });
-                  });
-                  list.push({
-                    code: 'Digit0',
-                    enabled: !bulkRowColorMutation.isPending,
-                    action: () =>
-                      bulkRowColorMutation.mutate({
-                        payload: selection.getBulkPayload(currentFiltersPayload),
-                        row_color: null,
-                      }),
-                  });
-                }
-              }
-              return list;
-            })()}
-          >
-            {selection.singleSelected ? (
-              <>
-                <DropdownMenuItem
-                  data-nav-to={`/applications/${selection.singleSelected!.id}`}
-                  onClick={() => navigate(`/applications/${selection.singleSelected!.id}`)}
-                  className="gap-2 cursor-pointer text-xs py-2"
-                >
-                  <Eye className="h-3.5 w-3.5 text-primary" />
-                  <span>Arizani ko‘rish</span>
-                  <TableShortcutKbd>Enter</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  data-nav-to={`/applications/${selection.singleSelected!.id}/relations`}
-                  onClick={() =>
-                    navigate(`/applications/${selection.singleSelected!.id}/relations`)
                   }
-                  className="gap-2 cursor-pointer text-xs py-2"
-                >
-                  <Link2 className="h-3.5 w-3.5 text-warning" />
-                  <span>
-                    Firibgar bog‘liqliklari
-                    {(selection.singleSelected.relations_summary?.total || 0) +
-                      (selection.singleSelected.relations_summary?.detected_crimes_count || 0) >
-                    0
-                      ? ` (${
-                          (selection.singleSelected.relations_summary?.total || 0) +
-                          (selection.singleSelected.relations_summary?.detected_crimes_count || 0)
-                        })`
-                      : ''}
-                  </span>
-                  <TableShortcutKbd>B</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                {canWrite && (
+                }
+                return list;
+              })()}
+            >
+              {selection.singleSelected ? (
+                <>
                   <DropdownMenuItem
-                    data-nav-to={`/applications/edit/${selection.singleSelected!.id}`}
-                    onClick={() => navigate(`/applications/edit/${selection.singleSelected!.id}`)}
+                    data-nav-to={`/applications/${selection.singleSelected!.id}`}
+                    onClick={() => navigate(`/applications/${selection.singleSelected!.id}`)}
                     className="gap-2 cursor-pointer text-xs py-2"
                   >
-                    <Edit2 className="h-3.5 w-3.5 text-info" />
-                    <span>Tahrirlash</span>
-                    <TableShortcutKbd>F2</TableShortcutKbd>
+                    <Eye className="h-3.5 w-3.5 text-primary" />
+                    <span>Arizani ko‘rish</span>
+                    <TableShortcutKbd>Enter</TableShortcutKbd>
                   </DropdownMenuItem>
-                )}
 
-                <DropdownMenuItem
-                  onClick={() =>
-                    setBulkDocxModal({
-                      isOpen: true,
-                      mode: 'ids',
-                    })
-                  }
-                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-indigo-600 dark:text-indigo-400"
-                >
-                  <Layers className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                  <span>Word Hisobot (.docx) yuklash</span>
-                  <TableShortcutKbd>W</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  disabled={isExportingCyberControl}
-                  onClick={() => handleExportCyberControl([selection.singleSelected!.id])}
-                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
-                  <span>CyberControl shablonida yuklash (.xlsx)</span>
-                  <TableShortcutKbd>X</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                {(Boolean(selection.singleSelected.documents?.length) || canWrite) && (
-                  <DropdownMenuSeparator />
-                )}
-
-                {selection.singleSelected.documents?.map((doc) => (
                   <DropdownMenuItem
-                    key={doc.id}
-                    onClick={() => {
-                      setSelectedAppForWord(selection.singleSelected);
-                      setActiveDocId(doc.id);
-                    }}
-                    className="gap-2 cursor-pointer text-xs py-1.5"
+                    data-nav-to={`/applications/${selection.singleSelected!.id}/relations`}
+                    onClick={() =>
+                      navigate(`/applications/${selection.singleSelected!.id}/relations`)
+                    }
+                    className="gap-2 cursor-pointer text-xs py-2"
                   >
-                    <FileText className="h-3.5 w-3.5 text-[#185abd] shrink-0" />
-                    <span className="truncate">Word: {doc.title || doc.file_name}</span>
+                    <Link2 className="h-3.5 w-3.5 text-warning" />
+                    <span>
+                      Firibgar bog‘liqliklari
+                      {(selection.singleSelected.relations_summary?.total || 0) +
+                        (selection.singleSelected.relations_summary?.detected_crimes_count || 0) >
+                      0
+                        ? ` (${
+                            (selection.singleSelected.relations_summary?.total || 0) +
+                            (selection.singleSelected.relations_summary?.detected_crimes_count || 0)
+                          })`
+                        : ''}
+                    </span>
+                    <TableShortcutKbd>B</TableShortcutKbd>
                   </DropdownMenuItem>
-                ))}
 
-                {canWrite && (
-                  <>
+                  {canWrite && (
                     <DropdownMenuItem
-                      onClick={() => setTemplateGenForApp(selection.singleSelected)}
-                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
+                      data-nav-to={`/applications/edit/${selection.singleSelected!.id}`}
+                      onClick={() => navigate(`/applications/edit/${selection.singleSelected!.id}`)}
+                      className="gap-2 cursor-pointer text-xs py-2"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>Shablondan Word (.docx) yaratish...</span>
-                      <TableShortcutKbd>T</TableShortcutKbd>
+                      <Edit2 className="h-3.5 w-3.5 text-info" />
+                      <span>Tahrirlash</span>
+                      <TableShortcutKbd>F2</TableShortcutKbd>
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => setCreateWordForApp(selection.singleSelected)}
-                      className="gap-2 cursor-pointer text-xs py-2 font-medium text-[#185abd]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Bo‘sh Word hujjat yaratish...</span>
-                      <TableShortcutKbd>N</TableShortcutKbd>
-                    </DropdownMenuItem>
+                  )}
 
-                    <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() =>
+                      setBulkDocxModal({
+                        isOpen: true,
+                        mode: 'ids',
+                      })
+                    }
+                    className="gap-2 cursor-pointer text-xs py-2 font-semibold text-indigo-600 dark:text-indigo-400"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span>Word Hisobot (.docx) yuklash</span>
+                    <TableShortcutKbd>W</TableShortcutKbd>
+                  </DropdownMenuItem>
 
-                    <div className="px-2 py-1.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Palette className="h-3 w-3 text-primary" />
-                          <span>Qator rangi</span>
-                        </span>
-                        <TableShortcutKbd className="text-[9px] h-4 px-1">
-                          1–{Math.min(activeRowColorOptions.length, 9)}, 0
-                        </TableShortcutKbd>
-                      </div>
-                      <RowColorSwatchRow
-                        size="sm"
-                        showShortcutNumbers
-                        colors={activeRowColorOptions}
-                        activeColor={selection.singleSelected.row_color}
-                        disabled={rowColorMutation.isPending}
-                        onSelect={(color) => {
-                          rowColorMutation.mutate({
-                            id: selection.singleSelected!.id,
-                            row_color: color,
-                          });
-                          selection.clearSelection();
-                        }}
-                      />
-                    </div>
-
-                    <DropdownMenuSeparator />
-
-                    <DropdownMenuItem
-                      onClick={() => setDeleteTargetId(selection.singleSelected!.id)}
-                      className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Arizani o‘chirish</span>
-                      <TableShortcutKbd>Del</TableShortcutKbd>
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                <DropdownMenuItem
-                  onClick={() =>
-                    setBulkDocxModal({
-                      isOpen: true,
-                      mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
-                    })
-                  }
-                  className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
-                >
-                  <FileText className="h-3.5 w-3.5 text-info" />
-                  <span>
-                    Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
-                  </span>
-                  <TableShortcutKbd>W</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                {selection.selectionScope === 'ids' && (
                   <DropdownMenuItem
                     disabled={isExportingCyberControl}
-                    onClick={() => handleExportCyberControl(selection.selectedIds)}
+                    onClick={() => handleExportCyberControl([selection.singleSelected!.id])}
                     className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
                   >
                     <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
-                    <span>CyberControl shablonida yuklash ({selection.selectedIds.length} ta)</span>
+                    <span>CyberControl shablonida yuklash (.xlsx)</span>
                     <TableShortcutKbd>X</TableShortcutKbd>
                   </DropdownMenuItem>
-                )}
 
-                {canWrite && (
-                  <>
+                  {(Boolean(selection.singleSelected.documents?.length) || canWrite) && (
                     <DropdownMenuSeparator />
+                  )}
 
-                    <div className="px-2 py-1.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Palette className="h-3 w-3 text-primary" />
-                          <span>
-                            Rang berish ({selection.effectiveSelectedCount.toLocaleString()} ta)
-                          </span>
-                        </span>
-                        <TableShortcutKbd className="text-[9px] h-4 px-1">
-                          1–{Math.min(activeRowColorOptions.length, 9)}, 0
-                        </TableShortcutKbd>
-                      </div>
-                      <RowColorSwatchRow
-                        size="sm"
-                        showShortcutNumbers
-                        colors={activeRowColorOptions}
-                        showClearWhenUnset
-                        disabled={bulkRowColorMutation.isPending}
-                        onSelect={(color) =>
-                          bulkRowColorMutation.mutate({
-                            payload: selection.getBulkPayload(currentFiltersPayload),
-                            row_color: color,
-                          })
-                        }
-                      />
-                    </div>
-
-                    <DropdownMenuSeparator />
-
+                  {selection.singleSelected.documents?.map((doc) => (
                     <DropdownMenuItem
-                      onClick={() => setIsBulkDeleteOpen(true)}
-                      className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
+                      key={doc.id}
+                      onClick={() => {
+                        setSelectedAppForWord(selection.singleSelected);
+                        setActiveDocId(doc.id);
+                      }}
+                      className="gap-2 cursor-pointer text-xs py-1.5"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>
-                        Tanlanganlarni o‘chirish (
-                        {selection.effectiveSelectedCount.toLocaleString()} ta)
-                      </span>
-                      <TableShortcutKbd>Del</TableShortcutKbd>
+                      <FileText className="h-3.5 w-3.5 text-[#185abd] shrink-0" />
+                      <span className="truncate">Word: {doc.title || doc.file_name}</span>
                     </DropdownMenuItem>
-                  </>
-                )}
-              </>
-            )}
-          </TableActionSelect>
+                  ))}
+
+                  {canWrite && (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => setTemplateGenForApp(selection.singleSelected)}
+                        className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Shablondan Word (.docx) yaratish...</span>
+                        <TableShortcutKbd>T</TableShortcutKbd>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setCreateWordForApp(selection.singleSelected)}
+                        className="gap-2 cursor-pointer text-xs py-2 font-medium text-[#185abd]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Bo‘sh Word hujjat yaratish...</span>
+                        <TableShortcutKbd>N</TableShortcutKbd>
+                      </DropdownMenuItem>
+
+                      <DropdownMenuSeparator />
+
+                      <div className="px-2 py-1.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Palette className="h-3 w-3 text-primary" />
+                            <span>Qator rangi</span>
+                          </span>
+                          <TableShortcutKbd className="text-[9px] h-4 px-1">
+                            1–{Math.min(activeRowColorOptions.length, 9)}, 0
+                          </TableShortcutKbd>
+                        </div>
+                        <RowColorSwatchRow
+                          size="sm"
+                          showShortcutNumbers
+                          colors={activeRowColorOptions}
+                          activeColor={selection.singleSelected.row_color}
+                          disabled={rowColorMutation.isPending}
+                          onSelect={(color) => {
+                            rowColorMutation.mutate({
+                              id: selection.singleSelected!.id,
+                              row_color: color,
+                            });
+                            selection.clearSelection();
+                          }}
+                        />
+                      </div>
+
+                      <DropdownMenuSeparator />
+
+                      <DropdownMenuItem
+                        onClick={() => setDeleteTargetId(selection.singleSelected!.id)}
+                        className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Arizani o‘chirish</span>
+                        <TableShortcutKbd>Del</TableShortcutKbd>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      setBulkDocxModal({
+                        isOpen: true,
+                        mode: selection.selectionScope === 'all_filtered' ? 'filter' : 'ids',
+                      })
+                    }
+                    className="gap-2 cursor-pointer text-xs py-2 font-semibold text-info"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-info" />
+                    <span>
+                      Shablon asosida Word (.docx) yuklash ({selection.effectiveSelectedCount} ta)
+                    </span>
+                    <TableShortcutKbd>W</TableShortcutKbd>
+                  </DropdownMenuItem>
+
+                  {selection.selectionScope === 'ids' && (
+                    <DropdownMenuItem
+                      disabled={isExportingCyberControl}
+                      onClick={() => handleExportCyberControl(selection.selectedIds)}
+                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-success" />
+                      <span>
+                        CyberControl shablonida yuklash ({selection.selectedIds.length} ta)
+                      </span>
+                      <TableShortcutKbd>X</TableShortcutKbd>
+                    </DropdownMenuItem>
+                  )}
+
+                  {canWrite && (
+                    <>
+                      <DropdownMenuSeparator />
+
+                      <div className="px-2 py-1.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Palette className="h-3 w-3 text-primary" />
+                            <span>
+                              Rang berish ({selection.effectiveSelectedCount.toLocaleString()} ta)
+                            </span>
+                          </span>
+                          <TableShortcutKbd className="text-[9px] h-4 px-1">
+                            1–{Math.min(activeRowColorOptions.length, 9)}, 0
+                          </TableShortcutKbd>
+                        </div>
+                        <RowColorSwatchRow
+                          size="sm"
+                          showShortcutNumbers
+                          colors={activeRowColorOptions}
+                          showClearWhenUnset
+                          disabled={bulkRowColorMutation.isPending}
+                          onSelect={(color) =>
+                            bulkRowColorMutation.mutate({
+                              payload: selection.getBulkPayload(currentFiltersPayload),
+                              row_color: color,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <DropdownMenuSeparator />
+
+                      <DropdownMenuItem
+                        onClick={() => setIsBulkDeleteOpen(true)}
+                        className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>
+                          Tanlanganlarni o‘chirish (
+                          {selection.effectiveSelectedCount.toLocaleString()} ta)
+                        </span>
+                        <TableShortcutKbd>Del</TableShortcutKbd>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </>
+              )}
+            </TableActionSelect>
+          </>
         }
       >
         {visibleFilterDefs.map((filterDef) => renderApplicationFilter(filterDef.id))}
       </TableFilterPanel>
+
+      <MineFilterHint mine={mine} entity="APPLICATION" />
 
       {/* 2. ALOHIDA AJRATILGAN ARIZALAR JADVALI */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden shadow-2xs">

@@ -26,6 +26,7 @@ import {
 import { CriminalCasesStatsPanel } from '@/components/criminal-cases/criminal-cases-stats-panel';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
 import { parseFilterAmountInput } from '@/components/reports/district-report-filters.util';
+import { MineFilterHint, MineFilterToggle } from '@/components/responsibilities/mine-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -76,6 +77,7 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import { useMineFilter } from '@/hooks/use-mine-filter';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { formatCrimeArticle } from '@/lib/crime-article';
@@ -202,6 +204,7 @@ export function CriminalCasesPage() {
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
 
   const [page, setPage] = useState(1);
+  const { mine, setMine, mineParam } = useMineFilter(setPage);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -316,6 +319,7 @@ export function CriminalCasesPage() {
     has_data_quality_warning: dqWarning || undefined,
     link_state: linkState,
     is_solved: isSolved || undefined,
+    mine: mineParam,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
     committed_from: committedFrom || undefined,
@@ -348,6 +352,7 @@ export function CriminalCasesPage() {
       dqWarning,
       linkState,
       isSolved,
+      mine,
       dateFrom,
       dateTo,
       committedFrom,
@@ -374,6 +379,7 @@ export function CriminalCasesPage() {
         has_data_quality_warning: dqWarning,
         link_state: linkState,
         is_solved: isSolved,
+        mine: mineParam,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
         committed_from: committedFrom || undefined,
@@ -388,6 +394,7 @@ export function CriminalCasesPage() {
   });
 
   const activeFiltersCount = [
+    mine,
     search.trim(),
     districtId,
     crimeId,
@@ -407,7 +414,7 @@ export function CriminalCasesPage() {
     maxAmount.trim(),
   ].filter(Boolean).length;
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimePart}|${crimeBand}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${dateFrom}|${dateTo}|${committedFrom}|${committedTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${crimeId}|${crimePart}|${crimeBand}|${crimeMethodId}|${proceduralStage}|${platform}|${dqWarning}|${linkState}|${isSolved}|${mine}|${dateFrom}|${dateTo}|${committedFrom}|${committedTo}|${parsedMinAmount ?? ''}|${parsedMaxAmount ?? ''}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -1265,209 +1272,212 @@ export function CriminalCasesPage() {
           ) : null
         }
         selectionSlot={
-          <TableActionSelect
-            selectedCount={selection.effectiveSelectedCount}
-            singleLabel={
-              selection.singleSelected
-                ? `ЖИ № ${selection.singleSelected.case_number || selection.singleSelected.external_stat_id || 'Raqamsiz'}`
-                : null
-            }
-            onClear={selection.clearSelection}
-            shortcuts={(() => {
-              const list: TableShortcutItem[] = [];
-              const single = selection.singleSelected;
-              if (single) {
-                list.push(
-                  {
-                    code: 'Enter',
-                    action: () => navigate(`/criminal-cases/${single.id}`),
-                  },
-                  {
-                    code: 'KeyB',
-                    enabled: canWrite,
-                    action: () => setLinkTargetCase(single),
-                  },
-                  {
-                    code: 'F2',
-                    enabled: canWrite,
-                    action: () => navigate(`/criminal-cases/${single.id}/edit`),
-                  },
-                  {
-                    code: 'KeyF',
-                    enabled: canWrite && !bulkSolvedMutation.isPending,
-                    action: () =>
-                      bulkSolvedMutation.mutate({
-                        payload: { mode: 'ids', ids: [single.id] },
-                        solved: !single.is_solved,
-                      }),
-                  },
-                  {
-                    code: 'Delete',
-                    enabled: canWrite,
-                    action: () => setIsBulkDeleteOpen(true),
-                  },
-                );
-              } else if (selection.effectiveSelectedCount > 0 && canWrite) {
-                list.push(
-                  {
-                    code: 'KeyF',
-                    enabled: !bulkSolvedMutation.isPending,
-                    action: () =>
+          <>
+            <MineFilterToggle mine={mine} onChange={setMine} />
+            <TableActionSelect
+              selectedCount={selection.effectiveSelectedCount}
+              singleLabel={
+                selection.singleSelected
+                  ? `ЖИ № ${selection.singleSelected.case_number || selection.singleSelected.external_stat_id || 'Raqamsiz'}`
+                  : null
+              }
+              onClear={selection.clearSelection}
+              shortcuts={(() => {
+                const list: TableShortcutItem[] = [];
+                const single = selection.singleSelected;
+                if (single) {
+                  list.push(
+                    {
+                      code: 'Enter',
+                      action: () => navigate(`/criminal-cases/${single.id}`),
+                    },
+                    {
+                      code: 'KeyB',
+                      enabled: canWrite,
+                      action: () => setLinkTargetCase(single),
+                    },
+                    {
+                      code: 'F2',
+                      enabled: canWrite,
+                      action: () => navigate(`/criminal-cases/${single.id}/edit`),
+                    },
+                    {
+                      code: 'KeyF',
+                      enabled: canWrite && !bulkSolvedMutation.isPending,
+                      action: () =>
+                        bulkSolvedMutation.mutate({
+                          payload: { mode: 'ids', ids: [single.id] },
+                          solved: !single.is_solved,
+                        }),
+                    },
+                    {
+                      code: 'Delete',
+                      enabled: canWrite,
+                      action: () => setIsBulkDeleteOpen(true),
+                    },
+                  );
+                } else if (selection.effectiveSelectedCount > 0 && canWrite) {
+                  list.push(
+                    {
+                      code: 'KeyF',
+                      enabled: !bulkSolvedMutation.isPending,
+                      action: () =>
+                        bulkSolvedMutation.mutate({
+                          payload: selection.getBulkPayload(currentFilters),
+                          solved: true,
+                        }),
+                    },
+                    {
+                      code: 'KeyU',
+                      enabled: !bulkSolvedMutation.isPending,
+                      action: () =>
+                        bulkSolvedMutation.mutate({
+                          payload: selection.getBulkPayload(currentFilters),
+                          solved: false,
+                        }),
+                    },
+                    {
+                      code: 'Delete',
+                      action: () => setIsBulkDeleteOpen(true),
+                    },
+                  );
+                }
+                return list;
+              })()}
+            >
+              {selection.singleSelected ? (
+                <>
+                  <DropdownMenuItem
+                    data-nav-to={`/criminal-cases/${selection.singleSelected!.id}`}
+                    onClick={() => navigate(`/criminal-cases/${selection.singleSelected!.id}`)}
+                    className="gap-2 cursor-pointer text-xs py-2"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-primary" />
+                    <span>Kartochkani ko‘rish</span>
+                    <TableShortcutKbd>Enter</TableShortcutKbd>
+                  </DropdownMenuItem>
+
+                  {canWrite && (
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => setLinkTargetCase(selection.singleSelected)}
+                        className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
+                      >
+                        <Link2 className="h-3.5 w-3.5" />
+                        <span>Ariza biriktirish...</span>
+                        <TableShortcutKbd>B</TableShortcutKbd>
+                      </DropdownMenuItem>
+
+                      <DropdownMenuItem
+                        data-nav-to={`/criminal-cases/${selection.singleSelected!.id}/edit`}
+                        onClick={() =>
+                          navigate(`/criminal-cases/${selection.singleSelected!.id}/edit`)
+                        }
+                        className="gap-2 cursor-pointer text-xs py-2"
+                      >
+                        <Edit2 className="h-3.5 w-3.5 text-info" />
+                        <span>Tahrirlash</span>
+                        <TableShortcutKbd>F2</TableShortcutKbd>
+                      </DropdownMenuItem>
+
+                      <DropdownMenuSeparator />
+
+                      <DropdownMenuItem
+                        disabled={bulkSolvedMutation.isPending}
+                        onClick={() =>
+                          bulkSolvedMutation.mutate({
+                            payload: { mode: 'ids', ids: [selection.singleSelected!.id] },
+                            solved: !selection.singleSelected!.is_solved,
+                          })
+                        }
+                        className="gap-2 cursor-pointer text-xs py-2"
+                      >
+                        {selection.singleSelected.is_solved ? (
+                          <>
+                            <ShieldOff className="h-3.5 w-3.5 text-warning" />
+                            <span>Fosh etilmagan deb belgilash</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="h-3.5 w-3.5 text-info" />
+                            <span>Fosh etilgan deb belgilash</span>
+                          </>
+                        )}
+                        <TableShortcutKbd>F</TableShortcutKbd>
+                      </DropdownMenuItem>
+
+                      <DropdownMenuSeparator />
+
+                      <DropdownMenuItem
+                        onClick={() => setIsBulkDeleteOpen(true)}
+                        className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Jinoyat ishini o‘chirish</span>
+                        <TableShortcutKbd>Del</TableShortcutKbd>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </>
+              ) : canWrite ? (
+                <>
+                  <DropdownMenuItem
+                    disabled={bulkSolvedMutation.isPending}
+                    onClick={() =>
                       bulkSolvedMutation.mutate({
                         payload: selection.getBulkPayload(currentFilters),
                         solved: true,
-                      }),
-                  },
-                  {
-                    code: 'KeyU',
-                    enabled: !bulkSolvedMutation.isPending,
-                    action: () =>
+                      })
+                    }
+                    className="gap-2 cursor-pointer text-xs py-2 font-medium text-info"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>
+                      Fosh etilgan deb belgilash (
+                      {selection.effectiveSelectedCount.toLocaleString()} ta)
+                    </span>
+                    <TableShortcutKbd>F</TableShortcutKbd>
+                  </DropdownMenuItem>
+
+                  <DropdownMenuItem
+                    disabled={bulkSolvedMutation.isPending}
+                    onClick={() =>
                       bulkSolvedMutation.mutate({
                         payload: selection.getBulkPayload(currentFilters),
                         solved: false,
-                      }),
-                  },
-                  {
-                    code: 'Delete',
-                    action: () => setIsBulkDeleteOpen(true),
-                  },
-                );
-              }
-              return list;
-            })()}
-          >
-            {selection.singleSelected ? (
-              <>
-                <DropdownMenuItem
-                  data-nav-to={`/criminal-cases/${selection.singleSelected!.id}`}
-                  onClick={() => navigate(`/criminal-cases/${selection.singleSelected!.id}`)}
-                  className="gap-2 cursor-pointer text-xs py-2"
-                >
-                  <Eye className="h-3.5 w-3.5 text-primary" />
-                  <span>Kartochkani ko‘rish</span>
-                  <TableShortcutKbd>Enter</TableShortcutKbd>
-                </DropdownMenuItem>
+                      })
+                    }
+                    className="gap-2 cursor-pointer text-xs py-2"
+                  >
+                    <ShieldOff className="h-3.5 w-3.5 text-warning" />
+                    <span>
+                      Fosh etilmagan deb belgilash (
+                      {selection.effectiveSelectedCount.toLocaleString()} ta)
+                    </span>
+                    <TableShortcutKbd>U</TableShortcutKbd>
+                  </DropdownMenuItem>
 
-                {canWrite && (
-                  <>
-                    <DropdownMenuItem
-                      onClick={() => setLinkTargetCase(selection.singleSelected)}
-                      className="gap-2 cursor-pointer text-xs py-2 font-semibold text-success"
-                    >
-                      <Link2 className="h-3.5 w-3.5" />
-                      <span>Ariza biriktirish...</span>
-                      <TableShortcutKbd>B</TableShortcutKbd>
-                    </DropdownMenuItem>
+                  <DropdownMenuSeparator />
 
-                    <DropdownMenuItem
-                      data-nav-to={`/criminal-cases/${selection.singleSelected!.id}/edit`}
-                      onClick={() =>
-                        navigate(`/criminal-cases/${selection.singleSelected!.id}/edit`)
-                      }
-                      className="gap-2 cursor-pointer text-xs py-2"
-                    >
-                      <Edit2 className="h-3.5 w-3.5 text-info" />
-                      <span>Tahrirlash</span>
-                      <TableShortcutKbd>F2</TableShortcutKbd>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator />
-
-                    <DropdownMenuItem
-                      disabled={bulkSolvedMutation.isPending}
-                      onClick={() =>
-                        bulkSolvedMutation.mutate({
-                          payload: { mode: 'ids', ids: [selection.singleSelected!.id] },
-                          solved: !selection.singleSelected!.is_solved,
-                        })
-                      }
-                      className="gap-2 cursor-pointer text-xs py-2"
-                    >
-                      {selection.singleSelected.is_solved ? (
-                        <>
-                          <ShieldOff className="h-3.5 w-3.5 text-warning" />
-                          <span>Fosh etilmagan deb belgilash</span>
-                        </>
-                      ) : (
-                        <>
-                          <ShieldCheck className="h-3.5 w-3.5 text-info" />
-                          <span>Fosh etilgan deb belgilash</span>
-                        </>
-                      )}
-                      <TableShortcutKbd>F</TableShortcutKbd>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuSeparator />
-
-                    <DropdownMenuItem
-                      onClick={() => setIsBulkDeleteOpen(true)}
-                      className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Jinoyat ishini o‘chirish</span>
-                      <TableShortcutKbd>Del</TableShortcutKbd>
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </>
-            ) : canWrite ? (
-              <>
-                <DropdownMenuItem
-                  disabled={bulkSolvedMutation.isPending}
-                  onClick={() =>
-                    bulkSolvedMutation.mutate({
-                      payload: selection.getBulkPayload(currentFilters),
-                      solved: true,
-                    })
-                  }
-                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-info"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>
-                    Fosh etilgan deb belgilash ({selection.effectiveSelectedCount.toLocaleString()}{' '}
-                    ta)
-                  </span>
-                  <TableShortcutKbd>F</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  disabled={bulkSolvedMutation.isPending}
-                  onClick={() =>
-                    bulkSolvedMutation.mutate({
-                      payload: selection.getBulkPayload(currentFilters),
-                      solved: false,
-                    })
-                  }
-                  className="gap-2 cursor-pointer text-xs py-2"
-                >
-                  <ShieldOff className="h-3.5 w-3.5 text-warning" />
-                  <span>
-                    Fosh etilmagan deb belgilash (
-                    {selection.effectiveSelectedCount.toLocaleString()} ta)
-                  </span>
-                  <TableShortcutKbd>U</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onClick={() => setIsBulkDeleteOpen(true)}
-                  className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>
-                    Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
-                    ta)
-                  </span>
-                  <TableShortcutKbd>Del</TableShortcutKbd>
-                </DropdownMenuItem>
-              </>
-            ) : (
-              <div className="px-2 py-2 text-[11px] text-muted-foreground">
-                Sizda faqat ko‘rish huquqi mavjud.
-              </div>
-            )}
-          </TableActionSelect>
+                  <DropdownMenuItem
+                    onClick={() => setIsBulkDeleteOpen(true)}
+                    className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>
+                      Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
+                      ta)
+                    </span>
+                    <TableShortcutKbd>Del</TableShortcutKbd>
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <div className="px-2 py-2 text-[11px] text-muted-foreground">
+                  Sizda faqat ko‘rish huquqi mavjud.
+                </div>
+              )}
+            </TableActionSelect>
+          </>
         }
       >
         {[
@@ -1480,6 +1490,8 @@ export function CriminalCasesPage() {
             : []),
         ].map((f) => renderFilterField(f.id))}
       </TableFilterPanel>
+
+      <MineFilterHint mine={mine} entity="CRIMINAL_CASE" />
 
       {/* 2. ALOHIDA AJRATILGAN JINOYATLAR JADVALI */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 backdrop-blur-sm overflow-hidden shadow-2xs">

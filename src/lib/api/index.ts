@@ -10,4 +10,5 @@ export * from './intelligence';
 export * from './references';
 export * from './regional-summaries';
 export * from './reports';
+export * from './responsibilities';
 export * from './system';

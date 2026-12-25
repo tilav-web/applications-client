@@ -74,6 +74,12 @@ export const queryKeys = {
     rowColorsAll: ['row-colors-all'] as const,
     rowColorsActive: ['row-colors-active'] as const,
   },
+  responsibilities: {
+    all: ['responsibilities'] as const,
+    mine: ['responsibilities', 'me'] as const,
+    user: (id: string) => ['responsibilities', 'user', id] as const,
+    overview: ['responsibilities', 'overview'] as const,
+  },
   regionalSummaries: {
     all: ['regional-summaries'] as const,
     list: (params: object) => ['regional-summaries', 'list', params] as const,

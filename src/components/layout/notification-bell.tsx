@@ -24,6 +24,19 @@ import { useImportJobsStore } from '@/store/use-import-jobs-store';
 
 const NOTIFICATIONS_PAGE_SIZE = 20;
 
+const RESPONSIBILITY_NOTICES: ReadonlySet<NotificationItem['type']> = new Set([
+  'NEW_APPLICATION',
+  'NEW_CRIMINAL_CASE',
+  'NEW_DETECTED_CRIME',
+  'RESPONSIBILITY_ASSIGNED',
+  'CRIME_METHOD_ASSIGNED',
+]);
+
+/** Hodimning mas'uliyatiga tegishli xabar — ro'yxatda ajralib turadi va toast chiqadi */
+function isResponsibilityNotice(type: NotificationItem['type']): boolean {
+  return RESPONSIBILITY_NOTICES.has(type);
+}
+
 function formatRelativeTime(iso: string): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return 'Hozirgina';
@@ -123,8 +136,8 @@ export function NotificationBell() {
     return merged;
   }, [infinitePages]);
 
-  const hasUnreadAssignedAlert = previewItems.some(
-    (item) => !item.is_read && item.type === 'CRIME_METHOD_ASSIGNED',
+  const hasUnreadMine = previewItems.some(
+    (item) => !item.is_read && isResponsibilityNotice(item.type),
   );
 
   // Yangi biriktirilgan yo'nalish yoki muhim bildirishnoma kelganda ekranda aniq alert chiqarish
@@ -143,8 +156,8 @@ export function NotificationBell() {
     }
 
     for (const item of freshUnread.slice(0, 3)) {
-      if (item.type === 'CRIME_METHOD_ASSIGNED' || item.priority === 'CRITICAL') {
-        const toastFn = item.priority === 'CRITICAL' ? toast.error : toast.warning;
+      if (isResponsibilityNotice(item.type) || item.priority === 'CRITICAL') {
+        const toastFn = item.priority === 'CRITICAL' ? toast.error : toast.info;
         toastFn(item.title, {
           description: item.message,
           duration: 12_000,
@@ -257,10 +270,10 @@ export function NotificationBell() {
         )}
         title="Bildirishnomalar"
       >
-        <Bell className={`h-4 w-4 ${hasUnreadAssignedAlert ? 'text-warning ' : ''}`} />
+        <Bell className={`h-4 w-4 ${hasUnreadMine ? 'text-warning ' : ''}`} />
         {unreadCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-danger-foreground text-[10px] font-bold flex items-center justify-center shadow-sm">
-            {hasUnreadAssignedAlert && (
+            {hasUnreadMine && (
               <span className="absolute inset-0 rounded-full bg-danger animate-ping opacity-60 pointer-events-none" />
             )}
             <span className="relative">{unreadCount > 99 ? '99+' : unreadCount}</span>
@@ -415,8 +428,10 @@ export function NotificationBell() {
                           : item.priority === 'WARNING'
                             ? 'bg-warning'
                             : 'bg-info';
-                      const isDailyDigest = item.type === 'DAILY_DIGEST';
-                      const isAssignedMethod = item.type === 'CRIME_METHOD_ASSIGNED';
+                      // Excel hisobot butun tizim bo'yicha — server uni faqat rahbariyat svodkasiga qo'shadi
+                      const hasDigestExcel =
+                        item.type === 'DAILY_DIGEST' && Boolean(item.metadata?.excelExportType);
+                      const isMine = isResponsibilityNotice(item.type);
                       const isDownloading = downloadingId === item.id;
                       return (
                         <div
@@ -432,7 +447,7 @@ export function NotificationBell() {
                             }
                           }}
                           className={`w-full text-left px-4 py-3 transition-colors hover:bg-muted/60 cursor-pointer flex items-start gap-2.5 ${
-                            isAssignedMethod
+                            isMine
                               ? !item.is_read
                                 ? 'border-l-4 border-l-warning bg-warning/[0.09]'
                                 : 'border-l-4 border-l-warning/40'
@@ -441,7 +456,7 @@ export function NotificationBell() {
                                 : ''
                           }`}
                         >
-                          {isAssignedMethod ? (
+                          {isMine ? (
                             <BellRing className="mt-0.5 h-3.5 w-3.5 text-warning shrink-0" />
                           ) : (
                             <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
@@ -449,9 +464,9 @@ export function NotificationBell() {
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 min-w-0">
-                                {isAssignedMethod && (
+                                {isMine && (
                                   <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-warning/20 text-warning shrink-0">
-                                    Yo‘nalishingiz
+                                    Sizga tegishli
                                   </span>
                                 )}
                                 <span
@@ -475,7 +490,7 @@ export function NotificationBell() {
                             </div>
                             <p
                               className={`text-[11px] whitespace-pre-line ${
-                                isAssignedMethod
+                                isMine
                                   ? 'text-foreground/90 leading-relaxed'
                                   : 'text-muted-foreground line-clamp-3'
                               }`}
@@ -486,7 +501,7 @@ export function NotificationBell() {
                               <span className="text-[10px] text-muted-foreground/70">
                                 {formatRelativeTime(item.created_at)}
                               </span>
-                              {isDailyDigest && (
+                              {hasDigestExcel && (
                                 <button
                                   type="button"
                                   disabled={isDownloading}

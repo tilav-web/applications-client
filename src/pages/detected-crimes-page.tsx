@@ -22,6 +22,7 @@ import {
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { MineFilterHint, MineFilterToggle } from '@/components/responsibilities/mine-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -64,6 +65,7 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import { useMineFilter } from '@/hooks/use-mine-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
@@ -142,6 +144,7 @@ export function DetectedCrimesPage() {
   const statsSheet = useStatsSheetState('uvd_stats_sheet_open:detected-crimes', false);
 
   const [page, setPage] = useState(1);
+  const { mine, setMine, mineParam } = useMineFilter(setPage);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
@@ -170,6 +173,7 @@ export function DetectedCrimesPage() {
     crime_status_id: crimeStatusId || undefined,
     qualification_type: qualType || undefined,
     is_solved: isSolvedFilter || undefined,
+    mine: mineParam,
     investigator_id: investigatorId || undefined,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
@@ -186,6 +190,7 @@ export function DetectedCrimesPage() {
       crime_status_id: crimeStatusId || undefined,
       qualification_type: qualType || undefined,
       is_solved: isSolvedFilter || undefined,
+      mine: mineParam,
       investigator_id: investigatorId || undefined,
       date_from: dateFrom || undefined,
       date_to: dateTo || undefined,
@@ -197,6 +202,7 @@ export function DetectedCrimesPage() {
       crimeStatusId,
       qualType,
       isSolvedFilter,
+      mineParam,
       investigatorId,
       dateFrom,
       dateTo,
@@ -214,6 +220,7 @@ export function DetectedCrimesPage() {
           crimeStatusId,
           qualType,
           isSolvedFilter,
+          mine,
           investigatorId,
           dateFrom,
           dateTo,
@@ -307,7 +314,7 @@ export function DetectedCrimesPage() {
     setPage(1);
   };
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${isSolvedFilter}|${investigatorId}|${dateFrom}|${dateTo}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${isSolvedFilter}|${mine}|${investigatorId}|${dateFrom}|${dateTo}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -359,6 +366,7 @@ export function DetectedCrimesPage() {
         status_id: crimeStatusId || undefined,
         qualification_type: qualType || undefined,
         is_solved: isSolvedFilter || undefined,
+        mine: mineParam,
         investigator_id: investigatorId || undefined,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
@@ -793,7 +801,7 @@ export function DetectedCrimesPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid items-center grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <select
               value={qualType}
               onChange={(e) => {
@@ -823,9 +831,14 @@ export function DetectedCrimesPage() {
                 </option>
               ))}
             </select>
+            <div>
+              <MineFilterToggle mine={mine} onChange={setMine} />
+            </div>
           </div>
         </CardContent>
       </Card>
+
+      <MineFilterHint mine={mine} entity="DETECTED_CRIME" />
 
       {/* Jadval */}
       <Card className="py-0 gap-0 border-border/80 bg-card/60 overflow-hidden">

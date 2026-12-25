@@ -16,7 +16,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -60,15 +60,49 @@ import {
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAgentPageController } from '@/lib/agent/page-registry';
-import { type UserItem, usersApi } from '@/lib/api';
+import {
+  responsibilitiesApi,
+  type ResponsibilityItem,
+  type ResponsibilityOverview,
+  type UserItem,
+  usersApi,
+} from '@/lib/api';
 import { formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
+import { queryKeys } from '@/lib/query-keys';
 import {
   crimeMethodsActiveQueryOptions,
   districtsSelectQueryOptions,
 } from '@/lib/reference-queries';
+import { RESPONSIBILITY_ENTITIES } from '@/lib/responsibilities';
+import {
+  countResponsibilitiesByUser,
+  type EntityCounts,
+  responsibilityOverviewQueryOptions,
+} from '@/lib/responsibility-overview';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
+
+const UserResponsibilityField = lazy(() =>
+  import('@/components/responsibilities/user-responsibility-field').then((m) => ({
+    default: m.UserResponsibilityField,
+  })),
+);
+
+const EMPTY_ASSIGNMENTS: ResponsibilityOverview['assignments'] = [];
+
+function ResponsibilityCounts({ counts }: { counts?: EntityCounts }) {
+  if (!counts) return <span className="text-[11px] text-muted-foreground">Belgilanmagan</span>;
+  return (
+    <div className="flex max-w-[260px] flex-wrap gap-1">
+      {RESPONSIBILITY_ENTITIES.filter((e) => counts[e.value]).map((e) => (
+        <Badge key={e.value} variant="outline" className="px-1.5 py-0.5 text-[10px] font-medium">
+          {e.label}: {counts[e.value]}
+        </Badge>
+      ))}
+    </div>
+  );
+}
 
 export function UsersPage() {
   const queryClient = useQueryClient();
@@ -97,7 +131,6 @@ export function UsersPage() {
   const [roleFilter, setRoleFilter] = useState('');
   const [districtFilter, setDistrictFilter] = useState('');
   const [crimeMethodFilter, setCrimeMethodFilter] = useState('');
-  const [showOtherMethodsInModal, setShowOtherMethodsInModal] = useState(false);
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
@@ -124,6 +157,8 @@ export function UsersPage() {
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
+  // null — mas'uliyatga tegilmagan (serverga yuborilmaydi)
+  const [responsibilityDraft, setResponsibilityDraft] = useState<ResponsibilityItem[] | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
@@ -137,7 +172,6 @@ export function UsersPage() {
     last_name: string;
     phone_number: string;
     assigned_district_ids: string[];
-    assigned_crime_method_ids: string[];
   }>({
     username: '',
     password: '',
@@ -146,7 +180,6 @@ export function UsersPage() {
     last_name: '',
     phone_number: '',
     assigned_district_ids: [],
-    assigned_crime_method_ids: [],
   });
 
   // Query: All Districts for District Officer assignment (faqat Qashqadaryo bo'limlari)
@@ -275,11 +308,35 @@ export function UsersPage() {
     },
   );
 
+  // Mas'uliyat ustuni: hodim bo'yicha har turdagi mezonlar soni
+  const { data: overview } = useQuery(responsibilityOverviewQueryOptions());
+  const responsibilityCounts = useMemo(
+    () => countResponsibilitiesByUser(overview?.assignments ?? EMPTY_ASSIGNMENTS),
+    [overview],
+  );
+
   const selection = useTableSelection(data?.items || []);
+
+  /** Hodim saqlangach mas'uliyatini ham saqlaydi; xatosi hodim saqlanganini bekor qilmaydi */
+  const saveResponsibilities = async (userId: string) => {
+    if (!responsibilityDraft) return;
+    try {
+      await responsibilitiesApi.saveForUser(userId, responsibilityDraft);
+    } catch (err) {
+      toast.error('Hodim saqlandi, lekin mas’uliyati saqlanmadi', {
+        description: getErrorMessage(err),
+      });
+    }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.responsibilities.all });
+  };
 
   // Mutation: Create user
   const createMutation = useMutation({
-    mutationFn: (data: typeof formData) => usersApi.create(data),
+    mutationFn: async (data: typeof formData) => {
+      const user = await usersApi.create(data);
+      await saveResponsibilities(user.id);
+      return user;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['users-stats'] });
@@ -296,8 +353,11 @@ export function UsersPage() {
 
   // Mutation: Update user
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<typeof formData> }) =>
-      usersApi.update(id, data),
+    mutationFn: async ({ id, data }: { id: string; data: Partial<typeof formData> }) => {
+      const user = await usersApi.update(id, data);
+      await saveResponsibilities(id);
+      return user;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['users-stats'] });
@@ -338,9 +398,8 @@ export function UsersPage() {
       last_name: '',
       phone_number: '',
       assigned_district_ids: [],
-      assigned_crime_method_ids: [],
     });
-    setShowOtherMethodsInModal(false);
+    setResponsibilityDraft(null);
   };
 
   const handleOpenEdit = (user: UserItem) => {
@@ -353,11 +412,8 @@ export function UsersPage() {
       last_name: user.last_name || '',
       phone_number: user.phone_number || '',
       assigned_district_ids: user.assigned_districts?.map((d) => d.id) || [],
-      assigned_crime_method_ids: user.assigned_crime_methods?.map((m) => m.id) || [],
     });
-    const assignedIds = new Set(user.assigned_crime_methods?.map((m) => m.id) || []);
-    const hasOtherSelected = groupedCrimeMethodsForUser.other.some((m) => assignedIds.has(m.id));
-    setShowOtherMethodsInModal(hasOtherSelected);
+    setResponsibilityDraft(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -372,7 +428,6 @@ export function UsersPage() {
         phone_number: formData.phone_number,
         assigned_district_ids:
           formData.role === 'DISTRICT_OFFICER' ? formData.assigned_district_ids : [],
-        assigned_crime_method_ids: formData.assigned_crime_method_ids,
       };
       if (formData.password.length > 0) {
         updatePayload.password = formData.password;
@@ -383,7 +438,6 @@ export function UsersPage() {
         ...formData,
         assigned_district_ids:
           formData.role === 'DISTRICT_OFFICER' ? formData.assigned_district_ids : [],
-        assigned_crime_method_ids: formData.assigned_crime_method_ids,
       });
     }
   };
@@ -647,7 +701,7 @@ export function UsersPage() {
         </div>
 
         <FilterSelect
-          label="Biriktirilgan jinoyat usuli"
+          label="Mas’ul: jinoyat usuli (murojaat)"
           value={crimeMethodFilter}
           onChange={(v) => {
             setCrimeMethodFilter(v);
@@ -694,7 +748,7 @@ export function UsersPage() {
               <TableHead className="w-12 text-center">#</TableHead>
               <TableHead>F.I.SH & Username</TableHead>
               <TableHead>Roli</TableHead>
-              <TableHead>Biriktirilgan yo‘nalishlar</TableHead>
+              <TableHead>Mas’uliyati</TableHead>
               <TableHead>Telefon Raqami</TableHead>
               <TableHead>Ro‘yxatdan o‘tgan sana</TableHead>
             </TableRow>
@@ -792,25 +846,7 @@ export function UsersPage() {
                     </TableCell>
 
                     <TableCell>
-                      {user.assigned_crime_methods && user.assigned_crime_methods.length > 0 ? (
-                        <div className="flex flex-wrap gap-1 max-w-[260px]">
-                          {user.assigned_crime_methods.map((method) => (
-                            <Badge
-                              key={method.id}
-                              variant="outline"
-                              className="text-[10px] font-medium bg-warning/10 text-warning border-warning/30 py-0.5 px-1.5"
-                              title={method.name}
-                            >
-                              <BellRing className="h-2.5 w-2.5 mr-1 shrink-0" />
-                              <span className="truncate max-w-[180px]">{method.name}</span>
-                            </Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground/70 text-[11px]">
-                          Biriktirilmagan
-                        </span>
-                      )}
+                      <ResponsibilityCounts counts={responsibilityCounts.get(user.id)} />
                     </TableCell>
 
                     <TableCell>
@@ -1070,143 +1106,25 @@ export function UsersPage() {
                 </div>
               )}
 
-              {/* Biriktirilgan jinoyat usullari (faqat bildirishnomalar uchun, barcha arizalar ko'rinadi) */}
-              <div className="space-y-2.5 border border-warning/30 rounded-xl p-3.5 bg-warning/[0.04]">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <BellRing className="h-3.5 w-3.5 text-warning" />
-                    Biriktirilgan Jinoyat Usullari ({formData.assigned_crime_method_ids.length} ta
-                    tanlandi)
-                  </label>
-                  {formData.assigned_crime_method_ids.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFormData({
-                          ...formData,
-                          assigned_crime_method_ids: [],
-                        })
-                      }
-                      className="text-[11px] text-muted-foreground hover:underline cursor-pointer"
-                    >
-                      Tozalash
-                    </button>
-                  )}
+              {/* Mas'uliyat: qaysi yozuvlar haqida xabar oladi va "Menga tegishli" ro'yxati */}
+              <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
+                <div>
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <BellRing className="h-3.5 w-3.5 text-primary" />
+                    Mas’uliyati
+                  </h4>
+                  <p className="text-[11.5px] text-muted-foreground">
+                    Hodim faqat shu mezonlarga mos yozuvlar haqida xabar oladi. Belgilanmasa, faqat
+                    kunlik svodka boradi. Ko‘rish huquqiga ta’sir qilmaydi.
+                  </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Xodimga barcha arizalar ko‘rinadi, lekin tizim va Telegram Bot bildirishnomalari
-                  faqat quyida biriktirilgan jinoyat usullari bo‘yicha yuboriladi.
-                </p>
-
-                <div className="space-y-3">
-                  {groupedCrimeMethodsForUser.primary.map((grp) => (
-                    <div key={grp.label} className="space-y-1.5">
-                      <div className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
-                        {grp.label}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {grp.methods.map((method) => {
-                          const isChecked = formData.assigned_crime_method_ids.includes(method.id);
-                          return (
-                            <label
-                              key={method.id}
-                              className={`flex items-start gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
-                                isChecked
-                                  ? 'bg-warning/15 border-warning/50 text-foreground font-semibold'
-                                  : 'bg-background hover:bg-muted border-input text-foreground'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={(e) => {
-                                  if (e.target.checked) {
-                                    setFormData({
-                                      ...formData,
-                                      assigned_crime_method_ids: [
-                                        ...formData.assigned_crime_method_ids,
-                                        method.id,
-                                      ],
-                                    });
-                                  } else {
-                                    setFormData({
-                                      ...formData,
-                                      assigned_crime_method_ids:
-                                        formData.assigned_crime_method_ids.filter(
-                                          (id) => id !== method.id,
-                                        ),
-                                    });
-                                  }
-                                }}
-                                className="mt-0.5 rounded border-input text-warning focus:ring-warning h-3.5 w-3.5 shrink-0"
-                              />
-                              <span className="leading-snug">{method.name}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-
-                  {groupedCrimeMethodsForUser.other.length > 0 && (
-                    <div className="pt-1 border-t border-border/60">
-                      <button
-                        type="button"
-                        onClick={() => setShowOtherMethodsInModal((prev) => !prev)}
-                        className="text-[11px] font-medium text-primary hover:underline cursor-pointer"
-                      >
-                        {showOtherMethodsInModal
-                          ? 'Boshqa (eski) usullarni yashirish'
-                          : `Boshqa (eski) usullarni ko‘rsatish (${groupedCrimeMethodsForUser.other.length} ta)`}
-                      </button>
-                      {showOtherMethodsInModal && (
-                        <div className="mt-2 grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto pr-1">
-                          {groupedCrimeMethodsForUser.other.map((method) => {
-                            const isChecked = formData.assigned_crime_method_ids.includes(
-                              method.id,
-                            );
-                            return (
-                              <label
-                                key={method.id}
-                                className={`flex items-start gap-2 text-xs p-2 rounded-lg border cursor-pointer transition-colors ${
-                                  isChecked
-                                    ? 'bg-warning/15 border-warning/50 text-foreground font-semibold'
-                                    : 'bg-background hover:bg-muted border-input text-foreground'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setFormData({
-                                        ...formData,
-                                        assigned_crime_method_ids: [
-                                          ...formData.assigned_crime_method_ids,
-                                          method.id,
-                                        ],
-                                      });
-                                    } else {
-                                      setFormData({
-                                        ...formData,
-                                        assigned_crime_method_ids:
-                                          formData.assigned_crime_method_ids.filter(
-                                            (id) => id !== method.id,
-                                          ),
-                                      });
-                                    }
-                                  }}
-                                  className="mt-0.5 rounded border-input text-warning focus:ring-warning h-3.5 w-3.5 shrink-0"
-                                />
-                                <span className="leading-snug">{method.name}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-muted/40" />}>
+                  <UserResponsibilityField
+                    userId={editingUser?.id ?? null}
+                    draft={responsibilityDraft}
+                    onChange={setResponsibilityDraft}
+                  />
+                </Suspense>
               </div>
 
               <DialogFooter>

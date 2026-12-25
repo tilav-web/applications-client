@@ -95,6 +95,9 @@ const PresentationPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('@/pages/reports-page').then((m) => ({ default: m.ReportsPage })),
 );
+const ResponsibilitiesPage = lazy(() =>
+  import('@/pages/responsibilities-page').then((m) => ({ default: m.ResponsibilitiesPage })),
+);
 const TemplatesPage = lazy(() =>
   import('@/pages/templates-page').then((m) => ({ default: m.TemplatesPage })),
 );
@@ -318,6 +321,14 @@ export const router = createBrowserRouter([
             element: (
               <RoleRoute allowedRoles={['SUPER_ADMIN']} requiresRoot>
                 <UsersPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'responsibilities',
+            element: (
+              <RoleRoute allowedRoles={['SUPER_ADMIN']} requiresRoot>
+                <ResponsibilitiesPage />
               </RoleRoute>
             ),
           },

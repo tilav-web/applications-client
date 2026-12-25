@@ -216,6 +216,8 @@ export interface DetectedCrimeStatsFilters {
   crime_status_id?: string;
   qualification_type?: string;
   is_solved?: string;
+  /** '1' — faqat joriy hodim mas'uliyatiga mos yozuvlar */
+  mine?: string;
   investigator_id?: string;
   investigating_organ_id?: string;
   crime_gravity?: string;
@@ -236,6 +238,7 @@ export const detectedCrimesApi = {
     status_id?: string;
     qualification_type?: string;
     is_solved?: string;
+    mine?: string;
     investigator_id?: string;
     investigating_organ_id?: string;
     crime_gravity?: string;

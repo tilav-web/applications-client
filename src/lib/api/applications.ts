@@ -39,6 +39,8 @@ export const applicationsApi = {
     relations_filter?: string;
     sla_filter?: string;
     repeat_type?: string;
+    /** '1' — faqat joriy hodim mas'uliyatiga mos yozuvlar */
+    mine?: string;
     awareness_status_id?: string;
     external_system_id?: string;
     external_system_status?: 'not_entered' | 'entered';

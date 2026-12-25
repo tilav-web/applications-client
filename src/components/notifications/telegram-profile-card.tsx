@@ -8,16 +8,18 @@ import {
   CreditCard,
   ExternalLink,
   FilePlus2,
+  Gavel,
   Loader2,
   type LucideIcon,
   RefreshCw,
+  SearchCheck,
   Send,
-  Target,
   Timer,
   Unlink,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
+import { MyResponsibilities } from '@/components/responsibilities/my-responsibilities';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/sonner';
@@ -32,10 +34,8 @@ import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 
 import { AppFeedSettings } from './app-feed-settings';
-import { MyCrimeMethods } from './my-crime-methods';
 
 const PREFS_KEY = ['my-notification-prefs'] as const;
-const EMPTY_METHODS: Array<{ id: string; name: string }> = [];
 
 type BoolPrefKey = Exclude<keyof NotificationPrefs, 'app_feed' | 'telegram_enabled' | 'security'>;
 
@@ -48,25 +48,31 @@ interface PrefItem {
 
 const PREF_GROUPS: Array<{ title: string; items: PrefItem[] }> = [
   {
-    title: 'Arizalar',
+    title: 'Menga tegishli yozuvlar',
     items: [
       {
         key: 'new_application',
         icon: FilePlus2,
-        label: 'Yangi arizalar',
-        desc: 'Qaysilari kelishi — pastdagi “Ariza xabarlari” da',
+        label: 'Yangi murojaatlar',
+        desc: 'Mas’uliyatingizga mos murojaat kiritilganda',
       },
       {
-        key: 'crime_method_assigned',
-        icon: Target,
-        label: 'Mening jinoyat usullarim',
-        desc: 'Tanlagan usullaringiz bo‘yicha ariza kiritilsa yoki o‘tkazilsa',
+        key: 'new_criminal_case',
+        icon: Gavel,
+        label: 'Yangi qo‘zg‘atilgan jinoyatlar',
+        desc: 'Mas’uliyatingizga mos jinoyat ishi kiritilganda',
+      },
+      {
+        key: 'new_detected_crime',
+        icon: SearchCheck,
+        label: 'Yangi aniqlangan jinoyatlar',
+        desc: 'Mas’uliyatingizga mos aniqlangan jinoyat kiritilganda',
       },
       {
         key: 'status_changed',
         icon: RefreshCw,
         label: 'Holat o‘zgarishlari',
-        desc: 'Ariza holati yangilanganda',
+        desc: 'Sizga tegishli murojaat holati yangilanganda',
       },
     ],
   },
@@ -76,14 +82,14 @@ const PREF_GROUPS: Array<{ title: string; items: PrefItem[] }> = [
       {
         key: 'high_value',
         icon: Banknote,
-        label: 'Yirik zararli arizalar',
+        label: 'Yirik zararli murojaatlar',
         desc: 'Belgilangan limitdan yuqori zarar',
       },
       {
         key: 'cross_case',
         icon: CreditCard,
         label: 'Takroriy firibgar kartalari',
-        desc: 'Bir karta 2+ arizada yoki boshqa tumanda chiqqanda',
+        desc: 'Bir karta 2+ murojaatda yoki boshqa tumanda chiqqanda',
       },
       {
         key: 'sla',
@@ -207,7 +213,7 @@ export function TelegramProfileCard() {
     },
     onSuccess: (res, patch) => {
       queryClient.setQueryData(PREFS_KEY, res);
-      if (patch.app_feed) toast.success('Ariza xabarlari saqlandi');
+      if (patch.app_feed) toast.success('Xabar mazmuni saqlandi');
     },
     onError: (err, _patch, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(PREFS_KEY, ctx.prev);
@@ -461,32 +467,36 @@ export function TelegramProfileCard() {
               </div>
             </Section>
 
-            {/* 3. Arizalar bo'yicha batafsil */}
+            {/* 3. Mas'uliyat */}
             <Section
               n={3}
-              title="Yangi arizalar — batafsil"
-              desc="Qaysi arizalar haqida va xabarda qaysi ma’lumotlar bo‘lishini o‘zingiz belgilang"
+              title="Mening mas’uliyatim"
+              desc={
+                data?.district_scope
+                  ? `Tumanlaringiz: ${data.district_scope.join(', ') || 'biriktirilmagan'}. Tumanlarni faqat admin belgilaydi.`
+                  : 'Qaysi yozuvlar sizga tegishli ekanini belgilang'
+              }
             >
-              <div className="space-y-3">
-                <DependsOn
-                  on={prefs.crime_method_assigned}
-                  hint="“Mening jinoyat usullarim” xabarlari o‘chiq — yuqorida yoqing, aks holda bu usullar bo‘yicha xabar kelmaydi."
-                >
-                  <MyCrimeMethods assigned={data?.assigned_crime_methods ?? EMPTY_METHODS} />
-                </DependsOn>
-                <DependsOn
-                  on={prefs.new_application}
-                  hint="“Yangi arizalar” o‘chiq — yuqorida yoqing, aks holda bu qoida bo‘yicha xabar kelmaydi."
-                >
-                  <AppFeedSettings
-                    key={JSON.stringify(prefs.app_feed)}
-                    value={prefs.app_feed}
-                    districtScope={data?.district_scope}
-                    saving={updatePrefsMut.isPending && Boolean(updatePrefsMut.variables?.app_feed)}
-                    onSave={(app_feed) => updatePrefsMut.mutate({ app_feed })}
-                  />
-                </DependsOn>
-              </div>
+              <MyResponsibilities />
+            </Section>
+
+            {/* 4. Xabar mazmuni */}
+            <Section
+              n={4}
+              title="Yangi murojaat xabari mazmuni"
+              desc="Xabarda qaysi ma’lumotlar bo‘lishini belgilang"
+            >
+              <DependsOn
+                on={prefs.new_application}
+                hint="“Yangi murojaatlar” o‘chiq. Xabar kelishi uchun yuqorida yoqing."
+              >
+                <AppFeedSettings
+                  key={JSON.stringify(prefs.app_feed)}
+                  value={prefs.app_feed}
+                  saving={updatePrefsMut.isPending && Boolean(updatePrefsMut.variables?.app_feed)}
+                  onSave={(app_feed) => updatePrefsMut.mutate({ app_feed })}
+                />
+              </DependsOn>
             </Section>
           </>
         )}

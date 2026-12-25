@@ -55,7 +55,6 @@ export const usersApi = {
     last_name?: string;
     phone_number?: string;
     assigned_district_ids?: string[];
-    assigned_crime_method_ids?: string[];
   }) => {
     const res = await apiClient.post<UserItem>('/users', data);
     return res.data;
@@ -70,7 +69,6 @@ export const usersApi = {
       last_name?: string;
       phone_number?: string;
       assigned_district_ids?: string[];
-      assigned_crime_method_ids?: string[];
     },
   ) => {
     const res = await apiClient.patch<UserItem>(`/users/${id}`, data);
@@ -292,6 +290,11 @@ export interface NotificationItem {
     | 'SLA_WARNING'
     | 'SLA_OVERDUE'
     | 'NEW_APPLICATION'
+    | 'NEW_CRIMINAL_CASE'
+    | 'NEW_DETECTED_CRIME'
+    | 'RESPONSIBILITY_CHANGED'
+    | 'RESPONSIBILITY_ASSIGNED'
+    /** Eski yozuvlar uchun — endi yuborilmaydi */
     | 'CRIME_METHOD_ASSIGNED'
     | 'STATUS_CHANGED'
     | 'SECURITY_ALERT'
@@ -314,15 +317,15 @@ export interface NotificationPrefs {
   cross_case: boolean;
   sla: boolean;
   new_application: boolean;
-  crime_method_assigned: boolean;
+  new_criminal_case: boolean;
+  new_detected_crime: boolean;
   status_changed: boolean;
   daily_digest: boolean;
   security: boolean;
-  /** Qaysi yangi arizalar haqida va qaysi ma'lumotlar bilan xabar kelishi */
+  /** Yangi yozuv xabarida ko'rinadigan maydonlar */
   app_feed: AppFeedPrefs;
 }
 
-export type AppFeedScope = 'auto' | 'all' | 'selected';
 export type AppFeedField =
   | 'number'
   | 'date'
@@ -338,9 +341,6 @@ export type AppFeedField =
   | 'fabula';
 
 export interface AppFeedPrefs {
-  scope: AppFeedScope;
-  crime_ids: string[];
-  crime_method_ids: string[];
   fields: AppFeedField[];
 }
 
@@ -354,12 +354,6 @@ export interface MyNotificationPrefsResponse {
   prefs: NotificationPrefs;
   /** Hududiy huquq: tuman nomlari; null — butun viloyat */
   district_scope?: string[] | null;
-  assigned_crime_methods?: Array<{
-    id: string;
-    name: string;
-    group_name?: string;
-    crimes?: Array<{ id: string; article: string | null }>;
-  }>;
 }
 
 export interface TelegramBotConfigView {
@@ -423,14 +417,6 @@ export const notificationsApi = {
     const res = await apiClient.patch<MyNotificationPrefsResponse>(
       '/notifications/preferences',
       data,
-    );
-    return res.data;
-  },
-  /** Hodim o'z bildirishnoma yo'nalishlarini (jinoyat usullarini) tanlaydi */
-  updateMyCrimeMethods: async (crimeMethodIds: string[]) => {
-    const res = await apiClient.put<MyNotificationPrefsResponse>(
-      '/notifications/preferences/crime-methods',
-      { crime_method_ids: crimeMethodIds },
     );
     return res.data;
   },
