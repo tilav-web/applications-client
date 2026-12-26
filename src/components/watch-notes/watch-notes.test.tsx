@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +12,7 @@ vi.mock('@/lib/api', async (original) => ({
   intelligenceApi: { checkRadar: vi.fn().mockResolvedValue({ found: false }) },
 }));
 
-import { WatchNoteFormPage, WatchNotePage, WatchNotesPage } from '@/pages/watch-notes-page';
+import { WatchNoteEditPage, WatchNotePage, WatchNotesPage } from '@/pages/watch-notes-page';
 import { useAuthStore } from '@/store/use-auth-store';
 
 import { amountFromInput, buildPayload, emptyDraft, newItem, removeBranch } from './note-draft';
@@ -116,9 +116,8 @@ describe('pages', () => {
       [
         { path: '/', element: <p>bosh sahifa</p> },
         { path: '/watch-notes', element: <WatchNotesPage /> },
-        { path: '/watch-notes/new', element: <WatchNoteFormPage /> },
         { path: '/watch-notes/:id', element: <WatchNotePage /> },
-        { path: '/watch-notes/:id/edit', element: <WatchNoteFormPage /> },
+        { path: '/watch-notes/:id/edit', element: <WatchNoteEditPage /> },
       ],
       { initialEntries: [{ pathname: path, state }] },
     );
@@ -155,12 +154,13 @@ describe('pages', () => {
   afterEach(cleanup);
 
   it('saves a trace that came from the search, with an owner', async () => {
-    const router = show('/watch-notes/new', { value: '8600000000001234' });
+    const router = show('/watch-notes', { value: '8600000000001234' });
     expect((screen.getByLabelText('Iz turi') as HTMLSelectElement).value).toBe('card_number');
     fireEvent.change(screen.getByLabelText('Nega saqlayapsiz?'), {
       target: { value: 'Oldindan pul so‘radi' },
     });
     fireEvent.click(screen.getByRole('radio', { name: 'Firibgar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Egasi, telefoni/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Egasi' }));
     fireEvent.change(screen.getByLabelText('Egasi'), { target: { value: 'Namunaviy Shaxs' } });
     fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
@@ -171,7 +171,18 @@ describe('pages', () => {
     expect(payload.items).toHaveLength(2);
     expect(payload.items[0]).toMatchObject({ type: 'card_number', role: 'FRAUDSTER' });
     expect(payload.items[1]).toMatchObject({ type: 'person', parent_key: payload.items[0].key });
-    // Saqlangach ogohlantirishsiz eslatmaning o'ziga o'tadi
+    // Shu sahifada qoladi, forma keyingi eslatma uchun bo'shaydi
+    await waitFor(() =>
+      expect((screen.getByLabelText('Iz qiymati') as HTMLInputElement).value).toBe(''),
+    );
+    expect(router.state.location.pathname).toBe('/watch-notes');
+  });
+
+  it('opens the saved note when the trace is already in our records', async () => {
+    api.save.mockResolvedValue({ ...saved, matches_total: 2 });
+    const router = show('/watch-notes', { value: '8600000000001234' });
+    fireEvent.change(screen.getByLabelText('Nega saqlayapsiz?'), { target: { value: 'Sabab' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes/n1'));
   });
 
@@ -186,19 +197,19 @@ describe('pages', () => {
   });
 
   it('asks before throwing away typed text, but leaves at once when untouched', async () => {
-    const router = show('/watch-notes/new');
+    const router = show('/watch-notes');
+    await act(() => router.navigate('/'));
+    expect(router.state.location.pathname).toBe('/');
+
+    await act(() => router.navigate('/watch-notes'));
     fireEvent.change(screen.getByLabelText('Nega saqlayapsiz?'), { target: { value: 'Yarim' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Bekor qilish' }));
+    act(() => void router.navigate('/'));
     fireEvent.click(await screen.findByRole('button', { name: 'Davom ettirish' }));
     await waitFor(() => expect(screen.queryByText('Saqlamasdan chiqilsinmi?')).toBeNull());
     expect((screen.getByLabelText('Nega saqlayapsiz?') as HTMLTextAreaElement).value).toBe('Yarim');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bekor qilish' }));
+    act(() => void router.navigate('/'));
     fireEvent.click(await screen.findByRole('button', { name: 'Ha, chiqish' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes'));
-
-    fireEvent.click(screen.getByRole('link', { name: 'Yangi eslatma' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Bekor qilish' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 });

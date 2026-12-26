@@ -49,12 +49,13 @@ const fieldId = (key: string) => `watch-item-${key}`;
 
 interface Props {
   initial: NoteDraft;
+  /** Ro'yxat yonidagi yangi eslatma: bitta karta, qo'shimcha maydonlar yig'ilgan */
   isNew: boolean;
   /** Admin qo'shgan qo'shimcha iz turlari: kalit -> nom */
   labels: ReadonlyMap<string, string>;
   saving: boolean;
   onDirty: () => void;
-  onCancel: () => void;
+  onCancel?: () => void;
   onSave: (payload: SaveWatchNotePayload) => void;
 }
 
@@ -187,14 +188,20 @@ function AlreadyNoted({ value }: { value: string }) {
 function Section({
   title,
   hint,
+  plain,
   children,
 }: {
   title: string;
   hint?: string;
+  plain: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+    <section
+      className={cn(
+        plain ? 'space-y-2 px-4' : 'space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5',
+      )}
+    >
       <div>
         <h3 className="text-sm font-bold text-foreground">{title}</h3>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
@@ -217,6 +224,7 @@ export function WatchNoteEditor({
   // Tur qo'lda tanlangach, keyingi yozishda o'zicha almashmaydi
   const [typeLocked, setTypeLocked] = useState(!isNew);
   const [added, setAdded] = useState<string | null>(null);
+  const [more, setMore] = useState(!isNew);
   const { data: regions } = useQuery(regionsSelectQueryOptions());
 
   const change = (patch: Partial<NoteDraft>) => {
@@ -251,15 +259,25 @@ export function WatchNoteEditor({
 
   return (
     <form
-      className="space-y-4"
+      aria-label={isNew ? 'Yangi eslatma' : 'Eslatmani tahrirlash'}
+      className={
+        isNew
+          ? 'space-y-4 overflow-y-auto rounded-xl border border-border bg-card pt-4 lg:max-h-[calc(100dvh-6.5rem)]'
+          : 'space-y-4'
+      }
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <Section title="Iz" hint="Karta, telefon, Telegram, sayt yoki boshqa ma’lumot">
+      {isNew && <h2 className="px-4 text-base font-bold text-foreground">Yangi eslatma</h2>}
+      <Section
+        plain={isNew}
+        title="Iz"
+        hint={isNew ? undefined : 'Karta, telefon, Telegram, sayt yoki boshqa ma’lumot'}
+      >
         <div className="space-y-1.5">
-          <div className="flex gap-2">
+          <div className={cn('flex gap-2', isNew && 'flex-col')}>
             <select
               aria-label="Iz turi"
               value={root.type}
@@ -267,7 +285,7 @@ export function WatchNoteEditor({
                 setTypeLocked(true);
                 patchItem(root.key, { type: e.target.value });
               }}
-              className={cn(SELECT, 'w-32 shrink-0 sm:w-48')}
+              className={cn(SELECT, !isNew && 'w-32 shrink-0 sm:w-48')}
             >
               {TRACE_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
@@ -303,8 +321,14 @@ export function WatchNoteEditor({
           </div>
         </div>
 
-        <p className="text-xs font-medium text-foreground">Kimga tegishli?</p>
-        <div role="radiogroup" aria-label="Kimga tegishli" className="flex flex-wrap gap-1.5">
+        <p className={cn('text-xs font-medium text-foreground', isNew && 'pt-2')}>
+          Kimga tegishli?
+        </p>
+        <div
+          role="radiogroup"
+          aria-label="Kimga tegishli"
+          className={isNew ? 'grid grid-cols-2 gap-1.5' : 'flex flex-wrap gap-1.5'}
+        >
           {ROLE_ORDER.map((r) => (
             <button
               key={r}
@@ -325,10 +349,14 @@ export function WatchNoteEditor({
         </div>
       </Section>
 
-      <Section title="Nega saqlayapsiz?" hint="Keyin ariza kelganda shu matn ko‘rsatiladi">
+      <Section
+        plain={isNew}
+        title="Nega saqlayapsiz?"
+        hint="Keyin ariza kelganda shu matn ko‘rsatiladi"
+      >
         <textarea
           autoFocus={Boolean(root.value)}
-          rows={5}
+          rows={isNew ? 3 : 5}
           aria-label="Nega saqlayapsiz?"
           maxLength={4000}
           value={draft.reason}
@@ -338,160 +366,188 @@ export function WatchNoteEditor({
         />
       </Section>
 
-      <Section
-        title="Unga ulangan ma’lumotlar"
-        hint="Egasi, telefoni, Telegrami, pul o‘tgan kartalar. Bittasi mos kelsa ham ogohlantiradi."
-      >
-        {rows.length > 0 && (
-          <ul className="space-y-3">
-            {rows.map(({ item, depth, parentType }) => {
-              const meta = traceMeta(item.type, labels.get(item.type));
-              const label = relationLabel(item, parentType, labels.get(item.type));
-              return (
-                <li
-                  key={item.key}
-                  className="space-y-1"
-                  style={{ paddingLeft: Math.min(depth - 1, 4) * 20 }}
-                >
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <meta.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    <span>{label}</span>
-                    <LiveRadarBadge type={item.type} value={item.value} watch={false} />
-                    <span className="ml-auto flex items-center gap-1">
-                      <RoleMenu
-                        role={item.role}
-                        onChange={(role) => patchItem(item.key, { role })}
-                      />
-                      <AddMenu parent={item} labels={labels} onAdd={add}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`${label}: iz ulash`}
-                          title="Shunga iz ulash"
-                        >
-                          <Plus />
-                        </Button>
-                      </AddMenu>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`${label}: olib tashlash`}
-                        title="Olib tashlash"
-                        onClick={() => change({ items: removeBranch(draft.items, item.key) })}
-                      >
-                        <X />
-                      </Button>
-                    </span>
-                  </div>
-                  <Input
-                    id={fieldId(item.key)}
-                    autoFocus={added === item.key}
-                    value={item.value}
-                    aria-label={label}
-                    placeholder={meta.placeholder}
-                    className={FIELD}
-                    onChange={(e) => patchItem(item.key, { value: e.target.value })}
-                  />
-                  {item.relation !== 'LINK' && (
-                    <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_auto_auto]">
-                      <Input
-                        value={formatAmountInput(item.amount)}
-                        inputMode="decimal"
-                        aria-label="Summa"
-                        placeholder="Summa"
-                        className={FIELD}
-                        onChange={(e) =>
-                          patchItem(item.key, { amount: amountFromInput(e.target.value) })
-                        }
-                      />
-                      <select
-                        aria-label="Valyuta"
-                        value={item.currency}
-                        onChange={(e) => patchItem(item.key, { currency: e.target.value })}
-                        className={SELECT}
-                      >
-                        {['UZS', 'USD', 'EUR', 'RUB', 'USDT'].map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </select>
-                      <Input
-                        type="date"
-                        value={item.date}
-                        aria-label="O‘tkazma sanasi"
-                        className={cn(FIELD, 'col-span-2 sm:col-span-1')}
-                        onChange={(e) => patchItem(item.key, { date: e.target.value })}
-                      />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <div className="flex flex-wrap gap-1.5">
-          {['person', 'phone_number', 'telegram_username']
-            .filter((t) => t !== root.type)
-            .map((t) => (
-              <Button
-                key={t}
-                type="button"
-                variant="outline"
-                onClick={() => add(newItem(root.key, t))}
-              >
-                <Plus /> {relationLabel({ type: t, relation: 'LINK' }, root.type)}
-              </Button>
-            ))}
-          {canTransfer(root.type) && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => add(transferItem(root, 'TRANSFER_OUT'))}
-            >
-              <Plus /> O‘tkazma
-            </Button>
-          )}
-          <AddMenu parent={root} labels={labels} onAdd={add}>
-            <Button type="button" variant="outline">
-              <Plus /> Boshqa
-            </Button>
-          </AddMenu>
+      {!more && (
+        <div className="px-4">
+          <Button type="button" variant="outline" className="w-full" onClick={() => setMore(true)}>
+            <Plus /> Egasi, telefoni, viloyat va boshqalar
+          </Button>
         </div>
-      </Section>
-
-      <Section title="Qayerda ro‘yxatga olingan?" hint="Bilmasangiz, bo‘sh qoldiring">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <select
-            aria-label="Qayerda ro‘yxatga olingan"
-            value={draft.region_id ?? ''}
-            onChange={(e) => change({ region_id: e.target.value || null })}
-            className={SELECT}
+      )}
+      {more && (
+        <>
+          <Section
+            plain={isNew}
+            title="Unga ulangan ma’lumotlar"
+            hint="Egasi, telefoni, Telegrami, pul o‘tgan kartalar. Bittasi mos kelsa ham ogohlantiradi."
           >
-            <option value="">Viloyat tanlanmagan</option>
-            {regions?.items.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <Input
-            value={draft.case_number}
-            maxLength={100}
-            aria-label="Ish raqami"
-            placeholder="Ish raqami"
-            className={FIELD}
-            onChange={(e) => change({ case_number: e.target.value })}
-          />
-        </div>
-      </Section>
+            {rows.length > 0 && (
+              <ul className="space-y-3">
+                {rows.map(({ item, depth, parentType }) => {
+                  const meta = traceMeta(item.type, labels.get(item.type));
+                  const label = relationLabel(item, parentType, labels.get(item.type));
+                  return (
+                    <li
+                      key={item.key}
+                      className="space-y-1"
+                      style={{ paddingLeft: Math.min(depth - 1, 4) * 20 }}
+                    >
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <meta.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span>{label}</span>
+                        <LiveRadarBadge type={item.type} value={item.value} watch={false} />
+                        <span className="ml-auto flex items-center gap-1">
+                          <RoleMenu
+                            role={item.role}
+                            onChange={(role) => patchItem(item.key, { role })}
+                          />
+                          <AddMenu parent={item} labels={labels} onAdd={add}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`${label}: iz ulash`}
+                              title="Shunga iz ulash"
+                            >
+                              <Plus />
+                            </Button>
+                          </AddMenu>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`${label}: olib tashlash`}
+                            title="Olib tashlash"
+                            onClick={() => change({ items: removeBranch(draft.items, item.key) })}
+                          >
+                            <X />
+                          </Button>
+                        </span>
+                      </div>
+                      <Input
+                        id={fieldId(item.key)}
+                        autoFocus={added === item.key}
+                        value={item.value}
+                        aria-label={label}
+                        placeholder={meta.placeholder}
+                        className={FIELD}
+                        onChange={(e) => patchItem(item.key, { value: e.target.value })}
+                      />
+                      {item.relation !== 'LINK' && (
+                        <div
+                          className={cn(
+                            'grid grid-cols-[1fr_auto] gap-2',
+                            !isNew && 'sm:grid-cols-[1fr_auto_auto]',
+                          )}
+                        >
+                          <Input
+                            value={formatAmountInput(item.amount)}
+                            inputMode="decimal"
+                            aria-label="Summa"
+                            placeholder="Summa"
+                            className={FIELD}
+                            onChange={(e) =>
+                              patchItem(item.key, { amount: amountFromInput(e.target.value) })
+                            }
+                          />
+                          <select
+                            aria-label="Valyuta"
+                            value={item.currency}
+                            onChange={(e) => patchItem(item.key, { currency: e.target.value })}
+                            className={SELECT}
+                          >
+                            {['UZS', 'USD', 'EUR', 'RUB', 'USDT'].map((c) => (
+                              <option key={c}>{c}</option>
+                            ))}
+                          </select>
+                          <Input
+                            type="date"
+                            value={item.date}
+                            aria-label="O‘tkazma sanasi"
+                            className={cn(FIELD, 'col-span-2', !isNew && 'sm:col-span-1')}
+                            onChange={(e) => patchItem(item.key, { date: e.target.value })}
+                          />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-      <div className="sticky bottom-0 z-10 flex justify-end gap-2 rounded-xl border border-border bg-card p-3 pr-20 shadow-lg">
-        <Button type="button" variant="ghost" size="lg" onClick={onCancel}>
-          Bekor qilish
-        </Button>
-        <Button type="submit" size="lg" loading={saving}>
+            <div className="flex flex-wrap gap-1.5">
+              {['person', 'phone_number', 'telegram_username']
+                .filter((t) => t !== root.type)
+                .map((t) => (
+                  <Button
+                    key={t}
+                    type="button"
+                    variant="outline"
+                    onClick={() => add(newItem(root.key, t))}
+                  >
+                    <Plus /> {relationLabel({ type: t, relation: 'LINK' }, root.type)}
+                  </Button>
+                ))}
+              {canTransfer(root.type) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => add(transferItem(root, 'TRANSFER_OUT'))}
+                >
+                  <Plus /> O‘tkazma
+                </Button>
+              )}
+              <AddMenu parent={root} labels={labels} onAdd={add}>
+                <Button type="button" variant="outline">
+                  <Plus /> Boshqa
+                </Button>
+              </AddMenu>
+            </div>
+          </Section>
+
+          <Section
+            plain={isNew}
+            title="Qayerda ro‘yxatga olingan?"
+            hint="Bilmasangiz, bo‘sh qoldiring"
+          >
+            <div className={cn('grid grid-cols-1 gap-3', !isNew && 'sm:grid-cols-2')}>
+              <select
+                aria-label="Qayerda ro‘yxatga olingan"
+                value={draft.region_id ?? ''}
+                onChange={(e) => change({ region_id: e.target.value || null })}
+                className={SELECT}
+              >
+                <option value="">Viloyat tanlanmagan</option>
+                {regions?.items.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <Input
+                value={draft.case_number}
+                maxLength={100}
+                aria-label="Ish raqami"
+                placeholder="Ish raqami"
+                className={FIELD}
+                onChange={(e) => change({ case_number: e.target.value })}
+              />
+            </div>
+          </Section>
+        </>
+      )}
+
+      <div
+        className={cn(
+          'sticky bottom-0 z-10 flex justify-end gap-2 border-border bg-card',
+          isNew ? 'border-t px-4 py-3' : 'rounded-xl border p-3 pr-20 shadow-lg',
+        )}
+      >
+        {!isNew && (
+          <Button type="button" variant="ghost" size="lg" onClick={onCancel}>
+            Bekor qilish
+          </Button>
+        )}
+        <Button type="submit" size="lg" className={cn(isNew && 'w-full')} loading={saving}>
           Saqlash
         </Button>
       </div>

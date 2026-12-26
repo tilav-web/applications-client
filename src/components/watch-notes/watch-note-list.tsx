@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { Loader2, Search } from 'lucide-react';
+import { Loader2, NotebookText, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -29,10 +29,11 @@ export function WatchNoteList() {
     staleTime: 30_000,
   });
   const notes = query.data?.pages.flatMap((p) => p.items);
+  const total = query.data?.pages[0]?.meta.total ?? 0;
 
   return (
-    <div className="rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
+    <section aria-label="Eslatmalar" className="min-w-0 rounded-xl border border-border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
         <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -43,7 +44,10 @@ export function WatchNoteList() {
             className="h-9 pl-8"
           />
         </div>
-        <div className="flex gap-1.5">
+        {total > 0 && (
+          <span className="px-1 text-xs text-muted-foreground tabular-nums">{total} ta</span>
+        )}
+        <div className="flex gap-1 rounded-lg bg-muted p-0.5">
           {[false, true].map((v) => (
             <button
               key={String(v)}
@@ -51,10 +55,10 @@ export function WatchNoteList() {
               aria-pressed={mine === v}
               onClick={() => setMine(v)}
               className={cn(
-                'cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+                'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
                 mine === v
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  ? 'bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {v ? 'Meniki' : 'Hammasi'}
@@ -68,16 +72,28 @@ export function WatchNoteList() {
         ) : query.isError ? (
           <p className="p-6 text-center text-sm text-danger">{getErrorMessage(query.error)}</p>
         ) : !notes?.length ? (
-          <p className="p-8 text-center text-sm text-muted-foreground">
-            {term
-              ? 'Bunday eslatma topilmadi'
-              : 'Hali eslatma yo‘q. Shubhali karta yoki raqam uchrasa, shu yerga saqlab qo‘ying.'}
-          </p>
+          <div className="flex flex-col items-center px-6 py-14 text-center">
+            <NotebookText className="h-8 w-8 text-muted-foreground/50" aria-hidden />
+            <p className="mt-3 text-sm font-semibold text-foreground">
+              {term
+                ? 'Bunday eslatma topilmadi'
+                : mine
+                  ? 'Siz hali eslatma yozmagansiz'
+                  : 'Hali eslatma yo‘q'}
+            </p>
+            {!term && (
+              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+                Shubhali karta yoki raqamni yozib qo‘ying: keyin arizada uchrasa, tizim eslatadi.
+              </p>
+            )}
+          </div>
         ) : (
           <>
-            {notes.map((n) => (
-              <WatchNoteRow key={n.id} note={n} onOpen={() => navigate(`/watch-notes/${n.id}`)} />
-            ))}
+            <div className="divide-y divide-border/60">
+              {notes.map((n) => (
+                <WatchNoteRow key={n.id} note={n} onOpen={() => navigate(`/watch-notes/${n.id}`)} />
+              ))}
+            </div>
             {query.hasNextPage && (
               <Button
                 variant="ghost"
@@ -91,6 +107,6 @@ export function WatchNoteList() {
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }

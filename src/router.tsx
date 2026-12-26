@@ -78,8 +78,8 @@ const WatchNotesPage = lazy(() =>
 const WatchNotePage = lazy(() =>
   import('@/pages/watch-notes-page').then((m) => ({ default: m.WatchNotePage })),
 );
-const WatchNoteFormPage = lazy(() =>
-  import('@/pages/watch-notes-page').then((m) => ({ default: m.WatchNoteFormPage })),
+const WatchNoteEditPage = lazy(() =>
+  import('@/pages/watch-notes-page').then((m) => ({ default: m.WatchNoteEditPage })),
 );
 const LoginPage = lazy(() => import('@/pages/login-page').then((m) => ({ default: m.LoginPage })));
 const MapSettingsPage = lazy(() =>
@@ -212,11 +212,7 @@ export const router = createBrowserRouter([
           },
           {
             path: 'watch-notes/new',
-            element: (
-              <RoleRoute allowedRoles={WATCH_NOTE_ROLES}>
-                <WatchNoteFormPage />
-              </RoleRoute>
-            ),
+            element: <Navigate to="/watch-notes" replace />,
           },
           {
             path: 'watch-notes/:id',
@@ -230,7 +226,7 @@ export const router = createBrowserRouter([
             path: 'watch-notes/:id/edit',
             element: (
               <RoleRoute allowedRoles={WATCH_NOTE_ROLES}>
-                <WatchNoteFormPage />
+                <WatchNoteEditPage />
               </RoleRoute>
             ),
           },

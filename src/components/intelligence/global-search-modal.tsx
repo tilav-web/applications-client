@@ -7,7 +7,7 @@ import {
   FileText,
   Fingerprint,
   Loader2,
-  NotebookPen,
+  NotebookText,
   Phone,
   Search,
   ShieldAlert,
@@ -136,7 +136,7 @@ export function GlobalSearchModal() {
 
   const items = useMemo(() => data?.items || [], [data]);
 
-  // Eslatmalar: menyudan tashqari shu oynadan ham ochiladi
+  // Eslatmalar menyuda yo'q, shu oynadan ochiladi
   const canUseNotes = useAuthStore((s) => canUseWatchNotes(s.user?.role));
   const noteParams = { search: debouncedQuery.trim(), limit: 3 };
   const notesQuery = useQuery({
@@ -153,8 +153,10 @@ export function GlobalSearchModal() {
     setOpen(false);
     navigate(path, { state });
   };
-  // Qiymat manzil satriga yozilmaydi: karta raqami brauzer tarixida qolmasin
-  const createNote = () => goToNotes('/watch-notes/new', { value: query.trim() });
+  // Yozilgan qiymat sahifadagi yangi eslatma formasiga tushadi. Manzil satriga yozilmaydi:
+  // karta raqami brauzer tarixida qolmasin
+  const typed = query.trim().length >= 3 ? query.trim() : '';
+  const openNotes = () => goToNotes('/watch-notes', typed ? { value: typed } : undefined);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -189,7 +191,7 @@ export function GlobalSearchModal() {
       if (e.key === 'Enter' && canUseNotes && settled && query.trim().length >= 3) {
         e.preventDefault();
         if (notes[0]) goToNotes(`/watch-notes/${notes[0].id}`);
-        else if (category === 'all') createNote();
+        else if (category === 'all') openNotes();
       }
       return;
     }
@@ -422,25 +424,20 @@ export function GlobalSearchModal() {
         </div>
 
         {canUseNotes && (
-          <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2">
+          <div className="border-t border-border/60 p-2">
             <button
               type="button"
-              onClick={createNote}
-              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+              onClick={openNotes}
+              className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <NotebookPen className="h-4 w-4 shrink-0 text-primary" />
-              <span className="truncate">
-                {query.trim().length >= 3
-                  ? `«${query.trim()}» — eslatmaga saqlash`
-                  : 'Eslatma yozish'}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => goToNotes('/watch-notes')}
-              className="shrink-0 cursor-pointer rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              Barcha eslatmalar
+              <NotebookText className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              <span className="text-sm font-medium text-foreground">Eslatmalar</span>
+              {typed && (
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  «{typed}» bilan yangi eslatma
+                </span>
+              )}
+              <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </button>
           </div>
         )}

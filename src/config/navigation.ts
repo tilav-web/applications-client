@@ -126,6 +126,7 @@ export const navigationConfig: NavItem[] = [
     path: '/watch-notes',
     icon: NotebookText,
     category: 'records',
+    hidden: true, // Ctrl+K dan ochiladi
     allowedRoles: WATCH_NOTE_ROLES,
     description: 'Hali arizada uchramagan shubhali izlar',
   },

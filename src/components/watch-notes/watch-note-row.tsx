@@ -1,20 +1,34 @@
 import type { WatchNoteSummary } from '@/lib/api';
 import { formatDateDMY } from '@/lib/date';
+import { cn } from '@/lib/utils';
 
 import { RoleBadge } from './role-badge';
-import { formatTraceValue, traceMeta } from './trace-types';
+import { formatTraceValue, ROLE_META, traceMeta } from './trace-types';
 
 /** Ro'yxat va Ctrl+K dagi bitta eslatma: iz, roli va nega saqlangani */
 export function WatchNoteRow({ note, onOpen }: { note: WatchNoteSummary; onOpen: () => void }) {
   const Icon = traceMeta(note.root?.type ?? '').icon;
-  const where = [note.region_name, note.author_name, formatDateDMY(note.created_at)];
+  const where = [
+    note.region_name,
+    note.case_number && `ish № ${note.case_number}`,
+    note.author_name,
+  ];
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full cursor-pointer items-start gap-3 px-3 py-3 text-left transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span
+        className={cn(
+          'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border',
+          note.root?.role
+            ? ROLE_META[note.root.role].className
+            : 'border-border bg-muted text-muted-foreground',
+        )}
+      >
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           <span className="truncate font-mono text-sm font-bold text-foreground">
@@ -22,17 +36,20 @@ export function WatchNoteRow({ note, onOpen }: { note: WatchNoteSummary; onOpen:
           </span>
           {note.root?.role && <RoleBadge role={note.root.role} />}
           {note.items_count > 1 && (
-            <span className="text-[11px] text-muted-foreground">+{note.items_count - 1} ta iz</span>
+            <span className="text-xs text-muted-foreground">+{note.items_count - 1} ta iz</span>
           )}
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+            {formatDateDMY(note.created_at)}
+          </span>
         </span>
-        <span className="mt-0.5 line-clamp-2 block text-xs text-foreground/90">{note.reason}</span>
+        <span className="mt-0.5 line-clamp-2 block text-sm text-foreground/90">{note.reason}</span>
         {note.matched && (
           <span className="mt-0.5 block truncate text-xs text-warning">
             Mos keldi: {traceMeta(note.matched.type).label}{' '}
             {formatTraceValue(note.matched.type, note.matched.value)}
           </span>
         )}
-        <span className="mt-0.5 block text-[11px] text-muted-foreground">
+        <span className="mt-1 block text-xs text-muted-foreground empty:hidden">
           {where.filter(Boolean).join(' · ')}
         </span>
       </span>

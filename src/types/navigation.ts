@@ -16,6 +16,8 @@ export interface NavItem {
   icon: LucideIcon;
   category: 'main' | 'records' | 'analytics' | 'operations' | 'management' | 'system';
   badge?: string;
+  /** Yon menyuda ko'rinmaydi, faqat sahifa sarlavhasi uchun turadi */
+  hidden?: boolean;
   allowedRoles: string[]; // ['*'] for all, or specific roles like ['SUPER_ADMIN', 'ADMIN']
   requiresRoot?: boolean;
   description?: string;

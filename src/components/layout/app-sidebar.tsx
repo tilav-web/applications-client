@@ -40,6 +40,7 @@ export const AppSidebar = memo(function AppSidebar() {
   const allowedItems = userRole
     ? navigationConfig.filter(
         (item) =>
+          !item.hidden &&
           (item.allowedRoles.includes('*') || item.allowedRoles.includes(userRole)) &&
           (!item.requiresRoot || isRootSuperAdmin),
       )
