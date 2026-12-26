@@ -11,6 +11,7 @@ import {
   Gavel,
   Loader2,
   type LucideIcon,
+  NotebookText,
   RefreshCw,
   SearchCheck,
   Send,
@@ -112,6 +113,12 @@ const PREF_GROUPS: Array<{ title: string; items: PrefItem[] }> = [
         icon: CreditCard,
         label: 'Takroriy firibgar kartalari',
         desc: 'Bir karta 2+ murojaatda yoki boshqa tumanda chiqqanda',
+      },
+      {
+        key: 'watch_match',
+        icon: NotebookText,
+        label: 'Eslatmadagi izlar',
+        desc: 'Eslatmaga olingan karta, telefon yoki profil bazamizda chiqqanda',
       },
       {
         key: 'sla',

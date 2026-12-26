@@ -24,3 +24,8 @@ const WATCH_NOTE_ROLES = ['SUPER_ADMIN', 'ADMIN', 'BOSS', 'STAFF', 'INSPECTOR'];
 export function canUseWatchNotes(role: string | null | undefined): boolean {
   return WATCH_NOTE_ROLES.includes(role ?? '');
 }
+
+/** Tuman hodimlari faqat o'z yozuvidagi moslikni ko'radi (eslatmalarning o'zini emas) */
+export function canSeeRecordMatches(role: string | null | undefined): boolean {
+  return canUseWatchNotes(role) || role === 'DISTRICT_OFFICER' || role === 'OPERATOR';
+}

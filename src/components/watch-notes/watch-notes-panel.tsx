@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useMemo, useRef, useState } from 'react';
@@ -18,6 +18,14 @@ import { WatchNoteList } from './watch-note-list';
 import { WatchNoteView } from './watch-note-view';
 
 const EMPTY_LABELS: ReadonlyMap<string, string> = new Map();
+
+/** Eslatma o'zgarsa ro'yxat, formadagi belgi va yozuv sahifasidagi tasma ham yangilanadi */
+const invalidateLookups = (client: QueryClient) =>
+  Promise.all(
+    ['list', 'check', 'record'].map((part) =>
+      client.invalidateQueries({ queryKey: [...queryKeys.watchNotes.all, part] }),
+    ),
+  );
 
 function Editor({
   view,
@@ -41,9 +49,13 @@ function Editor({
     mutationFn: (payload: SaveWatchNotePayload) => watchNotesApi.save(view.id, payload),
     onSuccess: async (note) => {
       queryClient.setQueryData(queryKeys.watchNotes.detail(note.id), note);
-      toast.success('Eslatma saqlandi', { position: 'bottom-left' });
+      if (note.matches_total > 0) {
+        toast.warning('Eslatma saqlandi: bu iz bazamizda ham bor', { position: 'bottom-left' });
+      } else {
+        toast.success('Eslatma saqlandi', { position: 'bottom-left' });
+      }
       onSaved(note.id);
-      await queryClient.invalidateQueries({ queryKey: ['watch-notes', 'list'] });
+      await invalidateLookups(queryClient);
     },
     onError: (e) => toast.error('Saqlanmadi', { description: getErrorMessage(e) }),
   });
@@ -78,7 +90,7 @@ function Viewer({ id, labels }: { id: string; labels: ReadonlyMap<string, string
     onSuccess: async () => {
       toast.success('Eslatma o‘chirildi', { position: 'bottom-left' });
       open({ mode: 'list' });
-      await queryClient.invalidateQueries({ queryKey: ['watch-notes', 'list'] });
+      await invalidateLookups(queryClient);
     },
     onError: (e) => toast.error('O‘chirilmadi', { description: getErrorMessage(e) }),
   });

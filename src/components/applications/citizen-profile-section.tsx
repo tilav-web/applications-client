@@ -7,6 +7,7 @@ import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
 import { Input } from '@/components/ui/input';
 import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { PhoneInput } from '@/components/ui/phone-input';
+import { WatchHitBadge } from '@/components/watch-notes/watch-hit-badge';
 import { formatDateDMY } from '@/lib/date';
 import { isCrossScriptMatch } from '@/lib/transliterate';
 import type { Citizen, District, Neighborhood } from '@/types/models';
@@ -229,7 +230,10 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Telefon Raqami</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-foreground">Telefon Raqami</label>
+              <WatchHitBadge type="phone_number" value={citizenForm.phone_number} />
+            </div>
             <PhoneInput
               value={citizenForm.phone_number}
               onFocus={() => {
@@ -246,10 +250,15 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
         {/* 3-Qator: Pasport ma'lumotlari, JSHSHIR (PINFL) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>Pasport Seriya & Raqam (Qidiruv)</span>
-              <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-foreground">
+                Pasport Seriya & Raqam (Qidiruv)
+              </label>
+              <span className="flex items-center gap-2">
+                <WatchHitBadge type="passport" value={citizenForm.passport} />
+                <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
+              </span>
+            </div>
             <Input
               placeholder="AA1234567"
               value={citizenForm.passport}
@@ -268,10 +277,15 @@ export const CitizenProfileSection = memo(function CitizenProfileSection({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground flex items-center justify-between">
-              <span>JSHSHIR (PINFL - 14 ta raqam)</span>
-              <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-foreground">
+                JSHSHIR (PINFL - 14 ta raqam)
+              </label>
+              <span className="flex items-center gap-2">
+                <WatchHitBadge type="pinfl" value={citizenForm.pinfl} />
+                <span className="text-[10px] text-muted-foreground font-normal">Ixtiyoriy</span>
+              </span>
+            </div>
             <Input
               placeholder="30101901234567"
               value={citizenForm.pinfl}

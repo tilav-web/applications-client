@@ -48,6 +48,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { FemaleIcon, MaleIcon } from '@/components/ui/gender-icons';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { toast } from '@/components/ui/sonner';
+import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { usePermissions } from '@/hooks/use-permissions';
 import { usePrintDocument } from '@/hooks/use-print-document';
@@ -638,6 +639,7 @@ export function ApplicationDetailPage() {
 
   return (
     <div className="w-full space-y-4 pb-16">
+      <WatchMatchStrip kind="APPLICATION" recordId={app.id} />
       {printDoc.printing && (
         <ApplicationPrintDocument
           app={app}

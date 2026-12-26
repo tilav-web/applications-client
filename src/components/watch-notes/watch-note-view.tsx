@@ -1,11 +1,13 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { WatchNoteDetail } from '@/lib/api';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { formatAmountInput } from '@/lib/formatters';
+import { useWatchNotesStore } from '@/store/use-watch-notes-store';
 
 import { noteTreeRows } from './note-draft';
 import { RoleBadge } from './role-badge';
@@ -17,6 +19,50 @@ interface Props {
   deleting: boolean;
   onEdit: () => void;
   onDelete: () => void;
+}
+
+const RECORD_LABELS = {
+  APPLICATION: 'Murojaat',
+  CRIMINAL_CASE: 'Jinoyat ishi',
+  DETECTED_CRIME: 'Aniqlangan jinoyat',
+};
+const STATUS_LABELS = {
+  NEW: { text: 'Javob kutilmoqda', className: 'text-warning' },
+  CONFIRMED: { text: 'Tasdiqlangan', className: 'text-success' },
+  REJECTED: { text: 'Aloqasi yo‘q', className: 'text-muted-foreground' },
+};
+
+function NoteMatches({ note }: { note: WatchNoteDetail }) {
+  const close = useWatchNotesStore((s) => s.close);
+  return (
+    <section className="rounded-lg border border-border p-3">
+      <h3 className="text-sm font-bold text-foreground">Bizning bazada: {note.matches_total}</h3>
+      <ul className="mt-1.5 max-h-64 space-y-1.5 overflow-y-auto">
+        {note.matches.map((m) => (
+          <li key={m.id} className="text-xs">
+            <span className="flex flex-wrap items-center justify-between gap-x-2">
+              <Link
+                to={m.link_url}
+                onClick={close}
+                className="font-semibold text-primary hover:underline"
+              >
+                {RECORD_LABELS[m.record_kind]} № {m.number ?? 'raqamsiz'}
+              </Link>
+              <span className={STATUS_LABELS[m.status].className}>
+                {STATUS_LABELS[m.status].text}
+              </span>
+            </span>
+            <span className="text-muted-foreground">{formatTraceValue(m.type, m.value)}</span>
+          </li>
+        ))}
+      </ul>
+      {note.matches_total > note.matches.length && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Yana {note.matches_total - note.matches.length} ta yozuv bor
+        </p>
+      )}
+    </section>
+  );
 }
 
 export function WatchNoteView({ note, labels, deleting, onEdit, onDelete }: Props) {
@@ -41,6 +87,7 @@ export function WatchNoteView({ note, labels, deleting, onEdit, onDelete }: Prop
               .join(', ')}
           </p>
         )}
+        {note.matches_total > 0 && <NoteMatches note={note} />}
         <ul className="space-y-1">
           {noteTreeRows(note.items).map(({ item, depth, parentType }) => {
             const Icon = traceMeta(item.type).icon;

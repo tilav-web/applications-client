@@ -119,6 +119,13 @@ export const ROLE_META: Record<WatchRole, { label: string; className: string }> 
   VICTIM: { label: 'Jabrlanuvchi', className: 'border-info/40 bg-info/10 text-info' },
 };
 
+/** Bir necha rol bo'lsa rangni eng xavflisi belgilaydi; roli yozilmagan iz — shubhali */
+export function worstRole(roles: ReadonlyArray<WatchRole | null>): WatchRole {
+  const known = roles.map((r) => r ?? 'SUSPICIOUS');
+  const order: WatchRole[] = ['FRAUDSTER', 'SUSPECT', 'SUSPICIOUS', 'VICTIM'];
+  return order.find((r) => known.includes(r)) ?? 'SUSPICIOUS';
+}
+
 /** Tugunning ota izga munosabati: "egasi", "pul o'tgan" va h.k. */
 export function relationLabel(
   item: { type: string; relation: string },

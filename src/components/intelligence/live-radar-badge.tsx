@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { WatchHitBadge } from '@/components/watch-notes/watch-hit-badge';
 import { useDebounce } from '@/hooks/use-debounce';
 import { intelligenceApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -16,12 +17,25 @@ interface LiveRadarBadgeProps {
   className?: string;
 }
 
+/** Bazadagi va eslatmalardagi moslik: karta/telefon maydoni bor hamma formada bitta joydan chiqadi */
+export function LiveRadarBadge({
+  watch = true,
+  ...props
+}: LiveRadarBadgeProps & { watch?: boolean }) {
+  return (
+    <>
+      <RadarBadge {...props} />
+      {watch && <WatchHitBadge type={props.type} value={props.value} />}
+    </>
+  );
+}
+
 const formatMoney = (val?: number | null) => {
   if (!val) return '0 UZS';
   return `${new Intl.NumberFormat('uz-UZ').format(Math.round(val))} UZS`;
 };
 
-export function LiveRadarBadge({ type, value, excludeAppId, className }: LiveRadarBadgeProps) {
+function RadarBadge({ type, value, excludeAppId, className }: LiveRadarBadgeProps) {
   const navigate = useNavigate();
   const debouncedValue = useDebounce((value || '').trim(), 380);
 

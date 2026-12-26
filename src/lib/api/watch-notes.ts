@@ -34,8 +34,40 @@ export interface WatchNoteSummary extends WatchNoteHead {
   matched: WatchNoteItem | null;
 }
 
+export type WatchRecordKind = 'APPLICATION' | 'CRIMINAL_CASE' | 'DETECTED_CRIME';
+export type WatchMatchStatus = 'NEW' | 'CONFIRMED' | 'REJECTED';
+
+/** Eslatmadagi iz uchragan yozuvimiz */
+export interface WatchNoteMatch {
+  id: string;
+  status: WatchMatchStatus;
+  record_kind: WatchRecordKind;
+  record_id: string;
+  number: string | null;
+  link_url: string;
+  type: string;
+  value: string;
+  created_at: string;
+}
+
 export interface WatchNoteDetail extends WatchNoteHead {
   items: WatchNoteItem[];
+  matches: WatchNoteMatch[];
+  matches_total: number;
+}
+
+type MatchHead = Pick<WatchNoteHead, 'reason' | 'region_name' | 'author_name' | 'created_at'> & {
+  note_id: string;
+};
+type MatchedTrace = Pick<WatchNoteItem, 'type' | 'value' | 'role'>;
+
+/** Formada yozilgan qiymat topilgan eslatma */
+export type WatchHit = MatchHead & MatchedTrace;
+
+/** Yozuv sahifasidagi javob berilmagan moslik */
+export interface RecordWatchMatch extends MatchHead {
+  match_ids: string[];
+  traces: MatchedTrace[];
 }
 
 export interface SaveWatchNoteItem {
@@ -70,6 +102,17 @@ export const watchNotesApi = {
     id
       ? (await apiClient.put<WatchNoteDetail>(`/watch-notes/${id}`, data)).data
       : (await apiClient.post<WatchNoteDetail>('/watch-notes', data)).data,
+  check: async (type: string, value: string) =>
+    (await apiClient.get<WatchHit[]>('/watch-notes/check', { params: { type, value } })).data,
+  forRecord: async (kind: WatchRecordKind, recordId: string) =>
+    (
+      await apiClient.get<RecordWatchMatch[]>('/watch-notes/matches', {
+        params: { kind, record_id: recordId },
+      })
+    ).data,
+  decide: async (noteId: string, ids: string[], status: WatchMatchStatus) => {
+    await apiClient.patch(`/watch-notes/${noteId}/matches`, { ids, status });
+  },
   remove: async (id: string) => {
     await apiClient.delete(`/watch-notes/${id}`);
   },

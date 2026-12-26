@@ -86,6 +86,8 @@ export const queryKeys = {
     all: ['watch-notes'] as const,
     list: (params: object) => ['watch-notes', 'list', params] as const,
     detail: (id: string) => ['watch-notes', 'detail', id] as const,
+    check: (type: string, value: string) => ['watch-notes', 'check', type, value] as const,
+    record: (kind: string, id: string) => ['watch-notes', 'record', kind, id] as const,
   },
   recordHistory: {
     all: ['record-history'] as const,

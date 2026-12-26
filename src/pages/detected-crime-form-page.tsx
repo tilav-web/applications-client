@@ -47,6 +47,7 @@ import { EntitySearchSelect } from '@/components/ui/entity-search-select';
 import { Input } from '@/components/ui/input';
 import { MahallaSearchSelect } from '@/components/ui/mahalla-search-select';
 import { toast } from '@/components/ui/sonner';
+import { WatchHitBadge } from '@/components/watch-notes/watch-hit-badge';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
@@ -90,6 +91,19 @@ interface SuspectDraft {
   is_repeat_offender: boolean;
   repeat_info?: string;
   notes: string;
+}
+
+/** Ashyoviy dalil qiymati qaysi iz turi (server ham shunday ajratadi) */
+function evidenceTraceType(type: EvidenceType, value: string): string | null {
+  if (type === 'BANK_CARD') return 'card_number';
+  if (type === 'CRYPTO_WALLET') return 'crypto_wallet';
+  if (type !== 'PHONE' && type !== 'SIM_CARD') return null;
+  return value.replace(/\D/g, '').length === 15 ? 'imei' : 'phone_number';
+}
+
+function EvidenceWatchBadge({ type, value }: { type: EvidenceType; value: string }) {
+  const traceType = evidenceTraceType(type, value);
+  return traceType && <WatchHitBadge type={traceType} value={value} />;
 }
 
 const EVIDENCE_TYPE_OPTIONS: Array<{ value: EvidenceType; label: string }> = [
@@ -1415,7 +1429,9 @@ export function DetectedCrimeFormPage() {
                     className="h-9 text-xs font-mono"
                   />
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <WatchHitBadge type="passport" value={newCitizen.passport} />
+                  <WatchHitBadge type="phone_number" value={newCitizen.phone_number} />
                   <Button
                     type="button"
                     variant="outline"
@@ -1666,6 +1682,10 @@ export function DetectedCrimeFormPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
                     <div className="flex items-center gap-2">
+                      <EvidenceWatchBadge
+                        type={ev.evidence_type}
+                        value={ev.identifier_value || ''}
+                      />
                       <label className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md border border-input bg-muted/30 hover:bg-muted cursor-pointer">
                         <Upload className="h-3 w-3 text-primary" />
                         {uploadingIdx === idx

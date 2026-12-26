@@ -32,6 +32,8 @@ const existingCitizen: Citizen = {
   updated_at: '2026-01-01T00:00:00Z',
 };
 
+vi.mock('@/components/watch-notes/watch-hit-badge', () => ({ WatchHitBadge: () => null }));
+
 describe('CitizenProfileSection (AGENTS.md §1.B deduplication UX)', () => {
   const buildProps = (overrides: Partial<Parameters<typeof CitizenProfileSection>[0]> = {}) => ({
     applicationNumber: '',

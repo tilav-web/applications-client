@@ -350,6 +350,7 @@ export interface NotificationItem {
     | 'STATUS_CHANGED'
     | 'RECORD_CHANGED'
     | 'RESPONSIBILITY_LOST'
+    | 'WATCH_MATCH'
     | 'SECURITY_ALERT'
     | 'DAILY_DIGEST'
     | 'SYSTEM';
@@ -368,6 +369,7 @@ export interface NotificationPrefs {
   telegram_enabled: boolean;
   high_value: boolean;
   cross_case: boolean;
+  watch_match: boolean;
   sla: boolean;
   new_application: boolean;
   new_criminal_case: boolean;

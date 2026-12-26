@@ -22,7 +22,9 @@ import { type NotificationItem, notificationsApi, reportsApi } from '@/lib/api';
 import { formatDayMonthTime } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/use-auth-store';
 import { useImportJobsStore } from '@/store/use-import-jobs-store';
+import { canUseWatchNotes, useWatchNotesStore } from '@/store/use-watch-notes-store';
 
 const NOTIFICATIONS_PAGE_SIZE = 20;
 
@@ -32,11 +34,23 @@ const RESPONSIBILITY_NOTICES: ReadonlySet<NotificationItem['type']> = new Set([
   'NEW_DETECTED_CRIME',
   'RESPONSIBILITY_ASSIGNED',
   'CRIME_METHOD_ASSIGNED',
+  'WATCH_MATCH',
 ]);
 
 /** Hodimning mas'uliyatiga tegishli xabar — ro'yxatda ajralib turadi va toast chiqadi */
 function isResponsibilityNotice(type: NotificationItem['type']): boolean {
   return RESPONSIBILITY_NOTICES.has(type);
+}
+
+/** Iz bir necha yozuvda chiqqan bo'lsa, ro'yxati turgan eslatmaning o'zi ochiladi */
+function openNoteOf(item: NotificationItem): boolean {
+  const noteId = item.metadata?.note_id;
+  if (item.type !== 'WATCH_MATCH' || typeof noteId !== 'string') return false;
+  if (item.metadata?.count === 1 || !canUseWatchNotes(useAuthStore.getState().user?.role)) {
+    return false;
+  }
+  useWatchNotesStore.getState().open({ mode: 'view', id: noteId });
+  return true;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -168,7 +182,7 @@ export function NotificationBell() {
                 label: 'Ko‘rish',
                 onClick: () => {
                   markRead(item.id);
-                  navigate(item.link_url!);
+                  if (!openNoteOf(item)) navigate(item.link_url!);
                 },
               }
             : undefined,
@@ -216,7 +230,9 @@ export function NotificationBell() {
     if (typeof recordId === 'string') {
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(recordId) });
     }
-    if (item.link_url) {
+    if (openNoteOf(item)) {
+      setOpen(false);
+    } else if (item.link_url) {
       setOpen(false);
       navigate(item.link_url);
     }

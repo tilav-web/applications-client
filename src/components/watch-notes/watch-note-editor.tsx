@@ -266,7 +266,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
             />
           </div>
           <div className="flex flex-wrap items-center gap-2 empty:hidden">
-            <LiveRadarBadge type={root.type} value={root.value} />
+            <LiveRadarBadge type={root.type} value={root.value} watch={false} />
             {isNew && <AlreadyNoted value={root.value} />}
           </div>
         </div>
@@ -318,7 +318,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
                   <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                     <meta.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span>{label}</span>
-                    <LiveRadarBadge type={item.type} value={item.value} />
+                    <LiveRadarBadge type={item.type} value={item.value} watch={false} />
                     <span className="ml-auto flex items-center gap-1">
                       <RoleMenu
                         role={item.role}

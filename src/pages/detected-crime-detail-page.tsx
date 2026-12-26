@@ -34,6 +34,7 @@ import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-build
 import { EntityHistorySection } from '@/components/audit/entity-history-section';
 import { DetectedCrimePrintDocument } from '@/components/detected-crimes/detected-crime-print-document';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
+import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 
@@ -351,6 +352,7 @@ export function DetectedCrimeDetailPage() {
 
   return (
     <div className="w-full space-y-6 pb-16">
+      <WatchMatchStrip kind="DETECTED_CRIME" recordId={item.id} />
       {printDoc.printing && (
         <DetectedCrimePrintDocument
           item={item}

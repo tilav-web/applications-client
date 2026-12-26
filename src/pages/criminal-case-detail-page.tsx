@@ -40,6 +40,7 @@ import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applica
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
@@ -176,6 +177,7 @@ export function CriminalCaseDetailPage() {
 
   return (
     <div className="space-y-5">
+      <WatchMatchStrip kind="CRIMINAL_CASE" recordId={id!} />
       {/* Top action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Button
