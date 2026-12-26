@@ -136,7 +136,7 @@ export function GlobalSearchModal() {
 
   const items = useMemo(() => data?.items || [], [data]);
 
-  // Eslatmalar: menyuda alohida joy olmaydi, shu oynadan ochiladi
+  // Eslatmalar: menyudan tashqari shu oynadan ham ochiladi
   const canUseNotes = useAuthStore((s) => canUseWatchNotes(s.user?.role));
   const noteParams = { search: debouncedQuery.trim(), limit: 3 };
   const notesQuery = useQuery({

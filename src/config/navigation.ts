@@ -16,6 +16,7 @@ import {
   Map,
   MonitorPlay,
   Network,
+  NotebookText,
   Radar,
   Settings,
   Share2,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import { STAFF_ACTIVITY_ROLES } from '@/lib/staff-activity';
+import { WATCH_NOTE_ROLES } from '@/store/use-watch-notes-store';
 import type { NavItem } from '@/types/navigation';
 
 export const navigationConfig: NavItem[] = [
@@ -117,6 +119,15 @@ export const navigationConfig: NavItem[] = [
         description: 'Kartalar sxemasi, ortogonal ulanishlar va bog‘langan arizalar ro‘yxati',
       },
     ],
+  },
+  {
+    id: 'watch-notes',
+    title: 'Eslatmalar',
+    path: '/watch-notes',
+    icon: NotebookText,
+    category: 'records',
+    allowedRoles: WATCH_NOTE_ROLES,
+    description: 'Hali arizada uchramagan shubhali izlar',
   },
   {
     id: 'reports',
