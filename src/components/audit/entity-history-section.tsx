@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, History } from 'lucide-react';
 import { lazy, memo, Suspense, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { Card, CardContent } from '@/components/ui/card';
 import type { HistoryEntityType } from '@/lib/api';
@@ -14,13 +15,23 @@ interface EntityHistorySectionProps {
   defaultOpen?: boolean;
 }
 
-/** Yozuv sahifalari uchun yig'iladigan «Tarix» bo'limi. */
-export const EntityHistorySection = memo(function EntityHistorySection({
+/** Yozuv sahifalari uchun yig'iladigan «Tarix» bo'limi. `?change=<blok>` — xabardan kelgan o'zgarish. */
+export const EntityHistorySection = memo(function EntityHistorySection(
+  props: EntityHistorySectionProps,
+) {
+  const [params] = useSearchParams();
+  const change = params.get('change');
+  // Boshqa xabar bosilsa bo'lim yangidan ochiladi
+  return <HistoryCard key={change ?? ''} {...props} change={change} />;
+});
+
+function HistoryCard({
   entityType,
   entityId,
   defaultOpen = false,
-}: EntityHistorySectionProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  change,
+}: EntityHistorySectionProps & { change: string | null }) {
+  const [open, setOpen] = useState(defaultOpen || Boolean(change));
 
   return (
     <Card>
@@ -40,10 +51,10 @@ export const EntityHistorySection = memo(function EntityHistorySection({
       {open && (
         <CardContent className="pt-0">
           <Suspense fallback={<p className="text-xs text-muted-foreground py-3">Yuklanmoqda...</p>}>
-            <EntityHistoryPanel entityType={entityType} entityId={entityId} />
+            <EntityHistoryPanel entityType={entityType} entityId={entityId} highlight={change} />
           </Suspense>
         </CardContent>
       )}
     </Card>
   );
-});
+}

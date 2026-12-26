@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ChevronDown, Eye, History, Link2, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -22,6 +22,8 @@ import { ChangeFields } from './change-fields';
 
 const EMPTY_VIEWERS: RecordViewer[] = [];
 const PAGE_SIZE = 10;
+/** Xabardagi o'zgarish birinchi sahifada bo'lmasa, shuncha sahifagacha qidiriladi */
+const MAX_SEARCH_PAGES = 10;
 
 const ACTION_ICONS: Record<HistoryAction, typeof Pencil> = {
   CREATE: Plus,
@@ -56,13 +58,29 @@ const Note = ({ children, danger }: { children: string; danger?: boolean }) => (
 );
 
 /** Bitta saqlash: bir gapli xulosa, bosilsa — eski va yangi qiymatlar */
-const HistoryRow = memo(function HistoryRow({ block }: { block: HistoryBlock }) {
-  const [open, setOpen] = useState(false);
+const HistoryRow = memo(function HistoryRow({
+  block,
+  highlighted,
+}: {
+  block: HistoryBlock;
+  highlighted: boolean;
+}) {
+  const [open, setOpen] = useState(highlighted);
+  const rowRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView({ block: 'center' });
+  }, [highlighted]);
   const Icon = ACTION_ICONS[block.action];
   const hasDetails = block.changes.some((c) => c.fields.length > 0);
 
   return (
-    <li className="relative pl-8">
+    <li
+      ref={rowRef}
+      className={cn(
+        'relative pl-8',
+        highlighted && 'rounded-md bg-primary/5 ring-1 ring-primary/40',
+      )}
+    >
       <span className="absolute left-0 top-1.5 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-muted-foreground">
         <Icon className="h-3 w-3" aria-hidden="true" />
       </span>
@@ -115,8 +133,8 @@ const HistoryRow = memo(function HistoryRow({ block }: { block: HistoryBlock }) 
   );
 });
 
-function ChangesTimeline({ entityType, entityId }: EntityHistoryPanelProps) {
-  const { data, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
+function ChangesTimeline({ entityType, entityId, highlight }: EntityHistoryPanelProps) {
+  const { data, isLoading, isError, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage } =
     useInfiniteQuery({
       queryKey: queryKeys.recordHistory.changes(entityType, entityId),
       queryFn: ({ pageParam }) =>
@@ -128,7 +146,8 @@ function ChangesTimeline({ entityType, entityId }: EntityHistoryPanelProps) {
         }),
       initialPageParam: 1,
       getNextPageParam: (last) => (last.meta.hasNextPage ? last.meta.page + 1 : undefined),
-      staleTime: 30_000,
+      // Xabardan kelinganda keshda bu o'zgarish hali bo'lmasligi mumkin
+      staleTime: highlight ? 0 : 30_000,
       enabled: Boolean(entityId),
     });
 
@@ -147,6 +166,16 @@ function ChangesTimeline({ entityType, entityId }: EntityHistoryPanelProps) {
     return out;
   }, [data]);
 
+  const pages = data?.pages;
+  const keepSearching =
+    Boolean(highlight && pages && hasNextPage) &&
+    !isFetching &&
+    pages!.length < MAX_SEARCH_PAGES &&
+    !pages!.some((p) => p.items.some((b) => b.id === highlight));
+  useEffect(() => {
+    if (keepSearching) void fetchNextPage();
+  }, [keepSearching, fetchNextPage]);
+
   if (isLoading) return <Note>Tarix yuklanmoqda...</Note>;
   if (isError) return <Note danger>Tarixni yuklab bo‘lmadi</Note>;
 
@@ -159,7 +188,7 @@ function ChangesTimeline({ entityType, entityId }: EntityHistoryPanelProps) {
           <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">{day.label}</h4>
           <ul className="relative space-y-1 before:absolute before:bottom-3 before:left-3 before:top-3 before:w-px before:bg-border">
             {day.blocks.map((block) => (
-              <HistoryRow key={block.id} block={block} />
+              <HistoryRow key={block.id} block={block} highlighted={block.id === highlight} />
             ))}
           </ul>
         </section>
@@ -233,6 +262,8 @@ function RecordViewers({ entityType, entityId }: EntityHistoryPanelProps) {
 interface EntityHistoryPanelProps {
   entityType: HistoryEntityType;
   entityId: string;
+  /** Ochib ajratib ko'rsatiladigan o'zgarish (blok id) */
+  highlight?: string | null;
 }
 
 /** Yozuv sahifasidagi «Tarix»: o'zgarishlar vaqt chizig'i va (rahbariyatga) kim ko'rgani. */

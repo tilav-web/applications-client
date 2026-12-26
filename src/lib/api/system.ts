@@ -346,7 +346,10 @@ export interface NotificationItem {
     | 'RESPONSIBILITY_ASSIGNED'
     /** Eski yozuvlar uchun — endi yuborilmaydi */
     | 'CRIME_METHOD_ASSIGNED'
+    /** Eski yozuvlar va rahbarga muddat uzaytirish xabari */
     | 'STATUS_CHANGED'
+    | 'RECORD_CHANGED'
+    | 'RESPONSIBILITY_LOST'
     | 'SECURITY_ALERT'
     | 'DAILY_DIGEST'
     | 'SYSTEM';
@@ -374,6 +377,31 @@ export interface NotificationPrefs {
   security: boolean;
   /** Yangi yozuv xabarida ko'rinadigan maydonlar */
   app_feed: AppFeedPrefs;
+  /** Xabar turi -> qayerga borishi. O'zgarishlar bo'lim bo'yicha: `changed:APPLICATION` */
+  channels: Record<string, ChannelPrefs>;
+  changes: ChangeRules;
+}
+
+export interface ChannelPrefs {
+  bell: boolean;
+  telegram: boolean;
+}
+
+/** Bo'lim -> maydon -> yoqiq/o'chiq (faqat standartdan farqi) */
+export type ChangeRules = Record<string, Record<string, boolean>>;
+
+export interface ChangeCatalogGroup {
+  key: string;
+  label: string;
+  default_on: boolean;
+  fields: Array<{ key: string; label: string }>;
+}
+
+export interface ChangeCatalogSection {
+  kind: string;
+  label: string;
+  noun: string;
+  groups: ChangeCatalogGroup[];
 }
 
 export type AppFeedField =
@@ -461,6 +489,11 @@ export const notificationsApi = {
   },
   getPreferences: async () => {
     const res = await apiClient.get<MyNotificationPrefsResponse>('/notifications/preferences');
+    return res.data;
+  },
+  /** O'zgarish xabarlari uchun bo'limlar va tanlanadigan maydonlar */
+  getCatalog: async () => {
+    const res = await apiClient.get<{ sections: ChangeCatalogSection[] }>('/notifications/catalog');
     return res.data;
   },
   updatePreferences: async (data: Partial<NotificationPrefs>) => {

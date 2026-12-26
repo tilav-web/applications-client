@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EntityChangeItem, HistoryBlock } from '@/lib/api';
@@ -58,11 +59,13 @@ const page = (
   },
 });
 
-function open(type: 'application' | 'citizen' = 'application') {
+function open(type: 'application' | 'citizen' = 'application', url = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <EntityHistorySection entityType={type} entityId="a1" />
+      <MemoryRouter initialEntries={[url]}>
+        <EntityHistorySection entityType={type} entityId="a1" />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -104,6 +107,18 @@ describe('EntityHistorySection', () => {
     await screen.findByText('Murojaat kiritildi');
     expect(screen.getAllByText('Jinoyat usuli, O‘tkazma: summa')).toHaveLength(1);
     expect(apiMocks.getHistory).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+  });
+
+  it('xabardan kelganda kerakli o‘zgarish topilib, ochiq holda ko‘rsatiladi', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    apiMocks.getHistory
+      .mockResolvedValueOnce(page([block({ id: 'yangi', title: 'Muddat' })], { next: true }))
+      .mockResolvedValueOnce(page([block()], { n: 2 }));
+    open('application', '/?change=r1');
+    expect(await screen.findByText('700 000')).toBeTruthy();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(apiMocks.getHistory).toHaveBeenCalledTimes(2);
   });
 
   it('bo‘sh holat va jurnal boshlangan sana', async () => {

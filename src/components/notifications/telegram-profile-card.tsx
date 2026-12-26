@@ -25,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { toast } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import {
+  type ChannelPrefs,
   type MyNotificationPrefsResponse,
   type NotificationPrefs,
   notificationsApi,
@@ -34,13 +35,17 @@ import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 
 import { AppFeedSettings } from './app-feed-settings';
+import { ChangeRulesSettings } from './change-rules-settings';
 
 const PREFS_KEY = ['my-notification-prefs'] as const;
 
-type BoolPrefKey = Exclude<keyof NotificationPrefs, 'app_feed' | 'telegram_enabled' | 'security'>;
+const CATALOG_KEY = ['notification-catalog'] as const;
+const NO_KINDS: string[] = [];
+const CHANNEL_OFF: ChannelPrefs = { bell: false, telegram: false };
 
 interface PrefItem {
-  key: BoolPrefKey;
+  /** `prefs.channels` kaliti */
+  key: string;
   icon: LucideIcon;
   label: string;
   desc: string;
@@ -68,16 +73,33 @@ const PREF_GROUPS: Array<{ title: string; items: PrefItem[] }> = [
         label: 'Yangi aniqlangan jinoyatlar',
         desc: 'Mas’uliyatingizga mos aniqlangan jinoyat kiritilganda',
       },
+    ],
+  },
+  {
+    title: 'Tegishli yozuvdagi o‘zgarishlar',
+    items: [
       {
-        key: 'status_changed',
+        key: 'changed:APPLICATION',
         icon: RefreshCw,
-        label: 'Holat o‘zgarishlari',
-        desc: 'Sizga tegishli murojaat holati yangilanganda',
+        label: 'Murojaatlar: o‘zgarishlar',
+        desc: 'Nima, nimadan nimaga, kim va qachon o‘zgartirgani',
+      },
+      {
+        key: 'changed:CRIMINAL_CASE',
+        icon: RefreshCw,
+        label: 'Qo‘zg‘atilgan jinoyatlar: o‘zgarishlar',
+        desc: 'Qaysi ma’lumotlar ekanini 3-bo‘limda tanlaysiz',
+      },
+      {
+        key: 'changed:DETECTED_CRIME',
+        icon: RefreshCw,
+        label: 'Aniqlangan jinoyatlar: o‘zgarishlar',
+        desc: 'Qaysi ma’lumotlar ekanini 3-bo‘limda tanlaysiz',
       },
     ],
   },
   {
-    title: 'Ogohlantirishlar',
+    title: 'Ogohlantirish va hisobot',
     items: [
       {
         key: 'high_value',
@@ -95,13 +117,8 @@ const PREF_GROUPS: Array<{ title: string; items: PrefItem[] }> = [
         key: 'sla',
         icon: Timer,
         label: 'Muddat nazorati (SLA)',
-        desc: 'Muddat tugashiga 1–2 kun qolganda yoki o‘tganda',
+        desc: 'Muddat tugashiga 72 va 24 soat qolganda, tugaganda',
       },
-    ],
-  },
-  {
-    title: 'Hisobot',
-    items: [
       {
         key: 'daily_digest',
         icon: CalendarDays,
@@ -171,6 +188,12 @@ export function TelegramProfileCard() {
     refetchInterval: (q) => (deepLink && !q.state.data?.telegram_connected ? 5000 : false),
   });
 
+  const { data: catalog, isError: catalogError } = useQuery({
+    queryKey: CATALOG_KEY,
+    queryFn: () => notificationsApi.getCatalog(),
+    staleTime: 10 * 60_000,
+  });
+
   const generateLinkMut = useMutation({
     mutationFn: () => notificationsApi.generateTelegramLink(),
     onSuccess: (res) => {
@@ -207,13 +230,19 @@ export function TelegramProfileCard() {
       if (prev)
         queryClient.setQueryData<MyNotificationPrefsResponse>(PREFS_KEY, {
           ...prev,
-          prefs: { ...prev.prefs, ...patch },
+          prefs: {
+            ...prev.prefs,
+            ...patch,
+            channels: { ...prev.prefs.channels, ...patch.channels },
+            changes: { ...prev.prefs.changes, ...patch.changes },
+          },
         });
       return { prev };
     },
     onSuccess: (res, patch) => {
       queryClient.setQueryData(PREFS_KEY, res);
       if (patch.app_feed) toast.success('Xabar mazmuni saqlandi');
+      if (patch.changes) toast.success('O‘zgarish xabarlari saqlandi');
     },
     onError: (err, _patch, ctx) => {
       if (ctx?.prev) queryClient.setQueryData(PREFS_KEY, ctx.prev);
@@ -239,9 +268,15 @@ export function TelegramProfileCard() {
   const prefs = data?.prefs;
   const isConnected = Boolean(data?.telegram_connected);
   const linking = Boolean(deepLink) && !isConnected;
-  const enabledCount = prefs
-    ? PREF_GROUPS.flatMap((g) => g.items).filter((i) => prefs[i.key]).length
-    : 0;
+  const channelOf = (key: string): ChannelPrefs => prefs?.channels[key] ?? CHANNEL_OFF;
+  const telegramOn = isConnected && Boolean(prefs?.telegram_enabled);
+  // Telegram ulanmagan bo'lsa uning kaliti hisobga olinmaydi: xabar baribir kelmaydi
+  const isAnyOn = (key: string) => channelOf(key).bell || (channelOf(key).telegram && telegramOn);
+  const setChannel = (key: string, patch: Partial<ChannelPrefs>) =>
+    updatePrefsMut.mutate({ channels: { [key]: { ...channelOf(key), ...patch } } });
+  const enabledCount = PREF_GROUPS.flatMap((g) => g.items).filter((i) => isAnyOn(i.key)).length;
+  const silentKinds =
+    catalog?.sections.map((x) => x.kind).filter((kind) => !isAnyOn(`changed:${kind}`)) ?? NO_KINDS;
   const totalCount = PREF_GROUPS.flatMap((g) => g.items).length;
 
   return (
@@ -410,7 +445,7 @@ export function TelegramProfileCard() {
               title="Nimalar haqida xabar olaman"
               desc={`${enabledCount} / ${totalCount} ta yoqilgan · o‘zgarish darhol saqlanadi`}
               action={
-                updatePrefsMut.isPending && !updatePrefsMut.variables?.app_feed ? (
+                updatePrefsMut.isPending && updatePrefsMut.variables?.channels ? (
                   <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     Saqlanmoqda
@@ -418,22 +453,36 @@ export function TelegramProfileCard() {
                 ) : null
               }
             >
+              {!telegramOn && (
+                <p className="mb-2 text-[11.5px] text-muted-foreground">
+                  {isConnected
+                    ? 'Telegram kalitlari ishlashi uchun yuqorida “Telegramga yuborish”ni yoqing.'
+                    : 'Telegram kalitlari ishlashi uchun avval Telegramni ulang.'}
+                </p>
+              )}
               <div className="grid gap-3 lg:grid-cols-3">
                 {PREF_GROUPS.map((g) => (
                   <div
                     key={g.title}
                     className="rounded-xl border border-border/70 bg-background/60"
                   >
-                    <div className="border-b border-border/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {g.title}
+                    <div className="flex items-center gap-2 border-b border-border/60 px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <span className="flex-1">{g.title}</span>
+                      <span className="flex w-9 justify-center" title="Tizimdagi qo‘ng‘iroqcha">
+                        <Bell className="h-3.5 w-3.5" aria-label="Qo‘ng‘iroqcha" />
+                      </span>
+                      <span className="flex w-9 justify-center" title="Telegram">
+                        <Send className="h-3.5 w-3.5" aria-label="Telegram" />
+                      </span>
                     </div>
                     <ul className="divide-y divide-border/50">
                       {g.items.map((item) => {
                         const Icon = item.icon;
-                        const on = Boolean(prefs[item.key]);
+                        const ch = channelOf(item.key);
+                        const on = isAnyOn(item.key);
                         return (
                           <li key={item.key}>
-                            <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2.5 hover:bg-muted/40">
+                            <div className="flex items-center gap-2 px-3 py-2.5">
                               <span
                                 className={cn(
                                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors',
@@ -453,11 +502,17 @@ export function TelegramProfileCard() {
                                 </span>
                               </span>
                               <Switch
-                                checked={on}
-                                onCheckedChange={(v) => updatePrefsMut.mutate({ [item.key]: v })}
-                                aria-label={item.label}
+                                checked={ch.bell}
+                                onCheckedChange={(v) => setChannel(item.key, { bell: v })}
+                                aria-label={`${item.label}: qo‘ng‘iroqcha`}
                               />
-                            </label>
+                              <Switch
+                                checked={ch.telegram && telegramOn}
+                                disabled={!telegramOn}
+                                onCheckedChange={(v) => setChannel(item.key, { telegram: v })}
+                                aria-label={`${item.label}: Telegram`}
+                              />
+                            </div>
                           </li>
                         );
                       })}
@@ -467,9 +522,30 @@ export function TelegramProfileCard() {
               </div>
             </Section>
 
-            {/* 3. Mas'uliyat */}
+            {/* 3. Qaysi o'zgarishlar */}
             <Section
               n={3}
+              title="Qaysi o‘zgarishlar haqida"
+              desc="Har bo‘limda qaysi ma’lumot o‘zgarsa yoki qo‘shilsa xabar kelishini belgilang"
+            >
+              {catalog ? (
+                <ChangeRulesSettings
+                  sections={catalog.sections}
+                  value={prefs.changes}
+                  silentKinds={silentKinds}
+                  saving={updatePrefsMut.isPending && Boolean(updatePrefsMut.variables?.changes)}
+                  onSave={(changes) => updatePrefsMut.mutate({ changes })}
+                />
+              ) : catalogError ? (
+                <p className="text-xs text-danger">Maydonlar ro‘yxatini yuklab bo‘lmadi</p>
+              ) : (
+                <div className="h-40 animate-pulse rounded-xl bg-muted/40" />
+              )}
+            </Section>
+
+            {/* 4. Mas'uliyat */}
+            <Section
+              n={4}
               title="Mening mas’uliyatim"
               desc={
                 data?.district_scope
@@ -480,14 +556,14 @@ export function TelegramProfileCard() {
               <MyResponsibilities />
             </Section>
 
-            {/* 4. Xabar mazmuni */}
+            {/* 5. Xabar mazmuni */}
             <Section
-              n={4}
+              n={5}
               title="Yangi murojaat xabari mazmuni"
               desc="Xabarda qaysi ma’lumotlar bo‘lishini belgilang"
             >
               <DependsOn
-                on={prefs.new_application}
+                on={isAnyOn('new_application')}
                 hint="“Yangi murojaatlar” o‘chiq. Xabar kelishi uchun yuqorida yoqing."
               >
                 <AppFeedSettings

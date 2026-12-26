@@ -14,6 +14,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 
+import { ChangeLines } from '@/components/notifications/change-lines';
+import { parseChangeNotice } from '@/components/notifications/change-notice';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
 import { type NotificationItem, notificationsApi, reportsApi } from '@/lib/api';
@@ -208,6 +210,11 @@ export function NotificationBell() {
   const handleItemClick = (item: NotificationItem) => {
     if (!item.is_read) {
       markRead(item.id);
+    }
+    // O'zgargan yozuvning ochiq yoki keshdagi sahifasi ham yangi holatni ko'rsatsin
+    const recordId = item.metadata?.record_id;
+    if (typeof recordId === 'string') {
+      void queryClient.invalidateQueries({ predicate: (q) => q.queryKey.includes(recordId) });
     }
     if (item.link_url) {
       setOpen(false);
@@ -433,6 +440,7 @@ export function NotificationBell() {
                         item.type === 'DAILY_DIGEST' && Boolean(item.metadata?.excelExportType);
                       const isMine = isResponsibilityNotice(item.type);
                       const isDownloading = downloadingId === item.id;
+                      const change = parseChangeNotice(item);
                       return (
                         <div
                           key={item.id}
@@ -470,7 +478,7 @@ export function NotificationBell() {
                                   </span>
                                 )}
                                 <span
-                                  className={`text-xs truncate ${
+                                  className={`text-xs ${change ? 'wrap-break-word' : 'truncate'} ${
                                     !item.is_read
                                       ? 'font-bold text-foreground'
                                       : 'font-medium text-muted-foreground'
@@ -488,15 +496,19 @@ export function NotificationBell() {
                                 </span>
                               )}
                             </div>
-                            <p
-                              className={`text-[11px] whitespace-pre-line ${
-                                isMine
-                                  ? 'text-foreground/90 leading-relaxed'
-                                  : 'text-muted-foreground line-clamp-3'
-                              }`}
-                            >
-                              {item.message}
-                            </p>
+                            {change ? (
+                              <ChangeLines notice={change} />
+                            ) : (
+                              <p
+                                className={`text-[11px] whitespace-pre-line ${
+                                  isMine
+                                    ? 'text-foreground/90 leading-relaxed'
+                                    : 'text-muted-foreground line-clamp-3'
+                                }`}
+                              >
+                                {item.message}
+                              </p>
+                            )}
                             <div className="flex items-center justify-between gap-2 pt-0.5">
                               <span className="text-[10px] text-muted-foreground/70">
                                 {formatRelativeTime(item.created_at)}
