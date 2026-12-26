@@ -45,7 +45,7 @@ const show = (ui: React.ReactNode) =>
 
 beforeEach(() => {
   asRole('STAFF');
-  useWatchNotesStore.setState({ view: null });
+  useWatchNotesStore.setState({ noteId: null });
   api.decide.mockResolvedValue(undefined);
 });
 afterEach(() => {
@@ -68,7 +68,7 @@ describe('WatchHitBadge', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Eslatmada bor' }));
     expect(screen.getByText('Oldindan pul so‘ragan')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ko‘rish' }));
-    expect(useWatchNotesStore.getState().view).toEqual({ mode: 'view', id: 'n1' });
+    expect(useWatchNotesStore.getState().noteId).toBe('n1');
   });
 
   it('asks nothing for short values and for district officers', async () => {

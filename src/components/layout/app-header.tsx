@@ -59,6 +59,12 @@ export const AppHeader = memo(function AppHeader() {
         description: 'Karta rekvizitlari, egasi (Fuqaro) va bog‘langan telefon raqamlari',
       };
     }
+    if (location.pathname.startsWith('/watch-notes')) {
+      return {
+        title: 'Eslatmalar',
+        description: 'Hali arizada uchramagan shubhali izlar',
+      };
+    }
     for (const item of navigationConfig) {
       if (!item.children?.length) continue;
       const exactChild = item.children.find((child) => location.pathname === child.path);

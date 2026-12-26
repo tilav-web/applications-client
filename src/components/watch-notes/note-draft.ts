@@ -5,7 +5,7 @@ import type {
   WatchRelation,
   WatchRole,
 } from '@/lib/api';
-import { cleanAmount } from '@/lib/formatters';
+import { cleanAmount, formatAmountInput } from '@/lib/formatters';
 
 import { detectTraceType } from './trace-types';
 
@@ -28,6 +28,13 @@ export interface NoteDraft {
   /** Birinchisi — asosiy iz; ota tugun doim bolasidan oldin turadi */
   items: DraftItem[];
 }
+
+/**
+ * Summa ekranda qanday ko'rinsa, xuddi shunday saqlanadi: aks holda "5 000 000 so'm" raqam bo'lib
+ * ko'rinib, bazaga bo'sh ketadi. Oxiridagi yakka vergul — tiyin ajratuvchisi.
+ */
+export const amountFromInput = (raw: string): string =>
+  formatAmountInput(raw.replace(/^([^,]*),(\d{0,2})$/, '$1.$2'));
 
 let seq = 0;
 export function newItem(

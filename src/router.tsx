@@ -7,6 +7,7 @@ import { AppLayout } from '@/components/layout/app-layout';
 import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { RouteErrorBoundary } from '@/components/ui/route-error-boundary';
 import { STAFF_ACTIVITY_ROLES } from '@/lib/staff-activity';
+import { WATCH_NOTE_ROLES } from '@/store/use-watch-notes-store';
 
 // Code-splitting (har bir sahifa alohida yengil chunk sifatida yuklanadi — tez sahifa almashishi + skeleton)
 const AgentLogsPage = lazy(() =>
@@ -70,6 +71,15 @@ const DetectedCrimesPage = lazy(() =>
 );
 const FinancialFlowPage = lazy(() =>
   import('@/pages/financial-flow-page').then((m) => ({ default: m.FinancialFlowPage })),
+);
+const WatchNotesPage = lazy(() =>
+  import('@/pages/watch-notes-page').then((m) => ({ default: m.WatchNotesPage })),
+);
+const WatchNotePage = lazy(() =>
+  import('@/pages/watch-notes-page').then((m) => ({ default: m.WatchNotePage })),
+);
+const WatchNoteFormPage = lazy(() =>
+  import('@/pages/watch-notes-page').then((m) => ({ default: m.WatchNoteFormPage })),
 );
 const LoginPage = lazy(() => import('@/pages/login-page').then((m) => ({ default: m.LoginPage })));
 const MapSettingsPage = lazy(() =>
@@ -191,6 +201,38 @@ export const router = createBrowserRouter([
           {
             path: 'applications/:id',
             element: <ApplicationDetailPage />,
+          },
+          {
+            path: 'watch-notes',
+            element: (
+              <RoleRoute allowedRoles={WATCH_NOTE_ROLES}>
+                <WatchNotesPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'watch-notes/new',
+            element: (
+              <RoleRoute allowedRoles={WATCH_NOTE_ROLES}>
+                <WatchNoteFormPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'watch-notes/:id',
+            element: (
+              <RoleRoute allowedRoles={WATCH_NOTE_ROLES}>
+                <WatchNotePage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'watch-notes/:id/edit',
+            element: (
+              <RoleRoute allowedRoles={WATCH_NOTE_ROLES}>
+                <WatchNoteFormPage />
+              </RoleRoute>
+            ),
           },
           {
             path: 'criminal-cases',

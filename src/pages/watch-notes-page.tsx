@@ -1,0 +1,210 @@
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
+
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { toast } from '@/components/ui/sonner';
+import { draftFromNote, emptyDraft } from '@/components/watch-notes/note-draft';
+import { useTraceLabels } from '@/components/watch-notes/use-trace-labels';
+import { WatchNoteEditor } from '@/components/watch-notes/watch-note-editor';
+import { WatchNoteList } from '@/components/watch-notes/watch-note-list';
+import { WatchNoteView } from '@/components/watch-notes/watch-note-view';
+import { type SaveWatchNotePayload, watchNotesApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/error';
+import { queryKeys } from '@/lib/query-keys';
+import { useAuthStore } from '@/store/use-auth-store';
+
+/** Eslatma o'zgarsa ro'yxat, formadagi belgi va yozuv sahifasidagi tasma ham yangilanadi */
+const invalidateLookups = (client: QueryClient) =>
+  Promise.all(
+    ['list', 'check', 'record'].map((part) =>
+      client.invalidateQueries({ queryKey: [...queryKeys.watchNotes.all, part] }),
+    ),
+  );
+
+const Spinner = () => <Loader2 className="mx-auto mt-16 h-6 w-6 animate-spin text-primary" />;
+const Message = ({ text }: { text: string }) => (
+  <p className="p-10 text-center text-sm text-danger">{text}</p>
+);
+
+function BackLink({ to, children }: { to: string; children: React.ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="h-4 w-4" /> {children}
+    </Link>
+  );
+}
+
+export function WatchNotesPage() {
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-4 pb-10">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-foreground">Eslatmalar</h2>
+        <Button asChild>
+          <Link to="/watch-notes/new">
+            <Plus /> Yangi eslatma
+          </Link>
+        </Button>
+      </div>
+      <WatchNoteList />
+    </div>
+  );
+}
+
+export function WatchNotePage() {
+  const { id = '' } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const labels = useTraceLabels();
+  const [confirm, setConfirm] = useState(false);
+  const { data, isError, error } = useQuery({
+    queryKey: queryKeys.watchNotes.detail(id),
+    queryFn: () => watchNotesApi.getOne(id),
+    staleTime: 30_000,
+  });
+  const remove = useMutation({
+    mutationFn: () => watchNotesApi.remove(id),
+    onSuccess: async () => {
+      toast.success('Eslatma o‘chirildi');
+      navigate('/watch-notes', { replace: true });
+      await invalidateLookups(queryClient);
+    },
+    onError: (e) => toast.error('O‘chirilmadi', { description: getErrorMessage(e) }),
+  });
+
+  if (isError) return <Message text={getErrorMessage(error)} />;
+  if (!data) return <Spinner />;
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-4 pb-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <BackLink to="/watch-notes">Barcha eslatmalar</BackLink>
+        {data.can_edit && (
+          <div className="flex gap-2">
+            <Button
+              variant="ghost"
+              className="text-danger hover:text-danger"
+              onClick={() => setConfirm(true)}
+            >
+              <Trash2 /> O‘chirish
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to={`/watch-notes/${id}/edit`}>
+                <Pencil /> Tahrirlash
+              </Link>
+            </Button>
+          </div>
+        )}
+      </div>
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
+        <WatchNoteView note={data} labels={labels} />
+      </div>
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title="Eslatma o‘chirilsinmi?"
+        description="Bu izlar keyin tizimda uchrasa, eslatma ko‘rsatilmaydi."
+        confirmText="Ha, o‘chirish"
+        variant="destructive"
+        isLoading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      />
+    </div>
+  );
+}
+
+function NoteForm({ id, value }: { id: string | null; value: string }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const labels = useTraceLabels();
+  const dirty = useRef(false);
+  const confirmed = useRef(false);
+
+  // Tahrir doim serverdagi eng yangi holatdan boshlanadi
+  const { data, isError, error, isFetching } = useQuery({
+    queryKey: queryKeys.watchNotes.detail(id ?? 'new'),
+    queryFn: () => watchNotesApi.getOne(id!),
+    enabled: id !== null,
+    refetchOnMount: 'always',
+  });
+  const [blank] = useState(() => emptyDraft(value));
+  const [ready, setReady] = useState(id === null);
+  if (!ready && data && !isFetching) setReady(true);
+
+  const save = useMutation({
+    mutationFn: (payload: SaveWatchNotePayload) => watchNotesApi.save(id, payload),
+    onSuccess: async (note) => {
+      queryClient.setQueryData(queryKeys.watchNotes.detail(note.id), note);
+      if (note.matches_total > 0) toast.warning('Eslatma saqlandi: bu iz bazamizda ham bor');
+      else toast.success('Eslatma saqlandi');
+      dirty.current = false;
+      navigate(`/watch-notes/${note.id}`, { replace: true });
+      await invalidateLookups(queryClient);
+    },
+    onError: (e) => toast.error('Saqlanmadi', { description: getErrorMessage(e) }),
+  });
+
+  // Saqlanmagan matn bexosdan yo'qolmasin: ichki havolalar va oynani yopish
+  const blocker = useBlocker(() => dirty.current && useAuthStore.getState().isAuthenticated);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  if (isError) return <Message text={getErrorMessage(error)} />;
+  if (!ready || (id && !data)) return <Spinner />;
+  const back = id ? `/watch-notes/${id}` : '/watch-notes';
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-bold text-foreground">
+          {id ? 'Eslatmani tahrirlash' : 'Yangi eslatma'}
+        </h2>
+        <BackLink to={back}>{id ? 'Eslatmaga qaytish' : 'Barcha eslatmalar'}</BackLink>
+      </div>
+      <WatchNoteEditor
+        initial={data ? draftFromNote(data) : blank}
+        isNew={id === null}
+        labels={labels}
+        saving={save.isPending}
+        onDirty={() => {
+          dirty.current = true;
+        }}
+        onCancel={() => navigate(back)}
+        onSave={(p) => save.mutate(p)}
+      />
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(o) => {
+          if (!o && !confirmed.current) blocker.reset?.();
+        }}
+        title="Saqlamasdan chiqilsinmi?"
+        description="Yozganlaringiz yo‘qoladi."
+        confirmText="Ha, chiqish"
+        cancelText="Davom ettirish"
+        variant="destructive"
+        onConfirm={() => {
+          confirmed.current = true;
+          blocker.proceed?.();
+        }}
+      />
+    </div>
+  );
+}
+
+/** Yangi (`/watch-notes/new`) va tahrir (`/watch-notes/:id/edit`). Boshlang'ich iz qidiruvdan state bilan keladi. */
+export function WatchNoteFormPage() {
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const value = (location.state as { value?: unknown } | null)?.value;
+  return (
+    <NoteForm key={location.key} id={id ?? null} value={typeof value === 'string' ? value : ''} />
+  );
+}

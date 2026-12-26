@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ list: vi.fn(), getOne: vi.fn(), save: vi.fn(), remove: vi.fn() }));
@@ -12,11 +12,11 @@ vi.mock('@/lib/api', async (original) => ({
   intelligenceApi: { checkRadar: vi.fn().mockResolvedValue({ found: false }) },
 }));
 
-import { useWatchNotesStore } from '@/store/use-watch-notes-store';
+import { WatchNoteFormPage, WatchNotePage, WatchNotesPage } from '@/pages/watch-notes-page';
+import { useAuthStore } from '@/store/use-auth-store';
 
-import { buildPayload, emptyDraft, newItem, removeBranch } from './note-draft';
+import { amountFromInput, buildPayload, emptyDraft, newItem, removeBranch } from './note-draft';
 import { detectTraceType, formatTraceValue } from './trace-types';
-import WatchNotesPanel from './watch-notes-panel';
 
 describe('detectTraceType', () => {
   it.each([
@@ -84,6 +84,24 @@ describe('note draft', () => {
     });
   });
 
+  it.each([
+    ['5 000 000 so‘m', '5 000 000', 5_000_000],
+    ['5,000,000', '5 000 000', 5_000_000],
+    ['1500,50', '1 500.50', 1500.5],
+    ['1500.5', '1 500.5', 1500.5],
+  ])('saves the amount exactly as shown: %s', (typed, shown, saved) => {
+    const amount = amountFromInput(typed);
+    expect(amount).toBe(shown);
+    const d = draft();
+    const t = newItem(d.items[0].key, 'card_number', {
+      value: '9860000000004411',
+      relation: 'TRANSFER_OUT',
+      amount,
+    });
+    const res = buildPayload({ ...d, items: [...d.items, t] });
+    expect('payload' in res && res.payload.items[1].amount).toBe(saved);
+  });
+
   it('removes a trace together with everything linked to it', () => {
     const d = draft();
     const owner = newItem(d.items[0].key, 'person');
@@ -92,42 +110,52 @@ describe('note draft', () => {
   });
 });
 
-describe('panel', () => {
-  const Harness = () => {
-    const view = useWatchNotesStore((s) => s.view);
-    return view ? <WatchNotesPanel view={view} /> : <p>yopiq</p>;
-  };
-  const show = () =>
+describe('pages', () => {
+  const show = (path: string, state?: object) => {
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <p>bosh sahifa</p> },
+        { path: '/watch-notes', element: <WatchNotesPage /> },
+        { path: '/watch-notes/new', element: <WatchNoteFormPage /> },
+        { path: '/watch-notes/:id', element: <WatchNotePage /> },
+        { path: '/watch-notes/:id/edit', element: <WatchNoteFormPage /> },
+      ],
+      { initialEntries: [{ pathname: path, state }] },
+    );
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter>
-          <Harness />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     );
+    return router;
+  };
+  const saved = {
+    id: 'n1',
+    reason: 'Oldindan pul so‘radi',
+    region_id: null,
+    case_number: null,
+    created_at: '2026-12-26T09:00:00Z',
+    can_edit: true,
+    items: [
+      { id: 'i1', parent_id: null, type: 'card_number', value: '8600000000001234', role: 'VICTIM' },
+    ],
+    matches: [],
+    matches_total: 0,
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.setState({ isAuthenticated: true });
     api.list.mockResolvedValue({ items: [], meta: { total: 0, page: 1, hasNextPage: false } });
-    useWatchNotesStore.getState().open({ mode: 'edit', id: null, value: '8600000000001234' });
-  });
-  afterEach(() => {
-    cleanup();
-    useWatchNotesStore.getState().close();
-  });
-
-  it('saves a trace with an owner', async () => {
-    const saved = {
-      id: 'n1',
-      reason: 'Oldindan pul so‘radi',
-      created_at: '2026-12-26T09:00:00Z',
-      items: [],
-    };
     api.save.mockResolvedValue(saved);
     api.getOne.mockResolvedValue(saved);
-    show();
+  });
+  afterEach(cleanup);
+
+  it('saves a trace that came from the search, with an owner', async () => {
+    const router = show('/watch-notes/new', { value: '8600000000001234' });
     expect((screen.getByLabelText('Iz turi') as HTMLSelectElement).value).toBe('card_number');
     fireEvent.change(screen.getByLabelText('Nega saqlayapsiz?'), {
       target: { value: 'Oldindan pul so‘radi' },
@@ -142,27 +170,35 @@ describe('panel', () => {
     expect(id).toBeNull();
     expect(payload.items).toHaveLength(2);
     expect(payload.items[0]).toMatchObject({ type: 'card_number', role: 'FRAUDSTER' });
-    expect(payload.items[1]).toMatchObject({
-      type: 'person',
-      parent_key: payload.items[0].key,
-    });
-    await waitFor(() =>
-      expect(useWatchNotesStore.getState().view).toEqual({ mode: 'view', id: 'n1' }),
-    );
+    expect(payload.items[1]).toMatchObject({ type: 'person', parent_key: payload.items[0].key });
+    // Saqlangach ogohlantirishsiz eslatmaning o'ziga o'tadi
+    await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes/n1'));
   });
 
-  it('asks before throwing away typed text, but closes at once when untouched', async () => {
-    show();
-    fireEvent.change(screen.getByLabelText('Nega saqlayapsiz?'), { target: { value: 'Yarim' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Yopish' }));
-    expect(await screen.findByText('Saqlamasdan chiqilsinmi?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Ha, chiqish' }));
-    expect(await screen.findByText('yopiq')).toBeTruthy();
+  it('edits an existing note', async () => {
+    const router = show('/watch-notes/n1/edit');
+    const reason = await screen.findByLabelText('Nega saqlayapsiz?');
+    expect((reason as HTMLTextAreaElement).value).toBe('Oldindan pul so‘radi');
+    fireEvent.change(reason, { target: { value: 'Yangi sabab' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Saqlash' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes/n1'));
+    expect(api.save.mock.calls[0]).toMatchObject(['n1', { reason: 'Yangi sabab' }]);
+  });
 
-    cleanup();
-    useWatchNotesStore.getState().open({ mode: 'edit', id: null, value: '' });
-    show();
-    fireEvent.click(screen.getByRole('button', { name: 'Yopish' }));
-    expect(screen.getByText('yopiq')).toBeTruthy();
+  it('asks before throwing away typed text, but leaves at once when untouched', async () => {
+    const router = show('/watch-notes/new');
+    fireEvent.change(screen.getByLabelText('Nega saqlayapsiz?'), { target: { value: 'Yarim' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bekor qilish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Davom ettirish' }));
+    await waitFor(() => expect(screen.queryByText('Saqlamasdan chiqilsinmi?')).toBeNull());
+    expect((screen.getByLabelText('Nega saqlayapsiz?') as HTMLTextAreaElement).value).toBe('Yarim');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bekor qilish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ha, chiqish' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes'));
+
+    fireEvent.click(screen.getByRole('link', { name: 'Yangi eslatma' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bekor qilish' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/watch-notes'));
   });
 });

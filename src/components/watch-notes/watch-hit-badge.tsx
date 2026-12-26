@@ -58,7 +58,7 @@ export function WatchHitBadge({ type, value }: { type: string; value: string }) 
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs"
-                onClick={() => openNote({ mode: 'view', id: hit.note_id })}
+                onClick={() => openNote(hit.note_id)}
               >
                 Ko‘rish
               </Button>

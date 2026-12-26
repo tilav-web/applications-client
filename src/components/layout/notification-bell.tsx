@@ -49,7 +49,7 @@ function openNoteOf(item: NotificationItem): boolean {
   if (item.metadata?.count === 1 || !canUseWatchNotes(useAuthStore.getState().user?.role)) {
     return false;
   }
-  useWatchNotesStore.getState().open({ mode: 'view', id: noteId });
+  useWatchNotesStore.getState().open(noteId);
   return true;
 }
 

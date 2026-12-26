@@ -26,11 +26,7 @@ import { intelligenceApi, watchNotesApi, type WatchNoteSummary } from '@/lib/api
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
-import {
-  canUseWatchNotes,
-  useWatchNotesStore,
-  type WatchNotesView,
-} from '@/store/use-watch-notes-store';
+import { canUseWatchNotes } from '@/store/use-watch-notes-store';
 import type { GlobalSearchResultItem } from '@/types/models';
 
 const EMPTY_NOTES: WatchNoteSummary[] = [];
@@ -142,7 +138,6 @@ export function GlobalSearchModal() {
 
   // Eslatmalar: menyuda alohida joy olmaydi, shu oynadan ochiladi
   const canUseNotes = useAuthStore((s) => canUseWatchNotes(s.user?.role));
-  const openNotes = useWatchNotesStore((s) => s.open);
   const noteParams = { search: debouncedQuery.trim(), limit: 3 };
   const notesQuery = useQuery({
     queryKey: queryKeys.watchNotes.list(noteParams),
@@ -154,11 +149,12 @@ export function GlobalSearchModal() {
     category === 'all' && noteParams.search.length >= 3
       ? (notesQuery.data?.items ?? EMPTY_NOTES)
       : EMPTY_NOTES;
-  const goToNotes = (view: WatchNotesView) => {
+  const goToNotes = (path: string, state?: { value: string }) => {
     setOpen(false);
-    openNotes(view);
+    navigate(path, { state });
   };
-  const createNote = () => goToNotes({ mode: 'edit', id: null, value: query.trim() });
+  // Qiymat manzil satriga yozilmaydi: karta raqami brauzer tarixida qolmasin
+  const createNote = () => goToNotes('/watch-notes/new', { value: query.trim() });
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -192,7 +188,7 @@ export function GlobalSearchModal() {
       const settled = !isFetching && !notesQuery.isFetching && query === debouncedQuery;
       if (e.key === 'Enter' && canUseNotes && settled && query.trim().length >= 3) {
         e.preventDefault();
-        if (notes[0]) goToNotes({ mode: 'view', id: notes[0].id });
+        if (notes[0]) goToNotes(`/watch-notes/${notes[0].id}`);
         else if (category === 'all') createNote();
       }
       return;
@@ -308,7 +304,7 @@ export function GlobalSearchModal() {
                 <WatchNoteRow
                   key={n.id}
                   note={n}
-                  onOpen={() => goToNotes({ mode: 'view', id: n.id })}
+                  onOpen={() => goToNotes(`/watch-notes/${n.id}`)}
                 />
               ))}
             </div>
@@ -441,7 +437,7 @@ export function GlobalSearchModal() {
             </button>
             <button
               type="button"
-              onClick={() => goToNotes({ mode: 'list' })}
+              onClick={() => goToNotes('/watch-notes')}
               className="shrink-0 cursor-pointer rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               Barcha eslatmalar

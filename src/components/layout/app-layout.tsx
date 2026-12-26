@@ -158,11 +158,11 @@ function AgentConfirmDialogGate() {
 }
 
 function WatchNotesGate() {
-  const view = useWatchNotesStore((s) => s.view);
-  if (!view) return null;
+  const noteId = useWatchNotesStore((s) => s.noteId);
+  if (!noteId) return null;
   return (
     <Suspense fallback={null}>
-      <LazyWatchNotesPanel view={view} />
+      <LazyWatchNotesPanel key={noteId} noteId={noteId} />
     </Suspense>
   );
 }

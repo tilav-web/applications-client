@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Loader2, Search } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,12 +10,11 @@ import { watchNotesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
-import { useWatchNotesStore } from '@/store/use-watch-notes-store';
 
 import { WatchNoteRow } from './watch-note-row';
 
 export function WatchNoteList() {
-  const open = useWatchNotesStore((s) => s.open);
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [mine, setMine] = useState(false);
   const term = useDebounce(search.trim(), 300);
@@ -31,9 +31,9 @@ export function WatchNoteList() {
   const notes = query.data?.pages.flatMap((p) => p.items);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="space-y-2 border-b border-border p-4">
-        <div className="relative">
+    <div className="rounded-xl border border-border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
+        <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
@@ -62,7 +62,7 @@ export function WatchNoteList() {
           ))}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="min-h-40 p-2">
         {query.isPending ? (
           <Loader2 className="mx-auto mt-10 h-5 w-5 animate-spin text-primary" />
         ) : query.isError ? (
@@ -76,7 +76,7 @@ export function WatchNoteList() {
         ) : (
           <>
             {notes.map((n) => (
-              <WatchNoteRow key={n.id} note={n} onOpen={() => open({ mode: 'view', id: n.id })} />
+              <WatchNoteRow key={n.id} note={n} onOpen={() => navigate(`/watch-notes/${n.id}`)} />
             ))}
             {query.hasNextPage && (
               <Button

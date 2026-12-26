@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { useWatchNotesStore } from '@/store/use-watch-notes-store';
 
 import {
+  amountFromInput,
   buildPayload,
   type DraftItem,
   newItem,
@@ -41,7 +42,9 @@ import {
   traceMeta,
 } from './trace-types';
 
-const FIELD = 'h-9 bg-background';
+const FIELD = 'h-10 bg-background';
+const SELECT =
+  'h-10 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const fieldId = (key: string) => `watch-item-${key}`;
 
 interface Props {
@@ -51,6 +54,7 @@ interface Props {
   labels: ReadonlyMap<string, string>;
   saving: boolean;
   onDirty: () => void;
+  onCancel: () => void;
   onSave: (payload: SaveWatchNotePayload) => void;
 }
 
@@ -172,7 +176,7 @@ function AlreadyNoted({ value }: { value: string }) {
       <button
         type="button"
         className="cursor-pointer font-semibold underline underline-offset-2"
-        onClick={() => open({ mode: 'view', id: note.id })}
+        onClick={() => open(note.id)}
       >
         Ochish
       </button>
@@ -180,7 +184,35 @@ function AlreadyNoted({ value }: { value: string }) {
   );
 }
 
-export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSave }: Props) {
+function Section({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div>
+        <h3 className="text-sm font-bold text-foreground">{title}</h3>
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function WatchNoteEditor({
+  initial,
+  isNew,
+  labels,
+  saving,
+  onDirty,
+  onCancel,
+  onSave,
+}: Props) {
   const [draft, setDraft] = useState(initial);
   // Tur qo'lda tanlangach, keyingi yozishda o'zicha almashmaydi
   const [typeLocked, setTypeLocked] = useState(!isNew);
@@ -219,13 +251,13 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
 
   return (
     <form
-      className="flex min-h-0 flex-1 flex-col"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <div className="flex-1 space-y-5 overflow-y-auto p-4">
+      <Section title="Iz" hint="Karta, telefon, Telegram, sayt yoki boshqa ma’lumot">
         <div className="space-y-1.5">
           <div className="flex gap-2">
             <select
@@ -235,7 +267,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
                 setTypeLocked(true);
                 patchItem(root.key, { type: e.target.value });
               }}
-              className="h-9 w-32 shrink-0 rounded-lg border border-input bg-background px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(SELECT, 'w-32 shrink-0 sm:w-48')}
             >
               {TRACE_TYPES.map((t) => (
                 <option key={t.type} value={t.type}>
@@ -271,19 +303,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
           </div>
         </div>
 
-        <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-foreground">Nega saqlayapsiz?</span>
-          <textarea
-            autoFocus={Boolean(root.value)}
-            rows={3}
-            maxLength={4000}
-            value={draft.reason}
-            onChange={(e) => change({ reason: e.target.value })}
-            placeholder="Masalan: avto savdosi e’lonida oldindan pul so‘radi"
-            className="w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-
+        <p className="text-xs font-medium text-foreground">Kimga tegishli?</p>
         <div role="radiogroup" aria-label="Kimga tegishli" className="flex flex-wrap gap-1.5">
           {ROLE_ORDER.map((r) => (
             <button
@@ -293,7 +313,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
               aria-checked={root.role === r}
               onClick={() => patchItem(root.key, { role: r })}
               className={cn(
-                'cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors',
+                'cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
                 root.role === r
                   ? ROLE_META[r].className
                   : 'border-border text-muted-foreground hover:text-foreground',
@@ -303,7 +323,25 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
             </button>
           ))}
         </div>
+      </Section>
 
+      <Section title="Nega saqlayapsiz?" hint="Keyin ariza kelganda shu matn ko‘rsatiladi">
+        <textarea
+          autoFocus={Boolean(root.value)}
+          rows={5}
+          aria-label="Nega saqlayapsiz?"
+          maxLength={4000}
+          value={draft.reason}
+          onChange={(e) => change({ reason: e.target.value })}
+          placeholder="Masalan: avto savdosi e’lonida oldindan pul so‘radi"
+          className="w-full resize-y rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </Section>
+
+      <Section
+        title="Unga ulangan ma’lumotlar"
+        hint="Egasi, telefoni, Telegrami, pul o‘tgan kartalar. Bittasi mos kelsa ham ogohlantiradi."
+      >
         {rows.length > 0 && (
           <ul className="space-y-3">
             {rows.map(({ item, depth, parentType }) => {
@@ -315,7 +353,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
                   className="space-y-1"
                   style={{ paddingLeft: Math.min(depth - 1, 4) * 20 }}
                 >
-                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <meta.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span>{label}</span>
                     <LiveRadarBadge type={item.type} value={item.value} watch={false} />
@@ -357,20 +395,22 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
                     onChange={(e) => patchItem(item.key, { value: e.target.value })}
                   />
                   {item.relation !== 'LINK' && (
-                    <div className="flex gap-2">
+                    <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_auto_auto]">
                       <Input
                         value={formatAmountInput(item.amount)}
                         inputMode="decimal"
                         aria-label="Summa"
                         placeholder="Summa"
                         className={FIELD}
-                        onChange={(e) => patchItem(item.key, { amount: e.target.value })}
+                        onChange={(e) =>
+                          patchItem(item.key, { amount: amountFromInput(e.target.value) })
+                        }
                       />
                       <select
                         aria-label="Valyuta"
                         value={item.currency}
                         onChange={(e) => patchItem(item.key, { currency: e.target.value })}
-                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs text-foreground"
+                        className={SELECT}
                       >
                         {['UZS', 'USD', 'EUR', 'RUB', 'USDT'].map((c) => (
                           <option key={c}>{c}</option>
@@ -380,7 +420,7 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
                         type="date"
                         value={item.date}
                         aria-label="O‘tkazma sanasi"
-                        className={FIELD}
+                        className={cn(FIELD, 'col-span-2 sm:col-span-1')}
                         onChange={(e) => patchItem(item.key, { date: e.target.value })}
                       />
                     </div>
@@ -399,7 +439,6 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
                 key={t}
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => add(newItem(root.key, t))}
               >
                 <Plus /> {relationLabel({ type: t, relation: 'LINK' }, root.type)}
@@ -409,27 +448,28 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
             <Button
               type="button"
               variant="outline"
-              size="sm"
               onClick={() => add(transferItem(root, 'TRANSFER_OUT'))}
             >
               <Plus /> O‘tkazma
             </Button>
           )}
           <AddMenu parent={root} labels={labels} onAdd={add}>
-            <Button type="button" variant="outline" size="sm">
+            <Button type="button" variant="outline">
               <Plus /> Boshqa
             </Button>
           </AddMenu>
         </div>
+      </Section>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <Section title="Qayerda ro‘yxatga olingan?" hint="Bilmasangiz, bo‘sh qoldiring">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <select
             aria-label="Qayerda ro‘yxatga olingan"
             value={draft.region_id ?? ''}
             onChange={(e) => change({ region_id: e.target.value || null })}
-            className="h-9 rounded-lg border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={SELECT}
           >
-            <option value="">Qayerda ro‘yxatda?</option>
+            <option value="">Viloyat tanlanmagan</option>
             {regions?.items.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -445,8 +485,12 @@ export function WatchNoteEditor({ initial, isNew, labels, saving, onDirty, onSav
             onChange={(e) => change({ case_number: e.target.value })}
           />
         </div>
-      </div>
-      <div className="flex justify-end border-t border-border p-3">
+      </Section>
+
+      <div className="sticky bottom-0 z-10 flex justify-end gap-2 rounded-xl border border-border bg-card p-3 pr-20 shadow-lg">
+        <Button type="button" variant="ghost" size="lg" onClick={onCancel}>
+          Bekor qilish
+        </Button>
         <Button type="submit" size="lg" loading={saving}>
           Saqlash
         </Button>

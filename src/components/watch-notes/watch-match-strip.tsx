@@ -105,11 +105,7 @@ export function WatchMatchStrip({ kind, recordId }: Props) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {canOpen && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => openNote({ mode: 'view', id: match.note_id })}
-                >
+                <Button size="sm" variant="ghost" onClick={() => openNote(match.note_id)}>
                   Ko‘rish
                 </Button>
               )}

@@ -144,6 +144,7 @@ export const SECTION_LABELS: Record<string, string> = {
   audit: 'Audit',
   admin: 'Boshqaruv',
   'map-settings': 'Xarita sozlamalari',
+  'watch-notes': 'Eslatmalar',
   profile: 'Profil',
   other: 'Boshqa',
 };
