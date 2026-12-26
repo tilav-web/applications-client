@@ -30,7 +30,7 @@ vi.mock('@/lib/api', () => ({
   cardsApi: { update: mocks.cardUpdate, delete: vi.fn(), attachPhone: mocks.cardAttachPhone },
   citizensApi: { update: vi.fn(), delete: vi.fn() },
   criminalCasesApi: { update: vi.fn(), delete: vi.fn(), reanalyzeAll: mocks.reanalyzeAll },
-  detectedCrimesApi: { update: vi.fn(), delete: vi.fn() },
+  detectedCrimesApi: { update: vi.fn() },
   intelligenceApi: { syncAll: mocks.intelSyncAll },
   notificationsApi: { sendDigestNow: mocks.sendDigestNow },
   transfersApi: { update: vi.fn(), delete: vi.fn() },

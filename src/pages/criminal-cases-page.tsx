@@ -25,6 +25,7 @@ import {
 } from '@/components/criminal-cases/criminal-case-badges';
 import { CriminalCasesStatsPanel } from '@/components/criminal-cases/criminal-cases-stats-panel';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
+import { CaseSolvedDialog } from '@/components/detected-crimes/case-solved-dialog';
 import { parseFilterAmountInput } from '@/components/reports/district-report-filters.util';
 import { MineFilterHint, MineFilterToggle } from '@/components/responsibilities/mine-filter';
 import { Badge } from '@/components/ui/badge';
@@ -75,6 +76,7 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
+import { useCaseSolved } from '@/hooks/use-case-solved';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { useMineFilter } from '@/hooks/use-mine-filter';
@@ -158,8 +160,8 @@ const LINK_STATE_OPTIONS: ColumnFilterOption[] = [
 ];
 
 const SOLVED_COLUMN_OPTIONS: ColumnFilterOption[] = [
-  { value: 'true', label: 'Fosh etilgan (Ҳа)' },
-  { value: 'false', label: 'Fosh etilmagan (Йўқ)' },
+  { value: 'true', label: 'Aniqlangan (fosh etilgan)' },
+  { value: 'false', label: 'Aniqlanmagan' },
 ];
 
 const DQ_WARNING_OPTIONS: ColumnFilterOption[] = [
@@ -184,7 +186,7 @@ const CRIMINAL_CASE_FILTERS: readonly TableFilterDef[] = [
   { id: 'crime_method', label: 'Jinoyat usuli', defaultVisible: true },
   { id: 'platform', label: 'Platforma', defaultVisible: false },
   { id: 'link_state', label: 'Ariza bog‘lanishi', defaultVisible: false },
-  { id: 'is_solved', label: 'Fosh etilganlik', defaultVisible: false },
+  { id: 'is_solved', label: 'Aniqlangan (fosh etilgan)', defaultVisible: false },
   { id: 'dq_warning', label: 'Ma’lumot sifati', defaultVisible: false },
   { id: 'date_from', label: 'Qo‘zg‘atilgan (dan)', defaultVisible: false },
   { id: 'date_to', label: 'Qo‘zg‘atilgan (gacha)', defaultVisible: false },
@@ -439,27 +441,14 @@ export function CriminalCasesPage() {
     },
   });
 
-  const bulkSolvedMutation = useMutation({
-    mutationFn: ({
-      payload,
-      solved,
-    }: {
-      payload: BulkSelectionPayload<Record<string, string | undefined>>;
-      solved: boolean;
-    }) => criminalCasesApi.bulkUpdateSolved(payload, solved),
-    onSuccess: (res, vars) => {
-      toast.success(
-        `${res.affected.toLocaleString()} ta jinoyat ishi «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
-      );
-      selection.clearSelection();
-      invalidateCriminalCaseQueries(queryClient);
-    },
-    onError: (err: unknown) => {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Holatni yangilashda xatolik yuz berdi';
-      toast.error(msg);
-    },
+  /** Tasdiq kutayotgan «Aniqlangan» amali */
+  const [solvedRequest, setSolvedRequest] = useState<{
+    payload: BulkSelectionPayload<Record<string, string | undefined>>;
+    solved: boolean;
+  } | null>(null);
+  const bulkSolvedMutation = useCaseSolved(() => {
+    selection.clearSelection();
+    setSolvedRequest(null);
   });
 
   const handleRefresh = () => {
@@ -851,7 +840,7 @@ export function CriminalCasesPage() {
         return (
           <FilterSelect
             key={filterId}
-            label="Fosh etilganlik"
+            label="Aniqlangan (fosh etilgan)"
             value={isSolved}
             onChange={(val) => {
               setIsSolved(val as '' | 'true' | 'false');
@@ -859,8 +848,8 @@ export function CriminalCasesPage() {
             }}
           >
             <option value="">Barchasi</option>
-            <option value="true">Fosh etilgan (Ҳа)</option>
-            <option value="false">Fosh etilmagan (Йўқ)</option>
+            <option value="true">Aniqlangan</option>
+            <option value="false">Aniqlanmagan</option>
           </FilterSelect>
         );
       case 'date_from':
@@ -1143,11 +1132,11 @@ export function CriminalCasesPage() {
               ) : item.is_solved ? (
                 <Badge className="w-fit bg-info/15 text-info border-info/30 gap-1 text-[10px]">
                   <CheckCircle2 className="h-3 w-3" />
-                  <span>Fosh etilgan</span>
+                  <span>Aniqlangan</span>
                 </Badge>
               ) : (
                 <Badge variant="secondary" className="w-fit text-[10px]">
-                  Fosh etilmagan
+                  Aniqlanmagan
                 </Badge>
               )}
               {item.card_approval_status && (
@@ -1304,11 +1293,11 @@ export function CriminalCasesPage() {
                     {
                       code: 'KeyF',
                       enabled: canWrite && !bulkSolvedMutation.isPending,
-                      action: () =>
-                        bulkSolvedMutation.mutate({
-                          payload: { mode: 'ids', ids: [single.id] },
-                          solved: !single.is_solved,
-                        }),
+                      action: () => {
+                        const payload = { mode: 'ids' as const, ids: [single.id] };
+                        if (single.is_solved) setSolvedRequest({ payload, solved: false });
+                        else bulkSolvedMutation.mutate({ payload, solved: true });
+                      },
                     },
                     {
                       code: 'Delete',
@@ -1322,7 +1311,7 @@ export function CriminalCasesPage() {
                       code: 'KeyF',
                       enabled: !bulkSolvedMutation.isPending,
                       action: () =>
-                        bulkSolvedMutation.mutate({
+                        setSolvedRequest({
                           payload: selection.getBulkPayload(currentFilters),
                           solved: true,
                         }),
@@ -1331,7 +1320,7 @@ export function CriminalCasesPage() {
                       code: 'KeyU',
                       enabled: !bulkSolvedMutation.isPending,
                       action: () =>
-                        bulkSolvedMutation.mutate({
+                        setSolvedRequest({
                           payload: selection.getBulkPayload(currentFilters),
                           solved: false,
                         }),
@@ -1384,23 +1373,23 @@ export function CriminalCasesPage() {
 
                       <DropdownMenuItem
                         disabled={bulkSolvedMutation.isPending}
-                        onClick={() =>
-                          bulkSolvedMutation.mutate({
-                            payload: { mode: 'ids', ids: [selection.singleSelected!.id] },
-                            solved: !selection.singleSelected!.is_solved,
-                          })
-                        }
+                        onClick={() => {
+                          const single = selection.singleSelected!;
+                          const payload = { mode: 'ids' as const, ids: [single.id] };
+                          if (single.is_solved) setSolvedRequest({ payload, solved: false });
+                          else bulkSolvedMutation.mutate({ payload, solved: true });
+                        }}
                         className="gap-2 cursor-pointer text-xs py-2"
                       >
                         {selection.singleSelected.is_solved ? (
                           <>
                             <ShieldOff className="h-3.5 w-3.5 text-warning" />
-                            <span>Fosh etilmagan deb belgilash</span>
+                            <span>Aniqlangandan qaytarish</span>
                           </>
                         ) : (
                           <>
                             <ShieldCheck className="h-3.5 w-3.5 text-info" />
-                            <span>Fosh etilgan deb belgilash</span>
+                            <span>Aniqlangan qilish</span>
                           </>
                         )}
                         <TableShortcutKbd>F</TableShortcutKbd>
@@ -1424,7 +1413,7 @@ export function CriminalCasesPage() {
                   <DropdownMenuItem
                     disabled={bulkSolvedMutation.isPending}
                     onClick={() =>
-                      bulkSolvedMutation.mutate({
+                      setSolvedRequest({
                         payload: selection.getBulkPayload(currentFilters),
                         solved: true,
                       })
@@ -1433,8 +1422,7 @@ export function CriminalCasesPage() {
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>
-                      Fosh etilgan deb belgilash (
-                      {selection.effectiveSelectedCount.toLocaleString()} ta)
+                      Aniqlangan qilish ({selection.effectiveSelectedCount.toLocaleString()} ta)
                     </span>
                     <TableShortcutKbd>F</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -1442,7 +1430,7 @@ export function CriminalCasesPage() {
                   <DropdownMenuItem
                     disabled={bulkSolvedMutation.isPending}
                     onClick={() =>
-                      bulkSolvedMutation.mutate({
+                      setSolvedRequest({
                         payload: selection.getBulkPayload(currentFilters),
                         solved: false,
                       })
@@ -1451,8 +1439,8 @@ export function CriminalCasesPage() {
                   >
                     <ShieldOff className="h-3.5 w-3.5 text-warning" />
                     <span>
-                      Fosh etilmagan deb belgilash (
-                      {selection.effectiveSelectedCount.toLocaleString()} ta)
+                      Aniqlangandan qaytarish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
+                      ta)
                     </span>
                     <TableShortcutKbd>U</TableShortcutKbd>
                   </DropdownMenuItem>
@@ -1776,7 +1764,7 @@ export function CriminalCasesPage() {
                         {
                           kind: 'select',
                           id: 'is_solved',
-                          label: 'Fosh etilganlik',
+                          label: 'Aniqlangan (fosh etilgan)',
                           value: isSolved,
                           options: SOLVED_COLUMN_OPTIONS,
                           allLabel: 'Barchasi',
@@ -1949,6 +1937,23 @@ export function CriminalCasesPage() {
           }}
         />
       )}
+
+      <CaseSolvedDialog
+        open={solvedRequest !== null}
+        solved={solvedRequest?.solved}
+        onOpenChange={(open) => {
+          if (!open) setSolvedRequest(null);
+        }}
+        count={
+          solvedRequest?.payload.mode === 'ids'
+            ? solvedRequest.payload.ids.length
+            : selection.effectiveSelectedCount
+        }
+        isLoading={bulkSolvedMutation.isPending}
+        onConfirm={() => {
+          if (solvedRequest) bulkSolvedMutation.mutate(solvedRequest);
+        }}
+      />
 
       {/* O'CHIRISHNI TASDIQLASH (Arizalar bilan bir xil ConfirmDialog) */}
       <ConfirmDialog

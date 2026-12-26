@@ -196,7 +196,7 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
     {
       id: 'detected_crimes',
       title: 'Aniqlangan jinoyatlar',
-      description: "Aniqlangan jinoyatlar ro'yxati va ro'yxatga olish",
+      description: "Aniqlangan (fosh etilgan) jinoyatlar ro'yxati",
       keywords: ['aniqlangan jinoyat', 'aniqlangan jinoyatlar', 'fosh etilgan'],
     },
     {
@@ -337,20 +337,6 @@ export const SITE_AGENT_MANIFEST: SiteManifest = {
       title: "Jinoyat ishlari ro'yxati",
       description: 'Jinoyat ishlari jadvalini ochish',
       keywords: ['jinoyat ishlari', 'jinoyat ishi royxati', 'ugolovnie dela'],
-    },
-    {
-      id: 'detected_crimes.create',
-      domain_id: 'detected_crimes',
-      action_kind: 'navigate',
-      route: '/detected-crimes/create',
-      title: 'Yangi aniqlangan jinoyat kiritish',
-      description: 'Yangi aniqlangan jinoyat formasini ochish',
-      keywords: [
-        'yangi aniqlangan jinoyat',
-        'aniqlangan jinoyat yaratish',
-        'aniqlangan jinoyat qoshish',
-      ],
-      disallowed_roles: ['BOSS'],
     },
     {
       id: 'detected_crimes.list',

@@ -267,12 +267,13 @@ export const router = createBrowserRouter([
             element: <DetectedCrimesPage />,
           },
           {
+            // Aniqlangan jinoyat alohida yaratilmaydi: eski havolalar ro'yxatga yo'naltiriladi
             path: 'detected-crimes/create',
-            element: (
-              <RoleRoute disallowedRoles={['BOSS']}>
-                <DetectedCrimeFormPage />
-              </RoleRoute>
-            ),
+            element: <Navigate to="/detected-crimes" replace />,
+          },
+          {
+            path: 'detected-crimes/new',
+            element: <Navigate to="/detected-crimes" replace />,
           },
           {
             path: 'detected-crimes/:id/edit',

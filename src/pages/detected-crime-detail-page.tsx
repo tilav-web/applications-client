@@ -9,6 +9,7 @@ import {
   Download,
   Edit2,
   FileText,
+  Gavel,
   Globe,
   HardDrive,
   History,
@@ -20,6 +21,7 @@ import {
   RefreshCw,
   Scale,
   ShieldAlert,
+  ShieldOff,
   Sparkles,
   Trash2,
   TrendingUp,
@@ -27,11 +29,12 @@ import {
   Users,
 } from 'lucide-react';
 import { lazy, Suspense, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { EntityFinancialEvidenceCards } from '@/components/applications/entity-financial-evidence-cards';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { EntityHistorySection } from '@/components/audit/entity-history-section';
+import { CaseSolvedDialog } from '@/components/detected-crimes/case-solved-dialog';
 import { DetectedCrimePrintDocument } from '@/components/detected-crimes/detected-crime-print-document';
 import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
@@ -62,6 +65,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
+import { useCaseSolved } from '@/hooks/use-case-solved';
 import { usePermissions } from '@/hooks/use-permissions';
 import { usePrintDocument } from '@/hooks/use-print-document';
 import { detectedCrimesApi, documentsApi, filesApi } from '@/lib/api';
@@ -102,7 +106,7 @@ export function DetectedCrimeDetailPage() {
   const { canWrite } = usePermissions();
   useF2EditShortcut(Boolean(canWrite && id), () => navigate(`/detected-crimes/${id}/edit`));
 
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [undoOpen, setUndoOpen] = useState(false);
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [extendDays, setExtendDays] = useState('30');
   const [extendReason, setExtendReason] = useState('');
@@ -202,21 +206,17 @@ export function DetectedCrimeDetailPage() {
     onError: (err) => toast.error('Xatolik', { description: getErrorMessage(err) }),
   });
 
-  const deleteMut = useMutation({
-    mutationFn: () => detectedCrimesApi.delete(id as string),
-    onSuccess: () => {
-      void invalidateDetectedCrimeQueries(queryClient, { id });
-      toast.success('Aniqlangan jinoyat o‘chirildi');
-      navigate('/detected-crimes');
-    },
-    onError: (err) => toast.error('Xatolik', { description: getErrorMessage(err) }),
+  // Qaytarilgach bu yozuv yo'qoladi, shuning uchun jinoyat ishiga o'tiladi
+  const undoMutation = useCaseSolved(() => {
+    setUndoOpen(false);
+    navigate(`/criminal-cases/${item?.criminal_case_id}`);
   });
 
   useAgentPageController(
     {
       page_id: 'detected_crime_detail',
       title: 'Aniqlangan jinoyat tafsilotlari',
-      available_actions: ['refresh', 'open_edit', 'request_delete', 'scroll'],
+      available_actions: ['refresh', 'open_edit', 'scroll'],
     },
     {
       onRefresh: () => {
@@ -229,15 +229,11 @@ export function DetectedCrimeDetailPage() {
         navigate(`/detected-crimes/${id}/edit`);
         return true;
       },
-      onRequestDelete: () => {
-        setDeleteOpen(true);
-        return true;
-      },
     },
   );
 
   const getStatusBadge = (statusItem?: DetectedCrimeStatusItem | null) => {
-    const label = statusItem?.name || 'Fosh etildi';
+    const label = statusItem?.name || 'Aniqlangan';
     const color = (statusItem?.color || 'rose').toLowerCase();
 
     if (color.includes('amber') || color.includes('yellow')) {
@@ -394,6 +390,18 @@ export function DetectedCrimeDetailPage() {
             </select>
           )}
 
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-nav-to={`/criminal-cases/${item.criminal_case_id}`}
+            onClick={() => navigate(`/criminal-cases/${item.criminal_case_id}`)}
+            className="h-9 px-3 text-xs gap-1.5 cursor-pointer"
+          >
+            <Gavel className="h-3.5 w-3.5 text-primary" />
+            <span>Jinoyat ishini ochish</span>
+          </Button>
+
           {canWrite && (
             <Button
               type="button"
@@ -446,13 +454,13 @@ export function DetectedCrimeDetailPage() {
 
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                onClick={() => setDeleteOpen(true)}
-                className="h-9 w-9 p-0 text-danger hover:text-danger/80 hover:bg-danger/10 cursor-pointer"
-                title="O‘chirish"
+                onClick={() => setUndoOpen(true)}
+                className="h-9 px-3 text-xs gap-1.5 cursor-pointer"
               >
-                <Trash2 className="h-4 w-4" />
+                <ShieldOff className="h-3.5 w-3.5 text-warning" />
+                <span>Aniqlangandan qaytarish</span>
               </Button>
             </>
           )}
@@ -519,18 +527,6 @@ export function DetectedCrimeDetailPage() {
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
           {getStatusBadge(item.crime_status)}
-          {item.is_solved === true ? (
-            <Badge className="bg-success/15 text-success border-success/30 text-xs py-1 px-3">
-              Fosh etilgan (Ha)
-            </Badge>
-          ) : item.is_solved === false ? (
-            <Badge
-              variant="outline"
-              className="border-warning/40 text-warning bg-warning/10 text-xs py-1 px-3"
-            >
-              Fosh etilmagan (Yo‘q)
-            </Badge>
-          ) : null}
           <Badge variant="outline" className="font-semibold text-xs py-1 px-3">
             {qualLabel}
           </Badge>
@@ -544,6 +540,19 @@ export function DetectedCrimeDetailPage() {
           )}
         </div>
       </div>
+
+      <p className="rounded-lg border border-info/30 bg-info/10 px-3 py-2.5 text-xs text-foreground">
+        Modda, hudud, sanalar, fabula, zarar, raqamli izlar va o‘tkazmalar jinoyat ishidan olinadi,
+        bu yerda o‘zgartirilmaydi.{' '}
+        {canWrite && (
+          <Link
+            to={`/criminal-cases/${item.criminal_case_id}/edit`}
+            className="font-semibold text-primary hover:underline"
+          >
+            Jinoyat ishini tahrirlash
+          </Link>
+        )}
+      </p>
 
       {/* ===================================================================== */}
       {/* 2.5. KO'RILGAN CHORALAR VA PROTSESSUAL HARAKATLAR                     */}
@@ -1214,14 +1223,17 @@ export function DetectedCrimeDetailPage() {
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title="Aniqlangan jinoyatni o‘chirish"
-        description={`«${item.title}» yozuvini o‘chirishni tasdiqlaysizmi?`}
-        variant="destructive"
-        isLoading={deleteMut.isPending}
-        onConfirm={() => deleteMut.mutate()}
+      <CaseSolvedDialog
+        open={undoOpen}
+        onOpenChange={setUndoOpen}
+        count={1}
+        isLoading={undoMutation.isPending}
+        onConfirm={() =>
+          undoMutation.mutate({
+            payload: { mode: 'ids', ids: [item.criminal_case_id] },
+            solved: false,
+          })
+        }
       />
 
       <ConfirmDialog

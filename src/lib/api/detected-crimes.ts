@@ -1,7 +1,5 @@
 import type {
   DetectedCrime,
-  DetectedCrimeImportCommitResponse,
-  DetectedCrimeImportPreviewResponse,
   DetectedCrimeQualification,
   DetectedCrimeStatusItem,
   DetectionSource,
@@ -203,7 +201,6 @@ export interface NeighborhoodDetectedCrimeItem {
   date: string | null;
   status_name: string | null;
   status_color: string | null;
-  is_solved: boolean;
 }
 
 /** Ro'yxat (getAll) filtrlari bilan bir xil: statistika kartalari filtrlangan ro'yxatga mos keladi */
@@ -215,12 +212,10 @@ export interface DetectedCrimeStatsFilters {
   detection_source_id?: string;
   crime_status_id?: string;
   qualification_type?: string;
-  is_solved?: string;
   /** '1' — faqat joriy hodim mas'uliyatiga mos yozuvlar */
   mine?: string;
   investigator_id?: string;
   investigating_organ_id?: string;
-  crime_gravity?: string;
   date_from?: string;
   date_to?: string;
 }
@@ -237,11 +232,9 @@ export const detectedCrimesApi = {
     crime_status_id?: string;
     status_id?: string;
     qualification_type?: string;
-    is_solved?: string;
     mine?: string;
     investigator_id?: string;
     investigating_organ_id?: string;
-    crime_gravity?: string;
     date_from?: string;
     date_to?: string;
     sort_by?: string;
@@ -267,8 +260,6 @@ export const detectedCrimesApi = {
       finalCount: number;
       inProgressCount: number;
       overdueCount: number;
-      solvedCount: number;
-      unsolvedCount: number;
     }>('/detected-crimes/stats', { params });
     return res.data;
   },
@@ -372,10 +363,6 @@ export const detectedCrimesApi = {
     });
     return res.data;
   },
-  create: async (data: Record<string, unknown>) => {
-    const res = await apiClient.post<DetectedCrime>('/detected-crimes', data);
-    return res.data;
-  },
   update: async (id: string, data: Record<string, unknown>) => {
     const res = await apiClient.patch<DetectedCrime>(`/detected-crimes/${id}`, data);
     return res.data;
@@ -392,80 +379,11 @@ export const detectedCrimesApi = {
     const res = await apiClient.post<DetectedCrime>(`/detected-crimes/${id}/extend-deadline`, data);
     return res.data;
   },
-  delete: async (id: string) => {
-    const res = await apiClient.delete<{ success: boolean; message: string }>(
-      `/detected-crimes/${id}`,
-    );
-    return res.data;
-  },
-  bulkDelete: async (
-    selection:
-      | string[]
-      | {
-          mode?: 'ids' | 'filter';
-          ids?: string[];
-          excluded_ids?: string[];
-          filters?: Record<string, string | undefined>;
-        },
-  ) => {
-    const body = Array.isArray(selection) ? { mode: 'ids' as const, ids: selection } : selection;
-    const res = await apiClient.post<{ success: boolean; affected: number }>(
-      '/detected-crimes/bulk-delete',
-      body,
-    );
-    return res.data;
-  },
-  bulkUpdateSolved: async (
-    selection:
-      | string[]
-      | {
-          mode?: 'ids' | 'filter';
-          ids?: string[];
-          excluded_ids?: string[];
-          filters?: Record<string, string | undefined>;
-        },
-    is_solved: boolean,
-  ) => {
-    const body = Array.isArray(selection)
-      ? { mode: 'ids' as const, ids: selection, is_solved }
-      : { ...selection, is_solved };
-    const res = await apiClient.patch<{ success: boolean; affected: number }>(
-      '/detected-crimes/bulk-solved',
-      body,
-    );
-    return res.data;
-  },
   exportExcel: async (params?: Record<string, unknown>) => {
     const res = await apiClient.get('/detected-crimes/export/excel', {
       params,
       responseType: 'blob',
     });
     return res.data as Blob;
-  },
-  downloadImportTemplate: async () => {
-    const res = await apiClient.get('/detected-crimes/import/template', {
-      responseType: 'blob',
-    });
-    return res.data as Blob;
-  },
-  previewImport: async (file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    const res = await apiClient.post<DetectedCrimeImportPreviewResponse>(
-      '/detected-crimes/import/preview',
-      form,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
-    return res.data;
-  },
-  commitImport: async (file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    const res = await apiClient.post<DetectedCrimeImportCommitResponse>(
-      '/detected-crimes/import/commit',
-      form,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
-    return res.data;
   },
 };

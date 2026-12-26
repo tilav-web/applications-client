@@ -53,8 +53,8 @@ beforeEach(() => {
     detectedHeaderRow: 5,
     totalRows: 12,
     articles: [
-      { key: '169-modda', label: '169-modda', count: 9, existingCaseCount: 0 },
-      { key: '278/8-modda', label: '278/8-modda', count: 3, existingCaseCount: 1 },
+      { key: '169-modda', label: '169-modda', count: 9 },
+      { key: '278/8-modda', label: '278/8-modda', count: 3 },
     ],
   });
   api.upload.mockReset().mockResolvedValue(job({ status: 'QUEUED' }));
@@ -70,9 +70,9 @@ describe('UnifiedExcelImportDialog', () => {
     pick();
     expect(uploadButton().disabled).toBe(true);
     fireEvent.click(await screen.findByRole('checkbox', { name: /278\/8-modda/ }));
-    // 3 qatordan 1 tasi avval jinoyat ishi bo'lib yozilgan
-    expect(screen.getByText('2 ta')).toBeTruthy();
-    expect(screen.getByText(/1 ta yozuv avval/)).toBeTruthy();
+    // Hamma qator jinoyat ishi bo'ladi, belgilanganlari qo'shimcha ulanadi
+    expect(screen.getByText('12 ta')).toBeTruthy();
+    expect(screen.getAllByText('3 ta')).toHaveLength(2);
 
     fireEvent.click(uploadButton());
     await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(1));
@@ -95,12 +95,8 @@ describe('UnifiedExcelImportDialog', () => {
     expect(uploadButton().disabled).toBe(false);
   });
 
-  it('shows how many rows went to detected crimes', () => {
-    useImportJobsStore
-      .getState()
-      .upsertJob(
-        job({ details: { detectedCrimes: { created: 4, updated: 2 }, crossTableConflicts: 1 } }),
-      );
+  it('shows how many cases were linked to detected crimes', () => {
+    useImportJobsStore.getState().upsertJob(job({ details: { detectedLinked: 6 } }));
     useImportJobsStore.getState().openJobDialog('j1');
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -109,7 +105,6 @@ describe('UnifiedExcelImportDialog', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByText('4 ta yangi')).toBeTruthy();
-    expect(screen.getByText(/1 ta qator boshqa bo‘limda/)).toBeTruthy();
+    expect(screen.getByText('6 ta')).toBeTruthy();
   });
 });

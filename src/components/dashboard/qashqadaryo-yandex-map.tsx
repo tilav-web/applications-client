@@ -1439,9 +1439,8 @@ export const QashqadaryoYandexMap: React.FC<Props> = ({
           crimeArticle: d.crime_article,
           amount: d.amount,
           date: d.date,
-          statusName: d.status_name || (d.is_solved ? 'Fosh etilgan' : 'Jarayonda'),
-          statusColor:
-            d.status_color || (d.is_solved ? getThemeTokens().success : getThemeTokens().warning),
+          statusName: d.status_name || 'Aniqlangan',
+          statusColor: d.status_color || getThemeTokens().success,
           href: `/detected-crimes/${d.id}`,
         }));
       }

@@ -65,7 +65,7 @@ export const navigationConfig: NavItem[] = [
     icon: Radar,
     category: 'main',
     allowedRoles: ['*'],
-    description: 'Kiber-monitoring va tezkor tadbirlarda arizasiz fosh etilgan jinoyatlar',
+    description: 'Aniqlangan (fosh etilgan) jinoyat ishlari',
   },
   {
     id: 'citizens',

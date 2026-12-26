@@ -7,12 +7,11 @@ interface Props {
   onChange: (next: Set<string>) => void;
 }
 
-/** Hisobotdagi moddalar: belgilanganlari «Aniqlangan jinoyatlar»ga yoziladi */
+/** Hisobotdagi moddalar: belgilanganlari «Aniqlangan jinoyatlar»ga ham ulanadi */
 export function ArticleRoutingPicker({ preview, selected, onChange }: Props) {
   const { articles, totalRows } = preview;
   const chosen = articles.filter((a) => selected.has(a.key));
   const chosenRows = chosen.reduce((sum, a) => sum + a.count, 0);
-  const alreadyCases = chosen.reduce((sum, a) => sum + a.existingCaseCount, 0);
   const allChosen = articles.length > 0 && chosen.length === articles.length;
 
   const toggle = (key: string) => {
@@ -26,10 +25,11 @@ export function ArticleRoutingPicker({ preview, selected, onChange }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-foreground">
-            Aniqlangan jinoyatlarga o‘tadigan moddalar
+            Aniqlanganlarga ham ulanadigan moddalar
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Belgilanmaganlari Qo‘zg‘atilgan jinoyatlarga yoziladi
+            Hamma qator qo‘zg‘atilgan jinoyatlarga yoziladi. Belgilangan moddalar qo‘shimcha
+            ravishda aniqlanganlarga ham ulanadi.
           </p>
         </div>
         {articles.length > 1 && (
@@ -71,20 +71,13 @@ export function ArticleRoutingPicker({ preview, selected, onChange }: Props) {
       <p className="flex flex-wrap justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
         <span>
           Qo‘zg‘atilgan jinoyatlarga:{' '}
-          <strong className="font-mono text-foreground">{totalRows - chosenRows} ta</strong>
+          <strong className="font-mono text-foreground">{totalRows} ta</strong>
         </span>
         <span>
-          Aniqlangan jinoyatlarga:{' '}
-          <strong className="font-mono text-foreground">{chosenRows - alreadyCases} ta</strong>
+          Shundan aniqlanganlarga ham:{' '}
+          <strong className="font-mono text-foreground">{chosenRows} ta</strong>
         </span>
       </p>
-
-      {alreadyCases > 0 && (
-        <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-          Belgilangan moddalardagi {alreadyCases} ta yozuv avval Qo‘zg‘atilgan jinoyatlarga
-          yuklangan. Ular ko‘chirilmaydi va yangilanmaydi.
-        </p>
-      )}
     </section>
   );
 }

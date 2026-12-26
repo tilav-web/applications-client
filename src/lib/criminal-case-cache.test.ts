@@ -20,6 +20,12 @@ describe('invalidateCriminalCaseQueries', () => {
         'criminal-cases-district-report',
         'criminal-cases-map-stats',
         'criminal-cases-by-neighborhood',
+        'criminal-case',
+        'detected-crimes',
+        'detected-crimes-stats',
+        'detected-crimes-map-stats',
+        'detected-crimes-by-neighborhood',
+        'detected-crime',
       ]),
     );
     expect(keys).not.toContain('criminal-cases-stats');

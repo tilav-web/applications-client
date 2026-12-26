@@ -24,8 +24,7 @@ const routePreloaders: Array<{ test: (p: string) => boolean; load: () => Promise
   { test: (p) => p.startsWith('/watch-notes'), load: () => import('@/pages/watch-notes-page') },
   { test: (p) => p === '/criminal-cases', load: () => import('@/pages/criminal-cases-page') },
   {
-    test: (p) =>
-      p.startsWith('/detected-crimes/create') || /\/detected-crimes\/[^/]+\/edit/.test(p),
+    test: (p) => /\/detected-crimes\/[^/]+\/edit/.test(p),
     load: () => import('@/pages/detected-crime-form-page'),
   },
   {

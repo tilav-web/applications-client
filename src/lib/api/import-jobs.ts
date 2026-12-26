@@ -1,6 +1,6 @@
 import { apiClient } from '../axios';
 
-export type ImportJobEntityType = 'CRIMINAL_CASES' | 'APPLICATIONS' | 'DETECTED_CRIMES';
+export type ImportJobEntityType = 'CRIMINAL_CASES' | 'APPLICATIONS';
 export type ImportJobStatus = 'QUEUED' | 'PARSING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
 
 export interface ImportJobChangedCaseItem {
@@ -19,10 +19,8 @@ export interface ImportJobErrorItem {
 
 export interface ImportJobDetails {
   detectedHeaderRow?: number;
-  /** Jinoyat ishlari faylidan «Aniqlangan jinoyatlar»ga yozilgan qatorlar */
-  detectedCrimes?: { created: number; updated: number };
-  /** Boshqa bo'limda avvaldan borligi uchun o'tkazib yuborilgan qatorlar */
-  crossTableConflicts?: number;
+  /** Shu importda «Aniqlangan jinoyatlar»ga o'tgan ishlar soni */
+  detectedLinked?: number;
   changedCases?: ImportJobChangedCaseItem[];
   errors?: ImportJobErrorItem[];
   errorReportBase64?: string | null;
@@ -61,7 +59,7 @@ export const importJobsApi = {
     entityType: ImportJobEntityType,
     options?: {
       skipErrors?: boolean;
-      /** «Aniqlangan jinoyatlar»ga yoziladigan moddalar (faqat CRIMINAL_CASES) */
+      /** «Aniqlangan jinoyatlar»ga ham ulanadigan moddalar (faqat CRIMINAL_CASES) */
       detectedArticles?: string[];
       onUploadProgress?: (percent: number) => void;
     },

@@ -174,9 +174,11 @@ export async function executeConfirmedAgentProposal(
     case 'detected_crime': {
       const id = assertValidEntityId(proposal.entity_id);
       if (proposal.mutation_kind === 'delete' || method === 'DELETE') {
-        await detectedCrimesApi.delete(id);
-        if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);
-        return { ok: true, message: "Aniqlangan jinoyat muvaffaqiyatli o'chirildi." };
+        return {
+          ok: false,
+          message:
+            "Aniqlangan jinoyat o'chirilmaydi. Jinoyat ishida «Aniqlangandan qaytarish» tugmasini bosing.",
+        };
       }
       await detectedCrimesApi.update(id, payload);
       if (deps.queryClient) refreshActiveAgentQueries(deps.queryClient);

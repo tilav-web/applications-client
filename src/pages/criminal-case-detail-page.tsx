@@ -20,7 +20,10 @@ import {
   Phone,
   Plus,
   Printer,
+  Radar,
   ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
   Unlink,
   User,
   UserCheck,
@@ -37,10 +40,12 @@ import {
   PROCEDURAL_STAGE_META,
 } from '@/components/criminal-cases/criminal-case-badges';
 import { LinkApplicationsDialog } from '@/components/criminal-cases/link-applications-dialog';
+import { CaseSolvedDialog } from '@/components/detected-crimes/case-solved-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
+import { useCaseSolved } from '@/hooks/use-case-solved';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
@@ -82,6 +87,8 @@ export function CriminalCaseDetailPage() {
   useF2EditShortcut(Boolean(canWrite && id), () => navigate(`/criminal-cases/${id}/edit`));
 
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+  const [isUndoOpen, setIsUndoOpen] = useState(false);
+  const solvedMutation = useCaseSolved(() => setIsUndoOpen(false));
 
   const {
     data: cc,
@@ -204,8 +211,50 @@ export function CriminalCaseDetailPage() {
             <Printer className="h-3.5 w-3.5 text-primary" />
             <span>Chop etish</span>
           </Button>
+          {cc.detected_crime && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-nav-to={`/detected-crimes/${cc.detected_crime.id}`}
+              onClick={() => navigate(`/detected-crimes/${cc.detected_crime!.id}`)}
+              className="h-9 gap-1.5"
+            >
+              <Radar className="h-3.5 w-3.5 text-danger" />
+              <span>Aniqlangan yozuvni ochish</span>
+            </Button>
+          )}
           {canWrite && (
             <>
+              {cc.is_solved ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsUndoOpen(true)}
+                  className="h-9 gap-1.5"
+                >
+                  <ShieldOff className="h-3.5 w-3.5 text-warning" />
+                  <span>Aniqlangandan qaytarish</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={solvedMutation.isPending}
+                  disabled={solvedMutation.isPending}
+                  onClick={() =>
+                    solvedMutation.mutate({
+                      payload: { mode: 'ids', ids: [cc.id] },
+                      solved: true,
+                    })
+                  }
+                  className="h-9 gap-1.5"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>Aniqlangan qilish</span>
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -254,10 +303,10 @@ export function CriminalCaseDetailPage() {
                 ) : cc.is_solved ? (
                   <Badge className="bg-info/15 text-info border-info/30 gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Fosh etilgan
+                    Aniqlangan
                   </Badge>
                 ) : (
-                  <Badge variant="secondary">Fosh etilmagan</Badge>
+                  <Badge variant="secondary">Aniqlanmagan</Badge>
                 )}
                 {damageText && (
                   <Badge className="bg-warning/15 text-warning border-warning/30 gap-1 font-mono font-bold">
@@ -821,6 +870,16 @@ export function CriminalCaseDetailPage() {
       />
 
       <EntityHistorySection entityType="criminal_case" entityId={cc.id} />
+
+      <CaseSolvedDialog
+        open={isUndoOpen}
+        onOpenChange={setIsUndoOpen}
+        count={1}
+        isLoading={solvedMutation.isPending}
+        onConfirm={() =>
+          solvedMutation.mutate({ payload: { mode: 'ids', ids: [cc.id] }, solved: false })
+        }
+      />
 
       {/* Link Applications Dialog */}
       <LinkApplicationsDialog

@@ -365,98 +365,14 @@ export interface PreviousDecisionNumberEntry {
   replaced_at: string;
 }
 
-export interface DetectedCrimeStatFlags {
-  in_mahalla?: boolean;
-  public_place?: boolean;
-  special?: boolean;
-  nat_guard_type?: string | null;
-  nat_guard_name?: string | null;
-  special_object_jiem?: string | null;
-  iib_flag?: boolean;
-  is_cyber?: boolean;
-  market_area?: string | null;
-  iio_flag?: boolean;
-  rejected_organ?: string | null;
-}
-
-export type DetectedCrimeImportAction = 'NEW' | 'UPDATE_JI' | 'UPDATE_META' | 'UNCHANGED' | 'ERROR';
-
-export interface DetectedCrimeImportOrphanError {
-  sheet: string;
-  rowNumber: number;
-  crimeRef: string | null;
-  message: string;
-}
-
-export interface DetectedCrimeImportPreviewRow {
-  rowNumber: number;
-  linkCode?: string | null;
-  externalStatId: string | null;
-  jiNumber: string | null;
-  oldJiNumber: string | null;
-  matchedCaseNumber: string | null;
-  matchedId: string | null;
-  matchReason: string | null;
-  articleLabel: string | null;
-  districtName: string | null;
-  neighborhoodName: string | null;
-  sector: number | null;
-  committedAt: string | null;
-  initiatedAt: string | null;
-  organName: string | null;
-  investigatorName: string | null;
-  cardStatus: string | null;
-  isSolved: boolean | null;
-  suspectsCount?: number;
-  cluesCount?: number;
-  measuresCount?: number;
-  evidencesCount?: number;
-  action: DetectedCrimeImportAction;
-  changes: string[];
-  errors: string[];
-  warnings?: string[];
-}
-
-export interface DetectedCrimeImportPreviewResponse {
-  totalRows: number;
-  newCount: number;
-  updateJiCount: number;
-  updateMetaCount: number;
-  unchangedCount: number;
-  errorCount: number;
-  warningCount?: number;
-  orphanErrorsCount?: number;
-  detectedHeaderRow: number;
-  rows: DetectedCrimeImportPreviewRow[];
-  orphanErrors?: DetectedCrimeImportOrphanError[];
-}
-
-export interface DetectedCrimeImportCommitResponse {
-  totalRows: number;
-  createdCount: number;
-  updatedJiCount: number;
-  updatedMetaCount: number;
-  unchangedCount: number;
-  failedCount: number;
-  linkedSuspectsCount?: number;
-  linkedCluesCount?: number;
-  linkedMeasuresCount?: number;
-  linkedEvidencesCount?: number;
-  jiUpdates: Array<{
-    id: string;
-    case_number: string | null;
-    old_ji_number: string | null;
-    new_ji_number: string;
-    match_reason: string | null;
-  }>;
-  errors: Array<{
-    rowNumber: number;
-    jiNumber: string | null;
-    messages: string[];
-  }>;
-}
+/** Yozuv qanday paydo bo'lgan: hodim raporti, import moddasi yoki hodim belgisi */
+export type DetectedCrimeLinkSource = 'REPORT' | 'ARTICLE' | 'STAFF';
 
 export interface DetectedCrime {
+  /** Aniqlangan jinoyat har doim jinoyat ishiga bog'langan; umumiy ma'lumot o'sha ishdan keladi */
+  criminal_case_id: string;
+  link_source: DetectedCrimeLinkSource;
+  procedural_stage?: CriminalCaseProceduralStage | null;
   id: string;
   case_number: string | null;
   external_stat_id?: string | null;
@@ -496,8 +412,6 @@ export interface DetectedCrime {
   investigator?: Investigator | null;
   card_approval_status?: string | null;
   investigation_result?: string | null;
-  is_solved?: boolean | null;
-  stat_flags?: DetectedCrimeStatFlags | null;
   platform?: string | null;
   channel_or_source_url?: string | null;
   suspect_tree?: SuspectTreeNode[] | null;
@@ -1638,6 +1552,13 @@ export interface CriminalCase {
   case_cards?: CriminalCaseLinkedCard[];
   case_phones?: CriminalCaseLinkedPhone[];
   linked_applications_count?: number;
+  /** Faqat detail javobida: ish aniqlangan bo'lsa, unga bog'langan yozuv */
+  detected_crime?: {
+    id: string;
+    case_number: string | null;
+    detected_at: string;
+    link_source: DetectedCrimeLinkSource;
+  } | null;
   /** Faqat ro'yxat javobida: fabulaning dastlabki 200 belgisi */
   fabula_preview?: string | null;
   created_at?: string;
@@ -1648,8 +1569,6 @@ export interface CriminalCaseImportPreviewArticle {
   key: string;
   label: string;
   count: number;
-  /** Avval «Qo‘zg‘atilgan jinoyatlar»ga yozilganlari: ular ko‘chirilmaydi */
-  existingCaseCount: number;
 }
 
 export interface CriminalCaseImportPreviewResult {

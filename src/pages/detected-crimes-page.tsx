@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,27 +6,23 @@ import {
   Download,
   Edit2,
   Eye,
-  FileSpreadsheet,
   FileText,
-  HelpCircle,
+  Gavel,
   Layers,
-  Plus,
   Radar,
   Scale,
   Search,
   ShieldAlert,
-  ShieldCheck,
   ShieldOff,
-  Trash2,
 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
+import { CaseSolvedDialog } from '@/components/detected-crimes/case-solved-dialog';
 import { MineFilterHint, MineFilterToggle } from '@/components/responsibilities/mine-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { EntitySearchSelect } from '@/components/ui/entity-search-select';
@@ -55,7 +51,6 @@ import {
   TableColumnFilter,
 } from '@/components/ui/table-column-filter';
 import {
-  type BulkSelectionPayload,
   TableActionSelect,
   TableCheckbox,
   TableSelectAllBanner,
@@ -63,6 +58,7 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
+import { useCaseSolved } from '@/hooks/use-case-solved';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
 import { useMineFilter } from '@/hooks/use-mine-filter';
@@ -80,7 +76,6 @@ import { formatDateDMY } from '@/lib/date';
 import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
-import { useImportJobsStore } from '@/store/use-import-jobs-store';
 import type { DetectedCrime, DetectedCrimeQualification } from '@/types/models';
 
 const BulkTemplateGeneratorModal = lazy(() =>
@@ -108,11 +103,6 @@ const QUAL_COLUMN_OPTIONS: ColumnFilterOption[] = [
   { value: 'PRE_INVESTIGATION', label: 'Tekshiruvda' },
   { value: 'CRIMINAL', label: 'Jinoyat (JK)' },
   { value: 'ADMINISTRATIVE', label: 'Ma’muriy (MJTK)' },
-];
-
-const SOLVED_COLUMN_OPTIONS: ColumnFilterOption[] = [
-  { value: 'true', label: 'Fosh etilgan (Ha)' },
-  { value: 'false', label: 'Fosh etilmagan (Yo‘q)' },
 ];
 
 function splitCsvValues(raw: string): string[] {
@@ -152,15 +142,13 @@ export function DetectedCrimesPage() {
   const [sourceId, setSourceId] = useState('');
   const [crimeStatusId, setCrimeStatusId] = useState('');
   const [qualType, setQualType] = useState('');
-  const [isSolvedFilter, setIsSolvedFilter] = useState('');
   const [investigatorId, setInvestigatorId] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [sortState, setSortState] = useState<ColumnSortState | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
-  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
-  const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
+  /** Qaytarilishi tasdiqlanayotgan jinoyat ishlari */
+  const [undoCaseIds, setUndoCaseIds] = useState<string[] | null>(null);
   const [bulkDocxModal, setBulkDocxModal] = useState<{
     isOpen: boolean;
     mode: 'ids' | 'filter';
@@ -172,7 +160,6 @@ export function DetectedCrimesPage() {
     detection_source_id: sourceId || undefined,
     crime_status_id: crimeStatusId || undefined,
     qualification_type: qualType || undefined,
-    is_solved: isSolvedFilter || undefined,
     mine: mineParam,
     investigator_id: investigatorId || undefined,
     date_from: dateFrom || undefined,
@@ -189,7 +176,6 @@ export function DetectedCrimesPage() {
       detection_source_id: sourceId || undefined,
       crime_status_id: crimeStatusId || undefined,
       qualification_type: qualType || undefined,
-      is_solved: isSolvedFilter || undefined,
       mine: mineParam,
       investigator_id: investigatorId || undefined,
       date_from: dateFrom || undefined,
@@ -201,7 +187,6 @@ export function DetectedCrimesPage() {
       sourceId,
       crimeStatusId,
       qualType,
-      isSolvedFilter,
       mineParam,
       investigatorId,
       dateFrom,
@@ -219,7 +204,6 @@ export function DetectedCrimesPage() {
           sourceId,
           crimeStatusId,
           qualType,
-          isSolvedFilter,
           mine,
           investigatorId,
           dateFrom,
@@ -314,7 +298,7 @@ export function DetectedCrimesPage() {
     setPage(1);
   };
 
-  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${isSolvedFilter}|${mine}|${investigatorId}|${dateFrom}|${dateTo}`;
+  const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${mine}|${investigatorId}|${dateFrom}|${dateTo}`;
   const selection = useTableSelection(items, {
     persistAcrossPages: true,
     totalFilteredCount: meta.total,
@@ -322,39 +306,15 @@ export function DetectedCrimesPage() {
     resetKey: filterResetKey,
   });
 
-  const bulkDeleteMutation = useMutation({
-    mutationFn: (payload: BulkSelectionPayload<Record<string, string | undefined>>) =>
-      detectedCrimesApi.bulkDelete(payload),
-    onSuccess: (res) => {
-      toast.success(`${res.affected.toLocaleString()} ta aniqlangan jinoyat o‘chirildi`);
-      setIsBulkDeleteOpen(false);
-      selection.clearSelection();
-      void invalidateDetectedCrimeQueries(queryClient);
-    },
-    onError: (err) => {
-      toast.error('O‘chirishda xatolik', { description: getErrorMessage(err) });
-    },
+  const undoMutation = useCaseSolved(() => {
+    selection.clearSelection();
+    setUndoCaseIds(null);
   });
-
-  const bulkSolvedMutation = useMutation({
-    mutationFn: ({
-      payload,
-      solved,
-    }: {
-      payload: BulkSelectionPayload<Record<string, string | undefined>>;
-      solved: boolean;
-    }) => detectedCrimesApi.bulkUpdateSolved(payload, solved),
-    onSuccess: (res, vars) => {
-      toast.success(
-        `${res.affected.toLocaleString()} ta yozuv «${vars.solved ? 'Fosh etilgan' : 'Fosh etilmagan'}» deb belgilandi`,
-      );
-      selection.clearSelection();
-      void invalidateDetectedCrimeQueries(queryClient);
-    },
-    onError: (err) => {
-      toast.error('Holatni yangilashda xatolik', { description: getErrorMessage(err) });
-    },
-  });
+  // «Filtr bo'yicha barchasi» tanlovida ish id'lari ma'lum emas, shuning uchun qaytarish taklif qilinmaydi
+  const canUndo =
+    canWrite && selection.selectionScope === 'ids' && selection.effectiveSelectedCount > 0;
+  const openUndo = () =>
+    setUndoCaseIds(selection.selectedItems.map((item) => item.criminal_case_id));
 
   const handleExport = async () => {
     try {
@@ -365,7 +325,6 @@ export function DetectedCrimesPage() {
         detection_source_id: sourceId || undefined,
         status_id: crimeStatusId || undefined,
         qualification_type: qualType || undefined,
-        is_solved: isSolvedFilter || undefined,
         mine: mineParam,
         investigator_id: investigatorId || undefined,
         date_from: dateFrom || undefined,
@@ -387,30 +346,6 @@ export function DetectedCrimesPage() {
     }
   };
 
-  const handleDownloadImportTemplate = async () => {
-    try {
-      setDownloadingTemplate(true);
-      const blob = await detectedCrimesApi.downloadImportTemplate();
-      const url = window.URL.createObjectURL(
-        new Blob([blob], {
-          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        }),
-      );
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Aniqlangan_Jinoyatlar_Import_Shabloni_${new Date().toISOString().slice(0, 10)}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-      toast.success('Excel import shabloni yuklab olindi');
-    } catch (err) {
-      toast.error('Shablonni yuklab olishda xatolik', { description: getErrorMessage(err) });
-    } finally {
-      setDownloadingTemplate(false);
-    }
-  };
-
   useAgentPageController(
     {
       page_id: 'detected_crimes',
@@ -421,7 +356,6 @@ export function DetectedCrimesPage() {
         'filter_table',
         'export_excel',
         'toggle_stats',
-        'open_create',
         'open_edit',
         'select_row',
       ],
@@ -438,7 +372,6 @@ export function DetectedCrimesPage() {
         setSourceId('');
         setCrimeStatusId('');
         setQualType('');
-        setIsSolvedFilter('');
         setInvestigatorId('');
         setDateFrom('');
         setDateTo('');
@@ -467,10 +400,6 @@ export function DetectedCrimesPage() {
         statsSheet.toggle();
         return true;
       },
-      onOpenCreate: () => {
-        navigate('/detected-crimes/create');
-        return true;
-      },
       onOpenEdit: (id) => {
         navigate(`/detected-crimes/${id}/edit`);
         return true;
@@ -493,7 +422,7 @@ export function DetectedCrimesPage() {
           <div>
             <h1 className="text-xl font-bold tracking-tight">Aniqlangan Jinoyatlar</h1>
             <p className="text-xs text-muted-foreground">
-              Kiber-monitoring, tezkor tadbirlar va hisobga olingan jinoyat ishlari reestri
+              Aniqlangan (fosh etilgan) jinoyat ishlari reestri
             </p>
           </div>
         </div>
@@ -536,27 +465,9 @@ export function DetectedCrimesPage() {
                       }),
                   },
                   {
-                    code: 'KeyF',
-                    enabled: canWrite && !bulkSolvedMutation.isPending,
-                    action: () =>
-                      bulkSolvedMutation.mutate({
-                        payload: selection.getBulkPayload(currentFiltersPayload),
-                        solved: true,
-                      }),
-                  },
-                  {
                     code: 'KeyU',
-                    enabled: canWrite && !bulkSolvedMutation.isPending,
-                    action: () =>
-                      bulkSolvedMutation.mutate({
-                        payload: selection.getBulkPayload(currentFiltersPayload),
-                        solved: false,
-                      }),
-                  },
-                  {
-                    code: 'Delete',
-                    enabled: canWrite,
-                    action: () => setIsBulkDeleteOpen(true),
+                    enabled: canUndo && !undoMutation.isPending,
+                    action: openUndo,
                   },
                 );
               }
@@ -573,6 +484,16 @@ export function DetectedCrimesPage() {
                   <Eye className="h-3.5 w-3.5 text-primary" />
                   <span>Kartochkani ko‘rish</span>
                   <TableShortcutKbd>Enter</TableShortcutKbd>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  data-nav-to={`/criminal-cases/${selection.singleSelected.criminal_case_id}`}
+                  onClick={() =>
+                    navigate(`/criminal-cases/${selection.singleSelected!.criminal_case_id}`)
+                  }
+                  className="gap-2 cursor-pointer text-xs py-2"
+                >
+                  <Gavel className="h-3.5 w-3.5 text-primary" />
+                  <span>Jinoyat ishini ochish</span>
                 </DropdownMenuItem>
                 {canWrite && (
                   <DropdownMenuItem
@@ -606,58 +527,20 @@ export function DetectedCrimesPage() {
               <TableShortcutKbd>W</TableShortcutKbd>
             </DropdownMenuItem>
 
-            {canWrite && (
+            {canUndo && (
               <>
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem
-                  disabled={bulkSolvedMutation.isPending}
-                  onClick={() =>
-                    bulkSolvedMutation.mutate({
-                      payload: selection.getBulkPayload(currentFiltersPayload),
-                      solved: true,
-                    })
-                  }
-                  className="gap-2 cursor-pointer text-xs py-2 font-medium text-success"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>
-                    Fosh etilgan deb belgilash ({selection.effectiveSelectedCount.toLocaleString()}{' '}
-                    ta)
-                  </span>
-                  <TableShortcutKbd>F</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                  disabled={bulkSolvedMutation.isPending}
-                  onClick={() =>
-                    bulkSolvedMutation.mutate({
-                      payload: selection.getBulkPayload(currentFiltersPayload),
-                      solved: false,
-                    })
-                  }
+                  disabled={undoMutation.isPending}
+                  onClick={openUndo}
                   className="gap-2 cursor-pointer text-xs py-2"
                 >
                   <ShieldOff className="h-3.5 w-3.5 text-warning" />
                   <span>
-                    Fosh etilmagan deb belgilash (
-                    {selection.effectiveSelectedCount.toLocaleString()} ta)
+                    Aniqlangandan qaytarish ({selection.effectiveSelectedCount.toLocaleString()} ta)
                   </span>
                   <TableShortcutKbd>U</TableShortcutKbd>
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onClick={() => setIsBulkDeleteOpen(true)}
-                  className="gap-2 cursor-pointer text-xs py-2 text-destructive focus:text-destructive font-semibold"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>
-                    Tanlanganlarni o‘chirish ({selection.effectiveSelectedCount.toLocaleString()}{' '}
-                    ta)
-                  </span>
-                  <TableShortcutKbd>Del</TableShortcutKbd>
                 </DropdownMenuItem>
               </>
             )}
@@ -681,30 +564,6 @@ export function DetectedCrimesPage() {
             <Layers className="h-4 w-4" />
             Word Tahlil (.docx)
           </Button>
-          {canWrite && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleDownloadImportTemplate()}
-                loading={downloadingTemplate}
-                className="h-9 gap-1.5 text-xs border-info/40 text-info hover:bg-info/10 cursor-pointer font-medium"
-                title="Dropdownlar, davomidagi ustunlar, qo'shimcha tablar va enum yo'riqnomasi bilan tayyor Excel shablonini yuklab olish"
-              >
-                <Download className="h-4 w-4" />
-                Shablon
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => openImportDialogFor('DETECTED_CRIMES')}
-                className="h-9 gap-1.5 text-xs border-success/40 text-success hover:bg-success/10 cursor-pointer font-medium"
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                Excel yuklash / JI yangilash
-              </Button>
-            </>
-          )}
           <Button
             variant="outline"
             size="sm"
@@ -715,24 +574,13 @@ export function DetectedCrimesPage() {
             <Download className="h-4 w-4" />
             Excel eksport
           </Button>
-          {canWrite && (
-            <Button
-              size="sm"
-              data-nav-to="/detected-crimes/create"
-              onClick={() => navigate('/detected-crimes/create')}
-              className="h-9 gap-1.5 text-xs cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              Yangi aniqlangan holat
-            </Button>
-          )}
         </div>
       </div>
 
       {/* Filtrlar */}
       <Card className="border-border/80 bg-card/60">
         <CardContent className="p-3 space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <div className="relative lg:col-span-2">
               <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
@@ -757,19 +605,6 @@ export function DetectedCrimesPage() {
               placeholder="Barcha tumanlar"
               size="sm"
             />
-
-            <select
-              value={isSolvedFilter}
-              onChange={(e) => {
-                setIsSolvedFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
-            >
-              <option value="">Fosh etilganlik (Barchasi)</option>
-              <option value="true">Fosh etilgan (Ha)</option>
-              <option value="false">Fosh etilmagan (Yo‘q)</option>
-            </select>
 
             <EntitySearchSelect
               options={investigatorOptions}
@@ -988,26 +823,7 @@ export function DetectedCrimesPage() {
                   ]}
                 />
               </TableHead>
-              <TableHead className="text-[11px] whitespace-nowrap">
-                <TableColumnFilter
-                  label="Fosh etilganlik / Shaxslar"
-                  align="end"
-                  controls={[
-                    {
-                      kind: 'select',
-                      id: 'is_solved',
-                      label: 'Fosh etilganlik',
-                      value: isSolvedFilter,
-                      options: SOLVED_COLUMN_OPTIONS,
-                      allLabel: 'Barchasi',
-                      onChange: (v) => {
-                        setIsSolvedFilter(v);
-                        setPage(1);
-                      },
-                    },
-                  ]}
-                />
-              </TableHead>
+              <TableHead className="text-[11px] whitespace-nowrap">Shaxslar</TableHead>
               <TableHead className="text-[11px] whitespace-nowrap">
                 <TableColumnFilter
                   label="Holat & Kartochka"
@@ -1083,6 +899,14 @@ export function DetectedCrimesPage() {
                           ? ` • Avval: ${item.previous_decision_numbers![prevJiCount - 1].number}`
                           : ''}
                       </div>
+                      <Link
+                        to={`/criminal-cases/${item.criminal_case_id}`}
+                        data-nav-stop="true"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[10px] font-medium text-primary hover:underline"
+                      >
+                        Jinoyat ishini ochish
+                      </Link>
                     </TableCell>
                     <TableCell className="max-w-[260px]">
                       <div className="text-xs font-semibold truncate">{item.title}</div>
@@ -1122,19 +946,6 @@ export function DetectedCrimesPage() {
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        {item.is_solved === true ? (
-                          <Badge className="bg-success/15 text-success border-success/30 text-[10px]">
-                            Fosh etilgan (Ha)
-                          </Badge>
-                        ) : item.is_solved === false ? (
-                          <Badge
-                            variant="outline"
-                            className="border-warning/40 text-warning bg-warning/10 text-[10px]"
-                          >
-                            Fosh etilmagan (Yo‘q)
-                          </Badge>
-                        ) : null}
-
                         {item.suspects && item.suspects.length > 0 ? (
                           <div className="space-y-0.5">
                             {item.suspects.slice(0, 2).map((s) => (
@@ -1161,17 +972,15 @@ export function DetectedCrimesPage() {
                               </span>
                             )}
                           </div>
-                        ) : item.is_solved === null || item.is_solved === undefined ? (
+                        ) : (
                           <span className="text-xs text-muted-foreground italic">Aniqlanmoqda</span>
-                        ) : null}
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col items-start gap-1">
                         <Badge variant="outline" className="text-[10px]">
-                          {item.crime_status?.name ||
-                            item.application_status?.name ||
-                            'Fosh etildi'}
+                          {item.crime_status?.name || item.application_status?.name || 'Aniqlangan'}
                         </Badge>
                         {item.card_approval_status && (
                           <span className="text-[10px] text-muted-foreground">
@@ -1191,7 +1000,14 @@ export function DetectedCrimesPage() {
             ) : (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-10 text-xs text-muted-foreground">
-                  Ma’lumot topilmadi
+                  <p className="font-medium text-foreground">Aniqlangan jinoyat topilmadi</p>
+                  <p className="mt-1">
+                    Ish «Qo‘zg‘atilgan jinoyatlar»da «Aniqlangan qilish» tugmasi bilan yoki importda
+                    modda bo‘yicha aniqlangan bo‘ladi.
+                  </p>
+                  <Link to="/criminal-cases" className="font-semibold text-primary hover:underline">
+                    Qo‘zg‘atilgan jinoyatlarga o‘tish
+                  </Link>
                 </TableCell>
               </TableRow>
             )}
@@ -1221,30 +1037,18 @@ export function DetectedCrimesPage() {
         />
       )}
 
-      {/* OMMAVIY O'CHIRISHNI TASDIQLASH */}
-      <ConfirmDialog
-        open={isBulkDeleteOpen}
-        onOpenChange={setIsBulkDeleteOpen}
-        title={
-          selection.effectiveSelectedCount === 1
-            ? 'Aniqlangan jinoyatni o‘chirish'
-            : `${selection.effectiveSelectedCount.toLocaleString()} ta aniqlangan jinoyatni o‘chirish`
-        }
-        description={
-          <>
-            Tanlangan <strong>{selection.effectiveSelectedCount.toLocaleString()} ta</strong>{' '}
-            aniqlangan jinoyat yozuvini o‘chirishni tasdiqlaysizmi?
-          </>
-        }
-        confirmText="Ha, o‘chirish"
-        variant="destructive"
-        isLoading={bulkDeleteMutation.isPending}
-        requireConfirmText={
-          selection.selectionScope === 'all_filtered' || selection.effectiveSelectedCount >= 50
-            ? String(selection.effectiveSelectedCount)
-            : undefined
-        }
-        onConfirm={() => bulkDeleteMutation.mutate(selection.getBulkPayload(currentFiltersPayload))}
+      <CaseSolvedDialog
+        open={undoCaseIds !== null}
+        onOpenChange={(open) => {
+          if (!open) setUndoCaseIds(null);
+        }}
+        count={undoCaseIds?.length ?? 0}
+        isLoading={undoMutation.isPending}
+        onConfirm={() => {
+          if (undoCaseIds) {
+            undoMutation.mutate({ payload: { mode: 'ids', ids: undoCaseIds }, solved: false });
+          }
+        }}
       />
 
       {/* YIG'MA SHABLONDAN WORD (.DOCX) TAHLIL YUKLAB OLISH MODALI */}
@@ -1266,15 +1070,13 @@ export function DetectedCrimesPage() {
         </Suspense>
       )}
 
-      {/* EXCEL IMPORT VA JI RAQAMINI OMMAVIY YANGILASH MODALI */}
-
       {/* O'NG TOMONDAN SLIDE-OVER OCHILADIGAN ANIQLANGAN JINOYATLAR STATISTIKASI */}
       <PageStatsSheet
         isOpen={statsSheet.isOpen}
         onOpen={statsSheet.open}
         onClose={statsSheet.close}
         title="Aniqlangan Jinoyatlar"
-        subtitle="Malaka, fosh etilganlik va ijro holati"
+        subtitle="Malaka va ijro holati"
         icon={<Radar className="h-4 w-4" />}
         isFetching={statsFetching && Boolean(stats)}
         onRefresh={() => void refetchStats()}
@@ -1290,39 +1092,12 @@ export function DetectedCrimesPage() {
                   value={stats?.total ?? 0}
                   accent="primary"
                   icon={<Radar className="h-3.5 w-3.5" />}
-                  active={!qualType && !isSolvedFilter}
+                  active={!qualType}
                   onClick={() => {
                     setQualType('');
-                    setIsSolvedFilter('');
                     setPage(1);
                   }}
                   subtext="Barcha hisobdagi holatlar"
-                />
-
-                <StatsMetricTile
-                  label="Fosh Etilgan"
-                  value={stats?.solvedCount ?? 0}
-                  accent="emerald"
-                  icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                  active={isSolvedFilter === 'true'}
-                  onClick={() => {
-                    setIsSolvedFilter(isSolvedFilter === 'true' ? '' : 'true');
-                    setPage(1);
-                  }}
-                  subtext="Shaxs aniqlangan"
-                />
-
-                <StatsMetricTile
-                  label="Fosh Etilmagan"
-                  value={stats?.unsolvedCount ?? 0}
-                  accent="amber"
-                  icon={<HelpCircle className="h-3.5 w-3.5" />}
-                  active={isSolvedFilter === 'false'}
-                  onClick={() => {
-                    setIsSolvedFilter(isSolvedFilter === 'false' ? '' : 'false');
-                    setPage(1);
-                  }}
-                  subtext="Qidiruv / surishtiruvda"
                 />
 
                 <StatsMetricTile

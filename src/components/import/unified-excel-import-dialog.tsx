@@ -28,7 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { applicationsApi, criminalCasesApi, detectedCrimesApi, importJobsApi } from '@/lib/api';
+import { applicationsApi, criminalCasesApi, importJobsApi } from '@/lib/api';
 import type { ImportJobEntityType } from '@/lib/api/import-jobs';
 import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
@@ -62,14 +62,6 @@ const ENTITY_CONFIG: Record<
     hasTemplate: true,
     updatedLabel: 'Dublikat',
     thirdLabel: 'O‘tkazildi',
-  },
-  DETECTED_CRIMES: {
-    title: 'Aniqlangan Jinoyatlar — Excel Import',
-    description:
-      'Aniqlangan jinoyatlar Excel (.xlsx) faylini yuklang. Mavjud yozuvlar yangilanadi, yangilari qo‘shiladi va natija bildirishnoma orqali yetkaziladi.',
-    hasTemplate: true,
-    updatedLabel: 'Yangilandi',
-    thirdLabel: 'ЖИ o‘zgardi',
   },
 };
 
@@ -170,17 +162,12 @@ export function UnifiedExcelImportDialog() {
   const handleDownloadTemplate = async () => {
     try {
       setIsDownloadingTemplate(true);
-      const blob =
-        effectiveType === 'APPLICATIONS'
-          ? await applicationsApi.downloadImportTemplate()
-          : await detectedCrimesApi.downloadImportTemplate();
+      // Shablon faqat arizalarda bor (ENTITY_CONFIG.hasTemplate)
+      const blob = await applicationsApi.downloadImportTemplate();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download =
-        effectiveType === 'APPLICATIONS'
-          ? 'Arizalar_Import_Shablon.xlsx'
-          : 'Aniqlangan_Jinoyatlar_Shablon.xlsx';
+      a.download = 'Arizalar_Import_Shablon.xlsx';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -219,7 +206,7 @@ export function UnifiedExcelImportDialog() {
   const activeRunning = activeJob && isJobActive(activeJob.status);
   const isCompleted = activeJob?.status === 'COMPLETED';
   const isFailed = activeJob?.status === 'FAILED';
-  const routed = activeJob?.details?.detectedCrimes;
+  const detectedLinked = activeJob?.details?.detectedLinked ?? 0;
 
   const currentStepIndex = (() => {
     if (isUploading) return 0;
@@ -550,11 +537,10 @@ export function UnifiedExcelImportDialog() {
                   </div>
                 </div>
 
-                {routed && routed.created + routed.updated > 0 && (
+                {detectedLinked > 0 && (
                   <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/35 bg-success/10 px-3 py-2.5 text-xs text-success">
                     <span>
-                      Aniqlangan jinoyatlarga: <strong>{routed.created} ta yangi</strong>,{' '}
-                      {routed.updated} ta yangilandi
+                      Aniqlangan jinoyatlarga ulandi: <strong>{detectedLinked} ta</strong>
                     </span>
                     <Link
                       to="/detected-crimes"
@@ -563,12 +549,6 @@ export function UnifiedExcelImportDialog() {
                     >
                       Ko‘rish
                     </Link>
-                  </p>
-                )}
-                {(activeJob.details?.crossTableConflicts ?? 0) > 0 && (
-                  <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-warning">
-                    {activeJob.details!.crossTableConflicts} ta qator boshqa bo‘limda (Qo‘zg‘atilgan
-                    yoki Aniqlangan) avvaldan bor, takrorlanmasligi uchun o‘tkazib yuborildi.
                   </p>
                 )}
 

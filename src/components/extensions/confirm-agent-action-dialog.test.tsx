@@ -19,7 +19,7 @@ vi.mock('@/lib/api', () => ({
   cardsApi: { update: vi.fn(), delete: vi.fn() },
   citizensApi: { update: vi.fn(), delete: vi.fn() },
   criminalCasesApi: { update: vi.fn(), delete: vi.fn() },
-  detectedCrimesApi: { update: vi.fn(), delete: vi.fn() },
+  detectedCrimesApi: { update: vi.fn() },
   transfersApi: { update: vi.fn(), delete: vi.fn() },
   usersApi: { update: vi.fn(), delete: vi.fn() },
   auditApi: { blockIp: vi.fn(), unblockIp: vi.fn() },

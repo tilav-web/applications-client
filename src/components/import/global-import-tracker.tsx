@@ -9,7 +9,7 @@ import {
   importJobsApi,
   type ImportJobState,
 } from '@/lib/api/import-jobs';
-import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
+import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
 import { isJobActive, useImportJobsStore } from '@/store/use-import-jobs-store';
@@ -23,7 +23,6 @@ const LazyUnifiedExcelImportDialog = lazy(() =>
 const ENTITY_SHORT_LABEL: Record<ImportJobEntityType, string> = {
   CRIMINAL_CASES: 'Qo‘zg‘atilgan Jinoyatlar',
   APPLICATIONS: 'Arizalar',
-  DETECTED_CRIMES: 'Aniqlangan Jinoyatlar',
 };
 
 export function GlobalImportTracker() {
@@ -60,16 +59,12 @@ export function GlobalImportTracker() {
       void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
 
       if (entityType === 'CRIMINAL_CASES') {
-        void queryClient.invalidateQueries({ queryKey: ['criminal-cases'] });
-        void queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
-        void queryClient.invalidateQueries({ queryKey: [...queryKeys.criminalCases.mapStats] });
+        // Aniqlangan jinoyatlar ham shu yerda yangilanadi
+        void Promise.all(invalidateCriminalCaseQueries(queryClient));
         void queryClient.invalidateQueries({
           queryKey: [...queryKeys.applications.dashboardStatistics],
         });
-        void queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
         void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
-        // Tanlangan moddalar «Aniqlangan jinoyatlar»ga yozilgan bo'lishi mumkin
-        void invalidateDetectedCrimeQueries(queryClient);
       } else if (entityType === 'APPLICATIONS') {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
         void queryClient.invalidateQueries({
@@ -80,8 +75,6 @@ export function GlobalImportTracker() {
         void queryClient.invalidateQueries({ queryKey: ['citizens'] });
         void queryClient.invalidateQueries({ queryKey: ['cards'] });
         void queryClient.invalidateQueries({ queryKey: ['transfers'] });
-      } else if (entityType === 'DETECTED_CRIMES') {
-        void invalidateDetectedCrimeQueries(queryClient);
       }
     },
     [queryClient],
@@ -149,8 +142,11 @@ export function GlobalImportTracker() {
                     job.entityType === 'APPLICATIONS'
                       ? `${job.skippedCount} ta dublikat`
                       : `${job.updatedCount} ta yangilandi`;
+                  const linked = job.details?.detectedLinked
+                    ? `, ${job.details.detectedLinked} ta aniqlanganlarga ulandi`
+                    : '';
                   toast.success(`${label}: Excel import yakunlandi`, {
-                    description: `${job.fileName} — ${job.createdCount} ta yangi, ${secondMetric}${job.errorCount > 0 ? `, ${job.errorCount} ta xato` : ''}`,
+                    description: `${job.fileName} — ${job.createdCount} ta yangi, ${secondMetric}${linked}${job.errorCount > 0 ? `, ${job.errorCount} ta xato` : ''}`,
                     action: {
                       label: 'Natijani ko‘rish',
                       onClick: () => openJobDialog(job.jobId),
@@ -300,6 +296,9 @@ export function GlobalImportTracker() {
                     {job.entityType === 'APPLICATIONS'
                       ? `⊘${job.skippedCount}`
                       : `↻${job.updatedCount}`}
+                    {job.details?.detectedLinked
+                      ? ` · aniqlangan ${job.details.detectedLinked}`
+                      : ''}
                   </span>
                 </div>
               </div>

@@ -546,7 +546,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
 
             <div className="space-y-1.5">
               <label htmlFor="cc-solved" className="text-xs font-medium text-foreground">
-                Fosh etilganlik
+                Aniqlangan (fosh etilgan)
               </label>
               <label className="flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm cursor-pointer">
                 <input
@@ -556,7 +556,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
                   onChange={(e) => setField('is_solved', e.target.checked)}
                   className="h-4 w-4 rounded"
                 />
-                <span>Jinoyat fosh etilgan (Ҳа)</span>
+                <span>Jinoyat aniqlangan (Ҳа)</span>
               </label>
             </div>
           </div>
@@ -661,7 +661,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
                   variant="outline"
                   className="text-[10px] font-mono uppercase px-2 py-0 border-primary/40 text-primary font-bold"
                 >
-                  {form.is_solved ? 'Fosh etilgan' : 'Tergovda'}
+                  {form.is_solved ? 'Aniqlangan' : 'Tergovda'}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
