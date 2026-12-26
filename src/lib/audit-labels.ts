@@ -56,5 +56,6 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   investigator: 'Tergovchi',
   document_template: 'Hujjat shabloni',
   regional_summary: 'Hudud ma’lumotnomasi',
+  watch_note: 'Eslatma',
   user_responsibility: 'Hodim mas’uliyati',
 };

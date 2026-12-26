@@ -25,6 +25,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { syncThemeClass, useAppStore, useAuthStore, useExtensionsStore } from '@/store';
 import { useAgentHudStore } from '@/store/use-agent-hud-store';
+import { useWatchNotesStore } from '@/store/use-watch-notes-store';
 
 const LazyGlobalVoiceBridge = lazy(() =>
   import('@/components/extensions/global-voice-bridge').then((m) => ({
@@ -49,6 +50,8 @@ const LazyConfirmAgentActionDialog = lazy(() =>
     default: m.ConfirmAgentActionDialog,
   })),
 );
+
+const LazyWatchNotesPanel = lazy(() => import('@/components/watch-notes/watch-notes-panel'));
 
 function VoiceAndCommandAdapters() {
   return (
@@ -154,6 +157,16 @@ function AgentConfirmDialogGate() {
   );
 }
 
+function WatchNotesGate() {
+  const view = useWatchNotesStore((s) => s.view);
+  if (!view) return null;
+  return (
+    <Suspense fallback={null}>
+      <LazyWatchNotesPanel view={view} />
+    </Suspense>
+  );
+}
+
 export function AppLayout() {
   const theme = useAppStore((state) => state.theme);
   const location = useLocation();
@@ -203,6 +216,7 @@ export function AppLayout() {
       <AgentFloatingButton />
       <AgentAnalystHudGate />
       <AgentConfirmDialogGate />
+      <WatchNotesGate />
       <ExtensionsBootstrap />
       <ActivityHeartbeat />
 

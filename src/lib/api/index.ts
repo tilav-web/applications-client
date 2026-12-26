@@ -13,3 +13,4 @@ export * from './reports';
 export * from './responsibilities';
 export * from './staff-activity';
 export * from './system';
+export * from './watch-notes';

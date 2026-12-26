@@ -7,6 +7,7 @@ import {
   FileText,
   Fingerprint,
   Loader2,
+  NotebookPen,
   Phone,
   Search,
   ShieldAlert,
@@ -19,11 +20,20 @@ import { useNavigate } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { WatchNoteRow } from '@/components/watch-notes/watch-note-row';
 import { useDebounce } from '@/hooks/use-debounce';
-import { intelligenceApi } from '@/lib/api';
+import { intelligenceApi, watchNotesApi, type WatchNoteSummary } from '@/lib/api';
+import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store';
+import {
+  canUseWatchNotes,
+  useWatchNotesStore,
+  type WatchNotesView,
+} from '@/store/use-watch-notes-store';
 import type { GlobalSearchResultItem } from '@/types/models';
 
+const EMPTY_NOTES: WatchNoteSummary[] = [];
 const RECENT_SEARCHES_KEY = 'global_recent_searches_v1';
 
 const CATEGORIES = [
@@ -130,6 +140,26 @@ export function GlobalSearchModal() {
 
   const items = useMemo(() => data?.items || [], [data]);
 
+  // Eslatmalar: menyuda alohida joy olmaydi, shu oynadan ochiladi
+  const canUseNotes = useAuthStore((s) => canUseWatchNotes(s.user?.role));
+  const openNotes = useWatchNotesStore((s) => s.open);
+  const noteParams = { search: debouncedQuery.trim(), limit: 3 };
+  const notesQuery = useQuery({
+    queryKey: queryKeys.watchNotes.list(noteParams),
+    queryFn: () => watchNotesApi.list(noteParams),
+    enabled: open && canUseNotes && category === 'all' && noteParams.search.length >= 3,
+    staleTime: 15_000,
+  });
+  const notes =
+    category === 'all' && noteParams.search.length >= 3
+      ? (notesQuery.data?.items ?? EMPTY_NOTES)
+      : EMPTY_NOTES;
+  const goToNotes = (view: WatchNotesView) => {
+    setOpen(false);
+    openNotes(view);
+  };
+  const createNote = () => goToNotes({ mode: 'edit', id: null, value: query.trim() });
+
   useEffect(() => {
     setSelectedIndex(0);
   }, [items.length, category, debouncedQuery]);
@@ -158,7 +188,15 @@ export function GlobalSearchModal() {
   );
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      const settled = !isFetching && !notesQuery.isFetching && query === debouncedQuery;
+      if (e.key === 'Enter' && canUseNotes && settled && query.trim().length >= 3) {
+        e.preventDefault();
+        if (notes[0]) goToNotes({ mode: 'view', id: notes[0].id });
+        else if (category === 'all') createNote();
+      }
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((prev) => (prev + 1) % items.length);
@@ -263,6 +301,18 @@ export function GlobalSearchModal() {
 
         {/* Natijalar Ro'yxati */}
         <div className="max-h-[62vh] overflow-y-auto p-2">
+          {notes.length > 0 && (
+            <div className="mb-2 rounded-xl border border-warning/30 bg-warning/5 p-1">
+              <p className="px-3 pt-1.5 text-[11px] font-semibold text-warning">Eslatmada bor</p>
+              {notes.map((n) => (
+                <WatchNoteRow
+                  key={n.id}
+                  note={n}
+                  onOpen={() => goToNotes({ mode: 'view', id: n.id })}
+                />
+              ))}
+            </div>
+          )}
           {debouncedQuery.trim().length < 2 ? (
             recentSearches.length > 0 ? (
               <div className="p-3 space-y-2">
@@ -301,7 +351,7 @@ export function GlobalSearchModal() {
                 Qidirish uchun kamida 2 ta belgi kiriting
               </div>
             )
-          ) : items.length === 0 && !isFetching ? (
+          ) : items.length === 0 && notes.length > 0 ? null : items.length === 0 && !isFetching ? (
             <div className="py-12 text-center space-y-2">
               <Search className="h-9 w-9 text-muted-foreground/40 mx-auto" />
               <p className="text-sm font-semibold text-foreground">
@@ -374,6 +424,30 @@ export function GlobalSearchModal() {
             </div>
           )}
         </div>
+
+        {canUseNotes && (
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2">
+            <button
+              type="button"
+              onClick={createNote}
+              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+            >
+              <NotebookPen className="h-4 w-4 shrink-0 text-primary" />
+              <span className="truncate">
+                {query.trim().length >= 3
+                  ? `«${query.trim()}» — eslatmaga saqlash`
+                  : 'Eslatma yozish'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => goToNotes({ mode: 'list' })}
+              className="shrink-0 cursor-pointer rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Barcha eslatmalar
+            </button>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
