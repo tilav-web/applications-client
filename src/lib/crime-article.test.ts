@@ -12,6 +12,7 @@ describe('formatCrimeArticle', () => {
       '169-m. 3-q. "b"',
     );
     expect(formatCrimeArticle({ article: '244^1-modda' }).short).toBe('244^1-m.');
+    expect(formatCrimeArticle({ article: '278/8-modda' }).short).toBe('278/8-m.');
   });
 
   it('suiqasd va bo‘sh qiymatlar', () => {

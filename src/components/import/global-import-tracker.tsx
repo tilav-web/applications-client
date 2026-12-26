@@ -68,6 +68,8 @@ export function GlobalImportTracker() {
         });
         void queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
         void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
+        // Tanlangan moddalar «Aniqlangan jinoyatlar»ga yozilgan bo'lishi mumkin
+        void invalidateDetectedCrimeQueries(queryClient);
       } else if (entityType === 'APPLICATIONS') {
         void queryClient.invalidateQueries({ queryKey: ['applications'] });
         void queryClient.invalidateQueries({

@@ -1644,41 +1644,18 @@ export interface CriminalCase {
   updated_at?: string;
 }
 
-export interface CriminalCaseImportChangedItem {
-  id: string;
-  external_stat_id: string | null;
-  old_case_number: string;
-  new_case_number: string;
-  synced_applications_count: number;
-}
-
 export interface CriminalCaseImportPreviewArticle {
   key: string;
   label: string;
   count: number;
+  /** Avval «Qo‘zg‘atilgan jinoyatlar»ga yozilganlari: ular ko‘chirilmaydi */
+  existingCaseCount: number;
 }
 
 export interface CriminalCaseImportPreviewResult {
   detectedHeaderRow: number;
   totalRows: number;
   articles: CriminalCaseImportPreviewArticle[];
-}
-
-export interface CriminalCaseImportResult {
-  detectedHeaderRow: number;
-  totalRows: number;
-  createdCount: number;
-  updatedCount: number;
-  detectedCreatedCount?: number;
-  detectedUpdatedCount?: number;
-  createdDetectedIds?: string[];
-  /** Bir xil stat ID boshqa jadvalda mavjudligi sababli o'tkazib yuborilgan qatorlar */
-  crossTableConflictCount?: number;
-  caseNumberChangedCount: number;
-  skippedCount: number;
-  errorCount: number;
-  changedCases: CriminalCaseImportChangedItem[];
-  errors: Array<{ rowNumber: number; external_stat_id: string | null; message: string }>;
 }
 
 export interface CriminalCaseSuggestedApplication {

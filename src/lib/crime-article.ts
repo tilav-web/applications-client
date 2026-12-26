@@ -11,7 +11,7 @@ export interface CrimeArticleParts {
 }
 
 function shortArticle(article: string): string {
-  const m = /^\s*([\d^¹²³⁴⁵⁶⁷⁸⁹]+)/.exec(article);
+  const m = /^\s*([\d^¹²³⁴⁵⁶⁷⁸⁹]+(?:\/\d+)?)/.exec(article);
   return m ? `${m[1]}-m.` : article.trim();
 }
 

@@ -19,6 +19,10 @@ export interface ImportJobErrorItem {
 
 export interface ImportJobDetails {
   detectedHeaderRow?: number;
+  /** Jinoyat ishlari faylidan «Aniqlangan jinoyatlar»ga yozilgan qatorlar */
+  detectedCrimes?: { created: number; updated: number };
+  /** Boshqa bo'limda avvaldan borligi uchun o'tkazib yuborilgan qatorlar */
+  crossTableConflicts?: number;
   changedCases?: ImportJobChangedCaseItem[];
   errors?: ImportJobErrorItem[];
   errorReportBase64?: string | null;
@@ -57,6 +61,8 @@ export const importJobsApi = {
     entityType: ImportJobEntityType,
     options?: {
       skipErrors?: boolean;
+      /** «Aniqlangan jinoyatlar»ga yoziladigan moddalar (faqat CRIMINAL_CASES) */
+      detectedArticles?: string[];
       onUploadProgress?: (percent: number) => void;
     },
   ): Promise<ImportJobState> => {
@@ -65,6 +71,9 @@ export const importJobsApi = {
     formData.append('entity_type', entityType);
     if (options?.skipErrors !== undefined) {
       formData.append('skip_errors', options.skipErrors ? 'true' : 'false');
+    }
+    if (options?.detectedArticles?.length) {
+      formData.append('detected_articles', JSON.stringify(options.detectedArticles));
     }
     const res = await apiClient.post<ImportJobState>('/import-jobs/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },

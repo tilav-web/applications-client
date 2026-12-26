@@ -2,7 +2,6 @@ import type {
   Application,
   CriminalCase,
   CriminalCaseImportPreviewResult,
-  CriminalCaseImportResult,
   CriminalCaseStatFlags,
   CriminalCaseStats,
   CriminalCaseSuggestedApplication,
@@ -388,19 +387,6 @@ export const criminalCasesApi = {
         timeout: 60000,
       },
     );
-    return res.data;
-  },
-
-  importExcel: async (file: File, detectedArticles?: string[]) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (detectedArticles && detectedArticles.length > 0) {
-      formData.append('detected_articles', JSON.stringify(detectedArticles));
-    }
-    const res = await apiClient.post<CriminalCaseImportResult>('/criminal-cases/import', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120000,
-    });
     return res.data;
   },
 

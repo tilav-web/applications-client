@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowRight,
@@ -13,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -26,11 +28,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { applicationsApi, detectedCrimesApi, importJobsApi } from '@/lib/api';
+import { applicationsApi, criminalCasesApi, detectedCrimesApi, importJobsApi } from '@/lib/api';
 import type { ImportJobEntityType } from '@/lib/api/import-jobs';
+import { getErrorMessage } from '@/lib/error';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store';
 import { isJobActive, useImportJobsStore } from '@/store/use-import-jobs-store';
+
+import { ArticleRoutingPicker } from './article-routing-picker';
 
 const ENTITY_CONFIG: Record<
   ImportJobEntityType,
@@ -123,18 +128,26 @@ export function UnifiedExcelImportDialog() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [detectedArticles, setDetectedArticles] = useState<ReadonlySet<string>>(() => new Set());
+  const preview = useMutation({ mutationFn: criminalCasesApi.previewImportExcel });
   const [isUploading, setIsUploading] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
 
   const effectiveType: ImportJobEntityType = activeJob?.entityType || dialogEntityType;
   const config = ENTITY_CONFIG[effectiveType];
+  // Moddalar aniqlanmaguncha yuklanmaydi: aks holda hammasi jimgina bitta bo'limga tushadi
+  const picksArticles = effectiveType === 'CRIMINAL_CASES';
+
+  const resetFile = () => {
+    setSelectedFile(null);
+    setDetectedArticles(new Set());
+    preview.reset();
+  };
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
-      if (!isUploading) {
-        setSelectedFile(null);
-      }
+      if (!isUploading) resetFile();
       closeDialog();
     }
   };
@@ -149,7 +162,9 @@ export function UnifiedExcelImportDialog() {
       toast.error('Fayl hajmi 25 MB dan oshmasligi kerak');
       return;
     }
+    resetFile();
     setSelectedFile(file);
+    if (picksArticles) preview.mutate(file);
   };
 
   const handleDownloadTemplate = async () => {
@@ -184,11 +199,12 @@ export function UnifiedExcelImportDialog() {
       setUploadPercent(0);
       const job = await importJobsApi.uploadAndEnqueue(selectedFile, effectiveType, {
         skipErrors: true,
+        ...(picksArticles ? { detectedArticles: [...detectedArticles] } : {}),
         onUploadProgress: (pct) => setUploadPercent(pct),
       });
       upsertJob(job);
       openJobDialog(job.jobId);
-      setSelectedFile(null);
+      resetFile();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
@@ -203,6 +219,7 @@ export function UnifiedExcelImportDialog() {
   const activeRunning = activeJob && isJobActive(activeJob.status);
   const isCompleted = activeJob?.status === 'COMPLETED';
   const isFailed = activeJob?.status === 'FAILED';
+  const routed = activeJob?.details?.detectedCrimes;
 
   const currentStepIndex = (() => {
     if (isUploading) return 0;
@@ -307,6 +324,25 @@ export function UnifiedExcelImportDialog() {
                 </div>
               )}
             </div>
+
+            {picksArticles && preview.isPending && (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" /> Fayldagi moddalar
+                aniqlanmoqda...
+              </p>
+            )}
+            {picksArticles && preview.isError && (
+              <p className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-xs text-danger">
+                Faylni o‘qib bo‘lmadi: {getErrorMessage(preview.error)}
+              </p>
+            )}
+            {picksArticles && preview.data && (
+              <ArticleRoutingPicker
+                preview={preview.data}
+                selected={detectedArticles}
+                onChange={setDetectedArticles}
+              />
+            )}
 
             {config.hasTemplate && (
               <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/25 px-3 py-2 text-xs">
@@ -514,6 +550,28 @@ export function UnifiedExcelImportDialog() {
                   </div>
                 </div>
 
+                {routed && routed.created + routed.updated > 0 && (
+                  <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/35 bg-success/10 px-3 py-2.5 text-xs text-success">
+                    <span>
+                      Aniqlangan jinoyatlarga: <strong>{routed.created} ta yangi</strong>,{' '}
+                      {routed.updated} ta yangilandi
+                    </span>
+                    <Link
+                      to="/detected-crimes"
+                      onClick={closeDialog}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Ko‘rish
+                    </Link>
+                  </p>
+                )}
+                {(activeJob.details?.crossTableConflicts ?? 0) > 0 && (
+                  <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs text-warning">
+                    {activeJob.details!.crossTableConflicts} ta qator boshqa bo‘limda (Qo‘zg‘atilgan
+                    yoki Aniqlangan) avvaldan bor, takrorlanmasligi uchun o‘tkazib yuborildi.
+                  </p>
+                )}
+
                 {activeJob.details?.errorReportBase64 && activeJob.details?.errorReportFileName && (
                   <div className="flex items-center justify-between gap-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2.5 text-xs">
                     <span className="text-warning">
@@ -602,7 +660,7 @@ export function UnifiedExcelImportDialog() {
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setSelectedFile(null);
+                  resetFile();
                   startNewUploadInDialog();
                 }}
               >
@@ -614,12 +672,17 @@ export function UnifiedExcelImportDialog() {
             </>
           ) : (
             <>
-              <Button type="button" variant="outline" disabled={isUploading} onClick={closeDialog}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isUploading}
+                onClick={() => handleOpenChange(false)}
+              >
                 Bekor qilish
               </Button>
               <Button
                 type="button"
-                disabled={!selectedFile || isUploading}
+                disabled={!selectedFile || isUploading || (picksArticles && !preview.data)}
                 onClick={() => void handleStartUpload()}
                 className="gap-2"
               >
