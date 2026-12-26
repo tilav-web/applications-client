@@ -111,7 +111,7 @@ import {
   isCardNumberInputValid,
 } from '@/lib/card-number';
 import { getCitizenIdentifierError } from '@/lib/citizen-identifiers';
-import { formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
+import { changedDateFieldPayload, formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/formatters';
 import {
@@ -1571,7 +1571,12 @@ export function ApplicationCreatePage() {
         suspect_tree: sanitizeSuspectTree(suspectTree),
         status,
         status_id: statusId || undefined,
-        date: date ? new Date(date).toISOString() : undefined,
+        // Tahrirlashda faqat o'zgartirilgan sana yuboriladi (saqlangan vaqt qismi yo'qolmasin)
+        date: id
+          ? changedDateFieldPayload(date, toLocalDateInputValue(initialApp?.date)) || undefined
+          : date
+            ? new Date(date).toISOString()
+            : undefined,
         source_id: sourceId || null,
         awareness_status_id: awarenessStatusId || null,
         awareness_note: awarenessNote.trim() || null,
@@ -1579,7 +1584,9 @@ export function ApplicationCreatePage() {
         rejection_reason_id: rejectionReasonId || null,
         sla_days: slaDays ? Number(slaDays) : undefined,
         decision_number: decisionNumber.trim() || null,
-        decision_date: decisionDate || null,
+        decision_date: id
+          ? changedDateFieldPayload(decisionDate, toLocalDateInputValue(initialApp?.decision_date))
+          : decisionDate || null,
         decision_note: decisionNote.trim() || null,
         repeat_type: repeatType,
         parent_application_id: repeatType === 'PRIMARY' ? null : parentApplicationId || null,

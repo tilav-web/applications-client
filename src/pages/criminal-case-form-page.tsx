@@ -164,10 +164,17 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       registered_at: toDateInput(initialData?.registered_at),
     };
 
+    // Bazada bo'sh maydon formada standart qiymat bilan ko'rinadi: hodim tegmagan bo'lsa yuborilmaydi
+    const loaded = buildInitialState(initialData);
+    const unlessDefaulted = <K extends 'account_type' | 'region_name' | 'is_solved', V>(
+      key: K,
+      value: V,
+    ): V | undefined => (isEdit && form[key] === loaded[key] ? undefined : value);
+
     const payload: SaveCriminalCasePayload = {
       external_stat_id: form.external_stat_id.trim() || null,
       case_number: form.case_number.trim() || null,
-      account_type: form.account_type.trim() || null,
+      account_type: unlessDefaulted('account_type', form.account_type.trim() || null),
       crime_id: form.crime_id || null,
       crime_part: form.crime_part.trim() || null,
       crime_band: form.crime_band.trim() || null,
@@ -175,7 +182,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       committed_at: changedDateFieldPayload(form.committed_at, originalDates.committed_at),
       initiated_at: changedDateFieldPayload(form.initiated_at, originalDates.initiated_at),
       registered_at: changedDateFieldPayload(form.registered_at, originalDates.registered_at),
-      region_name: form.region_name.trim() || null,
+      region_name: unlessDefaulted('region_name', form.region_name.trim() || null),
       district_id: form.district_id || null,
       neighborhood_id: form.neighborhood_id || null,
       cyber_district_id: form.cyber_district_id || null,
@@ -186,7 +193,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
       classification: form.classification.trim() || null,
       investigating_organ_id: form.investigating_organ_id || null,
       investigator_id: form.investigator_id || null,
-      is_solved: form.is_solved,
+      is_solved: unlessDefaulted('is_solved', form.is_solved),
       fabula: form.fabula.trim() || null,
       officer_notes: form.officer_notes.trim() || null,
       ...evidenceState.buildEvidencePayload(),
