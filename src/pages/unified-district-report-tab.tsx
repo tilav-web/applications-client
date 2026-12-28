@@ -13,16 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
-import {
-  type CalendarPeriodKey,
-  createDefaultWeekSelection,
-  resolveCalendarPeriodParams,
-  type WeekSelection,
-} from '@/lib/date';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { useUrlPeriod } from '@/hooks/use-url-period';
+import { resolveCalendarPeriodParams } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 const PERIOD_STORAGE_KEY = 'uvd_unified_district_report_period';
-const VALID_STORED_PERIODS: CalendarPeriodKey[] = ['today', 'week', 'month', 'year', 'all'];
 
 function UnifiedRefreshButton({ onRefresh }: { onRefresh: () => void }) {
   const appFetchingCount = useIsFetching({ queryKey: ['applications-district-report'] });
@@ -49,27 +45,28 @@ export function UnifiedDistrictReportTab() {
   const nowRef = useMemo(() => new Date(), []);
   const currentYear = nowRef.getFullYear();
 
-  const [period, setPeriod] = useState<CalendarPeriodKey>(() => {
-    try {
-      const saved = window.localStorage.getItem(PERIOD_STORAGE_KEY) as CalendarPeriodKey | null;
-      if (saved && VALID_STORED_PERIODS.includes(saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore storage error
-    }
-    return 'month';
+  const {
+    period,
+    week,
+    selectedYear,
+    selectedMonth,
+    startDate: customStartDate,
+    endDate: customEndDate,
+    setPeriod: handlePeriodChange,
+    setStartDate: setCustomStartDate,
+    setEndDate: setCustomEndDate,
+    setYear: setSelectedYear,
+    selectWeek: handleSelectWeek,
+    selectMonth,
+    selectYear,
+  } = useUrlPeriod({ storageKey: PERIOD_STORAGE_KEY });
+  const { text: searchDistrict, setText: setSearchDistrict } = useUrlText('district_q', {
+    delay: 300,
   });
-  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
-  const [customStartDate, setCustomStartDate] = useState<string>('');
-  const [customEndDate, setCustomEndDate] = useState<string>('');
-  const [searchDistrict, setSearchDistrict] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const [minAmount, setMinAmount] = useState('');
-  const [maxAmount, setMaxAmount] = useState('');
+  const [minAmount, setMinAmount] = useUrlParam('min_amount', '');
+  const [maxAmount, setMaxAmount] = useUrlParam('max_amount', '');
 
   const queryParams = useMemo(() => {
     const base = resolveCalendarPeriodParams({
@@ -101,22 +98,6 @@ export function UnifiedDistrictReportTab() {
     [queryParams.startDate, queryParams.endDate],
   );
 
-  const handlePeriodChange = (next: CalendarPeriodKey) => {
-    setPeriod(next);
-    if (next !== 'custom') {
-      try {
-        window.localStorage.setItem(PERIOD_STORAGE_KEY, next);
-      } catch {
-        // ignore storage error
-      }
-    }
-  };
-
-  const handleSelectWeek = (next: WeekSelection) => {
-    setWeek(next);
-    handlePeriodChange('week');
-  };
-
   const handleRefresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['applications-district-report'] });
     void queryClient.invalidateQueries({ queryKey: ['criminal-cases-district-report'] });
@@ -136,7 +117,7 @@ export function UnifiedDistrictReportTab() {
       });
     }
     return chips;
-  }, [minAmount, maxAmount]);
+  }, [minAmount, maxAmount, setMinAmount, setMaxAmount]);
 
   return (
     <div
@@ -158,15 +139,8 @@ export function UnifiedDistrictReportTab() {
             week={week}
             onSelectWeek={handleSelectWeek}
             onYearAdjust={setSelectedYear}
-            onSelectMonth={(year, monthIndex) => {
-              setSelectedYear(year);
-              setSelectedMonth(monthIndex);
-              handlePeriodChange('month');
-            }}
-            onSelectYear={(year) => {
-              setSelectedYear(year);
-              handlePeriodChange('year');
-            }}
+            onSelectMonth={selectMonth}
+            onSelectYear={selectYear}
           />
 
           <div className="flex flex-wrap items-center gap-2">

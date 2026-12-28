@@ -1,11 +1,10 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Loader2, NotebookText, Search } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useDebounce } from '@/hooks/use-debounce';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import { watchNotesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -15,9 +14,9 @@ import { WatchNoteRow } from './watch-note-row';
 
 export function WatchNoteList() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
-  const [mine, setMine] = useState(false);
-  const term = useDebounce(search.trim(), 300);
+  const { text: search, setText: setSearch, committed } = useUrlText('search', { delay: 300 });
+  const [mine, setMine] = useUrlParam<boolean>('mine', false);
+  const term = committed.trim();
   const params = { ...(term ? { search: term } : {}), ...(mine ? { mine: true as const } : {}) };
 
   const query = useInfiniteQuery({

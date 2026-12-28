@@ -78,10 +78,7 @@ export function ReferenceFinanceTabs({
               <Input
                 placeholder="Bank nomi, kodi yoki MFO bo'yicha qidiruv..."
                 value={bankSearch}
-                onChange={(e) => {
-                  setBankSearch(e.target.value);
-                  setBankPage(1);
-                }}
+                onChange={(e) => setBankSearch(e.target.value)}
                 className="pl-9 h-9 text-xs"
               />
             </div>
@@ -163,10 +160,7 @@ export function ReferenceFinanceTabs({
               hasNextPage={banksData.meta.hasNextPage}
               hasPreviousPage={banksData.meta.hasPreviousPage}
               onPageChange={(p) => setBankPage(p)}
-              onLimitChange={(newLimit) => {
-                setPageSize(newLimit);
-                setBankPage(1);
-              }}
+              onLimitChange={setPageSize}
               isLoading={isBanksLoading}
             />
           )}
@@ -182,10 +176,7 @@ export function ReferenceFinanceTabs({
               <Input
                 placeholder="Provayder nomi yoki kodi bo'yicha qidiruv..."
                 value={providerSearch}
-                onChange={(e) => {
-                  setProviderSearch(e.target.value);
-                  setProviderPage(1);
-                }}
+                onChange={(e) => setProviderSearch(e.target.value)}
                 className="pl-9 h-9 text-xs"
               />
             </div>
@@ -252,10 +243,7 @@ export function ReferenceFinanceTabs({
               hasNextPage={providersData.meta.hasNextPage}
               hasPreviousPage={providersData.meta.hasPreviousPage}
               onPageChange={(p) => setProviderPage(p)}
-              onLimitChange={(newLimit) => {
-                setPageSize(newLimit);
-                setProviderPage(1);
-              }}
+              onLimitChange={setPageSize}
               isLoading={isProvidersLoading}
             />
           )}

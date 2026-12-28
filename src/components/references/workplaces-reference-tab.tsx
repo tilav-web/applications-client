@@ -26,21 +26,31 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import { neighborhoodsApi, occupationCategoriesApi, workplacesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { districtsSelectQueryOptions } from '@/lib/reference-queries';
+import { parseId, parsePage } from '@/lib/url-parsers';
 import type { Workplace } from '@/types/models';
+
+const RESETS_PAGE = ['page'] as const;
 
 export function WorkplacesReferenceTab() {
   const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
 
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
-  const [districtFilter, setDistrictFilter] = useState('');
-  const [page, setPage] = useState(1);
+  // Qidiruv, tuman va sahifa URL'da
+  const {
+    text: search,
+    setText: setSearch,
+    committed: committedSearch,
+  } = useUrlText('search', { resets: RESETS_PAGE, delay: 300 });
+  const [districtFilter, setDistrictFilter] = useUrlParam('district_id', '', {
+    resets: RESETS_PAGE,
+    parse: parseId,
+  });
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
   const limit = 15;
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -56,12 +66,12 @@ export function WorkplacesReferenceTab() {
   const [inn, setInn] = useState('');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['workplaces', { page, limit, search: debouncedSearch, district_id: districtFilter }],
+    queryKey: ['workplaces', { page, limit, search: committedSearch, district_id: districtFilter }],
     queryFn: () =>
       workplacesApi.getAll({
         page,
         limit,
-        search: debouncedSearch || undefined,
+        search: committedSearch || undefined,
         district_id: districtFilter || undefined,
       }),
   });
@@ -158,10 +168,7 @@ export function WorkplacesReferenceTab() {
             <Input
               placeholder="Tashkilot nomi, manzil yoki STIR..."
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               className="pl-9 h-9 text-xs"
             />
           </div>
@@ -169,10 +176,7 @@ export function WorkplacesReferenceTab() {
             <DistrictSearchSelect
               districts={districts}
               value={districtFilter}
-              onChange={(v) => {
-                setDistrictFilter(v || '');
-                setPage(1);
-              }}
+              onChange={(v) => setDistrictFilter(v || '')}
               groupedByRegion
               placeholder="Barcha tumanlar"
               size="sm"

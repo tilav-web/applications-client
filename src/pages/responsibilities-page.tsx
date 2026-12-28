@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardCheck, Lock, RefreshCw, Search, UserPlus, Users } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,8 +17,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import {
   responsibilitiesApi,
+  type ResponsibilityEntityType,
   type ResponsibilityInput,
   type ResponsibilityOverviewUser,
 } from '@/lib/api';
@@ -33,6 +35,7 @@ import {
   responsibilityOverviewQueryOptions,
   usersWithoutResponsibility,
 } from '@/lib/responsibility-overview';
+import { oneOf } from '@/lib/url-parsers';
 
 const BulkAssignDialog = lazy(() =>
   import('@/components/responsibilities/bulk-assign-dialog').then((m) => ({
@@ -115,12 +118,11 @@ const OverviewTableRow = memo(function OverviewTableRow({
 /** Admin: qaysi jinoyat usuli/moddasi uchun kim mas'ul, qaysilari egasiz, ommaviy biriktirish */
 export function ResponsibilitiesPage() {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const entity =
-    RESPONSIBILITY_ENTITIES.find((e) => e.value === searchParams.get('type'))?.value ??
-    'APPLICATION';
-  const onlyUnowned = searchParams.get('unowned') === '1';
-  const [search, setSearch] = useState('');
+  const [entity, setEntity] = useUrlParam<ResponsibilityEntityType>('type', 'APPLICATION', {
+    parse: oneOf(...RESPONSIBILITY_ENTITIES.map((e) => e.value)),
+  });
+  const [onlyUnowned, setOnlyUnowned] = useUrlParam<boolean>('unowned', false);
+  const { text: search, setText: setSearch } = useUrlText('search', { delay: 300 });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [dialog, setDialog] = useState<{ userIds: string[] } | null>(null);
 
@@ -158,18 +160,6 @@ export function ResponsibilitiesPage() {
   );
   const allSelected = visible.length > 0 && selectedRows.length === visible.length;
 
-  const setParam = (key: string, value: string | null) => {
-    setSelected(new Set());
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-  };
   const toggle = useCallback(
     (key: string) =>
       setSelected((prev) => {
@@ -262,7 +252,13 @@ export function ResponsibilitiesPage() {
 
       <Card className="gap-0 overflow-hidden border-border/80 bg-card/60 py-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/25 p-3">
-          <Tabs value={entity} onValueChange={(v) => setParam('type', v)}>
+          <Tabs
+            value={entity}
+            onValueChange={(v) => {
+              setSelected(new Set());
+              setEntity(v as typeof entity);
+            }}
+          >
             <TabsList className="h-auto! flex-wrap justify-start">
               {RESPONSIBILITY_ENTITIES.map((e) => (
                 <TabsTrigger key={e.value} value={e.value} className="h-7 px-2.5 text-xs">
@@ -276,7 +272,10 @@ export function ResponsibilitiesPage() {
             size="sm"
             variant={onlyUnowned ? 'default' : 'outline'}
             aria-pressed={onlyUnowned}
-            onClick={() => setParam('unowned', onlyUnowned ? null : '1')}
+            onClick={() => {
+              setSelected(new Set());
+              setOnlyUnowned(!onlyUnowned);
+            }}
             className="h-8 cursor-pointer gap-1.5 text-xs"
           >
             Egasiz

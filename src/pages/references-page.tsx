@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, CheckCircle2, Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 
 import { AwarenessStatusesReferenceTab } from '@/components/references/awareness-statuses-reference-tab';
 import { DetectedCrimeStatusesReferenceTab } from '@/components/references/detected-crime-statuses-reference-tab';
@@ -42,6 +41,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   applicationSourcesApi,
@@ -61,6 +61,7 @@ import {
 } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { matchesLatinSearch } from '@/lib/transliterate';
+import { oneOf, parseId, parseLimit, parsePage } from '@/lib/url-parsers';
 import type {
   ApplicationStatusItem,
   Crime,
@@ -83,20 +84,34 @@ const parseOptionalPositiveInt = (val: unknown): number | null | undefined => {
   return Number.isFinite(num) && num > 0 ? num : null;
 };
 
+const RESETS_PAGE = ['page'] as const;
+const TAB_FILTER_KEYS = [
+  'page',
+  'search',
+  'region_id',
+  'district_id',
+  'scope',
+  'mode',
+  'category_id',
+] as const;
+
+function parseReferenceTab(raw: string): ReferenceTabKey | undefined {
+  if (VALID_TAB_KEYS.has(raw)) return raw as ReferenceTabKey;
+  return raw === 'mahallas' ? 'neighborhoods' : undefined;
+}
+
 export function ReferencesPage() {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const tabFromUrl = searchParams.get('tab');
-  const activeTab: ReferenceTabKey =
-    tabFromUrl && VALID_TAB_KEYS.has(tabFromUrl)
-      ? (tabFromUrl as ReferenceTabKey)
-      : tabFromUrl === 'mahallas'
-        ? 'neighborhoods'
-        : 'regions';
-
+  const [activeTab, setTabParam] = useUrlParam<ReferenceTabKey>('tab', 'regions', {
+    parse: parseReferenceTab,
+    resets: TAB_FILTER_KEYS,
+  });
+  // Har bir tabda bitta qidiruv va sahifa bor; tab almashganda ular tozalanadi
+  const searchInput = useUrlText('search', { resets: RESETS_PAGE, delay: 300 });
   const setActiveTab = (nextTab: ReferenceTabKey) => {
-    setSearchParams({ tab: nextTab }, { replace: true });
+    setTabParam(nextTab);
+    // Hali URL'ga tushmagan yozuv boshqa tabga o'tib qolmasin
+    if (searchInput.text !== searchInput.committed) searchInput.setText('');
   };
 
   const activeTabMeta =
@@ -128,44 +143,32 @@ export function ReferencesPage() {
     },
   );
 
-  // Search and page state for each tab
-  const [regionSearch, setRegionSearch] = useState('');
-  const [regionPage, setRegionPage] = useState(1);
-
-  const [districtSearch, setDistrictSearch] = useState('');
-  const [districtPage, setDistrictPage] = useState(1);
-  const [selectedRegionFilter, setSelectedRegionFilter] = useState('');
-
-  const [neighborhoodSearch, setNeighborhoodSearch] = useState('');
-  const [neighborhoodPage, setNeighborhoodPage] = useState(1);
-
-  const [crimeSearch, setCrimeSearch] = useState('');
-  const [crimePage, setCrimePage] = useState(1);
-  const [crimeScope, setCrimeScope] = useState<'APPLICATION' | 'CRIMINAL_CODE'>('APPLICATION');
-
-  const [crimeMethodSearch, setCrimeMethodSearch] = useState('');
-  const [crimeMethodPage, setCrimeMethodPage] = useState(1);
-
-  const [bankSearch, setBankSearch] = useState('');
-  const [bankPage, setBankPage] = useState(1);
-
-  const [providerSearch, setProviderSearch] = useState('');
-  const [providerPage, setProviderPage] = useState(1);
-
-  const [statusSearch, setStatusSearch] = useState('');
-  const [statusPage, setStatusPage] = useState(1);
-
-  const [suspectFieldSearch, setSuspectFieldSearch] = useState('');
-  const [suspectFieldPage, setSuspectFieldPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-
-  // New References States:
-  const [occupationMode, setOccupationMode] = useState<'categories' | 'occupations'>('occupations');
-  const [occupationSearch, setOccupationSearch] = useState('');
-  const [selectedOccupCatFilter, setSelectedOccupCatFilter] = useState<string>('');
-
-  const [sourceSearch, setSourceSearch] = useState('');
-  const [rejectionSearch, setRejectionSearch] = useState('');
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
+  const [pageSize, setPageSize] = useUrlParam('limit', 25, {
+    resets: RESETS_PAGE,
+    parse: parseLimit,
+  });
+  const [selectedRegionFilter, setSelectedRegionFilter] = useUrlParam('region_id', '', {
+    resets: RESETS_PAGE,
+    parse: parseId,
+  });
+  const [crimeScope, setCrimeScope] = useUrlParam<'APPLICATION' | 'CRIMINAL_CODE'>(
+    'scope',
+    'APPLICATION',
+    {
+      resets: RESETS_PAGE,
+      parse: oneOf<'APPLICATION' | 'CRIMINAL_CODE'>('APPLICATION', 'CRIMINAL_CODE'),
+    },
+  );
+  const [occupationMode, setOccupationMode] = useUrlParam<'categories' | 'occupations'>(
+    'mode',
+    'occupations',
+    { parse: oneOf<'categories' | 'occupations'>('categories', 'occupations') },
+  );
+  const [selectedOccupCatFilter, setSelectedOccupCatFilter] = useUrlParam('category_id', '', {
+    parse: parseId,
+  });
+  const search = searchInput.committed;
 
   // Modal dialog states
   const [modalType, setModalType] = useState<'create' | 'edit' | 'delete' | null>(null);
@@ -174,8 +177,8 @@ export function ReferencesPage() {
 
   // 0. Regions Query
   const { data: regionsData, isLoading: isRegionsLoading } = useQuery({
-    queryKey: ['regions', { page: regionPage, limit: pageSize, search: regionSearch }],
-    queryFn: () => regionsApi.getAll({ page: regionPage, limit: pageSize, search: regionSearch }),
+    queryKey: ['regions', { page, limit: pageSize, search }],
+    queryFn: () => regionsApi.getAll({ page, limit: pageSize, search }),
     enabled: activeTab === 'regions',
   });
 
@@ -193,17 +196,17 @@ export function ReferencesPage() {
     queryKey: [
       'districts',
       {
-        page: districtPage,
+        page,
         limit: pageSize,
-        search: districtSearch,
+        search,
         region_id: selectedRegionFilter || undefined,
       },
     ],
     queryFn: () =>
       districtsApi.getAll({
-        page: districtPage,
+        page,
         limit: pageSize,
-        search: districtSearch,
+        search,
         region_id: selectedRegionFilter || undefined,
       }),
     enabled: activeTab === 'districts',
@@ -211,15 +214,12 @@ export function ReferencesPage() {
 
   // 1.1. Neighborhoods Query
   const { data: neighborhoodsData, isLoading: isNeighborhoodsLoading } = useQuery({
-    queryKey: [
-      'neighborhoods',
-      { page: neighborhoodPage, limit: pageSize, search: neighborhoodSearch },
-    ],
+    queryKey: ['neighborhoods', { page, limit: pageSize, search }],
     queryFn: () =>
       neighborhoodsApi.getAll({
-        page: neighborhoodPage,
+        page,
         limit: pageSize,
-        search: neighborhoodSearch,
+        search,
       }),
     enabled: activeTab === 'neighborhoods',
   });
@@ -235,15 +235,12 @@ export function ReferencesPage() {
 
   // 2. Crimes Query
   const { data: crimesData, isLoading: isCrimesLoading } = useQuery({
-    queryKey: [
-      'crimes',
-      { page: crimePage, limit: pageSize, search: crimeSearch, scope: crimeScope },
-    ],
+    queryKey: ['crimes', { page, limit: pageSize, search, scope: crimeScope }],
     queryFn: () =>
       crimesApi.getAll({
-        page: crimePage,
+        page,
         limit: pageSize,
-        search: crimeSearch,
+        search,
         scope: crimeScope,
       }),
     enabled: activeTab === 'crimes',
@@ -259,30 +256,22 @@ export function ReferencesPage() {
 
   // 2.1. Crime Methods Query
   const { data: crimeMethodsData, isLoading: isCrimeMethodsLoading } = useQuery({
-    queryKey: [
-      'crime-methods',
-      { page: crimeMethodPage, limit: pageSize, search: crimeMethodSearch },
-    ],
-    queryFn: () =>
-      crimeMethodsApi.getAll({ page: crimeMethodPage, limit: pageSize, search: crimeMethodSearch }),
+    queryKey: ['crime-methods', { page, limit: pageSize, search }],
+    queryFn: () => crimeMethodsApi.getAll({ page, limit: pageSize, search }),
     enabled: activeTab === 'crime_methods',
   });
 
   // 3. Banks Query
   const { data: banksData, isLoading: isBanksLoading } = useQuery({
-    queryKey: ['banks', { page: bankPage, limit: pageSize, search: bankSearch }],
-    queryFn: () => banksApi.getAll({ page: bankPage, limit: pageSize, search: bankSearch }),
+    queryKey: ['banks', { page, limit: pageSize, search }],
+    queryFn: () => banksApi.getAll({ page, limit: pageSize, search }),
     enabled: activeTab === 'banks',
   });
 
   // 4. Payment Providers Query
   const { data: providersData, isLoading: isProvidersLoading } = useQuery({
-    queryKey: [
-      'payment-providers',
-      { page: providerPage, limit: pageSize, search: providerSearch },
-    ],
-    queryFn: () =>
-      paymentProvidersApi.getAll({ page: providerPage, limit: pageSize, search: providerSearch }),
+    queryKey: ['payment-providers', { page, limit: pageSize, search }],
+    queryFn: () => paymentProvidersApi.getAll({ page, limit: pageSize, search }),
     enabled: activeTab === 'providers',
   });
 
@@ -295,23 +284,19 @@ export function ReferencesPage() {
 
   // 5. Application Statuses Query
   const { data: statusesData, isLoading: isStatusesLoading } = useQuery({
-    queryKey: ['application-statuses', { page: statusPage, limit: pageSize, search: statusSearch }],
-    queryFn: () =>
-      applicationStatusesApi.getAll({ page: statusPage, limit: pageSize, search: statusSearch }),
+    queryKey: ['application-statuses', { page, limit: pageSize, search }],
+    queryFn: () => applicationStatusesApi.getAll({ page, limit: pageSize, search }),
     enabled: activeTab === 'statuses',
   });
 
   // 6. Suspect Field Configs Query
   const { data: suspectFieldsData, isLoading: isSuspectFieldsLoading } = useQuery({
-    queryKey: [
-      'suspect-field-configs',
-      { page: suspectFieldPage, limit: pageSize, search: suspectFieldSearch },
-    ],
+    queryKey: ['suspect-field-configs', { page, limit: pageSize, search }],
     queryFn: () =>
       suspectFieldConfigsApi.getAll({
-        page: suspectFieldPage,
+        page,
         limit: pageSize,
-        search: suspectFieldSearch,
+        search,
       }),
     enabled: activeTab === 'suspect_fields',
   });
@@ -960,22 +945,22 @@ export function ReferencesPage() {
             </TabsContent>
 
             <ReferenceLocationTabs
-              regionSearch={regionSearch}
-              setRegionSearch={setRegionSearch}
-              setRegionPage={setRegionPage}
+              regionSearch={searchInput.text}
+              setRegionSearch={searchInput.setText}
+              setRegionPage={setPage}
               regionsData={regionsData}
               isRegionsLoading={isRegionsLoading}
               allRegionsList={allRegionsList}
-              districtSearch={districtSearch}
-              setDistrictSearch={setDistrictSearch}
+              districtSearch={searchInput.text}
+              setDistrictSearch={searchInput.setText}
               selectedRegionFilter={selectedRegionFilter}
               setSelectedRegionFilter={setSelectedRegionFilter}
-              setDistrictPage={setDistrictPage}
+              setDistrictPage={setPage}
               districtsData={districtsData}
               isDistrictsLoading={isDistrictsLoading}
-              neighborhoodSearch={neighborhoodSearch}
-              setNeighborhoodSearch={setNeighborhoodSearch}
-              setNeighborhoodPage={setNeighborhoodPage}
+              neighborhoodSearch={searchInput.text}
+              setNeighborhoodSearch={searchInput.setText}
+              setNeighborhoodPage={setPage}
               neighborhoodsData={neighborhoodsData}
               isNeighborhoodsLoading={isNeighborhoodsLoading}
               pageSize={pageSize}
@@ -991,10 +976,7 @@ export function ReferencesPage() {
                   <div className="inline-flex items-center rounded-lg border border-border/80 bg-muted/40 p-0.5 gap-0.5 w-fit">
                     <button
                       type="button"
-                      onClick={() => {
-                        setCrimeScope('APPLICATION');
-                        setCrimePage(1);
-                      }}
+                      onClick={() => setCrimeScope('APPLICATION')}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                         crimeScope === 'APPLICATION'
                           ? 'bg-background text-foreground shadow-xs'
@@ -1005,10 +987,7 @@ export function ReferencesPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setCrimeScope('CRIMINAL_CODE');
-                        setCrimePage(1);
-                      }}
+                      onClick={() => setCrimeScope('CRIMINAL_CODE')}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
                         crimeScope === 'CRIMINAL_CODE'
                           ? 'bg-background text-foreground shadow-xs'
@@ -1026,11 +1005,8 @@ export function ReferencesPage() {
                           ? "Ariza jinoyat turi bo'yicha qidiruv..."
                           : "JK moddasi bo'yicha qidiruv (168, 169, 278)..."
                       }
-                      value={crimeSearch}
-                      onChange={(e) => {
-                        setCrimeSearch(e.target.value);
-                        setCrimePage(1);
-                      }}
+                      value={searchInput.text}
+                      onChange={(e) => searchInput.setText(e.target.value)}
                       className="pl-9 h-9 text-xs"
                     />
                   </div>
@@ -1076,7 +1052,7 @@ export function ReferencesPage() {
                                 aria-label="Yuqoriga surish"
                                 disabled={
                                   index === 0 ||
-                                  Boolean(crimeSearch.trim()) ||
+                                  Boolean(searchInput.text.trim()) ||
                                   reorderCrimeMutation.isPending
                                 }
                                 onClick={() =>
@@ -1094,7 +1070,7 @@ export function ReferencesPage() {
                                 aria-label="Pastga surish"
                                 disabled={
                                   index === crimesData.items.length - 1 ||
-                                  Boolean(crimeSearch.trim()) ||
+                                  Boolean(searchInput.text.trim()) ||
                                   reorderCrimeMutation.isPending
                                 }
                                 onClick={() => reorderCrimeMutation.mutate({ index, direction: 1 })}
@@ -1149,11 +1125,8 @@ export function ReferencesPage() {
                     limit={pageSize}
                     hasNextPage={crimesData.meta.hasNextPage}
                     hasPreviousPage={crimesData.meta.hasPreviousPage}
-                    onPageChange={(p) => setCrimePage(p)}
-                    onLimitChange={(newLimit) => {
-                      setPageSize(newLimit);
-                      setCrimePage(1);
-                    }}
+                    onPageChange={setPage}
+                    onLimitChange={setPageSize}
                     isLoading={isCrimesLoading}
                   />
                 )}
@@ -1168,11 +1141,8 @@ export function ReferencesPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Jinoyat usuli yoki guruhi bo'yicha qidiruv..."
-                      value={crimeMethodSearch}
-                      onChange={(e) => {
-                        setCrimeMethodSearch(e.target.value);
-                        setCrimeMethodPage(1);
-                      }}
+                      value={searchInput.text}
+                      onChange={(e) => searchInput.setText(e.target.value)}
                       className="pl-9 bg-background/50"
                     />
                   </div>
@@ -1294,11 +1264,8 @@ export function ReferencesPage() {
                     limit={pageSize}
                     hasNextPage={crimeMethodsData.meta.hasNextPage}
                     hasPreviousPage={crimeMethodsData.meta.hasPreviousPage}
-                    onPageChange={(p) => setCrimeMethodPage(p)}
-                    onLimitChange={(newLimit) => {
-                      setPageSize(newLimit);
-                      setCrimeMethodPage(1);
-                    }}
+                    onPageChange={setPage}
+                    onLimitChange={setPageSize}
                     isLoading={isCrimeMethodsLoading}
                   />
                 )}
@@ -1306,14 +1273,14 @@ export function ReferencesPage() {
             </TabsContent>
 
             <ReferenceFinanceTabs
-              bankSearch={bankSearch}
-              setBankSearch={setBankSearch}
-              setBankPage={setBankPage}
+              bankSearch={searchInput.text}
+              setBankSearch={searchInput.setText}
+              setBankPage={setPage}
               banksData={banksData}
               isBanksLoading={isBanksLoading}
-              providerSearch={providerSearch}
-              setProviderSearch={setProviderSearch}
-              setProviderPage={setProviderPage}
+              providerSearch={searchInput.text}
+              setProviderSearch={searchInput.setText}
+              setProviderPage={setPage}
               providersData={providersData}
               isProvidersLoading={isProvidersLoading}
               transferChannelsData={transferChannelsData}
@@ -1332,11 +1299,8 @@ export function ReferencesPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Status nomi yoki kodi bo'yicha qidiruv..."
-                      value={statusSearch}
-                      onChange={(e) => {
-                        setStatusSearch(e.target.value);
-                        setStatusPage(1);
-                      }}
+                      value={searchInput.text}
+                      onChange={(e) => searchInput.setText(e.target.value)}
                       className="pl-9 h-9 text-xs"
                     />
                   </div>
@@ -1444,11 +1408,8 @@ export function ReferencesPage() {
                     limit={pageSize}
                     hasNextPage={statusesData.meta.hasNextPage}
                     hasPreviousPage={statusesData.meta.hasPreviousPage}
-                    onPageChange={(p) => setStatusPage(p)}
-                    onLimitChange={(newLimit) => {
-                      setPageSize(newLimit);
-                      setStatusPage(1);
-                    }}
+                    onPageChange={setPage}
+                    onLimitChange={setPageSize}
                     isLoading={isStatusesLoading}
                   />
                 )}
@@ -1463,11 +1424,8 @@ export function ReferencesPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Parametr nomi yoki kaliti bo'yicha qidiruv..."
-                      value={suspectFieldSearch}
-                      onChange={(e) => {
-                        setSuspectFieldSearch(e.target.value);
-                        setSuspectFieldPage(1);
-                      }}
+                      value={searchInput.text}
+                      onChange={(e) => searchInput.setText(e.target.value)}
                       className="pl-9 h-9 text-xs"
                     />
                   </div>
@@ -1575,11 +1533,8 @@ export function ReferencesPage() {
                     limit={pageSize}
                     hasNextPage={suspectFieldsData.meta.hasNextPage}
                     hasPreviousPage={suspectFieldsData.meta.hasPreviousPage}
-                    onPageChange={(p) => setSuspectFieldPage(p)}
-                    onLimitChange={(newLimit) => {
-                      setPageSize(newLimit);
-                      setSuspectFieldPage(1);
-                    }}
+                    onPageChange={setPage}
+                    onLimitChange={setPageSize}
                     isLoading={isSuspectFieldsLoading}
                   />
                 )}
@@ -1636,8 +1591,8 @@ export function ReferencesPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Qidirish..."
-                      value={occupationSearch}
-                      onChange={(e) => setOccupationSearch(e.target.value)}
+                      value={searchInput.text}
+                      onChange={(e) => searchInput.setText(e.target.value)}
                       className="pl-9 h-9 text-xs"
                     />
                   </div>
@@ -1660,10 +1615,10 @@ export function ReferencesPage() {
                       {isCategoriesLoading ? (
                         <TableRowsSkeleton rows={6} columns={5} />
                       ) : allCategoriesList.filter((c) =>
-                          matchesLatinSearch(c.name, occupationSearch),
+                          matchesLatinSearch(c.name, searchInput.text),
                         ).length ? (
                         allCategoriesList
-                          .filter((c) => matchesLatinSearch(c.name, occupationSearch))
+                          .filter((c) => matchesLatinSearch(c.name, searchInput.text))
                           .map((cat) => (
                             <TableRow key={cat.id}>
                               <TableCell className="font-semibold text-foreground">
@@ -1735,10 +1690,10 @@ export function ReferencesPage() {
                       {isOccupationsLoading ? (
                         <TableRowsSkeleton rows={6} columns={6} />
                       ) : allOccupationsList.filter((o) =>
-                          matchesLatinSearch(o.name, occupationSearch),
+                          matchesLatinSearch(o.name, searchInput.text),
                         ).length ? (
                         allOccupationsList
-                          .filter((o) => matchesLatinSearch(o.name, occupationSearch))
+                          .filter((o) => matchesLatinSearch(o.name, searchInput.text))
                           .map((occup) => (
                             <TableRow key={occup.id}>
                               <TableCell className="font-semibold text-foreground">
@@ -1812,12 +1767,12 @@ export function ReferencesPage() {
 
             {/* 8. APPLICATION SOURCES TAB */}
             <ReferenceProceduralTabs
-              sourceSearch={sourceSearch}
-              setSourceSearch={setSourceSearch}
+              sourceSearch={searchInput.text}
+              setSourceSearch={searchInput.setText}
               allSourcesList={allSourcesList}
               isSourcesLoading={isSourcesLoading}
-              rejectionSearch={rejectionSearch}
-              setRejectionSearch={setRejectionSearch}
+              rejectionSearch={searchInput.text}
+              setRejectionSearch={searchInput.setText}
               allRejectionReasonsList={allRejectionReasonsList}
               isRejectionReasonsLoading={isRejectionReasonsLoading}
               openEditModal={openEditModal}

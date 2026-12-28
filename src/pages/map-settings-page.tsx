@@ -7,6 +7,7 @@ import { MahallaPolygonEditorMap } from '@/components/map-settings/mahalla-polyg
 import { Badge } from '@/components/ui/badge';
 import { DistrictSearchSelect } from '@/components/ui/district-search-select';
 import { Input } from '@/components/ui/input';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import {
   districtsApi,
   type NeighborhoodBoundaryItem,
@@ -15,6 +16,7 @@ import {
 import type { GeoJsonPolygon, LatLon } from '@/lib/geo/polygon-geometry.util';
 import { queryKeys } from '@/lib/query-keys';
 import { matchesLatinSearch } from '@/lib/transliterate';
+import { oneOf, parseId } from '@/lib/url-parsers';
 import type { District } from '@/types/models';
 
 interface GeoJsonDistrictFeature {
@@ -57,10 +59,16 @@ function extractLargestOuterRing(feature?: GeoJsonDistrictFeature): LatLon[] {
 
 export function MapSettingsPage() {
   const queryClient = useQueryClient();
-  const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
+  // Tuman, qidiruv va ko'rinish URL'da; tanlangan mahalla (chizish holati) lokal
+  const [selectedDistrictId, setSelectedDistrictId] = useUrlParam('district_id', '', {
+    resets: ['search'],
+    parse: parseId,
+  });
   const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'drawn' | 'missing'>('all');
+  const { text: search, setText: setSearch } = useUrlText('search', { delay: 300 });
+  const [filterMode, setFilterMode] = useUrlParam<'all' | 'drawn' | 'missing'>('filter', 'all', {
+    parse: oneOf<'all' | 'drawn' | 'missing'>('all', 'drawn', 'missing'),
+  });
 
   // 1. Tumanlar ro'yxati (yagona queryKey + 5 daqiqa staleTime)
   const { data: districtsResp } = useQuery({
@@ -212,9 +220,8 @@ export function MapSettingsPage() {
                 districts={qashqadaryoDistricts}
                 value={effectiveDistrictId}
                 onChange={(id) => {
-                  setSelectedDistrictId(id);
+                  setSelectedDistrictId(id ?? '');
                   setSelectedNeighborhoodId(null);
-                  setSearch('');
                 }}
                 allowClear={false}
                 size="sm"

@@ -20,7 +20,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { staffActivityApi, type StaffOverviewRow, type StaffPeriodParams } from '@/lib/api';
+import { useStaffPeriodSetter } from '@/hooks/use-staff-period';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { staffActivityApi, type StaffOverviewRow } from '@/lib/api';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -36,6 +38,7 @@ import {
   stateOf,
   trackingNotes,
 } from '@/lib/staff-activity';
+import { oneOf } from '@/lib/url-parsers';
 import { cn } from '@/lib/utils';
 
 const EMPTY_ROWS: StaffOverviewRow[] = [];
@@ -122,13 +125,19 @@ const StaffRowView = memo(function StaffRowView({
 
 /** Hodimlar faoliyati: kim ishlagan va nima qilgan. Baho yoki reyting emas. */
 export function StaffActivityPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const period = useMemo(() => periodFromSearch(searchParams), [searchParams]);
-  const search = searchParams.get('q') ?? '';
-  const role = searchParams.get('role') ?? '';
-  const state = STAFF_STATES.find((s) => s.value === searchParams.get('state'))?.value ?? 'all';
-  const sort = SORT_KEYS.find((k) => k === searchParams.get('sort')) ?? 'name';
-  const desc = searchParams.get('dir') === 'desc';
+  const { text: search, setText: setSearch } = useUrlText('q', { delay: 300 });
+  const [role, setRole] = useUrlParam('role', '');
+  const [state, setState] = useUrlParam<StaffState>('state', 'all', {
+    parse: oneOf(...STAFF_STATES.map((s) => s.value)),
+  });
+  const [sort, setSort] = useUrlParam<StaffSortKey>('sort', 'name', { parse: oneOf(...SORT_KEYS) });
+  const [dir, setDir] = useUrlParam<'asc' | 'desc'>('dir', 'asc', {
+    parse: oneOf<'asc' | 'desc'>('asc', 'desc'),
+  });
+  const desc = dir === 'desc';
+  const setPeriod = useStaffPeriodSetter();
 
   const query = useQuery({
     queryKey: queryKeys.staffActivity.overview(period),
@@ -139,24 +148,11 @@ export function StaffActivityPage() {
   });
   const rows = query.data?.items ?? EMPTY_ROWS;
 
-  const setParams = (patch: Record<string, string | null | undefined>) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        for (const [k, v] of Object.entries(patch)) {
-          if (v) next.set(k, v);
-          else next.delete(k);
-        }
-        return next;
-      },
-      { replace: true },
-    );
-  const setPeriod = (p: StaffPeriodParams) =>
-    setParams({ period: p.period, from: p.startDate, to: p.endDate });
   const toggleSort = (key: StaffSortKey) => {
     // Ism alifbo bo'yicha, sonlar kattasidan boshlanadi
     const nextDesc = key === sort ? !desc : key !== 'name';
-    setParams({ sort: key, dir: nextDesc ? 'desc' : 'asc' });
+    setSort(key);
+    setDir(nextDesc ? 'desc' : 'asc');
   };
 
   const visible = useMemo(
@@ -238,7 +234,7 @@ export function StaffActivityPage() {
 
       <Card className="gap-0 overflow-hidden border-border/80 bg-card/60 py-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/25 p-3">
-          <Tabs value={state} onValueChange={(v) => setParams({ state: v === 'all' ? null : v })}>
+          <Tabs value={state} onValueChange={(v) => setState(v as StaffState)}>
             <TabsList aria-label="Holat" className="h-auto! flex-wrap justify-start">
               {STAFF_STATES.map((s) => (
                 <TabsTrigger key={s.value} value={s.value} className="h-7 gap-1.5 px-2.5 text-xs">
@@ -251,7 +247,7 @@ export function StaffActivityPage() {
           <select
             aria-label="Rol"
             value={role}
-            onChange={(e) => setParams({ role: e.target.value })}
+            onChange={(e) => setRole(e.target.value)}
             className="h-8 cursor-pointer rounded-md border border-input bg-background px-2 text-xs text-foreground sm:ml-auto"
           >
             <option value="">Barcha rollar</option>
@@ -267,7 +263,7 @@ export function StaffActivityPage() {
               aria-label="Ism bo‘yicha qidirish"
               placeholder="Ism bo‘yicha…"
               value={search}
-              onChange={(e) => setParams({ q: e.target.value })}
+              onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-8 text-xs"
             />
           </div>

@@ -105,7 +105,13 @@ export function WatchNotePage() {
 function useLeaveGuard() {
   const dirtyRef = useRef(false);
   const confirmed = useRef(false);
-  const blocker = useBlocker(() => dirtyRef.current && useAuthStore.getState().isAuthenticated);
+  // Ro'yxat filtrlari URL'ni o'zgartiradi (shu sahifa, state'siz) — bu chiqish emas
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirtyRef.current &&
+      useAuthStore.getState().isAuthenticated &&
+      (currentLocation.pathname !== nextLocation.pathname || Boolean(nextLocation.state)),
+  );
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (dirtyRef.current) e.preventDefault();
@@ -182,10 +188,13 @@ function NoteComposer({ value }: { value: string }) {
 export function WatchNotesPage() {
   const location = useLocation();
   const value = (location.state as { value?: unknown } | null)?.value;
+  // Yangi eslatma maydoni faqat yangi iz kelganda qayta ochiladi, filtr o'zgarganda emas
+  const [seed, setSeed] = useState(() => ({ key: location.key, value }));
+  if (value !== undefined && location.key !== seed.key) setSeed({ key: location.key, value });
   return (
     <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-4 pb-10 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)] lg:pb-0">
       <div className="min-w-0 lg:sticky lg:top-0">
-        <NoteComposer key={location.key} value={typeof value === 'string' ? value : ''} />
+        <NoteComposer key={seed.key} value={typeof seed.value === 'string' ? seed.value : ''} />
       </div>
       <WatchNoteList />
     </div>

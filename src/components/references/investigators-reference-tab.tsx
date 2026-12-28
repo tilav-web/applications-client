@@ -25,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useUrlText } from '@/hooks/use-url-param';
 import { investigatingOrgansApi, investigatorsApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
 import { districtsSelectQueryOptions } from '@/lib/reference-queries';
@@ -35,7 +36,7 @@ export function InvestigatorsReferenceTab() {
   const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
 
-  const [search, setSearch] = useState('');
+  const { text: search, setText: setSearch } = useUrlText('search', { delay: 300 });
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Investigator | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Investigator | null>(null);

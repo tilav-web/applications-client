@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { StatTile } from '@/components/staff-activity/metric-value';
@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { staffActivityApi, type StaffPeriodParams } from '@/lib/api';
+import { useStaffPeriodSetter } from '@/hooks/use-staff-period';
+import { useUrlParam } from '@/hooks/use-url-param';
+import { staffActivityApi, type StaffTimelineFilter } from '@/lib/api';
 import { formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
@@ -25,6 +27,7 @@ import {
   TIMELINE_FILTERS,
   trackingNotes,
 } from '@/lib/staff-activity';
+import { oneOf } from '@/lib/url-parsers';
 
 const StaffActivityCharts = lazy(() =>
   import('@/components/staff-activity/staff-activity-charts').then((m) => ({
@@ -35,10 +38,15 @@ const StaffActivityCharts = lazy(() =>
 /** Bitta hodim: "shu davrda nima qildi?" */
 export function StaffActivityUserPage() {
   const { userId = '' } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const period = useMemo(() => periodFromSearch(searchParams), [searchParams]);
-  const filter = TIMELINE_FILTERS.find((f) => f.value === searchParams.get('kind'))?.value ?? 'all';
-  const [mode, setMode] = useState<'days' | 'hours' | null>(null);
+  const [filter, setFilter] = useUrlParam<StaffTimelineFilter | 'all'>('kind', 'all', {
+    parse: oneOf(...TIMELINE_FILTERS.map((f) => f.value)),
+  });
+  // Bo'sh — davrga qarab tanlanadi
+  const [mode, setMode] = useUrlParam<'days' | 'hours' | ''>('chart', '', {
+    parse: oneOf<'days' | 'hours' | ''>('days', 'hours'),
+  });
 
   const query = useQuery({
     queryKey: queryKeys.staffActivity.user(userId, period),
@@ -49,20 +57,10 @@ export function StaffActivityUserPage() {
   });
   const data = query.data;
   // Bir kunlik davrda kunlar grafigi bitta ustun bo'lib qoladi — soatlardan boshlanadi
-  const shownMode = mode ?? (data && data.days.length <= 1 ? 'hours' : 'days');
+  const shownMode = mode || (data && data.days.length <= 1 ? 'hours' : 'days');
   const notes = data ? trackingNotes(data) : [];
+  const setPeriod = useStaffPeriodSetter();
   const maxSection = data?.sections[0]?.minutes ?? 0;
-
-  const setPeriod = (p: StaffPeriodParams) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(periodSearch(p));
-        const kind = prev.get('kind');
-        if (kind) next.set('kind', kind);
-        return next;
-      },
-      { replace: true },
-    );
 
   return (
     <div className="space-y-4">
@@ -189,17 +187,7 @@ export function StaffActivityUserPage() {
               userId={userId}
               period={period}
               filter={filter}
-              onFilterChange={(v) =>
-                setSearchParams(
-                  (prev) => {
-                    const next = new URLSearchParams(prev);
-                    if (v === 'all') next.delete('kind');
-                    else next.set('kind', v);
-                    return next;
-                  },
-                  { replace: true },
-                )
-              }
+              onFilterChange={setFilter}
             />
           </Card>
         </>

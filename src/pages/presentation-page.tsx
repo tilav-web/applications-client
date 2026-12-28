@@ -47,12 +47,14 @@ import { PresentationTiles } from '@/components/presentation/presentation-tiles'
 import { PresentationVictims } from '@/components/presentation/presentation-victims';
 import { OccupationIcon } from '@/components/ui/occupation-icon';
 import { usePeriodStats } from '@/hooks/use-period-stats';
+import { useUrlParam } from '@/hooks/use-url-param';
 import {
   createDefaultWeekSelection,
   formatLocalDateISO,
   resolveCalendarPeriodParams,
 } from '@/lib/date';
 import { resolveComparison } from '@/lib/period-compare';
+import { oneOf } from '@/lib/url-parsers';
 import { cn } from '@/lib/utils';
 
 /**
@@ -150,18 +152,21 @@ export function PresentationPage() {
   const use3d = !map3dFailed;
   const onMap3dUnavailable = useCallback(() => setMap3dFailed(true), []);
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
-  const [preset, setPreset] = useState<PeriodPreset>('day');
+  // Davr, tuman va sahna URL'da: "Ortga" oldingisiga qaytaradi
+  const [preset, setPreset] = useUrlParam<PeriodPreset>('period', 'day', {
+    parse: oneOf<PeriodPreset>('day', 'week', 'month', 'year'),
+  });
   // Xaritadan tanlangan tuman — barcha sahnalar shu tuman bo'yicha hisoblanadi
-  const [district, setDistrict] = useState<string | null>(null);
-  // ?scene=loss — kerakli sahnadan ochish
-  const [idx, setIdx] = useState(() =>
-    Math.max(
-      0,
-      SCENE_KEYS.indexOf(
-        new URLSearchParams(window.location.search).get('scene') as (typeof SCENE_KEYS)[number],
-      ),
-    ),
+  const [districtParam, setDistrictParam] = useUrlParam('district', '');
+  const district = districtParam || null;
+  const setDistrict = useCallback(
+    (name: string | null) => setDistrictParam(name ?? ''),
+    [setDistrictParam],
   );
+  // ?scene=loss — kerakli sahnadan ochish
+  const [sceneKey, setSceneKey] = useUrlParam<Scene['key']>('scene', SCENE_KEYS[0], {
+    parse: oneOf<Scene['key']>(...SCENE_KEYS),
+  });
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [idle, setIdle] = useState(false);
@@ -247,33 +252,45 @@ export function PresentationPage() {
     ],
   );
   const count = scenes.length;
-  // idx < 0 — oldingi davrga qaytilganda uning oxirgi sahnasi
-  const current = count ? (idx < 0 ? count - 1 : idx % count) : 0;
+  // Oxirgi sahna so'ralgan, lekin sahnalar kamroq bo'lsa — mavjudining oxirgisi
+  const sceneIndex = scenes.findIndex((s) => s.key === sceneKey);
+  const current =
+    sceneIndex >= 0 ? sceneIndex : sceneKey === SCENE_KEYS.at(-1) && count ? count - 1 : 0;
   const scene = scenes[current];
 
   // Davr sahnalari tugasa — keyingi davrga (Bugun → Hafta → Oy → Yil → Bugun)
-  const shiftPreset = useCallback((step: 1 | -1) => {
-    setPreset((p) => {
-      const i = PRESETS.findIndex((x) => x.key === p);
-      return PRESETS[(i + step + PRESETS.length) % PRESETS.length].key;
-    });
-  }, []);
-  const next = useCallback(() => {
-    if (!count) return;
-    if (current + 1 < count) setIdx(current + 1);
-    else {
-      shiftPreset(1);
-      setIdx(0);
-    }
-  }, [count, current, shiftPreset]);
+  const shiftPreset = useCallback(
+    (step: 1 | -1, replace: boolean) => {
+      setPreset(
+        (p) => {
+          const i = PRESETS.findIndex((x) => x.key === p);
+          return PRESETS[(i + step + PRESETS.length) % PRESETS.length].key;
+        },
+        { replace },
+      );
+    },
+    [setPreset],
+  );
+  // `auto` — sahna o'zi almashdi: tarixga yozuv qo'shilmaydi
+  const next = useCallback(
+    (auto = false) => {
+      if (!count) return;
+      if (current + 1 < count) setSceneKey(scenes[current + 1].key, { replace: auto });
+      else {
+        shiftPreset(1, auto);
+        setSceneKey(SCENE_KEYS[0], { replace: auto });
+      }
+    },
+    [count, current, scenes, shiftPreset, setSceneKey],
+  );
   const prev = useCallback(() => {
     if (!count) return;
-    if (current > 0) setIdx(current - 1);
+    if (current > 0) setSceneKey(scenes[current - 1].key);
     else {
-      shiftPreset(-1);
-      setIdx(-1);
+      shiftPreset(-1, false);
+      setSceneKey(SCENE_KEYS[SCENE_KEYS.length - 1]);
     }
-  }, [count, current, shiftPreset]);
+  }, [count, current, scenes, shiftPreset, setSceneKey]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
@@ -380,7 +397,7 @@ export function PresentationPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setDistrict]);
 
   const scopeName = selected
     ? selected
@@ -460,11 +477,8 @@ export function PresentationPage() {
               key={p.key}
               type="button"
               aria-pressed={preset === p.key}
-              onClick={() => {
-                // Davr almashganda joriy sahnada qolinadi (masalan, Usullar → Usullar)
-                setPreset(p.key);
-                setIdx(current);
-              }}
+              // Davr almashganda joriy sahnada qolinadi (masalan, Usullar → Usullar)
+              onClick={() => setPreset(p.key)}
               className={cn(
                 'h-9 rounded-full px-4 text-[15px] font-semibold transition-colors cursor-pointer',
                 preset === p.key ? 'bg-white text-black' : 'text-white/70 hover:text-white',
@@ -701,7 +715,7 @@ export function PresentationPage() {
             <button
               key={s.key}
               type="button"
-              onClick={() => setIdx(i)}
+              onClick={() => setSceneKey(s.key)}
               aria-current={i === current ? 'step' : undefined}
               className={cn(
                 'group min-w-0 flex-auto rounded-xl px-2 pb-2 pt-2.5 2xl:px-3 text-left transition-colors cursor-pointer',
@@ -723,7 +737,7 @@ export function PresentationPage() {
                       animation: `pres-progress ${prefs.dur}s linear forwards`,
                       animationPlayState: playing ? 'running' : 'paused',
                     }}
-                    onAnimationEnd={next}
+                    onAnimationEnd={() => next(true)}
                   />
                 )}
               </span>
@@ -753,7 +767,7 @@ export function PresentationPage() {
           >
             {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
           </StageButton>
-          <StageButton label="Keyingi sahna (→)" onClick={next}>
+          <StageButton label="Keyingi sahna (→)" onClick={() => next()}>
             <ChevronRight className="h-5 w-5" />
           </StageButton>
           <button

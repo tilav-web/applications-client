@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { renderAt } from '@/test/url-router';
+
 import { ComparisonPage } from './comparison-page';
 
 const api = vi.hoisted(() => ({
@@ -31,10 +33,18 @@ vi.mock('@/components/comparison/comparison-map', () => ({
 }));
 
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', async (orig) => ({
-  ...(await orig<typeof import('react-router-dom')>()),
-  useNavigate: () => mockNavigate,
-}));
+// Sahifadan chiqish ushlanadi; filtrlar URL'ga haqiqiy router orqali yoziladi
+vi.mock('react-router-dom', async (orig) => {
+  const actual = await orig<typeof import('react-router-dom')>();
+  return {
+    ...actual,
+    useNavigate: () => {
+      const navigate = actual.useNavigate();
+      return (...args: Parameters<typeof navigate>) =>
+        typeof args[0] === 'string' ? mockNavigate(args[0]) : navigate(...args);
+    },
+  };
+});
 
 /** startDate bo'yicha: joriy oy — 1-davr, oldingi oy — 2-davr */
 function isPrimary(params?: { startDate?: string }) {
@@ -167,5 +177,22 @@ describe('ComparisonPage', () => {
       expect(screen.getByRole('button', { name: 'Oy' })).toHaveAttribute('aria-pressed', 'false'),
     );
     expect(api.appMap.mock.calls.length).toBeGreaterThanOrEqual(before);
+  });
+
+  it('reads the view from the URL, writes a choice and restores it on back', async () => {
+    setup();
+    cleanup();
+    const view = renderAt(<ComparisonPage />, '/comparison?entity=criminal_cases&district=Kitob');
+    expect(screen.getByRole('button', { name: 'Qo‘zg‘atilgan' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await waitFor(() => expect(api.ccReport).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aniqlangan' }));
+    await waitFor(() => expect(view.params().get('entity')).toBe('detected_crimes'));
+    await view.back();
+    expect(view.params().get('entity')).toBe('criminal_cases');
+    expect(view.params().get('district')).toBe('Kitob');
   });
 });

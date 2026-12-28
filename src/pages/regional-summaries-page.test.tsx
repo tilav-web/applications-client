@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { regionalSummariesApi } from '@/lib/api';
+import { renderAt } from '@/test/url-router';
 
 import { RegionalSummariesPage } from './regional-summaries-page';
 
@@ -168,5 +169,22 @@ describe('RegionalSummariesPage', () => {
     Object.defineProperty(big, 'size', { value: 26 * 1024 * 1024 });
     fireEvent.change(input, { target: { files: [big] } });
     expect(await screen.findByRole('alert')).toHaveTextContent('25 MB');
+  });
+
+  it('reads filters from the URL, writes a choice and restores it on back', async () => {
+    const view = renderAt(
+      <RegionalSummariesPage />,
+      '/regional-summaries?search=abc&page=2&date_from=2026-01-01',
+    );
+    const lastParams = () => vi.mocked(regionalSummariesApi.list).mock.calls.at(-1)?.[0];
+    await waitFor(() => expect(regionalSummariesApi.list).toHaveBeenCalledTimes(1));
+    expect(lastParams()).toMatchObject({ search: 'abc', page: 2, date_from: '2026-01-01' });
+
+    fireEvent.change(screen.getByLabelText('Sanagacha'), { target: { value: '2026-02-01' } });
+    await waitFor(() => expect(view.params().get('date_to')).toBe('2026-02-01'));
+    expect(view.params().has('page')).toBe(false);
+    await view.back();
+    expect(view.params().get('page')).toBe('2');
+    expect(view.params().has('date_to')).toBe(false);
   });
 });

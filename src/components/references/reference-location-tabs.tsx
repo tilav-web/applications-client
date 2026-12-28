@@ -90,10 +90,7 @@ export function ReferenceLocationTabs({
               <Input
                 placeholder="Viloyat nomi yoki kodi bo'yicha qidiruv..."
                 value={regionSearch}
-                onChange={(e) => {
-                  setRegionSearch(e.target.value);
-                  setRegionPage(1);
-                }}
+                onChange={(e) => setRegionSearch(e.target.value)}
                 className="pl-9 h-9 text-xs"
               />
             </div>
@@ -164,10 +161,7 @@ export function ReferenceLocationTabs({
               hasNextPage={regionsData.meta.hasNextPage}
               hasPreviousPage={regionsData.meta.hasPreviousPage}
               onPageChange={(p) => setRegionPage(p)}
-              onLimitChange={(newLimit) => {
-                setPageSize(newLimit);
-                setRegionPage(1);
-              }}
+              onLimitChange={setPageSize}
               isLoading={isRegionsLoading}
             />
           )}
@@ -183,19 +177,13 @@ export function ReferenceLocationTabs({
               <Input
                 placeholder="Tuman nomi bo'yicha qidiruv..."
                 value={districtSearch}
-                onChange={(e) => {
-                  setDistrictSearch(e.target.value);
-                  setDistrictPage(1);
-                }}
+                onChange={(e) => setDistrictSearch(e.target.value)}
                 className="pl-9 h-9 text-xs"
               />
             </div>
             <select
               value={selectedRegionFilter}
-              onChange={(e) => {
-                setSelectedRegionFilter(e.target.value);
-                setDistrictPage(1);
-              }}
+              onChange={(e) => setSelectedRegionFilter(e.target.value)}
               className="h-9 rounded-md border border-input bg-background px-3 text-xs font-medium min-w-[200px]"
             >
               <option value="">Barcha viloyatlar</option>
@@ -282,10 +270,7 @@ export function ReferenceLocationTabs({
               hasNextPage={districtsData.meta.hasNextPage}
               hasPreviousPage={districtsData.meta.hasPreviousPage}
               onPageChange={(p) => setDistrictPage(p)}
-              onLimitChange={(newLimit) => {
-                setPageSize(newLimit);
-                setDistrictPage(1);
-              }}
+              onLimitChange={setPageSize}
               isLoading={isDistrictsLoading}
             />
           )}
@@ -301,10 +286,7 @@ export function ReferenceLocationTabs({
               <Input
                 placeholder="Mahalla nomi bo'yicha qidiruv..."
                 value={neighborhoodSearch}
-                onChange={(e) => {
-                  setNeighborhoodSearch(e.target.value);
-                  setNeighborhoodPage(1);
-                }}
+                onChange={(e) => setNeighborhoodSearch(e.target.value)}
                 className="pl-9 h-9 text-xs"
               />
             </div>
@@ -379,10 +361,7 @@ export function ReferenceLocationTabs({
               hasNextPage={neighborhoodsData.meta.hasNextPage}
               hasPreviousPage={neighborhoodsData.meta.hasPreviousPage}
               onPageChange={(p) => setNeighborhoodPage(p)}
-              onLimitChange={(newLimit) => {
-                setPageSize(newLimit);
-                setNeighborhoodPage(1);
-              }}
+              onLimitChange={setPageSize}
               isLoading={isNeighborhoodsLoading}
             />
           )}
