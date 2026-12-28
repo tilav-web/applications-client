@@ -1,5 +1,4 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
@@ -7,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlParam } from '@/hooks/use-url-param';
 import {
   staffActivityApi,
   type StaffPeriodParams,
@@ -17,6 +17,7 @@ import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
 import { recordPath, RESPONSIBLE_FILTERS } from '@/lib/staff-activity';
+import { oneOf } from '@/lib/url-parsers';
 
 const PAGE_SIZE = 20;
 const EMPTY_ITEMS: StaffResponsibleItem[] = [];
@@ -36,7 +37,9 @@ export function StaffResponsibility({
   userId: string;
   period: StaffPeriodParams;
 }) {
-  const [filter, setFilter] = useState<StaffResponsibleFilter | 'total'>('untouched');
+  const [filter, setFilter] = useUrlParam<StaffResponsibleFilter | 'total'>('state', 'untouched', {
+    parse: oneOf(...RESPONSIBLE_FILTERS.map((f) => f.value)),
+  });
   const params = { ...period, ...(filter === 'total' ? {} : { state: filter }) };
   const query = useInfiniteQuery({
     queryKey: queryKeys.staffActivity.responsibility(userId, params),

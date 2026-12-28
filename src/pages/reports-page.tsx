@@ -33,19 +33,15 @@ import { PageSkeleton } from '@/components/ui/page-skeletons';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
-import { useDebounce } from '@/hooks/use-debounce';
+import { useClearUrlParams } from '@/hooks/use-clear-url-params';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { useUrlPeriod } from '@/hooks/use-url-period';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { crimeMethodsApi, crimesApi, districtsApi, reportsApi } from '@/lib/api';
-import {
-  type CalendarPeriodKey,
-  createDefaultWeekSelection,
-  formatDateDMY,
-  formatLocalDateISO,
-  resolveCalendarPeriodParams,
-  type WeekSelection,
-} from '@/lib/date';
+import { formatDateDMY, formatLocalDateISO, resolveCalendarPeriodParams } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
+import { oneOf, parseId, parseIsoDate, parseLimit, parsePage } from '@/lib/url-parsers';
 import { cn } from '@/lib/utils';
 import type { Crime, District } from '@/types/models';
 
@@ -66,69 +62,116 @@ const UnifiedDistrictReportTab = lazy(() =>
 const EMPTY_DISTRICTS: District[] = [];
 const EMPTY_CRIMES: Crime[] = [];
 const PERIOD_STORAGE_KEY = 'uvd_reports_main_period';
-const VALID_STORED_PERIODS: CalendarPeriodKey[] = ['today', 'week', 'month', 'year', 'all'];
 
 type ReportTab = 'matrix' | 'registry' | 'applications' | 'criminal-cases' | 'unified';
 
-function parseReportTab(raw: string | null): ReportTab {
-  if (
-    raw === 'registry' ||
-    raw === 'matrix' ||
-    raw === 'applications' ||
-    raw === 'criminal-cases' ||
-    raw === 'unified'
-  ) {
-    return raw;
-  }
-  return 'matrix';
-}
+const parseReportTab = oneOf<ReportTab>(
+  'matrix',
+  'registry',
+  'applications',
+  'criminal-cases',
+  'unified',
+);
+
+/** "Tezkor svodka" va "Tahliliy reestr" filtrlari umumiy */
+const isSharedFilterTab = (tab: ReportTab) => tab === 'matrix' || tab === 'registry';
+
+const RESETS_PAGE = ['page'] as const;
+
+/** Boshqa turdagi bo'limga o'tilganda olib tashlanadigan filtrlar (embed bo'limlarniki ham) */
+const REPORT_FILTER_KEYS = [
+  'page',
+  'limit',
+  'period',
+  'year',
+  'month',
+  'week',
+  'start_date',
+  'end_date',
+  'date',
+  'q',
+  'app_num',
+  'citizen',
+  'card',
+  'phone',
+  'desc',
+  'district_q',
+  'district_id',
+  'crime_id',
+  'crime_method_id',
+  'min_amount',
+  'max_amount',
+  'status',
+  'repeat_type',
+  'has_criminal_case',
+  'sla_filter',
+  'informed',
+  'procedural_stage',
+  'platform',
+  'is_solved',
+  'link_state',
+  'sort',
+  'dir',
+] as const;
+
+/** "Tozalash" tugmasi olib tashlaydigan filtrlar */
+const CLEARABLE_KEYS = [
+  'page',
+  'q',
+  'app_num',
+  'citizen',
+  'card',
+  'phone',
+  'desc',
+  'district_id',
+  'crime_id',
+  'crime_method_id',
+  'min_amount',
+  'max_amount',
+  'status',
+  'repeat_type',
+  'has_criminal_case',
+] as const;
 
 export function ReportsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const nowRef = useMemo(() => new Date(), []);
-  const currentYear = nowRef.getFullYear();
+  const [searchParams] = useSearchParams();
   const todayStr = formatLocalDateISO();
+  const currentYear = new Date().getFullYear();
 
-  const activeTab: ReportTab = parseReportTab(searchParams.get('tab'));
-  const urlDateParam = searchParams.get('date');
-  const validUrlDate =
-    urlDateParam && /^\d{4}-\d{2}-\d{2}$/.test(urlDateParam) ? urlDateParam : null;
-
-  const [period, setPeriod] = useState<CalendarPeriodKey>(() => {
-    if (validUrlDate) return 'custom';
-    try {
-      const saved = window.localStorage.getItem(PERIOD_STORAGE_KEY) as CalendarPeriodKey | null;
-      if (saved && VALID_STORED_PERIODS.includes(saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore storage error
-    }
-    return 'month';
+  const [activeTab, setTabKeepingFilters] = useUrlParam<ReportTab>('tab', 'matrix', {
+    parse: parseReportTab,
+    resets: RESETS_PAGE,
   });
-  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
-  const [customStartDate, setCustomStartDate] = useState<string>(() => validUrlDate || '');
-  const [customEndDate, setCustomEndDate] = useState<string>(() => validUrlDate || '');
-  const [page, setPage] = useState<number>(1);
+  const [, setTabDroppingFilters] = useUrlParam<ReportTab>('tab', 'matrix', {
+    parse: parseReportTab,
+    resets: REPORT_FILTER_KEYS,
+  });
+  // `?date=` havolasi: shu bir kun uchun hisobot
+  const linkedDate = parseIsoDate(searchParams.get('date') ?? '');
 
-  const handlePeriodChange = (next: CalendarPeriodKey) => {
-    setPeriod(next);
-    setPage(1);
-    if (next !== 'custom') {
-      try {
-        window.localStorage.setItem(PERIOD_STORAGE_KEY, next);
-      } catch {
-        // ignore storage error
-      }
-    }
-  };
-
-  const handleSelectWeek = (next: WeekSelection) => {
-    setWeek(next);
-    handlePeriodChange('week');
-  };
+  const {
+    period,
+    week,
+    selectedYear,
+    selectedMonth,
+    startDate: customStartDate,
+    endDate: customEndDate,
+    setPeriod: handlePeriodChange,
+    setStartDate: setCustomStartDate,
+    setEndDate: setCustomEndDate,
+    setYear: setSelectedYear,
+    selectWeek: handleSelectWeek,
+    selectMonth,
+    selectYear,
+  } = useUrlPeriod({
+    storageKey: PERIOD_STORAGE_KEY,
+    defaultPeriod: linkedDate ? 'custom' : 'month',
+    defaultStartDate: linkedDate,
+    defaultEndDate: linkedDate,
+    ignoreStored: Boolean(linkedDate),
+    resets: RESETS_PAGE,
+  });
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
 
   const resolvedPeriodParams = useMemo(
     () =>
@@ -147,63 +190,72 @@ export function ReportsPage() {
   const displayedEndDate = resolvedPeriodParams.endDate;
 
   const handleTabChange = (nextTab: ReportTab) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('tab', nextTab);
-        return next;
-      },
-      { replace: true },
-    );
+    if (isSharedFilterTab(activeTab) && isSharedFilterTab(nextTab)) setTabKeepingFilters(nextTab);
+    else setTabDroppingFilters(nextTab);
   };
 
   // Batafsil Reestr alohida aniq filtrlari (AND mantiqida)
-  const [regSearch, setRegSearch] = useState<string>('');
-  const debouncedRegSearch = useDebounce(regSearch, 300);
-  const [regAppNum, setRegAppNum] = useState<string>('');
-  const debouncedRegAppNum = useDebounce(regAppNum, 300);
-  const [regCitizen, setRegCitizen] = useState<string>('');
-  const debouncedRegCitizen = useDebounce(regCitizen, 300);
-  const [regCard, setRegCard] = useState<string>('');
-  const debouncedRegCard = useDebounce(regCard, 300);
-  const [regPhone, setRegPhone] = useState<string>('');
-  const debouncedRegPhone = useDebounce(regPhone, 300);
-  const [regDesc, setRegDesc] = useState<string>('');
-  const debouncedRegDesc = useDebounce(regDesc, 300);
+  const textOptions = { resets: RESETS_PAGE, delay: 300 };
+  const searchInput = useUrlText('q', textOptions);
+  const appNumInput = useUrlText('app_num', textOptions);
+  const citizenInput = useUrlText('citizen', textOptions);
+  const cardInput = useUrlText('card', textOptions);
+  const phoneInput = useUrlText('phone', textOptions);
+  const descInput = useUrlText('desc', textOptions);
+  const districtSearchInput = useUrlText('district_q', { delay: 300 });
 
-  const [districtFilter, setDistrictFilter] = useState<string>('');
-  const [crimeFilter, setCrimeFilter] = useState<string>('');
-  const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>('');
-  const [minAmountFilter, setMinAmountFilter] = useState<string>('');
-  const [maxAmountFilter, setMaxAmountFilter] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<string>('');
-  const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>('');
-  const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useState<string>('');
-  const [searchDistrictText, setSearchDistrictText] = useState<string>('');
-  const [limit, setLimit] = useState<number>(50);
+  const { text: regSearch, setText: setRegSearch, committed: debouncedRegSearch } = searchInput;
+  const { text: regAppNum, setText: setRegAppNum, committed: debouncedRegAppNum } = appNumInput;
+  const { text: regCitizen, setText: setRegCitizen, committed: debouncedRegCitizen } = citizenInput;
+  const { text: regCard, setText: setRegCard, committed: debouncedRegCard } = cardInput;
+  const { text: regPhone, setText: setRegPhone, committed: debouncedRegPhone } = phoneInput;
+  const { text: regDesc, setText: setRegDesc, committed: debouncedRegDesc } = descInput;
+  const { text: searchDistrictText, setText: setSearchDistrictText } = districtSearchInput;
+
+  const filterOptions = { resets: RESETS_PAGE };
+  const [districtFilter, setDistrictFilter] = useUrlParam('district_id', '', {
+    ...filterOptions,
+    parse: parseId,
+  });
+  const [crimeFilter, setCrimeFilter] = useUrlParam('crime_id', '', {
+    ...filterOptions,
+    parse: parseId,
+  });
+  const [crimeMethodFilter, setCrimeMethodFilter] = useUrlParam('crime_method_id', '', {
+    ...filterOptions,
+    parse: parseId,
+  });
+  const [minAmountFilter, setMinAmountFilter] = useUrlParam('min_amount', '', filterOptions);
+  const [maxAmountFilter, setMaxAmountFilter] = useUrlParam('max_amount', '', filterOptions);
+  const [statusFilter, setStatusFilter] = useUrlParam('status', '', {
+    ...filterOptions,
+    parse: oneOf('NEW', 'IN_PROGRESS', 'RESOLVED', 'REJECTED'),
+  });
+  const [repeatTypeFilter, setRepeatTypeFilter] = useUrlParam('repeat_type', '', {
+    ...filterOptions,
+    parse: oneOf('PRIMARY', 'ALL_REPEAT'),
+  });
+  const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useUrlParam('has_criminal_case', '', {
+    ...filterOptions,
+    parse: oneOf('true', 'false'),
+  });
+  const [limit, setLimit] = useUrlParam('limit', 50, { ...filterOptions, parse: parseLimit });
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   const parsedMinAmount = parseFilterAmountInput(minAmountFilter);
   const parsedMaxAmount = parseFilterAmountInput(maxAmountFilter);
 
-  const clearSharedReportFilters = () => {
-    setRegSearch('');
-    setRegAppNum('');
-    setRegCitizen('');
-    setRegCard('');
-    setRegPhone('');
-    setRegDesc('');
-    setDistrictFilter('');
-    setCrimeFilter('');
-    setCrimeMethodFilter('');
-    setMinAmountFilter('');
-    setMaxAmountFilter('');
-    setStatusFilter('');
-    setRepeatTypeFilter('');
-    setHasCriminalCaseFilter('');
-    setPage(1);
-  };
+  const clearUrlParams = useClearUrlParams();
+  const clearSharedReportFilters = () =>
+    clearUrlParams(CLEARABLE_KEYS, [
+      searchInput,
+      appNumInput,
+      citizenInput,
+      cardInput,
+      phoneInput,
+      descInput,
+    ]);
 
   // Master references queries
   const { data: districtsData } = useQuery({
@@ -329,7 +381,6 @@ export function ReportsPage() {
         onClear: () => {
           setMinAmountFilter('');
           setMaxAmountFilter('');
-          setPage(1);
         },
       });
     }
@@ -338,10 +389,7 @@ export function ReportsPage() {
       chips.push({
         key: 'district',
         label: `Hudud: ${d ? d.name : districtFilter}`,
-        onClear: () => {
-          setDistrictFilter('');
-          setPage(1);
-        },
+        onClear: () => setDistrictFilter(''),
       });
     }
     if (crimeFilter) {
@@ -352,7 +400,6 @@ export function ReportsPage() {
         onClear: () => {
           setCrimeFilter('');
           setCrimeMethodFilter('');
-          setPage(1);
         },
       });
     }
@@ -361,10 +408,7 @@ export function ReportsPage() {
       chips.push({
         key: 'method',
         label: `Usul: ${m ? m.name : crimeMethodFilter}`,
-        onClear: () => {
-          setCrimeMethodFilter('');
-          setPage(1);
-        },
+        onClear: () => setCrimeMethodFilter(''),
       });
     }
     if (activeTab === 'registry' && statusFilter) {
@@ -377,10 +421,7 @@ export function ReportsPage() {
       chips.push({
         key: 'status',
         label: `Holat: ${statusLabels[statusFilter] || statusFilter}`,
-        onClear: () => {
-          setStatusFilter('');
-          setPage(1);
-        },
+        onClear: () => setStatusFilter(''),
       });
     }
     if (activeTab === 'matrix' && repeatTypeFilter) {
@@ -394,10 +435,7 @@ export function ReportsPage() {
       chips.push({
         key: 'criminal_case',
         label: hasCriminalCaseFilter === 'true' ? 'J/I: Qo‘zg‘atilgan' : 'J/I: Qo‘zg‘atilmagan',
-        onClear: () => {
-          setHasCriminalCaseFilter('');
-          setPage(1);
-        },
+        onClear: () => setHasCriminalCaseFilter(''),
       });
     }
     if (activeTab === 'registry') {
@@ -405,50 +443,35 @@ export function ReportsPage() {
         chips.push({
           key: 'app_num',
           label: `Ariza №: ${regAppNum.trim()}`,
-          onClear: () => {
-            setRegAppNum('');
-            setPage(1);
-          },
+          onClear: () => setRegAppNum(''),
         });
       }
       if (regCitizen.trim()) {
         chips.push({
           key: 'citizen',
           label: `F.I.SH: ${regCitizen.trim()}`,
-          onClear: () => {
-            setRegCitizen('');
-            setPage(1);
-          },
+          onClear: () => setRegCitizen(''),
         });
       }
       if (regCard.trim()) {
         chips.push({
           key: 'card',
           label: `Karta: ${regCard.trim()}`,
-          onClear: () => {
-            setRegCard('');
-            setPage(1);
-          },
+          onClear: () => setRegCard(''),
         });
       }
       if (regPhone.trim()) {
         chips.push({
           key: 'phone',
           label: `Tel: ${regPhone.trim()}`,
-          onClear: () => {
-            setRegPhone('');
-            setPage(1);
-          },
+          onClear: () => setRegPhone(''),
         });
       }
       if (regDesc.trim()) {
         chips.push({
           key: 'desc',
           label: `Fabula: ${regDesc.trim()}`,
-          onClear: () => {
-            setRegDesc('');
-            setPage(1);
-          },
+          onClear: () => setRegDesc(''),
         });
       }
     }
@@ -471,6 +494,19 @@ export function ReportsPage() {
     districts,
     crimes,
     crimeMethods,
+    setCrimeFilter,
+    setCrimeMethodFilter,
+    setDistrictFilter,
+    setHasCriminalCaseFilter,
+    setMaxAmountFilter,
+    setMinAmountFilter,
+    setRegAppNum,
+    setRegCard,
+    setRegCitizen,
+    setRegDesc,
+    setRegPhone,
+    setRepeatTypeFilter,
+    setStatusFilter,
   ]);
 
   const isLoading =
@@ -681,15 +717,8 @@ export function ReportsPage() {
               week={week}
               onSelectWeek={handleSelectWeek}
               onYearAdjust={setSelectedYear}
-              onSelectMonth={(year, monthIndex) => {
-                setSelectedYear(year);
-                setSelectedMonth(monthIndex);
-                handlePeriodChange('month');
-              }}
-              onSelectYear={(year) => {
-                setSelectedYear(year);
-                handlePeriodChange('year');
-              }}
+              onSelectMonth={selectMonth}
+              onSelectYear={selectYear}
             />
 
             <div className="flex flex-wrap items-center gap-2">
@@ -721,7 +750,6 @@ export function ReportsPage() {
                       value={regSearch}
                       onChange={(e) => {
                         setRegSearch(e.target.value);
-                        setPage(1);
                       }}
                       placeholder="Reestrdan qidirish..."
                       aria-label="Reestr bo‘yicha qidirish"
@@ -732,7 +760,6 @@ export function ReportsPage() {
                         type="button"
                         onClick={() => {
                           setRegSearch('');
-                          setPage(1);
                         }}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
                         aria-label="Qidiruvni tozalash"
@@ -818,7 +845,6 @@ export function ReportsPage() {
                   value={customStartDate}
                   onChange={(e) => {
                     setCustomStartDate(e.target.value);
-                    setPage(1);
                   }}
                   className="h-8 w-40 text-xs font-mono"
                 />
@@ -836,7 +862,6 @@ export function ReportsPage() {
                   value={customEndDate}
                   onChange={(e) => {
                     setCustomEndDate(e.target.value);
-                    setPage(1);
                   }}
                   className="h-8 w-40 text-xs font-mono"
                 />
@@ -851,17 +876,14 @@ export function ReportsPage() {
             onAmountRangeCommit={(nextMin, nextMax) => {
               setMinAmountFilter(nextMin);
               setMaxAmountFilter(nextMax);
-              setPage(1);
             }}
             crimeId={crimeFilter}
             onCrimeIdChange={(val) => {
               setCrimeFilter(val);
-              setPage(1);
             }}
             crimeMethodId={crimeMethodFilter}
             onCrimeMethodIdChange={(val) => {
               setCrimeMethodFilter(val);
-              setPage(1);
             }}
             crimes={crimes}
             crimeMethods={crimeMethods}
@@ -875,7 +897,6 @@ export function ReportsPage() {
               value={districtFilter}
               onChange={(val) => {
                 setDistrictFilter(val);
-                setPage(1);
               }}
             >
               <option value="">Barcha tumanlar</option>
@@ -892,7 +913,6 @@ export function ReportsPage() {
               value={hasCriminalCaseFilter}
               onChange={(val) => {
                 setHasCriminalCaseFilter(val);
-                setPage(1);
               }}
             >
               <option value="">Barchasi</option>
@@ -921,7 +941,6 @@ export function ReportsPage() {
                   value={statusFilter}
                   onChange={(val) => {
                     setStatusFilter(val);
-                    setPage(1);
                   }}
                 >
                   <option value="">Barchasi</option>
@@ -943,7 +962,6 @@ export function ReportsPage() {
                     value={regAppNum}
                     onChange={(e) => {
                       setRegAppNum(e.target.value);
-                      setPage(1);
                     }}
                     placeholder="M0110224..."
                     className="h-8 text-xs font-mono"
@@ -962,7 +980,6 @@ export function ReportsPage() {
                     value={regCitizen}
                     onChange={(e) => {
                       setRegCitizen(e.target.value);
-                      setPage(1);
                     }}
                     placeholder="Familiya / ism..."
                     className="h-8 text-xs"
@@ -981,7 +998,6 @@ export function ReportsPage() {
                     value={regCard}
                     onChange={(e) => {
                       setRegCard(e.target.value);
-                      setPage(1);
                     }}
                     placeholder="8600 / 9860..."
                     className="h-8 text-xs font-mono"
@@ -1000,7 +1016,6 @@ export function ReportsPage() {
                     value={regPhone}
                     onChange={(e) => {
                       setRegPhone(e.target.value);
-                      setPage(1);
                     }}
                     placeholder="90 123 45 67..."
                     className="h-8 text-xs font-mono"
@@ -1019,7 +1034,6 @@ export function ReportsPage() {
                     value={regDesc}
                     onChange={(e) => {
                       setRegDesc(e.target.value);
-                      setPage(1);
                     }}
                     placeholder="Qisqacha mazmun..."
                     className="h-8 text-xs"
@@ -1032,7 +1046,6 @@ export function ReportsPage() {
                   value={String(limit)}
                   onChange={(val) => {
                     setLimit(Number(val));
-                    setPage(1);
                   }}
                 >
                   <option value="25">25 tadan</option>
@@ -1769,11 +1782,8 @@ export function ReportsPage() {
                     limit={limit}
                     hasNextPage={page < registryQuery.data.totalPages}
                     hasPreviousPage={page > 1}
-                    onPageChange={(p) => setPage(p)}
-                    onLimitChange={(l) => {
-                      setLimit(l);
-                      setPage(1);
-                    }}
+                    onPageChange={setPage}
+                    onLimitChange={setLimit}
                     isLoading={registryQuery.isFetching}
                   />
                 </div>

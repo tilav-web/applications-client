@@ -48,10 +48,13 @@ import {
 } from '@/components/ui/page-stats-sheet';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useDebounce } from '@/hooks/use-debounce';
+import { useClearUrlParams } from '@/hooks/use-clear-url-params';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { useUrlDate } from '@/hooks/use-url-period';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { auditApi, type AuditLogItem } from '@/lib/api';
 import { formatDateTimeDMY } from '@/lib/date';
+import { oneOf, parseId, parseLimit, parsePage } from '@/lib/url-parsers';
 import { useAuthStore } from '@/store/use-auth-store';
 
 // «O'zgarishlar» ko'rinishi faqat shu tab ochilganda yuklanadi
@@ -165,35 +168,64 @@ function getSeverityBadge(severity: AuditLogItem['severity']) {
   );
 }
 
+type AuditTab = 'logs' | 'traffic' | 'changes';
+
+const RESETS_PAGE = ['page'] as const;
+const AUDIT_FILTER_KEYS = [
+  'page',
+  'limit',
+  'search',
+  'username',
+  'entity_id',
+  'action',
+  'entity_type',
+  'severity',
+  'source',
+  'date_from',
+  'date_to',
+] as const;
+
 export function AuditPage() {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const statsSheet = useStatsSheetState('uvd_stats_sheet_open:audit', false);
 
-  const [activeTab, setActiveTab] = useState<'logs' | 'traffic' | 'changes'>(
-    user?.role === 'SUPER_ADMIN' ? 'logs' : 'changes',
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const canViewChanges = isSuperAdmin || user?.role === 'ADMIN';
+
+  // Tab va filtrlar URL'da. Tablarning filtrlari har xil, shuning uchun tab almashganda tozalanadi
+  const [activeTab, setActiveTab] = useUrlParam<AuditTab>(
+    'tab',
+    isSuperAdmin ? 'logs' : 'changes',
+    {
+      parse: isSuperAdmin ? oneOf<AuditTab>('logs', 'traffic', 'changes') : oneOf('changes'),
+      resets: AUDIT_FILTER_KEYS,
+    },
   );
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
-  const [search, setSearch] = useState('');
-  const [action, setAction] = useState('');
-  const [entityType, setEntityType] = useState('');
-  const [severity, setSeverity] = useState('');
-  const [usernameFilter, setUsernameFilter] = useState('');
-  const [entityIdFilter, setEntityIdFilter] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const resets = RESETS_PAGE;
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
+  const [limit, setLimit] = useUrlParam('limit', 25, { resets, parse: parseLimit });
+  const searchInput = useUrlText('search', { resets, delay: 250 });
+  const usernameInput = useUrlText('username', { resets, delay: 300 });
+  const entityIdInput = useUrlText('entity_id', { resets, delay: 300 });
+  // Agent qidiruvni boshqa filtrlar bilan birga bitta o'tishda qo'yadi
+  const [, commitSearch] = useUrlParam('search', '', { resets });
+  const [action, setAction] = useUrlParam('action', '', { resets, parse: parseId });
+  const [entityType, setEntityType] = useUrlParam('entity_type', '', { resets, parse: parseId });
+  const [severity, setSeverity] = useUrlParam('severity', '', {
+    resets,
+    parse: oneOf('INFO', 'WARNING', 'CRITICAL'),
+  });
+  const [dateFrom, setDateFrom] = useUrlDate('date_from', { resets });
+  const [dateTo, setDateTo] = useUrlDate('date_to', { resets });
+  const clearUrlParams = useClearUrlParams();
+  const committedSearch = searchInput.committed;
+  const committedUsername = usernameInput.committed.trim();
+  const committedEntityId = entityIdInput.committed.trim();
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
   const [blockTargetIp, setBlockTargetIp] = useState('');
   const [blockReason, setBlockReason] = useState('');
   const [blockHours, setBlockHours] = useState(24);
-
-  const debouncedSearch = useDebounce(search, 250);
-  const debouncedUsername = useDebounce(usernameFilter.trim(), 300);
-  const debouncedEntityId = useDebounce(entityIdFilter.trim(), 300);
-
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const canViewChanges = isSuperAdmin || user?.role === 'ADMIN';
 
   useAgentPageController(
     {
@@ -222,21 +254,13 @@ export function AuditPage() {
         return false;
       },
       onClearFilters: () => {
-        setSearch('');
-        setAction('');
-        setEntityType('');
-        setSeverity('');
-        setUsernameFilter('');
-        setEntityIdFilter('');
-        setDateFrom('');
-        setDateTo('');
-        setPage(1);
+        clearUrlParams(AUDIT_FILTER_KEYS, [searchInput, usernameInput, entityIdInput]);
         return true;
       },
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.search === 'string') {
-          setSearch(filters.search);
+          commitSearch(filters.search);
           applied = true;
         }
         if (typeof filters.severity === 'string') {
@@ -247,7 +271,6 @@ export function AuditPage() {
           setAction(filters.action);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onToggleStats: () => {
@@ -277,12 +300,12 @@ export function AuditPage() {
       {
         page,
         limit,
-        search: debouncedSearch,
+        search: committedSearch,
         action,
         entityType,
         severity,
-        username: debouncedUsername,
-        entityId: debouncedEntityId,
+        username: committedUsername,
+        entityId: committedEntityId,
         dateFrom,
         dateTo,
       },
@@ -291,12 +314,12 @@ export function AuditPage() {
       auditApi.getLogs({
         page,
         limit,
-        search: debouncedSearch || undefined,
+        search: committedSearch || undefined,
         action: action || undefined,
         entity_type: entityType || undefined,
         severity: severity || undefined,
-        username: debouncedUsername || undefined,
-        entity_id: debouncedEntityId || undefined,
+        username: committedUsername || undefined,
+        entity_id: committedEntityId || undefined,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
       }),
@@ -403,12 +426,12 @@ export function AuditPage() {
               size="sm"
               onClick={() =>
                 void auditApi.exportExcel({
-                  search: debouncedSearch || undefined,
+                  search: committedSearch || undefined,
                   action: action || undefined,
                   entity_type: entityType || undefined,
                   severity: severity || undefined,
-                  username: debouncedUsername || undefined,
-                  entity_id: debouncedEntityId || undefined,
+                  username: committedUsername || undefined,
+                  entity_id: committedEntityId || undefined,
                   date_from: dateFrom || undefined,
                   date_to: dateTo || undefined,
                 })
@@ -506,11 +529,8 @@ export function AuditPage() {
               <div className="relative lg:col-span-2">
                 <Search className="h-4 w-4 text-muted-foreground absolute left-2.5 top-2.5" />
                 <Input
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
+                  value={searchInput.text}
+                  onChange={(e) => searchInput.setText(e.target.value)}
                   placeholder="Xodim, IP, tavsif, path bo‘yicha qidirish..."
                   className="pl-8 h-9 text-xs"
                 />
@@ -518,10 +538,7 @@ export function AuditPage() {
 
               <select
                 value={action}
-                onChange={(e) => {
-                  setAction(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => setAction(e.target.value)}
                 className="h-9 rounded-md border border-input bg-background px-2 text-xs"
               >
                 {ACTION_OPTIONS.map((o) => (
@@ -533,10 +550,7 @@ export function AuditPage() {
 
               <select
                 value={entityType}
-                onChange={(e) => {
-                  setEntityType(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => setEntityType(e.target.value)}
                 className="h-9 rounded-md border border-input bg-background px-2 text-xs"
               >
                 {ENTITY_OPTIONS.map((o) => (
@@ -547,31 +561,22 @@ export function AuditPage() {
               </select>
 
               <Input
-                value={usernameFilter}
-                onChange={(e) => {
-                  setUsernameFilter(e.target.value);
-                  setPage(1);
-                }}
+                value={usernameInput.text}
+                onChange={(e) => usernameInput.setText(e.target.value)}
                 placeholder="Xodim (login)"
                 className="h-9 text-xs"
               />
 
               <Input
-                value={entityIdFilter}
-                onChange={(e) => {
-                  setEntityIdFilter(e.target.value);
-                  setPage(1);
-                }}
+                value={entityIdInput.text}
+                onChange={(e) => entityIdInput.setText(e.target.value)}
                 placeholder="Yozuv ID"
                 className="h-9 text-xs"
               />
 
               <select
                 value={severity}
-                onChange={(e) => {
-                  setSeverity(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => setSeverity(e.target.value)}
                 className="h-9 rounded-md border border-input bg-background px-2 text-xs"
               >
                 <option value="">Barcha darajalar</option>
@@ -584,20 +589,14 @@ export function AuditPage() {
                 <Input
                   type="date"
                   value={dateFrom}
-                  onChange={(e) => {
-                    setDateFrom(e.target.value);
-                    setPage(1);
-                  }}
+                  onChange={(e) => setDateFrom(e.target.value)}
                   className="h-9 text-xs px-2"
                   title="Boshlanish sanasi"
                 />
                 <Input
                   type="date"
                   value={dateTo}
-                  onChange={(e) => {
-                    setDateTo(e.target.value);
-                    setPage(1);
-                  }}
+                  onChange={(e) => setDateTo(e.target.value)}
                   className="h-9 text-xs px-2"
                   title="Tugash sanasi"
                 />
@@ -704,10 +703,7 @@ export function AuditPage() {
                   hasNextPage={logsData.meta.hasNextPage}
                   hasPreviousPage={logsData.meta.hasPreviousPage}
                   onPageChange={setPage}
-                  onLimitChange={(newLimit) => {
-                    setLimit(newLimit);
-                    setPage(1);
-                  }}
+                  onLimitChange={setLimit}
                 />
               </div>
             )}
@@ -1129,7 +1125,6 @@ export function AuditPage() {
                     setActiveTab('logs');
                     setAction('');
                     setSeverity('');
-                    setPage(1);
                   }}
                   subtext="Barcha loglarni ko‘rish"
                 />
@@ -1143,7 +1138,6 @@ export function AuditPage() {
                   onClick={() => {
                     setActiveTab('logs');
                     setSeverity(severity === 'WARNING' ? '' : 'WARNING');
-                    setPage(1);
                   }}
                   title="Diqqat darajasidagi loglarni filtrlash"
                   subtext="Oxirgi 24 soat"
@@ -1158,7 +1152,6 @@ export function AuditPage() {
                   onClick={() => {
                     setActiveTab('logs');
                     setAction(action === 'EXPORT_EXCEL' ? '' : 'EXPORT_EXCEL');
-                    setPage(1);
                   }}
                   title="Excel eksport loglarini filtrlash"
                   subtext="Excel va Word"
@@ -1173,7 +1166,6 @@ export function AuditPage() {
                   onClick={() => {
                     setActiveTab('logs');
                     setSeverity(severity === 'CRITICAL' ? '' : 'CRITICAL');
-                    setPage(1);
                   }}
                   title="Kritik hodisalarni filtrlash"
                   subtext={`O‘chirishlar: ${stats?.deletes_24h ?? 0}`}

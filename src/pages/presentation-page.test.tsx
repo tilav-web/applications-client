@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,10 +28,18 @@ vi.mock('@/components/presentation/presentation-map', () => ({
 }));
 
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', async (orig) => ({
-  ...(await orig<typeof import('react-router-dom')>()),
-  useNavigate: () => mockNavigate,
-}));
+// Sahifadan chiqish ushlanadi; filtrlar URL'ga haqiqiy router orqali yoziladi
+vi.mock('react-router-dom', async (orig) => {
+  const actual = await orig<typeof import('react-router-dom')>();
+  return {
+    ...actual,
+    useNavigate: () => {
+      const navigate = actual.useNavigate();
+      return (...args: Parameters<typeof navigate>) =>
+        typeof args[0] === 'string' ? mockNavigate(args[0]) : navigate(...args);
+    },
+  };
+});
 
 function setup() {
   const today = formatLocalDateISO();
@@ -132,7 +140,12 @@ describe('PresentationPage', () => {
     const steps = screen
       .getAllByRole('button', { name: /./ })
       .filter((b) => b.closest('nav[aria-label="Sahnalar"]')).length;
-    for (let i = 0; i < steps; i += 1) fireEvent.keyDown(window, { key: 'ArrowRight' });
+    // Har bosish alohida hodisa: sahna URL'ga yozilib ulguradi
+    for (let i = 0; i < steps; i += 1) {
+      await act(async () => {
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+      });
+    }
     expect(await screen.findByText('Shu hafta tushgan murojaatlar')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hafta' })).toHaveAttribute('aria-pressed', 'true');
 

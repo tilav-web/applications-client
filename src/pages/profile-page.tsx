@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { lazy, Suspense, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
 import { TelegramAdminSettingsPanel } from '@/components/notifications/telegram-admin-settings-panel';
@@ -26,9 +25,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlParam } from '@/hooks/use-url-param';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { apiClient } from '@/lib/axios';
 import { formatDateDMY } from '@/lib/date';
+import { oneOf } from '@/lib/url-parsers';
 import { useAuthStore } from '@/store';
 import type { AuthUser, UpdateProfileDto } from '@/types/auth';
 
@@ -465,21 +466,13 @@ export function ProfilePage() {
       isLoading: s.isLoading,
     })),
   );
-  const [searchParams, setSearchParams] = useSearchParams();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
-  const rawTab = searchParams.get('tab');
-  const activeTab =
-    rawTab === 'password' ||
-    rawTab === 'notifications' ||
-    rawTab === 'extensions' ||
-    (rawTab === 'bot' && isSuperAdmin)
-      ? rawTab
-      : 'personal';
-
-  const handleTabChange = (val: string) => {
-    setSearchParams({ tab: val }, { replace: true });
-  };
+  const [activeTab, handleTabChange] = useUrlParam<string>('tab', 'personal', {
+    parse: isSuperAdmin
+      ? oneOf('personal', 'password', 'notifications', 'extensions', 'bot')
+      : oneOf('personal', 'password', 'notifications', 'extensions'),
+  });
 
   const handleSuccess = async (updated: AuthUser) => {
     setUser(updated);

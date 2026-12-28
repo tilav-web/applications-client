@@ -66,6 +66,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlView } from '@/hooks/use-url-view';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, intelligenceApi, suspectFieldConfigsApi } from '@/lib/api';
 import {
@@ -88,7 +89,20 @@ export function CitizenDossierPage() {
   const queryClient = useQueryClient();
 
   const [drawerTarget, setDrawerTarget] = useState<QuickDrawerTarget | null>(null);
-  const [roleFilter, setRoleFilter] = useState<AppRoleFilter>('ALL');
+  const [roleFilter, setRoleFilter] = useUrlView<AppRoleFilter>('role', 'ALL', [
+    'ALL',
+    'VICTIM',
+    'DANGER',
+    'OTHER',
+  ]);
+  const [activeTab, setActiveTab] = useUrlView('tab', 'applications', [
+    'applications',
+    'cards',
+    'clues',
+    'flow',
+    'analytics',
+    'history',
+  ]);
 
   const [addPhoneOpen, setAddPhoneOpen] = useState(false);
   const [phoneForm, setPhoneForm] = useState({
@@ -619,7 +633,7 @@ export function CitizenDossierPage() {
       )}
 
       {/* 3. Alohida Tablar */}
-      <Tabs defaultValue="applications" className="w-full space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1 w-full justify-start">
           <TabsTrigger value="applications" className="text-xs gap-1.5 cursor-pointer">
             <FileText className="h-3.5 w-3.5" />

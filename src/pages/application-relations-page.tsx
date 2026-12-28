@@ -54,6 +54,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlView } from '@/hooks/use-url-view';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, intelligenceApi } from '@/lib/api';
 import {
@@ -137,7 +138,12 @@ interface UnifiedClueItem {
 export function ApplicationRelationsPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<string>('applications');
+  const [activeTab, setActiveTab] = useUrlView('tab', 'applications', [
+    'applications',
+    'cards',
+    'clues',
+    'flow',
+  ]);
   const [drawerTarget, setDrawerTarget] = useState<QuickDrawerTarget | null>(null);
   const [showApplicantRepeats, setShowApplicantRepeats] = useState(false);
 

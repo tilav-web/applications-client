@@ -45,6 +45,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { toast } from '@/components/ui/sonner';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { useUrlPeriod } from '@/hooks/use-url-period';
 import {
   applicationsApi,
   crimeMethodsApi,
@@ -52,18 +54,12 @@ import {
   type DistrictReportCrimeMeta,
   type DistrictReportRow,
 } from '@/lib/api';
-import {
-  type CalendarPeriodKey,
-  createDefaultWeekSelection,
-  formatLocalDateISO,
-  resolveCalendarPeriodParams,
-  type WeekSelection,
-} from '@/lib/date';
+import { formatLocalDateISO, resolveCalendarPeriodParams } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
+import { oneOf, parseId } from '@/lib/url-parsers';
 import { cn } from '@/lib/utils';
 
-const VALID_STORED_PERIODS: CalendarPeriodKey[] = ['today', 'week', 'month', 'year', 'all'];
 type SortField =
   | 'default'
   | 'districtName'
@@ -94,23 +90,24 @@ export function ApplicationsStatisticsPage() {
   const nowRef = useMemo(() => new Date(), []);
   const currentYear = nowRef.getFullYear();
 
-  const [period, setPeriod] = useState<CalendarPeriodKey>(() => {
-    try {
-      const saved = window.localStorage.getItem(PERIOD_STORAGE_KEY) as CalendarPeriodKey | null;
-      if (saved && VALID_STORED_PERIODS.includes(saved)) {
-        return saved;
-      }
-    } catch {
-      // ignore storage failure
-    }
-    return 'month';
+  const {
+    period,
+    week,
+    selectedYear,
+    selectedMonth,
+    startDate: customStartDate,
+    endDate: customEndDate,
+    setPeriod: handlePeriodChange,
+    setStartDate: setCustomStartDate,
+    setEndDate: setCustomEndDate,
+    setYear: setSelectedYear,
+    selectWeek: handleSelectWeek,
+    selectMonth,
+    selectYear,
+  } = useUrlPeriod({ storageKey: PERIOD_STORAGE_KEY });
+  const { text: searchDistrict, setText: setSearchDistrict } = useUrlText('district_q', {
+    delay: 300,
   });
-  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
-  const [customStartDate, setCustomStartDate] = useState<string>('');
-  const [customEndDate, setCustomEndDate] = useState<string>('');
-  const [searchDistrict, setSearchDistrict] = useState('');
 
   // Qaysi tuman qatori pastga kengaytirilgan (accordion ichidagi usullar tahlili)
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
@@ -221,19 +218,29 @@ export function ApplicationsStatisticsPage() {
     };
   }, []);
 
-  const [sortField, setSortField] = useState<SortField>('default');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [sortField, setSortField] = useUrlParam<SortField>('sort', 'default', {
+    parse: (raw) => (/^[\w:-]+$/.test(raw) ? (raw as SortField) : undefined),
+  });
+  const [sortDir, setSortDir] = useUrlParam<'asc' | 'desc'>('dir', 'desc', {
+    parse: oneOf<'asc' | 'desc'>('asc', 'desc'),
+  });
 
   // Statistika filtrlari
-  const [minAmount, setMinAmount] = useState('');
-  const [maxAmount, setMaxAmount] = useState('');
-  const [crimeId, setCrimeId] = useState('');
-  const [crimeMethodId, setCrimeMethodId] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [repeatType, setRepeatType] = useState('');
-  const [hasCriminalCase, setHasCriminalCase] = useState('');
-  const [slaFilter, setSlaFilter] = useState('');
-  const [informed, setInformed] = useState('');
+  const [minAmount, setMinAmount] = useUrlParam('min_amount', '');
+  const [maxAmount, setMaxAmount] = useUrlParam('max_amount', '');
+  const [crimeId, setCrimeId] = useUrlParam('crime_id', '', { parse: parseId });
+  const [crimeMethodId, setCrimeMethodId] = useUrlParam('crime_method_id', '', { parse: parseId });
+  const [statusFilter, setStatusFilter] = useUrlParam('status', '', {
+    parse: oneOf('NEW', 'IN_PROGRESS', 'RESOLVED', 'REJECTED'),
+  });
+  const [repeatType, setRepeatType] = useUrlParam('repeat_type', '', {
+    parse: oneOf('PRIMARY', 'ALL_REPEAT', 'REPEAT', 'DUPLICATE', 'SUPPLEMENTAL'),
+  });
+  const [hasCriminalCase, setHasCriminalCase] = useUrlParam('has_criminal_case', '', {
+    parse: oneOf('true', 'false'),
+  });
+  const [slaFilter, setSlaFilter] = useUrlParam('sla_filter', '', { parse: oneOf('overdue') });
+  const [informed, setInformed] = useUrlParam('informed', '', { parse: oneOf('true', 'false') });
 
   const { data: crimesRes } = useQuery({
     queryKey: queryKeys.references.crimesSelect,
@@ -298,22 +305,6 @@ export function ApplicationsStatisticsPage() {
     placeholderData: keepPreviousData,
     staleTime: 45_000,
   });
-
-  const handlePeriodChange = (next: CalendarPeriodKey) => {
-    setPeriod(next);
-    if (next !== 'custom') {
-      try {
-        window.localStorage.setItem(PERIOD_STORAGE_KEY, next);
-      } catch {
-        // ignore storage error
-      }
-    }
-  };
-
-  const handleSelectWeek = (next: WeekSelection) => {
-    setWeek(next);
-    handlePeriodChange('week');
-  };
 
   const toggleExpandRow = (districtId: string) => {
     setExpandedRowIds((prev) =>
@@ -541,6 +532,15 @@ export function ApplicationsStatisticsPage() {
     informed,
     applicationCrimes,
     crimeMethods,
+    setCrimeId,
+    setCrimeMethodId,
+    setHasCriminalCase,
+    setInformed,
+    setMaxAmount,
+    setMinAmount,
+    setRepeatType,
+    setSlaFilter,
+    setStatusFilter,
   ]);
 
   const clearAllReportFilters = () => {
@@ -650,15 +650,8 @@ export function ApplicationsStatisticsPage() {
             week={week}
             onSelectWeek={handleSelectWeek}
             onYearAdjust={setSelectedYear}
-            onSelectMonth={(year, monthIndex) => {
-              setSelectedYear(year);
-              setSelectedMonth(monthIndex);
-              handlePeriodChange('month');
-            }}
-            onSelectYear={(year) => {
-              setSelectedYear(year);
-              handlePeriodChange('year');
-            }}
+            onSelectMonth={selectMonth}
+            onSelectYear={selectYear}
           />
 
           {/* Qidiruv, Yangilash, Excel, To'liq ekran */}

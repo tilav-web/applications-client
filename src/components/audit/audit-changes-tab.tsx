@@ -7,33 +7,38 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
-import { useDebounce } from '@/hooks/use-debounce';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { useUrlDate } from '@/hooks/use-url-period';
 import { auditApi, type EntityChangeItem } from '@/lib/api';
 import { CHANGE_ACTION_LABELS, CHANGE_SOURCE_LABELS, ENTITY_TYPE_LABELS } from '@/lib/audit-labels';
+import { parseId, parseLimit, parsePage } from '@/lib/url-parsers';
 
 import { EntityChangeRow } from './entity-change-item';
 
 const EMPTY_ITEMS: EntityChangeItem[] = [];
+const RESETS_PAGE = ['page'] as const;
 
 const SELECT_CLASS = 'h-9 rounded-md border border-input bg-background px-2 text-xs';
 
 /** «O'zgarishlar» (entity_change_logs) ko'rinishi: maydon bo'yicha eski → yangi qiymatlar. */
 function AuditChangesTab() {
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
-  const [entityType, setEntityType] = useState('');
-  const [entityId, setEntityId] = useState('');
-  const [username, setUsername] = useState('');
-  const [action, setAction] = useState('');
-  const [source, setSource] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // Filtrlar URL'da: "Ortga" oldingisini qaytaradi
+  const resets = RESETS_PAGE;
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
+  const [limit, setLimit] = useUrlParam('limit', 25, { resets, parse: parseLimit });
+  const [entityType, setEntityType] = useUrlParam('entity_type', '', { resets, parse: parseId });
+  const entityIdInput = useUrlText('entity_id', { resets, delay: 300 });
+  const usernameInput = useUrlText('username', { resets, delay: 300 });
+  const [action, setAction] = useUrlParam('action', '', { resets, parse: parseId });
+  const [source, setSource] = useUrlParam('source', '', { resets, parse: parseId });
+  const [dateFrom, setDateFrom] = useUrlDate('date_from', { resets });
+  const [dateTo, setDateTo] = useUrlDate('date_to', { resets });
 
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const debouncedEntityId = useDebounce(entityId.trim(), 300);
-  const debouncedUsername = useDebounce(username.trim(), 300);
+  const debouncedEntityId = entityIdInput.committed.trim();
+  const debouncedUsername = usernameInput.committed.trim();
 
   const { data, isLoading } = useQuery({
     queryKey: [
@@ -92,20 +97,13 @@ function AuditChangesTab() {
     }
   };
 
-  const reset =
-    <T,>(setter: (v: T) => void) =>
-    (v: T) => {
-      setter(v);
-      setPage(1);
-    };
-
   return (
     <div className="space-y-4">
       <Card>
         <CardContent className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
           <select
             value={entityType}
-            onChange={(e) => reset(setEntityType)(e.target.value)}
+            onChange={(e) => setEntityType(e.target.value)}
             className={SELECT_CLASS}
           >
             <option value="">Barcha yozuv turlari</option>
@@ -119,23 +117,23 @@ function AuditChangesTab() {
           <div className="relative">
             <Search className="h-4 w-4 text-muted-foreground absolute left-2.5 top-2.5" />
             <Input
-              value={entityId}
-              onChange={(e) => reset(setEntityId)(e.target.value)}
+              value={entityIdInput.text}
+              onChange={(e) => entityIdInput.setText(e.target.value)}
               placeholder="Yozuv ID (UUID)"
               className="pl-8 h-9 text-xs"
             />
           </div>
 
           <Input
-            value={username}
-            onChange={(e) => reset(setUsername)(e.target.value)}
+            value={usernameInput.text}
+            onChange={(e) => usernameInput.setText(e.target.value)}
             placeholder="Xodim (login)"
             className="h-9 text-xs"
           />
 
           <select
             value={action}
-            onChange={(e) => reset(setAction)(e.target.value)}
+            onChange={(e) => setAction(e.target.value)}
             className={SELECT_CLASS}
           >
             <option value="">Barcha harakatlar</option>
@@ -148,7 +146,7 @@ function AuditChangesTab() {
 
           <select
             value={source}
-            onChange={(e) => reset(setSource)(e.target.value)}
+            onChange={(e) => setSource(e.target.value)}
             className={SELECT_CLASS}
           >
             <option value="">Barcha manbalar</option>
@@ -163,14 +161,14 @@ function AuditChangesTab() {
             <Input
               type="date"
               value={dateFrom}
-              onChange={(e) => reset(setDateFrom)(e.target.value)}
+              onChange={(e) => setDateFrom(e.target.value)}
               className="h-9 text-xs px-2"
               title="Boshlanish sanasi"
             />
             <Input
               type="date"
               value={dateTo}
-              onChange={(e) => reset(setDateTo)(e.target.value)}
+              onChange={(e) => setDateTo(e.target.value)}
               className="h-9 text-xs px-2"
               title="Tugash sanasi"
             />
@@ -211,10 +209,7 @@ function AuditChangesTab() {
               hasNextPage={data.meta.hasNextPage}
               hasPreviousPage={data.meta.hasPreviousPage}
               onPageChange={setPage}
-              onLimitChange={(n) => {
-                setLimit(n);
-                setPage(1);
-              }}
+              onLimitChange={setLimit}
             />
           </div>
         )}

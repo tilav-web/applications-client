@@ -9,7 +9,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 
 import { GraphCanvas } from '@/components/graph/graph-canvas';
 import { GraphFilterBar } from '@/components/graph/graph-filter-bar';
@@ -17,11 +16,12 @@ import { NodeDetailsDrawer } from '@/components/graph/node-details-drawer';
 import { SchemaDiagramCanvas } from '@/components/graph/schema-diagram/schema-diagram-canvas';
 import { TransitTransferDialog } from '@/components/intelligence/transit-transfer-dialog';
 import { Button } from '@/components/ui/button';
-import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { financialFlowApi } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
+import { parseId } from '@/lib/url-parsers';
 import type { IGraphNode } from '@/types/models';
 
 const FlowImportDialog = lazy(
@@ -32,26 +32,30 @@ interface FinancialFlowPageProps {
   viewMode?: 'network' | 'diagram';
 }
 
+/** Manfiy bo'lmagan summa */
+const parseAmount = (raw: string) => (/^\d{1,15}$/.test(raw) ? Number(raw) : undefined);
+
 export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPageProps) {
   const { canWrite } = usePermissions();
-  const [searchParams] = useSearchParams();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const urlCardParam = (searchParams.get('card') ?? searchParams.get('search') ?? '').trim();
-  const [prevUrlCardParam, setPrevUrlCardParam] = useState(urlCardParam);
-  const [searchCard, setSearchCard] = useState(urlCardParam);
-
-  if (urlCardParam !== prevUrlCardParam) {
-    setPrevUrlCardParam(urlCardParam);
-    if (urlCardParam) {
-      setSearchCard(urlCardParam);
+  // Qidiruv va filtrlar URL'da. `?search=` — eski havolalar uchun
+  const cardInput = useUrlText('card', { delay: 350 });
+  const [, commitCard] = useUrlParam('card', '');
+  const [legacySearch, setLegacySearch] = useUrlParam('search', '');
+  const searchCard = legacySearch && !cardInput.text ? legacySearch : cardInput.text;
+  const setSearchCard = (value: string) => {
+    if (legacySearch && !cardInput.committed) {
+      setLegacySearch('');
+      commitCard(value);
+      return;
     }
-  }
-  const debouncedSearchCard = useDebounce(searchCard, 350);
-  const [riskLevel, setRiskLevel] = useState('ALL');
-  const [minAmount, setMinAmount] = useState(0);
-  const [clusteringEnabled, setClusteringEnabled] = useState(true);
-  const [cardsOnly, setCardsOnly] = useState(false);
-  const [showIsolated, setShowIsolated] = useState(false);
+    cardInput.setText(value);
+  };
+  const [riskLevel, setRiskLevel] = useUrlParam('risk_level', 'ALL', { parse: parseId });
+  const [minAmount, setMinAmount] = useUrlParam('min_amount', 0, { parse: parseAmount });
+  const [clusteringEnabled, setClusteringEnabled] = useUrlParam<boolean>('clustering', true);
+  const [cardsOnly, setCardsOnly] = useUrlParam<boolean>('cards_only', false);
+  const [showIsolated, setShowIsolated] = useUrlParam<boolean>('isolated', false);
   const [rawSelectedNode, setSelectedNode] = useState<IGraphNode | null>(null);
   const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
   const lastAutoSelectedKeyRef = useRef<string>('');
@@ -121,7 +125,7 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
     staleTime: 60_000,
   });
 
-  const normalizedSearch = debouncedSearchCard.trim();
+  const normalizedSearch = (cardInput.committed || legacySearch).trim();
   const matchNodesByQuery = useCallback((nodes: IGraphNode[], rawQuery: string) => {
     const q = rawQuery.trim().toLowerCase().replace(/\s+/g, '');
     const qDigits = rawQuery.replace(/\D/g, '');
@@ -315,7 +319,10 @@ export function FinancialFlowPage({ viewMode = 'network' }: FinancialFlowPagePro
   };
 
   const handleResetFilters = () => {
-    setSearchCard('');
+    // Hammasi bitta o'tishda: tarixga bitta yozuv
+    commitCard('');
+    setLegacySearch('');
+    if (cardInput.text !== cardInput.committed) cardInput.setText('');
     setRiskLevel('ALL');
     setMinAmount(0);
     setSelectedNode(null);

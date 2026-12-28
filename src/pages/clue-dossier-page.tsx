@@ -42,6 +42,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useUrlView } from '@/hooks/use-url-view';
 import { intelligenceApi } from '@/lib/api';
 import {
   buildClueVerdict,
@@ -58,6 +59,11 @@ export function ClueDossierPage() {
 
   const entityType: 'phone' | 'identifier' = type === 'phone' ? 'phone' : 'identifier';
   const [bindOpen, setBindOpen] = useState(false);
+  const [activeTab, setActiveTab] = useUrlView('tab', 'applications', [
+    'applications',
+    'flow',
+    'analytics',
+  ]);
   const [exportingFormat, setExportingFormat] = useState<'excel' | 'docx' | null>(null);
   const [drawerTarget, setDrawerTarget] = useState<QuickDrawerTarget | null>(null);
 
@@ -277,7 +283,7 @@ export function ClueDossierPage() {
       </Card>
 
       {/* 3. Alohida Tablar */}
-      <Tabs defaultValue="applications" className="w-full space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1 w-full justify-start">
           <TabsTrigger value="applications" className="text-xs gap-1.5 cursor-pointer">
             <FileText className="h-3.5 w-3.5" />

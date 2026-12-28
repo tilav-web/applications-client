@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Info, Loader2 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ComparisonMap, type MapDistrictValue } from '@/components/comparison/comparison-map';
@@ -34,6 +34,7 @@ import {
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { usePeriodSelection } from '@/hooks/use-period-selection';
 import { useCriminalCaseReport, usePeriodStats } from '@/hooks/use-period-stats';
+import { useUrlParam } from '@/hooks/use-url-param';
 import { createDefaultWeekSelection, resolveCalendarPeriodParams } from '@/lib/date';
 import {
   buildDistrictComparison,
@@ -44,6 +45,7 @@ import {
   describeRange,
   resolveComparison,
 } from '@/lib/period-compare';
+import { oneOf } from '@/lib/url-parsers';
 import { cn } from '@/lib/utils';
 
 type PresetKey = 'day' | 'week' | 'month' | 'year';
@@ -79,14 +81,26 @@ export function ComparisonPage() {
 
   const A = usePeriodSelection({ period: 'month', year: currentYear, month: now.getMonth() });
   const B = usePeriodSelection({
+    prefix: 'b_',
     period: 'month',
     year: now.getMonth() === 0 ? currentYear - 1 : currentYear,
     month: (now.getMonth() + 11) % 12,
   });
-  const [mode, setMode] = useState<CompareMode>('previous');
-  const [entity, setEntity] = useState<CompareEntity>('applications');
-  const [category, setCategory] = useState<CompareCategory>('all');
-  const [district, setDistrict] = useState<string | null>(null);
+  const [mode, setMode] = useUrlParam<CompareMode>('mode', 'previous', {
+    parse: oneOf<CompareMode>('previous', 'last_year', 'custom'),
+  });
+  const [entity, setEntity] = useUrlParam<CompareEntity>('entity', 'applications', {
+    parse: oneOf<CompareEntity>('applications', 'criminal_cases', 'detected_crimes'),
+  });
+  const [category, setCategory] = useUrlParam<CompareCategory>('category', 'all', {
+    parse: oneOf(...(Object.keys(CATEGORY_LABEL) as CompareCategory[])),
+  });
+  const [districtParam, setDistrictParam] = useUrlParam('district', '');
+  const district = districtParam || null;
+  const setDistrict = useCallback(
+    (name: string | null) => setDistrictParam(name ?? ''),
+    [setDistrictParam],
+  );
 
   const comparison = useMemo(
     () =>
@@ -145,7 +159,7 @@ export function ComparisonPage() {
       else if (p === 'month') aActions.setMonth(currentYear, now.getMonth());
       else aActions.setYear(currentYear);
     },
-    [aActions, currentYear, now],
+    [aActions, currentYear, now, setMode],
   );
 
   const swap = useCallback(() => {
@@ -154,7 +168,7 @@ export function ComparisonPage() {
     aActions.setCustomRange(compare.startDate, compare.endDate);
     bActions.setCustomRange(primary.startDate, primary.endDate);
     setMode('custom');
-  }, [comparison, aActions, bActions]);
+  }, [comparison, aActions, bActions, setMode]);
 
   // Hudud ro'yxati (tuman hodimi — faqat o'z tumanlari)
   const scoped = statsA.scoped ?? statsB.scoped;

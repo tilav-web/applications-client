@@ -34,12 +34,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useDebounce } from '@/hooks/use-debounce';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
+import { useUrlDate } from '@/hooks/use-url-period';
 import { regionalSummariesApi, type RegionalSummaryItem } from '@/lib/api';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { queryKeys } from '@/lib/query-keys';
+import { parseId, parsePage } from '@/lib/url-parsers';
 
 // Og'ir ONLYOFFICE modali faqat ochilganda yuklanadi
 const LazyDocumentEditorModal = lazy(() =>
@@ -56,12 +58,17 @@ export function RegionalSummariesPage() {
   const queryClient = useQueryClient();
   const { isAdmin } = usePermissions();
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [uploaderId, setUploaderId] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
+  // Filtrlar URL'da: "Ortga" oldingisini qaytaradi
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
+  const resets = ['page'];
+  const {
+    text: search,
+    setText: setSearch,
+    committed: committedSearch,
+  } = useUrlText('search', { resets, delay: 300 });
+  const [dateFrom, setDateFrom] = useUrlDate('date_from', { resets });
+  const [dateTo, setDateTo] = useUrlDate('date_to', { resets });
+  const [uploaderId, setUploaderId] = useUrlParam('uploader_id', '', { resets, parse: parseId });
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -95,12 +102,12 @@ export function RegionalSummariesPage() {
     () => ({
       page,
       limit: PAGE_LIMIT,
-      search: debouncedSearch.trim() || undefined,
+      search: committedSearch.trim() || undefined,
       date_from: dateFrom || undefined,
       date_to: dateTo || undefined,
       uploader_id: isAdmin && uploaderId ? uploaderId : undefined,
     }),
-    [page, debouncedSearch, dateFrom, dateTo, uploaderId, isAdmin],
+    [page, committedSearch, dateFrom, dateTo, uploaderId, isAdmin],
   );
 
   const { data, isLoading, isFetching, isError } = useQuery({
@@ -133,7 +140,7 @@ export function RegionalSummariesPage() {
     }
     toast.success('Svodka yuklandi');
     setUploadOpen(false);
-    setPage(1);
+    setPage(1, { replace: true });
     invalidateAll();
   };
 
@@ -212,13 +219,6 @@ export function RegionalSummariesPage() {
     [],
   );
 
-  const resetPageOn =
-    <T,>(setter: (v: T) => void) =>
-    (v: T) => {
-      setter(v);
-      setPage(1);
-    };
-
   return (
     <div className="container mx-auto space-y-4 p-4 md:p-6">
       <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
@@ -255,7 +255,7 @@ export function RegionalSummariesPage() {
           <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => resetPageOn(setSearch)(e.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="Sarlavha bo‘yicha qidirish..."
             className="h-9 bg-background pl-8 text-xs"
             aria-label="Sarlavha bo‘yicha qidirish"
@@ -270,7 +270,7 @@ export function RegionalSummariesPage() {
             type="date"
             value={dateFrom}
             max={dateTo || undefined}
-            onChange={(e) => resetPageOn(setDateFrom)(e.target.value)}
+            onChange={(e) => setDateFrom(e.target.value)}
             className="h-9 w-40 text-xs"
           />
         </div>
@@ -283,7 +283,7 @@ export function RegionalSummariesPage() {
             type="date"
             value={dateTo}
             min={dateFrom || undefined}
-            onChange={(e) => resetPageOn(setDateTo)(e.target.value)}
+            onChange={(e) => setDateTo(e.target.value)}
             className="h-9 w-40 text-xs"
           />
         </div>
@@ -295,7 +295,7 @@ export function RegionalSummariesPage() {
             <select
               id="rs-uploader"
               value={uploaderId}
-              onChange={(e) => resetPageOn(setUploaderId)(e.target.value)}
+              onChange={(e) => setUploaderId(e.target.value)}
               className="h-9 w-56 rounded-md border border-input bg-background px-2 text-xs"
             >
               <option value="">Barcha xodimlar</option>

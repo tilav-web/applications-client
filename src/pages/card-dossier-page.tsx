@@ -56,6 +56,7 @@ import {
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
+import { useUrlView } from '@/hooks/use-url-view';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { intelligenceApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -82,7 +83,17 @@ export function CardDossierPage() {
   const [transitOpen, setTransitOpen] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<'excel' | 'docx' | null>(null);
   const [drawerTarget, setDrawerTarget] = useState<QuickDrawerTarget | null>(null);
-  const [dirFilter, setDirFilter] = useState<TransferDirFilter>('ALL');
+  const [dirFilter, setDirFilter] = useUrlView<TransferDirFilter>('direction', 'ALL', [
+    'ALL',
+    'INCOMING',
+    'OUTGOING',
+  ]);
+  const [activeTab, setActiveTab] = useUrlView('tab', 'transfers', [
+    'transfers',
+    'applications',
+    'flow',
+    'analytics',
+  ]);
 
   const {
     data: dossier,
@@ -518,7 +529,7 @@ export function CardDossierPage() {
       )}
 
       {/* 3. Alohida Tablar */}
-      <Tabs defaultValue="transfers" className="w-full space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/50 p-1 w-full justify-start">
           <TabsTrigger value="transfers" className="text-xs gap-1.5 cursor-pointer">
             <ArrowRightLeft className="h-3.5 w-3.5" />

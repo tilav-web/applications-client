@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Bot, RefreshCw, Search } from 'lucide-react';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,18 +18,17 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useDebounce } from '@/hooks/use-debounce';
+import { useUrlParam, useUrlText } from '@/hooks/use-url-param';
 import {
   AGENT_LOG_PAGE_SIZE,
   type AgentLogFilters,
   formatLogTime,
-  parseAgentLogFilters,
-  serializeAgentLogFilters,
   toAgentLogQuery,
   todayTashkent,
 } from '@/lib/agent-turn-log-filters';
 import { agentApi, type AgentTurnLogItem } from '@/lib/api/agent';
 import { getErrorMessage } from '@/lib/error';
+import { oneOf, parseIsoDate, parsePage } from '@/lib/url-parsers';
 
 const AgentTurnLogDetail = lazy(() => import('@/components/agent/agent-turn-log-detail'));
 
@@ -85,37 +83,31 @@ const LogRow = memo(function LogRow({
   );
 });
 
+/** Bo'sh qiymat — sana chegarasi yo'q */
+const parseDay = (raw: string) => (raw === '' ? '' : parseIsoDate(raw));
+/** Sana maydonida yil yozib bo'linmagan */
+const isHalfTyped = (date: string) => date !== '' && date < '1900';
+
 export function AgentLogsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
   const today = useMemo(() => todayTashkent(), []);
-  const filters = useMemo(() => parseAgentLogFilters(searchParams, today), [searchParams, today]);
-
-  const [qInput, setQInput] = useState(filters.q);
-  const [toolInput, setToolInput] = useState(filters.toolId);
-  const debouncedQ = useDebounce(qInput, 400);
-  const debouncedTool = useDebounce(toolInput, 400);
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  const updateFilters = useCallback(
-    (patch: Partial<AgentLogFilters>) => {
-      setSearchParams(
-        (prev) => {
-          const cur = parseAgentLogFilters(prev, today);
-          const next = { ...cur, page: 1, ...patch };
-          return serializeAgentLogFilters(next, today);
-        },
-        { replace: true },
-      );
-    },
-    [setSearchParams, today],
+  // Filtrlar URL'da. Sana berilmasa — bugun; bo'sh qiymat (`date_from=`) — chegarasiz
+  const resets = ['page'];
+  const [page, setPage] = useUrlParam('page', 1, { parse: parsePage });
+  const [dateFrom, setDateFrom] = useUrlParam('date_from', today, { resets, parse: parseDay });
+  const [dateTo, setDateTo] = useUrlParam('date_to', today, { resets, parse: parseDay });
+  const [ok, setOk] = useUrlParam<AgentLogFilters['ok']>('ok', '', {
+    resets,
+    parse: oneOf<AgentLogFilters['ok']>('true', 'false'),
+  });
+  const qInput = useUrlText('q', { resets });
+  const toolInput = useUrlText('tool_id', { resets });
+  const q = qInput.committed.trim();
+  const toolId = toolInput.committed.trim();
+  const filters = useMemo<AgentLogFilters>(
+    () => ({ page, dateFrom, dateTo, q, ok, toolId }),
+    [page, dateFrom, dateTo, q, ok, toolId],
   );
-
-  // Debounce qilingan matn qidiruvini URL ga yozish (router — tashqi tizim)
-  useEffect(() => {
-    if (debouncedQ.trim() !== filters.q || debouncedTool.trim() !== filters.toolId) {
-      updateFilters({ q: debouncedQ, toolId: debouncedTool });
-    }
-  }, [debouncedQ, debouncedTool, filters.q, filters.toolId, updateFilters]);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ['agent-turn-logs', filters],
@@ -166,7 +158,7 @@ export function AgentLogsPage() {
               type="date"
               value={filters.dateFrom}
               max={filters.dateTo || undefined}
-              onChange={(e) => updateFilters({ dateFrom: e.target.value })}
+              onChange={(e) => setDateFrom(e.target.value, { replace: isHalfTyped(dateFrom) })}
             />
           </label>
           <label className="space-y-1 text-xs text-muted-foreground">
@@ -175,7 +167,7 @@ export function AgentLogsPage() {
               type="date"
               value={filters.dateTo}
               min={filters.dateFrom || undefined}
-              onChange={(e) => updateFilters({ dateTo: e.target.value })}
+              onChange={(e) => setDateTo(e.target.value, { replace: isHalfTyped(dateTo) })}
             />
           </label>
           <label className="space-y-1 text-xs text-muted-foreground lg:col-span-2">
@@ -185,8 +177,8 @@ export function AgentLogsPage() {
               <Input
                 className="pl-8"
                 placeholder="Savol yoki javob matni..."
-                value={qInput}
-                onChange={(e) => setQInput(e.target.value)}
+                value={qInput.text}
+                onChange={(e) => qInput.setText(e.target.value)}
               />
             </div>
           </label>
@@ -195,7 +187,7 @@ export function AgentLogsPage() {
             <select
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
               value={filters.ok}
-              onChange={(e) => updateFilters({ ok: e.target.value as AgentLogFilters['ok'] })}
+              onChange={(e) => setOk(e.target.value as AgentLogFilters['ok'])}
             >
               <option value="">Barchasi</option>
               <option value="true">Muvaffaqiyatli</option>
@@ -207,8 +199,8 @@ export function AgentLogsPage() {
             <Input
               list="agent-log-tools"
               placeholder="tool_id"
-              value={toolInput}
-              onChange={(e) => setToolInput(e.target.value)}
+              value={toolInput.text}
+              onChange={(e) => toolInput.setText(e.target.value)}
             />
             <datalist id="agent-log-tools">
               {seenTools.map((t) => (
@@ -270,7 +262,7 @@ export function AgentLogsPage() {
               limit={AGENT_LOG_PAGE_SIZE}
               hasNextPage={filters.page < totalPages}
               hasPreviousPage={filters.page > 1}
-              onPageChange={(p) => updateFilters({ page: p })}
+              onPageChange={setPage}
               isLoading={query.isFetching}
             />
           </CardContent>

@@ -14,7 +14,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -44,19 +44,19 @@ import { DashboardAnalyticsSkeleton } from '@/components/ui/page-skeletons';
 import { PeriodFilterControl } from '@/components/ui/period-filter-control';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDashboardRealtime } from '@/hooks/use-dashboard-realtime';
+import { useUrlParam } from '@/hooks/use-url-param';
+import { useUrlPeriod } from '@/hooks/use-url-period';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { applicationsApi, criminalCasesApi, detectedCrimesApi } from '@/lib/api';
 import {
-  type CalendarPeriodKey,
-  createDefaultWeekSelection,
   formatDateDMY,
   formatLocalDateISO,
   MONTH_NAMES_UZ,
   resolveCalendarPeriodParams,
-  type WeekSelection,
 } from '@/lib/date';
 import { queryKeys } from '@/lib/query-keys';
 import { useThemeTokens } from '@/lib/theme/tokens';
+import { oneOf } from '@/lib/url-parsers';
 
 const loadAnalyticalReportDialog = () => import('@/components/dashboard/analytical-report-dialog');
 const AnalyticalReportDialog = lazy(loadAnalyticalReportDialog);
@@ -73,23 +73,32 @@ export function DashboardPage() {
   const navigate = useNavigate();
   // Recharts CSS o'zgaruvchilarini tushunmaydi — mavzu ranglari HEX ko'rinishida
   const themeTokens = useThemeTokens();
-  const [searchParams] = useSearchParams();
 
   const nowRef = useMemo(() => new Date(), []);
   const currentYear = nowRef.getFullYear();
 
-  // Filter state
-  const [period, setPeriod] = useState<CalendarPeriodKey>('today');
-  const [week, setWeek] = useState<WeekSelection>(() => createDefaultWeekSelection());
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const [selectedMonth, setSelectedMonth] = useState<number>(nowRef.getMonth());
-  const [showCustomRange, setShowCustomRange] = useState(false);
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 30);
-    return formatLocalDateISO(d);
+  // Davr filtri URL'da
+  const {
+    period,
+    week,
+    selectedYear,
+    selectedMonth,
+    startDate,
+    endDate,
+    setPeriod,
+    setStartDate,
+    setEndDate,
+    setYear,
+    selectWeek,
+    selectMonth,
+    selectYear,
+    setCustomRange,
+  } = useUrlPeriod({
+    defaultPeriod: 'today',
+    defaultStartDate: formatLocalDateISO(new Date(nowRef.getTime() - 30 * 86_400_000)),
+    defaultEndDate: formatLocalDateISO(nowRef),
   });
-  const [endDate, setEndDate] = useState(() => formatLocalDateISO());
+  const showCustomRange = period === 'custom';
 
   const queryParams = useMemo(
     () =>
@@ -123,14 +132,25 @@ export function DashboardPage() {
 
   // Tab view states (list vs table) for breakdown cards & map layer
   const [isReportOpen, setIsReportOpen] = useState(false);
-  const [mapTab, setMapTab] = useState<'applications' | 'criminal_cases' | 'detected_crimes'>(
+  const [mapTab, setMapTab] = useUrlParam<'applications' | 'criminal_cases' | 'detected_crimes'>(
+    'tab',
     'applications',
+    { parse: oneOf('applications', 'criminal_cases', 'detected_crimes') },
   );
-  const urlDistrict = searchParams.get('district')?.trim() || null;
-  const [prevUrlDistrict, setPrevUrlDistrict] = useState<string | null>(urlDistrict);
-  const [selectedDistrictName, setSelectedDistrictName] = useState<string | null>(urlDistrict);
+  const [districtParam, setDistrictParam] = useUrlParam('district', '');
+  const selectedDistrictName = districtParam.trim() || null;
+  const setSelectedDistrictName = useCallback(
+    (name: string | null) => setDistrictParam(name ?? ''),
+    [setDistrictParam],
+  );
+  const [methodParam, setMethodParam] = useUrlParam('crime_method_id', '');
+  const selectedCrimeMethodId = methodParam || null;
+  const setSelectedCrimeMethodId = useCallback(
+    (id: string | null) => setMethodParam(id ?? ''),
+    [setMethodParam],
+  );
   const [isStatsPanelOpen, setIsStatsPanelOpen] = useState<boolean>(() => {
-    if (urlDistrict) return true;
+    if (selectedDistrictName) return true;
     if (typeof window === 'undefined') return false;
     try {
       const raw = window.localStorage.getItem('uvd_dashboard_stats_panel_open');
@@ -140,12 +160,11 @@ export function DashboardPage() {
     }
   });
 
-  if (urlDistrict !== prevUrlDistrict) {
-    setPrevUrlDistrict(urlDistrict);
-    if (urlDistrict) {
-      setSelectedDistrictName(urlDistrict);
-      setIsStatsPanelOpen(true);
-    }
+  // Tuman tanlansa (havola, "Ortga", agent) statistika paneli ochiladi
+  const [prevDistrict, setPrevDistrict] = useState(selectedDistrictName);
+  if (selectedDistrictName !== prevDistrict) {
+    setPrevDistrict(selectedDistrictName);
+    if (selectedDistrictName) setIsStatsPanelOpen(true);
   }
 
   useEffect(() => {
@@ -159,7 +178,7 @@ export function DashboardPage() {
     };
     window.addEventListener('app:agent-select-map-district', onSelectDistrict);
     return () => window.removeEventListener('app:agent-select-map-district', onSelectDistrict);
-  }, []);
+  }, [setSelectedDistrictName]);
   const handleNavigateMapItem = useCallback(
     (href: string) => {
       navigate(href);
@@ -178,7 +197,6 @@ export function DashboardPage() {
       return next;
     });
   };
-  const [selectedCrimeMethodId, setSelectedCrimeMethodId] = useState<string | null>(null);
 
   const mapQueryParams = useMemo(
     () =>
@@ -321,20 +339,6 @@ export function DashboardPage() {
     },
   );
 
-  const handlePeriodChange = (newPeriod: CalendarPeriodKey) => {
-    setPeriod(newPeriod);
-    if (newPeriod === 'custom') {
-      setShowCustomRange(true);
-    } else {
-      setShowCustomRange(false);
-    }
-  };
-
-  const handleSelectWeek = (next: WeekSelection) => {
-    setWeek(next);
-    handlePeriodChange('week');
-  };
-
   /** Tez tanlash: 1-davrni joriy kun/hafta/oy/yilga qo'yib, 2-davrni "oldingi davr" qiladi */
   const summary = data?.summary || {
     totalApplications: 0,
@@ -442,23 +446,13 @@ export function DashboardPage() {
             displayedStartDate={displayedDateRange.startDate}
             displayedEndDate={displayedDateRange.endDate}
             dateBadgePosition="below"
-            onCustomRangeChange={(start, end) => {
-              setStartDate(start);
-              setEndDate(end);
-            }}
-            onPeriodChange={handlePeriodChange}
+            onCustomRangeChange={setCustomRange}
+            onPeriodChange={setPeriod}
             week={week}
-            onSelectWeek={handleSelectWeek}
-            onYearAdjust={setSelectedYear}
-            onSelectMonth={(year, monthIndex) => {
-              setSelectedYear(year);
-              setSelectedMonth(monthIndex);
-              handlePeriodChange('month');
-            }}
-            onSelectYear={(year) => {
-              setSelectedYear(year);
-              handlePeriodChange('year');
-            }}
+            onSelectWeek={selectWeek}
+            onYearAdjust={setYear}
+            onSelectMonth={selectMonth}
+            onSelectYear={selectYear}
           />
           <Button
             type="button"
@@ -590,19 +584,12 @@ export function DashboardPage() {
                       displayedEndDate={displayedDateRange.endDate}
                       showDateBadge={false}
                       portalContainer={portalContainer}
-                      onPeriodChange={handlePeriodChange}
+                      onPeriodChange={setPeriod}
                       week={week}
-                      onSelectWeek={handleSelectWeek}
-                      onYearAdjust={setSelectedYear}
-                      onSelectMonth={(year, monthIndex) => {
-                        setSelectedYear(year);
-                        setSelectedMonth(monthIndex);
-                        handlePeriodChange('month');
-                      }}
-                      onSelectYear={(year) => {
-                        setSelectedYear(year);
-                        handlePeriodChange('year');
-                      }}
+                      onSelectWeek={selectWeek}
+                      onYearAdjust={setYear}
+                      onSelectMonth={selectMonth}
+                      onSelectYear={selectYear}
                     />
                   </div>
                   {showCustomRange && (
