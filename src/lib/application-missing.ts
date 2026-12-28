@@ -33,7 +33,8 @@ export function getMissingItems(app: Application): MissingItem[] {
     add('damage', 'zarar');
   }
   if (!app.crime_method_id && !app.crime_method) add('crime_method', 'jinoyat usuli');
-  if (transfers.some((t) => !t.transfer_date && !t.transfer_at)) add('transfer_date', 'o‘tkazma sanasi');
+  if (transfers.some((t) => !t.transfer_date && !t.transfer_at))
+    add('transfer_date', 'o‘tkazma sanasi');
   if (transfers.some((t) => !(Number(t.amount) > 0))) add('transfer_amount', 'o‘tkazma summasi');
 
   const cards: Array<Card | null | undefined> = [app.card];

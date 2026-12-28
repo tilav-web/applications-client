@@ -103,7 +103,8 @@ export function BulkStatusDialog({
             </select>
           </label>
           <p className="text-muted-foreground">
-            Qaror, rad etish sababi yoki yangi muddat kerak bo‘lgan holatlar ariza sahifasida birma-bir qo‘yiladi.
+            Qaror, rad etish sababi yoki yangi muddat kerak bo‘lgan holatlar ariza sahifasida
+            birma-bir qo‘yiladi.
           </p>
           <label className="block space-y-1">
             <span className="font-semibold">Izoh (ixtiyoriy)</span>
