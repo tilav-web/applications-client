@@ -59,8 +59,15 @@ import {
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useCaseSolved } from '@/hooks/use-case-solved';
-import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlSort,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { useMineFilter } from '@/hooks/use-mine-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
@@ -133,19 +140,20 @@ export function DetectedCrimesPage() {
   const { canWrite } = usePermissions();
   const statsSheet = useStatsSheetState('uvd_stats_sheet_open:detected-crimes', false);
 
-  const [page, setPage] = useState(1);
-  const { mine, setMine, mineParam } = useMineFilter(setPage);
-  const [limit, setLimit] = useState(25);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
-  const [districtId, setDistrictId] = useState('');
-  const [sourceId, setSourceId] = useState('');
-  const [crimeStatusId, setCrimeStatusId] = useState('');
-  const [qualType, setQualType] = useState('');
-  const [investigatorId, setInvestigatorId] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sortState, setSortState] = useState<ColumnSortState | null>(null);
+  const [page, setPage] = useUrlPage();
+  const { mine, setMine, mineParam } = useMineFilter();
+  const [limit, setLimit] = useUrlLimit();
+  const [search, setSearch, debouncedSearch, commitSearch] = useUrlTextFilter('search');
+  const [districtId, setDistrictId] = useUrlFilter('district_id');
+  const [sourceId, setSourceId] = useUrlFilter('detection_source_id');
+  const [crimeStatusId, setCrimeStatusId] = useUrlFilter('crime_status_id');
+  const [qualType, setQualType] = useUrlFilter('qualification_type', {
+    parse: oneOf('PRE_INVESTIGATION', 'CRIMINAL', 'ADMINISTRATIVE'),
+  });
+  const [investigatorId, setInvestigatorId] = useUrlFilter('investigator_id');
+  const [dateFrom, setDateFrom] = useUrlFilter('date_from');
+  const [dateTo, setDateTo] = useUrlFilter('date_to');
+  const [sortState, setSortState] = useUrlSort(['detected_at']);
   const [exporting, setExporting] = useState(false);
   /** Qaytarilishi tasdiqlanayotgan jinoyat ishlari */
   const [undoCaseIds, setUndoCaseIds] = useState<string[] | null>(null);
@@ -295,7 +303,6 @@ export function DetectedCrimesPage() {
 
   const handleSortChange = (next: ColumnSortState | null) => {
     setSortState(next);
-    setPage(1);
   };
 
   const filterResetKey = `${debouncedSearch}|${districtId}|${sourceId}|${crimeStatusId}|${qualType}|${mine}|${investigatorId}|${dateFrom}|${dateTo}`;
@@ -367,7 +374,7 @@ export function DetectedCrimesPage() {
         return true;
       },
       onClearFilters: () => {
-        setSearch('');
+        commitSearch('');
         setDistrictId('');
         setSourceId('');
         setCrimeStatusId('');
@@ -376,20 +383,18 @@ export function DetectedCrimesPage() {
         setDateFrom('');
         setDateTo('');
         setSortState(null);
-        setPage(1);
         return true;
       },
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.search === 'string') {
-          setSearch(filters.search);
+          commitSearch(filters.search);
           applied = true;
         }
         if (typeof filters.district_id === 'string') {
           setDistrictId(filters.district_id);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onExportExcel: () => {
@@ -588,7 +593,6 @@ export function DetectedCrimesPage() {
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  setPage(1);
                 }}
                 className="pl-9 h-9 text-xs"
               />
@@ -599,7 +603,6 @@ export function DetectedCrimesPage() {
               value={districtId}
               onChange={(v) => {
                 setDistrictId(v || '');
-                setPage(1);
               }}
               onlyRegionCode="QASHQADARYO"
               placeholder="Barcha tumanlar"
@@ -611,7 +614,6 @@ export function DetectedCrimesPage() {
               value={investigatorId || null}
               onChange={(v) => {
                 setInvestigatorId(v || '');
-                setPage(1);
               }}
               placeholder="Barcha tergovchilar"
               searchPlaceholder="Tergovchi F.I.SH..."
@@ -623,7 +625,6 @@ export function DetectedCrimesPage() {
               value={crimeStatusId}
               onChange={(e) => {
                 setCrimeStatusId(e.target.value);
-                setPage(1);
               }}
               className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
             >
@@ -641,7 +642,6 @@ export function DetectedCrimesPage() {
               value={qualType}
               onChange={(e) => {
                 setQualType(e.target.value);
-                setPage(1);
               }}
               className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
             >
@@ -655,7 +655,6 @@ export function DetectedCrimesPage() {
               value={sourceId}
               onChange={(e) => {
                 setSourceId(e.target.value);
-                setPage(1);
               }}
               className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
             >
@@ -716,7 +715,6 @@ export function DetectedCrimesPage() {
                       mono: true,
                       onChange: (v) => {
                         setSearch(v);
-                        setPage(1);
                       },
                     },
                   ]}
@@ -740,11 +738,9 @@ export function DetectedCrimesPage() {
                       to: dateTo,
                       onFromChange: (v) => {
                         setDateFrom(v);
-                        setPage(1);
                       },
                       onToChange: (v) => {
                         setDateTo(v);
-                        setPage(1);
                       },
                     },
                     {
@@ -755,7 +751,6 @@ export function DetectedCrimesPage() {
                       placeholder: 'Sarlavha, fabula...',
                       onChange: (v) => {
                         setSearch(v);
-                        setPage(1);
                       },
                     },
                   ]}
@@ -773,7 +768,6 @@ export function DetectedCrimesPage() {
                       options: QUAL_COLUMN_OPTIONS,
                       onChange: (vals) => {
                         setQualType(vals.join(','));
-                        setPage(1);
                       },
                     },
                   ]}
@@ -792,7 +786,6 @@ export function DetectedCrimesPage() {
                       searchPlaceholder: 'Tumanni qidirish...',
                       onChange: (vals) => {
                         setDistrictId(vals.join(','));
-                        setPage(1);
                       },
                     },
                     {
@@ -805,7 +798,6 @@ export function DetectedCrimesPage() {
                       searchable: true,
                       onChange: (v) => {
                         setInvestigatorId(v);
-                        setPage(1);
                       },
                     },
                     {
@@ -817,7 +809,6 @@ export function DetectedCrimesPage() {
                       searchPlaceholder: 'Manbani qidirish...',
                       onChange: (vals) => {
                         setSourceId(vals.join(','));
-                        setPage(1);
                       },
                     },
                   ]}
@@ -838,7 +829,6 @@ export function DetectedCrimesPage() {
                       searchPlaceholder: 'Holatni qidirish...',
                       onChange: (vals) => {
                         setCrimeStatusId(vals.join(','));
-                        setPage(1);
                       },
                     },
                   ]}
@@ -1024,10 +1014,7 @@ export function DetectedCrimesPage() {
           hasNextPage={hasNextPage}
           hasPreviousPage={meta.hasPreviousPage}
           onPageChange={setPage}
-          onLimitChange={(newLimit) => {
-            setLimit(newLimit);
-            setPage(1);
-          }}
+          onLimitChange={setLimit}
           isLoading={isLoading}
           supportsInfiniteScroll
           loadedCount={items.length}
@@ -1095,7 +1082,6 @@ export function DetectedCrimesPage() {
                   active={!qualType}
                   onClick={() => {
                     setQualType('');
-                    setPage(1);
                   }}
                   subtext="Barcha hisobdagi holatlar"
                 />
@@ -1108,7 +1094,6 @@ export function DetectedCrimesPage() {
                   active={qualType === 'CRIMINAL'}
                   onClick={() => {
                     setQualType(qualType === 'CRIMINAL' ? '' : 'CRIMINAL');
-                    setPage(1);
                   }}
                   subtext="JK moddalari"
                 />
@@ -1131,7 +1116,6 @@ export function DetectedCrimesPage() {
                     active: qualType === 'CRIMINAL',
                     onClick: () => {
                       setQualType(qualType === 'CRIMINAL' ? '' : 'CRIMINAL');
-                      setPage(1);
                     },
                   },
                   {
@@ -1143,7 +1127,6 @@ export function DetectedCrimesPage() {
                     active: qualType === 'ADMINISTRATIVE',
                     onClick: () => {
                       setQualType(qualType === 'ADMINISTRATIVE' ? '' : 'ADMINISTRATIVE');
-                      setPage(1);
                     },
                   },
                   {
@@ -1155,7 +1138,6 @@ export function DetectedCrimesPage() {
                     active: qualType === 'PRE_INVESTIGATION',
                     onClick: () => {
                       setQualType(qualType === 'PRE_INVESTIGATION' ? '' : 'PRE_INVESTIGATION');
-                      setPage(1);
                     },
                   },
                 ]}

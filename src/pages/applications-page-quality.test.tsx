@@ -85,11 +85,13 @@ describe('Arizalar: "Kamchiligi bor" filtri', () => {
     setup('/applications?quality_issue=no_method');
     const select = await screen.findByDisplayValue('Jinoyat usuli yo‘q');
     fireEvent.change(select, { target: { value: 'no_damage' } });
-    expect(screen.getByTestId('search')).toHaveTextContent('quality_issue=no_damage');
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('quality_issue=no_damage'),
+    );
     await waitFor(() => expect(lastParams().quality_issue).toBe('no_damage'));
 
     fireEvent.click(screen.getByText('Tozalash (1)'));
-    expect(screen.getByTestId('search').textContent).toBe('');
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''));
     await waitFor(() => expect(lastParams().quality_issue).toBeUndefined());
   });
 });

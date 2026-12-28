@@ -155,6 +155,9 @@ function openPending(
 const TEXT_DELAY_MS = 400;
 /** Shu vaqt ichida davom etgan yozish tarixda alohida yozuv bo'lmaydi. */
 const TYPING_SESSION_MS = 2_000;
+/** Bir bosishda o'zgargan bir nechta matn maydoni (masalan summa oralig'i) bitta yozuv bo'ladi. */
+const SAME_ACTION_MS = 250;
+let lastTextCommitAt = 0;
 
 /**
  * Qidiruv matni uchun: `text` darhol yangilanadi (input uchun), `committed` yozish to'xtagach
@@ -176,8 +179,12 @@ export function useUrlText(
   }
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const lastCommitAt = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), [committed]);
+  const lastCommit = useRef({ at: 0, value: '' });
+  const committedRef = useRef(committed);
+  useEffect(() => {
+    committedRef.current = committed;
+    return () => clearTimeout(timer.current);
+  }, [committed]);
 
   const setText = useCallback(
     (next: string) => {
@@ -186,8 +193,14 @@ export function useUrlText(
       timer.current = setTimeout(
         () => {
           const now = Date.now();
-          setCommitted(next, { replace: now - lastCommitAt.current < TYPING_SESSION_MS });
-          lastCommitAt.current = now;
+          const { at, value } = lastCommit.current;
+          // "Ortga" bosilgan bo'lsa qiymat boshqa bo'ladi, unda eski yozuv almashtirilmaydi
+          const sameTyping = now - at < TYPING_SESSION_MS && value === committedRef.current;
+          setCommitted(next, {
+            replace: sameTyping || Math.abs(now - lastTextCommitAt) < SAME_ACTION_MS,
+          });
+          lastCommit.current = { at: now, value: next };
+          lastTextCommitAt = now;
         },
         // Tozalash tugmasi darhol ishlaydi
         next === '' ? 0 : delay,

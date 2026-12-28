@@ -59,7 +59,13 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
-import { useDebounce } from '@/hooks/use-debounce';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
   responsibilitiesApi,
@@ -124,19 +130,20 @@ export function UsersPage() {
   });
 
   // Alohida aniq filtrlar (AND mantiqida birgalikda ishlaydi)
-  const [fullNameFilter, setFullNameFilter] = useState('');
-  const debouncedFullName = useDebounce(fullNameFilter, 300);
-  const [usernameFilter, setUsernameFilter] = useState('');
-  const debouncedUsername = useDebounce(usernameFilter, 300);
-  const [phoneFilter, setPhoneFilter] = useState('');
-  const debouncedPhone = useDebounce(phoneFilter, 300);
-  const [roleFilter, setRoleFilter] = useState('');
-  const [districtFilter, setDistrictFilter] = useState('');
-  const [crimeMethodFilter, setCrimeMethodFilter] = useState('');
+  const [fullNameFilter, setFullNameFilter, debouncedFullName, commitFullName] =
+    useUrlTextFilter('full_name');
+  const [usernameFilter, setUsernameFilter, debouncedUsername, commitUsername] =
+    useUrlTextFilter('username');
+  const [phoneFilter, setPhoneFilter, debouncedPhone, commitPhone] =
+    useUrlTextFilter('phone_number');
+  const [roleFilter, setRoleFilter] = useUrlFilter('role', {
+    parse: oneOf('SUPER_ADMIN', 'BOSS', 'STAFF', 'DISTRICT_OFFICER'),
+  });
+  const [districtFilter, setDistrictFilter] = useUrlFilter('district_id');
+  const [crimeMethodFilter, setCrimeMethodFilter] = useUrlFilter('crime_method_id');
 
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
-
+  const [page, setPage] = useUrlPage();
+  const [limit, setLimit] = useUrlLimit();
   const activeFiltersCount = [
     Boolean(fullNameFilter.trim()),
     Boolean(usernameFilter.trim()),
@@ -147,13 +154,12 @@ export function UsersPage() {
   ].filter(Boolean).length;
 
   const handleClearFilters = () => {
-    setFullNameFilter('');
-    setUsernameFilter('');
-    setPhoneFilter('');
+    commitFullName('');
+    commitUsername('');
+    commitPhone('');
     setRoleFilter('');
     setDistrictFilter('');
     setCrimeMethodFilter('');
-    setPage(1);
   };
 
   // Modals state
@@ -285,18 +291,17 @@ export function UsersPage() {
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.search === 'string') {
-          setFullNameFilter(filters.search);
+          commitFullName(filters.search);
           applied = true;
         }
         if (typeof filters.username === 'string') {
-          setUsernameFilter(filters.username);
+          commitUsername(filters.username);
           applied = true;
         }
         if (typeof filters.role === 'string') {
           setRoleFilter(filters.role);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onToggleStats: () => {
@@ -649,7 +654,6 @@ export function UsersPage() {
           value={fullNameFilter}
           onChange={(v) => {
             setFullNameFilter(v);
-            setPage(1);
           }}
           placeholder="Familiya yoki ism..."
           icon={<User className="h-3.5 w-3.5" />}
@@ -660,7 +664,6 @@ export function UsersPage() {
           value={usernameFilter}
           onChange={(v) => {
             setUsernameFilter(v);
-            setPage(1);
           }}
           placeholder="username..."
           icon={<AtSign className="h-3.5 w-3.5" />}
@@ -672,7 +675,6 @@ export function UsersPage() {
           value={phoneFilter}
           onChange={(v) => {
             setPhoneFilter(v);
-            setPage(1);
           }}
           placeholder="90 123 45 67..."
           icon={<Phone className="h-3.5 w-3.5" />}
@@ -684,7 +686,6 @@ export function UsersPage() {
           value={roleFilter}
           onChange={(v) => {
             setRoleFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barcha rollar</option>
@@ -703,7 +704,6 @@ export function UsersPage() {
             value={districtFilter}
             onChange={(v) => {
               setDistrictFilter(v || '');
-              setPage(1);
             }}
             onlyRegionCode="QASHQADARYO"
             placeholder="Barcha tumanlar"
@@ -716,7 +716,6 @@ export function UsersPage() {
           value={crimeMethodFilter}
           onChange={(v) => {
             setCrimeMethodFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barcha usullar</option>
@@ -904,10 +903,7 @@ export function UsersPage() {
             hasNextPage={data.meta.hasNextPage}
             hasPreviousPage={data.meta.hasPreviousPage}
             onPageChange={(p) => setPage(p)}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
+            onLimitChange={setLimit}
             isLoading={isLoading}
           />
         )}
@@ -1305,7 +1301,6 @@ export function UsersPage() {
                   onClick={() => {
                     if (roleFilter) {
                       setRoleFilter('');
-                      setPage(1);
                     }
                   }}
                   subtext="Ro‘yxatdan o‘tgan akkauntlar"
@@ -1366,7 +1361,6 @@ export function UsersPage() {
                         active={isActive}
                         onClick={() => {
                           setRoleFilter(isActive ? '' : item.role);
-                          setPage(1);
                         }}
                       />
                     );

@@ -20,7 +20,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/sonner';
-import { useDebounce } from '@/hooks/use-debounce';
+import { oneOf, useUrlFilter, useUrlTextFilter } from '@/hooks/use-list-url';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import {
@@ -42,10 +42,15 @@ const EMPTY_TEMPLATES: DocumentTemplateRecord[] = [];
 export function TemplatesPage() {
   const queryClient = useQueryClient();
   const { isAdmin, canWrite } = usePermissions();
-  const [script, setScript] = useState<'lotin' | 'krill'>('lotin');
-  const [activeScope, setActiveScope] = useState<TemplateScope | 'all'>('all');
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 250);
+  const [script, setScript] = useUrlFilter<'lotin' | 'krill'>('script', {
+    defaultValue: 'lotin',
+    parse: oneOf('lotin', 'krill'),
+  });
+  const [activeScope, setActiveScope] = useUrlFilter<TemplateScope | 'all'>('scope', {
+    defaultValue: 'all',
+    parse: oneOf('all', ...TEMPLATE_SCOPE_OPTIONS.map((opt) => opt.value)),
+  });
+  const [search, setSearch, debouncedSearch, commitSearch] = useUrlTextFilter('search', 250);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
@@ -94,13 +99,13 @@ export function TemplatesPage() {
         return true;
       },
       onClearFilters: () => {
-        setSearch('');
+        commitSearch('');
         setActiveScope('all');
         return true;
       },
       onApplyFilters: (filters) => {
         if (typeof filters.search === 'string') {
-          setSearch(filters.search);
+          commitSearch(filters.search);
           return true;
         }
         return false;

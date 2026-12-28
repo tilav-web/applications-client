@@ -62,7 +62,13 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
-import { useDebounce } from '@/hooks/use-debounce';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { cardsApi, transfersApi } from '@/lib/api';
@@ -90,18 +96,19 @@ export function TransfersPage() {
   });
 
   // Alohida aniq filtrlar (AND mantiqida birgalikda ishlaydi)
-  const [txIdFilter, setTxIdFilter] = useState('');
-  const debouncedTxId = useDebounce(txIdFilter, 300);
-  const [senderCardFilter, setSenderCardFilter] = useState('');
-  const debouncedSenderCard = useDebounce(senderCardFilter, 300);
-  const [receiverCardFilter, setReceiverCardFilter] = useState('');
-  const debouncedReceiverCard = useDebounce(receiverCardFilter, 300);
-  const [providerFilter, setProviderFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [dateFilter, setDateFilter] = useState('');
+  const [txIdFilter, setTxIdFilter, debouncedTxId, commitTxId] = useUrlTextFilter('transaction_id');
+  const [senderCardFilter, setSenderCardFilter, debouncedSenderCard, commitSenderCard] =
+    useUrlTextFilter('sender_card_number');
+  const [receiverCardFilter, setReceiverCardFilter, debouncedReceiverCard, commitReceiverCard] =
+    useUrlTextFilter('receiver_card_number');
+  const [providerFilter, setProviderFilter] = useUrlFilter('payment_provider_id');
+  const [statusFilter, setStatusFilter] = useUrlFilter('status', {
+    parse: oneOf('MUVAFFAQIYATLI', 'KUTILMOQDA', 'BEKOR_QILINDI'),
+  });
+  const [dateFilter, setDateFilter] = useUrlFilter('transfer_date');
 
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
+  const [page, setPage] = useUrlPage();
+  const [limit, setLimit] = useUrlLimit();
   const [isExporting, setIsExporting] = useState(false);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
@@ -116,13 +123,12 @@ export function TransfersPage() {
   ].filter(Boolean).length;
 
   const handleClearFilters = () => {
-    setTxIdFilter('');
-    setSenderCardFilter('');
-    setReceiverCardFilter('');
+    commitTxId('');
+    commitSenderCard('');
+    commitReceiverCard('');
     setProviderFilter('');
     setStatusFilter('');
     setDateFilter('');
-    setPage(1);
   };
 
   const handleExportExcel = async () => {
@@ -220,18 +226,17 @@ export function TransfersPage() {
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.sender_card_number === 'string') {
-          setSenderCardFilter(filters.sender_card_number);
+          commitSenderCard(filters.sender_card_number);
           applied = true;
         }
         if (typeof filters.receiver_card_number === 'string') {
-          setReceiverCardFilter(filters.receiver_card_number);
+          commitReceiverCard(filters.receiver_card_number);
           applied = true;
         }
         if (typeof filters.search === 'string') {
-          setSenderCardFilter(filters.search);
+          commitSenderCard(filters.search);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onExportExcel: () => {
@@ -608,7 +613,6 @@ export function TransfersPage() {
           value={txIdFilter}
           onChange={(v) => {
             setTxIdFilter(v);
-            setPage(1);
           }}
           placeholder="Chek / Tranzaksiya ID..."
           icon={<Hash className="h-3.5 w-3.5" />}
@@ -620,7 +624,6 @@ export function TransfersPage() {
           value={senderCardFilter}
           onChange={(v) => {
             setSenderCardFilter(v);
-            setPage(1);
           }}
           placeholder="8600 / 9860..."
           icon={<CreditCard className="h-3.5 w-3.5" />}
@@ -632,7 +635,6 @@ export function TransfersPage() {
           value={receiverCardFilter}
           onChange={(v) => {
             setReceiverCardFilter(v);
-            setPage(1);
           }}
           placeholder="Dropper / Firibgar kartasi..."
           icon={<CreditCard className="h-3.5 w-3.5" />}
@@ -644,7 +646,6 @@ export function TransfersPage() {
           value={providerFilter}
           onChange={(v) => {
             setProviderFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barcha provayderlar</option>
@@ -660,7 +661,6 @@ export function TransfersPage() {
           value={statusFilter}
           onChange={(v) => {
             setStatusFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barcha holatlar</option>
@@ -675,7 +675,6 @@ export function TransfersPage() {
           value={dateFilter}
           onChange={(v) => {
             setDateFilter(v);
-            setPage(1);
           }}
           mono
         />
@@ -875,10 +874,7 @@ export function TransfersPage() {
             hasNextPage={data.meta.hasNextPage}
             hasPreviousPage={data.meta.hasPreviousPage}
             onPageChange={(p) => setPage(p)}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
+            onLimitChange={setLimit}
             isLoading={isLoading}
           />
         )}
@@ -1184,7 +1180,6 @@ export function TransfersPage() {
                     if (statusFilter || providerFilter) {
                       setStatusFilter('');
                       setProviderFilter('');
-                      setPage(1);
                     }
                   }}
                   subtext="Barcha tranzaksiyalar"
@@ -1198,7 +1193,6 @@ export function TransfersPage() {
                   active={statusFilter === 'MUVAFFAQIYATLI'}
                   onClick={() => {
                     setStatusFilter(statusFilter === 'MUVAFFAQIYATLI' ? '' : 'MUVAFFAQIYATLI');
-                    setPage(1);
                   }}
                   title="Muvaffaqiyatli o‘tkazmalarni filtrlash"
                   subtext="Bosib filtrlang"
@@ -1212,7 +1206,6 @@ export function TransfersPage() {
                   active={statusFilter === 'KUTILMOQDA'}
                   onClick={() => {
                     setStatusFilter(statusFilter === 'KUTILMOQDA' ? '' : 'KUTILMOQDA');
-                    setPage(1);
                   }}
                   title="Kutilayotgan o‘tkazmalarni filtrlash"
                   subtext="Bosib filtrlang"
@@ -1226,7 +1219,6 @@ export function TransfersPage() {
                   active={statusFilter === 'BEKOR_QILINDI'}
                   onClick={() => {
                     setStatusFilter(statusFilter === 'BEKOR_QILINDI' ? '' : 'BEKOR_QILINDI');
-                    setPage(1);
                   }}
                   title="Bekor qilingan o‘tkazmalarni filtrlash"
                   subtext="Bosib filtrlang"
@@ -1289,7 +1281,6 @@ export function TransfersPage() {
                         active={isActive}
                         onClick={() => {
                           setProviderFilter(isActive ? '' : p.id);
-                          setPage(1);
                         }}
                       />
                     );

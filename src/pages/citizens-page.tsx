@@ -62,7 +62,13 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
-import { useDebounce } from '@/hooks/use-debounce';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { citizensApi, districtsApi } from '@/lib/api';
@@ -91,21 +97,21 @@ export function CitizensPage() {
   });
 
   // Alohida aniq filtrlar (AND mantiqida ishlaydi)
-  const [fullNameFilter, setFullNameFilter] = useState('');
-  const debouncedFullName = useDebounce(fullNameFilter, 300);
-  const [passportFilter, setPassportFilter] = useState('');
-  const debouncedPassport = useDebounce(passportFilter, 300);
-  const [pinflFilter, setPinflFilter] = useState('');
-  const debouncedPinfl = useDebounce(pinflFilter, 300);
-  const [phoneFilter, setPhoneFilter] = useState('');
-  const debouncedPhone = useDebounce(phoneFilter, 300);
-  const [cardFilter, setCardFilter] = useState('');
-  const debouncedCard = useDebounce(cardFilter, 300);
-  const [districtFilter, setDistrictFilter] = useState('');
-  const [genderFilter, setGenderFilter] = useState('');
+  const [fullNameFilter, setFullNameFilter, debouncedFullName, commitFullName] =
+    useUrlTextFilter('full_name');
+  const [passportFilter, setPassportFilter, debouncedPassport, commitPassport] =
+    useUrlTextFilter('passport');
+  const [pinflFilter, setPinflFilter, debouncedPinfl, commitPinfl] = useUrlTextFilter('pinfl');
+  const [phoneFilter, setPhoneFilter, debouncedPhone, commitPhone] =
+    useUrlTextFilter('phone_number');
+  const [cardFilter, setCardFilter, debouncedCard, commitCard] = useUrlTextFilter('card_number');
+  const [districtFilter, setDistrictFilter] = useUrlFilter('district_id');
+  const [genderFilter, setGenderFilter] = useUrlFilter('gender', {
+    parse: oneOf('male', 'female'),
+  });
 
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
+  const [page, setPage] = useUrlPage();
+  const [limit, setLimit] = useUrlLimit();
   const [isExporting, setIsExporting] = useState(false);
   const [quickPreviewId, setQuickPreviewId] = useState<string | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -122,14 +128,13 @@ export function CitizensPage() {
   ].filter(Boolean).length;
 
   const handleClearFilters = () => {
-    setFullNameFilter('');
-    setPassportFilter('');
-    setPinflFilter('');
-    setPhoneFilter('');
-    setCardFilter('');
+    commitFullName('');
+    commitPassport('');
+    commitPinfl('');
+    commitPhone('');
+    commitCard('');
     setDistrictFilter('');
     setGenderFilter('');
-    setPage(1);
   };
 
   const { data: districtsData } = useQuery({
@@ -235,21 +240,20 @@ export function CitizensPage() {
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.full_name === 'string') {
-          setFullNameFilter(filters.full_name);
+          commitFullName(filters.full_name);
           applied = true;
         } else if (typeof filters.search === 'string') {
-          setFullNameFilter(filters.search);
+          commitFullName(filters.search);
           applied = true;
         }
         if (typeof filters.phone_number === 'string') {
-          setPhoneFilter(filters.phone_number);
+          commitPhone(filters.phone_number);
           applied = true;
         }
         if (typeof filters.passport === 'string') {
-          setPassportFilter(filters.passport);
+          commitPassport(filters.passport);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onExportExcel: () => {
@@ -559,7 +563,6 @@ export function CitizensPage() {
           value={fullNameFilter}
           onChange={(v) => {
             setFullNameFilter(v);
-            setPage(1);
           }}
           placeholder="Familiya yoki ism..."
           icon={<User className="h-3.5 w-3.5" />}
@@ -570,7 +573,6 @@ export function CitizensPage() {
           value={passportFilter}
           onChange={(v) => {
             setPassportFilter(v);
-            setPage(1);
           }}
           placeholder="AA1234567..."
           icon={<Hash className="h-3.5 w-3.5" />}
@@ -582,7 +584,6 @@ export function CitizensPage() {
           value={pinflFilter}
           onChange={(v) => {
             setPinflFilter(v);
-            setPage(1);
           }}
           placeholder="14 xonali raqam..."
           icon={<Fingerprint className="h-3.5 w-3.5" />}
@@ -594,7 +595,6 @@ export function CitizensPage() {
           value={phoneFilter}
           onChange={(v) => {
             setPhoneFilter(v);
-            setPage(1);
           }}
           placeholder="90 123 45 67..."
           icon={<Phone className="h-3.5 w-3.5" />}
@@ -606,7 +606,6 @@ export function CitizensPage() {
           value={cardFilter}
           onChange={(v) => {
             setCardFilter(v);
-            setPage(1);
           }}
           placeholder="8600 / 9860..."
           icon={<CreditCard className="h-3.5 w-3.5" />}
@@ -622,7 +621,6 @@ export function CitizensPage() {
             value={districtFilter || null}
             onChange={(dId) => {
               setDistrictFilter(dId || '');
-              setPage(1);
             }}
             groupedByRegion
             size="sm"
@@ -636,7 +634,6 @@ export function CitizensPage() {
           value={genderFilter}
           onChange={(v) => {
             setGenderFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barchasi</option>
@@ -837,10 +834,7 @@ export function CitizensPage() {
             hasNextPage={data.meta.hasNextPage}
             hasPreviousPage={data.meta.hasPreviousPage}
             onPageChange={(p) => setPage(p)}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
+            onLimitChange={setLimit}
             isLoading={isLoading}
           />
         )}
@@ -1114,7 +1108,6 @@ export function CitizensPage() {
                     if (genderFilter || districtFilter) {
                       setGenderFilter('');
                       setDistrictFilter('');
-                      setPage(1);
                     }
                   }}
                   subtext="Bazadagi yagona profillar"
@@ -1143,7 +1136,6 @@ export function CitizensPage() {
                   active={genderFilter === 'male'}
                   onClick={() => {
                     setGenderFilter(genderFilter === 'male' ? '' : 'male');
-                    setPage(1);
                   }}
                   title="Jadvalni erkaklar bo‘yicha filtrlash"
                   subtext="Bosib filtrlang"
@@ -1157,7 +1149,6 @@ export function CitizensPage() {
                   active={genderFilter === 'female'}
                   onClick={() => {
                     setGenderFilter(genderFilter === 'female' ? '' : 'female');
-                    setPage(1);
                   }}
                   title="Jadvalni ayollar bo‘yicha filtrlash"
                   subtext="Bosib filtrlang"
@@ -1181,7 +1172,6 @@ export function CitizensPage() {
                     active: genderFilter === 'male',
                     onClick: () => {
                       setGenderFilter(genderFilter === 'male' ? '' : 'male');
-                      setPage(1);
                     },
                   },
                   {
@@ -1193,7 +1183,6 @@ export function CitizensPage() {
                     active: genderFilter === 'female',
                     onClick: () => {
                       setGenderFilter(genderFilter === 'female' ? '' : 'female');
-                      setPage(1);
                     },
                   },
                   {
@@ -1266,7 +1255,6 @@ export function CitizensPage() {
                         active={isActive}
                         onClick={() => {
                           setDistrictFilter(isActive ? '' : d.id);
-                          setPage(1);
                         }}
                       />
                     );

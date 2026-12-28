@@ -20,7 +20,7 @@ import {
   User,
 } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { ApplicationsStatsPanel } from '@/components/applications/applications-stats-panel';
 import {
@@ -88,8 +88,15 @@ import {
   patchApplicationsCacheItems,
   useApplicationsRealtime,
 } from '@/hooks/use-applications-realtime';
-import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlSort,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { useMineFilter } from '@/hooks/use-mine-filter';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
@@ -266,7 +273,6 @@ const APPLICATION_FILTER_LEGACY_ID_MAP: Record<string, string> = {
 
 export function ApplicationsPage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
   const tableColumns = useTableColumns('applications', APPLICATION_TABLE_COLUMNS);
@@ -283,19 +289,19 @@ export function ApplicationsPage() {
     currentUser?.username ||
     null;
 
-  const [slaFilter, setSlaFilter] = useState<string>(() => searchParams.get('sla_filter') || '');
-  const [qualityIssueFilter, setQualityIssueFilter] = useState<string>(() =>
-    parseQualityIssue(searchParams.get('quality_issue')),
-  );
+  const [page, setPage] = useUrlPage();
+  const [limit, setLimit] = useUrlLimit();
+  const [slaFilter, setSlaFilter] = useUrlFilter('sla_filter', {
+    parse: oneOf('overdue', 'due_24h', 'due_72h', 'active', 'extended'),
+  });
+  const [qualityIssueFilter, setQualityIssueFilter] = useUrlFilter('quality_issue', {
+    parse: parseQualityIssue,
+  });
 
   // Alohida aniq maydonlar bo'yicha filtrlar (AND mantiqida birgalikda ishlaydi)
-  const [districtFilter, setDistrictFilter] = useState<string>(
-    () => searchParams.get('district_id') || '',
-  );
+  const [districtFilter, setDistrictFilter] = useUrlFilter('district_id');
   // Default: jinoyat turi filtri bo'sh (barcha turlar); "Firibgarlik + O'g'rilik" faqat tezkor preset
-  const [crimeFilter, setCrimeFilterOverride] = useState<string>(
-    () => searchParams.get('crime_id') || '',
-  );
+  const [crimeFilter, setCrimeFilterOverride] = useUrlFilter('crime_id');
 
   // Crimes Query (Jinoyat turlari filtri va "Firibgarlik + O'g'rilik" preseti uchun)
   const { data: crimesData } = useQuery({
@@ -328,62 +334,52 @@ export function ApplicationsPage() {
     }
     return [] as FilterMultiSelectPreset[];
   }, [allCrimes]);
-  const [crimeMethodFilter, setCrimeMethodFilter] = useState<string>(
-    () => searchParams.get('crime_method_id') || '',
-  );
-  const [appNumberFilter, setAppNumberFilter] = useState<string>('');
-  const debouncedAppNumber = useDebounce(appNumberFilter, 300);
-  const [citizenNameFilter, setCitizenNameFilter] = useState<string>('');
-  const debouncedCitizenName = useDebounce(citizenNameFilter, 300);
-  const [cardNumberFilter, setCardNumberFilter] = useState<string>('');
-  const debouncedCardNumber = useDebounce(cardNumberFilter, 300);
-  const [phoneNumberFilter, setPhoneNumberFilter] = useState<string>('');
-  const debouncedPhoneNumber = useDebounce(phoneNumberFilter, 300);
-  const [descFilter, setDescFilter] = useState<string>('');
-  const debouncedDesc = useDebounce(descFilter, 300);
-  const [statusFilter, setStatusFilter] = useState<string>(
-    () => searchParams.get('status_id') || searchParams.get('status') || '',
-  );
-  const [relationsFilter, setRelationsFilter] = useState<string>(
-    () => searchParams.get('relations_filter') || '',
-  );
-  const [repeatTypeFilter, setRepeatTypeFilter] = useState<string>(
-    () => searchParams.get('repeat_type') || '',
-  );
-  const [awarenessStatusFilter, setAwarenessStatusFilter] = useState<string>('');
-  const [externalSystemFilter, setExternalSystemFilter] = useState<string>('');
-  const [externalSystemStatusFilter, setExternalSystemStatusFilter] = useState<
-    'not_entered' | 'entered'
-  >('not_entered');
-  const [rowColorFilter, setRowColorFilter] = useState<string>('');
-  const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useState<string>(
-    () => searchParams.get('has_criminal_case') || '',
-  );
-  const [informedFilter, setInformedFilter] = useState<string>(
-    () => searchParams.get('informed') || '',
-  );
-  const [dateFromFilter, setDateFromFilter] = useState<string>(
-    () => searchParams.get('date_from') || '',
-  );
-  const [dateToFilter, setDateToFilter] = useState<string>(() => searchParams.get('date_to') || '');
-  const [minAmountFilter, setMinAmountFilter] = useState<string>(
-    () => searchParams.get('min_amount') || '',
-  );
-  const debouncedMinAmount = useDebounce(minAmountFilter, 350);
-  const [maxAmountFilter, setMaxAmountFilter] = useState<string>(
-    () => searchParams.get('max_amount') || '',
-  );
-  const debouncedMaxAmount = useDebounce(maxAmountFilter, 350);
-  const [sortState, setSortState] = useState<ColumnSortState | null>(null);
-
-  const changeQualityIssue = (v: string) => {
-    setQualityIssueFilter(v);
-    setPage(1);
-    const next = new URLSearchParams(searchParams);
-    if (v) next.set('quality_issue', v);
-    else next.delete('quality_issue');
-    setSearchParams(next, { replace: true });
+  const [crimeMethodFilter, setCrimeMethodFilter] = useUrlFilter('crime_method_id');
+  const [appNumberFilter, setAppNumberFilter, debouncedAppNumber, commitAppNumber] =
+    useUrlTextFilter('application_number');
+  const [citizenNameFilter, setCitizenNameFilter, debouncedCitizenName, commitCitizenName] =
+    useUrlTextFilter('citizen_name');
+  const [cardNumberFilter, setCardNumberFilter, debouncedCardNumber, commitCardNumber] =
+    useUrlTextFilter('card_number');
+  const [phoneNumberFilter, setPhoneNumberFilter, debouncedPhoneNumber, commitPhoneNumber] =
+    useUrlTextFilter('phone_number');
+  const [descFilter, setDescFilter, debouncedDesc, commitDesc] = useUrlTextFilter('description');
+  // `status` — eski havolalardagi nom
+  const [statusId, setStatusId] = useUrlFilter('status_id');
+  const [legacyStatus, setLegacyStatus] = useUrlFilter('status');
+  const statusFilter = statusId || legacyStatus;
+  const setStatusFilter = (value: string) => {
+    setStatusId(value);
+    setLegacyStatus('');
   };
+  const [relationsFilter, setRelationsFilter] = useUrlFilter('relations_filter', {
+    parse: oneOf('with_relations', 'fraud_card', 'fraud_clue', 'cross_role'),
+  });
+  const [repeatTypeFilter, setRepeatTypeFilter] = useUrlFilter('repeat_type', {
+    parse: oneOf('PRIMARY', 'REPEAT', 'DUPLICATE', 'SUPPLEMENTAL'),
+  });
+  const [awarenessStatusFilter, setAwarenessStatusFilter] = useUrlFilter('awareness_status_id');
+  const [externalSystemFilter, setExternalSystemFilter] = useUrlFilter('external_system_id');
+  const [externalSystemStatusFilter, setExternalSystemStatusFilter] = useUrlFilter<
+    'not_entered' | 'entered'
+  >('external_system_status', {
+    defaultValue: 'not_entered',
+    parse: oneOf('not_entered', 'entered'),
+  });
+  const [rowColorFilter, setRowColorFilter] = useUrlFilter('row_color');
+  const [hasCriminalCaseFilter, setHasCriminalCaseFilter] = useUrlFilter('has_criminal_case', {
+    parse: oneOf('true', 'false'),
+  });
+  const [informedFilter, setInformedFilter] = useUrlFilter('informed', {
+    parse: oneOf('true', 'false'),
+  });
+  const [dateFromFilter, setDateFromFilter] = useUrlFilter('date_from');
+  const [dateToFilter, setDateToFilter] = useUrlFilter('date_to');
+  const [minAmountFilter, setMinAmountFilter, debouncedMinAmount, commitMinAmount] =
+    useUrlTextFilter('min_amount', 350);
+  const [maxAmountFilter, setMaxAmountFilter, debouncedMaxAmount, commitMaxAmount] =
+    useUrlTextFilter('max_amount', 350);
+  const [sortState, setSortState] = useUrlSort(['date', 'loss_amount']);
 
   const parseAmountParam = (val: string): number | undefined => {
     const clean = val.replace(/\D/g, '');
@@ -428,9 +424,7 @@ export function ApplicationsPage() {
     return { total, currency, nonCardCount, nonCardTotal };
   };
 
-  const [page, setPage] = useState(1);
-  const { mine, setMine, mineParam } = useMineFilter(setPage);
-  const [limit, setLimit] = useState(25);
+  const { mine, setMine, mineParam } = useMineFilter();
   const [isExporting, setIsExporting] = useState(false);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const openImportDialogFor = useImportJobsStore((s) => s.openDialogFor);
@@ -681,7 +675,6 @@ export function ApplicationsPage() {
 
   const handleSortChange = (next: ColumnSortState | null) => {
     setSortState(next);
-    setPage(1);
   };
 
   const renderColumnHeader = (col: TableColumnDef) => {
@@ -703,7 +696,6 @@ export function ApplicationsPage() {
             searchPlaceholder: 'Tumanni qidirish...',
             onChange: (vals) => {
               setDistrictFilter(vals.join(','));
-              setPage(1);
             },
           },
           {
@@ -717,7 +709,6 @@ export function ApplicationsPage() {
             onChange: (vals) => {
               setCrimeFilterOverride(vals.join(','));
               setCrimeMethodFilter('');
-              setPage(1);
             },
           },
         ];
@@ -735,7 +726,6 @@ export function ApplicationsPage() {
             mono: true,
             onChange: (v) => {
               setAppNumberFilter(v);
-              setPage(1);
             },
           },
           {
@@ -747,7 +737,6 @@ export function ApplicationsPage() {
             allLabel: 'Barchasi',
             onChange: (v) => {
               setRepeatTypeFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -764,14 +753,8 @@ export function ApplicationsPage() {
             max: maxAmountFilter,
             unit: 'UZS',
             presets: LOSS_AMOUNT_PRESETS,
-            onMinChange: (v) => {
-              setMinAmountFilter(v);
-              setPage(1);
-            },
-            onMaxChange: (v) => {
-              setMaxAmountFilter(v);
-              setPage(1);
-            },
+            onMinChange: (v) => (v ? setMinAmountFilter(v) : commitMinAmount(v)),
+            onMaxChange: (v) => (v ? setMaxAmountFilter(v) : commitMaxAmount(v)),
           },
         ];
         return (
@@ -799,7 +782,6 @@ export function ApplicationsPage() {
             searchPlaceholder: 'Holatni qidirish...',
             onChange: (vals) => {
               setStatusFilter(vals.join(','));
-              setPage(1);
             },
           },
           {
@@ -811,11 +793,6 @@ export function ApplicationsPage() {
             allLabel: 'Barchasi',
             onChange: (v) => {
               setSlaFilter(v);
-              setPage(1);
-              const next = new URLSearchParams(searchParams);
-              if (v) next.set('sla_filter', v);
-              else next.delete('sla_filter');
-              setSearchParams(next, { replace: true });
             },
           },
           {
@@ -825,7 +802,7 @@ export function ApplicationsPage() {
             value: qualityIssueFilter,
             options: QUALITY_ISSUE_OPTIONS,
             allLabel: 'Barchasi',
-            onChange: changeQualityIssue,
+            onChange: setQualityIssueFilter,
           },
           ...(externalSystemColumnOptions.length > 0
             ? ([
@@ -838,7 +815,6 @@ export function ApplicationsPage() {
                   allLabel: 'Barcha tizimlar',
                   onChange: (v: string) => {
                     setExternalSystemFilter(v);
-                    setPage(1);
                   },
                 },
                 ...(externalSystemFilter
@@ -854,7 +830,6 @@ export function ApplicationsPage() {
                           setExternalSystemStatusFilter(
                             v === 'entered' ? 'entered' : 'not_entered',
                           );
-                          setPage(1);
                         },
                       },
                     ] satisfies ColumnFilterControl[])
@@ -870,7 +845,6 @@ export function ApplicationsPage() {
             allLabel: 'Barchasi',
             onChange: (v) => {
               setRowColorFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -887,7 +861,6 @@ export function ApplicationsPage() {
             placeholder: 'F.I.SH bo‘yicha qidirish...',
             onChange: (v) => {
               setCitizenNameFilter(v);
-              setPage(1);
             },
           },
           {
@@ -899,7 +872,6 @@ export function ApplicationsPage() {
             mono: true,
             onChange: (v) => {
               setPhoneNumberFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -917,7 +889,6 @@ export function ApplicationsPage() {
             allLabel: 'Barchasi',
             onChange: (v) => {
               setRelationsFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -934,11 +905,9 @@ export function ApplicationsPage() {
             to: dateToFilter,
             onFromChange: (v) => {
               setDateFromFilter(v);
-              setPage(1);
             },
             onToChange: (v) => {
               setDateToFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -968,7 +937,6 @@ export function ApplicationsPage() {
             placeholder: 'Matn bo‘yicha qidirish...',
             onChange: (v) => {
               setDescFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -986,7 +954,6 @@ export function ApplicationsPage() {
             mono: true,
             onChange: (v) => {
               setPhoneNumberFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -1004,7 +971,6 @@ export function ApplicationsPage() {
             mono: true,
             onChange: (v) => {
               setCardNumberFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -1022,7 +988,6 @@ export function ApplicationsPage() {
             searchPlaceholder: 'Usulni qidirish...',
             onChange: (vals) => {
               setCrimeMethodFilter(vals.join(','));
-              setPage(1);
             },
           },
         ];
@@ -1040,7 +1005,6 @@ export function ApplicationsPage() {
             searchPlaceholder: 'Qidirish...',
             onChange: (vals) => {
               setAwarenessStatusFilter(vals.join(','));
-              setPage(1);
             },
           },
           {
@@ -1052,7 +1016,6 @@ export function ApplicationsPage() {
             allLabel: 'Barchasi',
             onChange: (v) => {
               setInformedFilter(v);
-              setPage(1);
             },
           },
         ];
@@ -1095,11 +1058,11 @@ export function ApplicationsPage() {
     setDistrictFilter('');
     setCrimeFilterOverride('');
     setCrimeMethodFilter('');
-    setAppNumberFilter('');
-    setCitizenNameFilter('');
-    setCardNumberFilter('');
-    setPhoneNumberFilter('');
-    setDescFilter('');
+    commitAppNumber('');
+    commitCitizenName('');
+    commitCardNumber('');
+    commitPhoneNumber('');
+    commitDesc('');
     setStatusFilter('');
     setSlaFilter('');
     setQualityIssueFilter('');
@@ -1113,50 +1076,28 @@ export function ApplicationsPage() {
     setInformedFilter('');
     setDateFromFilter('');
     setDateToFilter('');
-    setMinAmountFilter('');
-    setMaxAmountFilter('');
+    commitMinAmount('');
+    commitMaxAmount('');
     setSortState(null);
-    const urlKeysToClear = [
-      'mine',
-      'sla_filter',
-      'quality_issue',
-      'crime_id',
-      'crime_method_id',
-      'has_criminal_case',
-      'district_id',
-      'date_from',
-      'date_to',
-      'status',
-      'status_id',
-      'repeat_type',
-      'min_amount',
-      'max_amount',
-      'informed',
-    ];
-    if (urlKeysToClear.some((k) => searchParams.has(k))) {
-      const next = new URLSearchParams(searchParams);
-      urlKeysToClear.forEach((k) => next.delete(k));
-      setSearchParams(next, { replace: true });
-    }
-    setPage(1);
+    setMine(false);
   };
 
   const clearSingleFilter = (filterId: string) => {
     switch (filterId) {
       case 'application_number':
-        setAppNumberFilter('');
+        commitAppNumber('');
         break;
       case 'citizen_name':
-        setCitizenNameFilter('');
+        commitCitizenName('');
         break;
       case 'card_number':
-        setCardNumberFilter('');
+        commitCardNumber('');
         break;
       case 'phone_number':
-        setPhoneNumberFilter('');
+        commitPhoneNumber('');
         break;
       case 'description':
-        setDescFilter('');
+        commitDesc('');
         break;
       case 'district':
         setDistrictFilter('');
@@ -1192,18 +1133,13 @@ export function ApplicationsPage() {
         break;
       case 'sla':
         setSlaFilter('');
-        if (searchParams.has('sla_filter')) {
-          const next = new URLSearchParams(searchParams);
-          next.delete('sla_filter');
-          setSearchParams(next, { replace: true });
-        }
         break;
       case 'quality_issue':
-        changeQualityIssue('');
+        setQualityIssueFilter('');
         break;
       case 'amount_range':
-        setMinAmountFilter('');
-        setMaxAmountFilter('');
+        commitMinAmount('');
+        commitMaxAmount('');
         break;
       case 'informed':
         setInformedFilter('');
@@ -1211,7 +1147,6 @@ export function ApplicationsPage() {
       default:
         return;
     }
-    setPage(1);
   };
 
   const handleToggleFilterField = (filterId: string) => {
@@ -1257,7 +1192,6 @@ export function ApplicationsPage() {
             value={appNumberFilter}
             onChange={(v) => {
               setAppNumberFilter(v);
-              setPage(1);
             }}
             placeholder="Masalan: M0110224..."
             icon={<Hash className="h-3.5 w-3.5" />}
@@ -1272,7 +1206,6 @@ export function ApplicationsPage() {
             value={citizenNameFilter}
             onChange={(v) => {
               setCitizenNameFilter(v);
-              setPage(1);
             }}
             placeholder="Familiya yoki ism..."
             icon={<User className="h-3.5 w-3.5" />}
@@ -1286,7 +1219,6 @@ export function ApplicationsPage() {
             value={cardNumberFilter}
             onChange={(v) => {
               setCardNumberFilter(v);
-              setPage(1);
             }}
             placeholder="8600 / 9860 / oxirgi 4..."
             icon={<CreditCard className="h-3.5 w-3.5" />}
@@ -1301,7 +1233,6 @@ export function ApplicationsPage() {
             value={phoneNumberFilter}
             onChange={(v) => {
               setPhoneNumberFilter(v);
-              setPage(1);
             }}
             placeholder="90 123 45 67..."
             icon={<Phone className="h-3.5 w-3.5" />}
@@ -1316,7 +1247,6 @@ export function ApplicationsPage() {
             value={descFilter}
             onChange={(v) => {
               setDescFilter(v);
-              setPage(1);
             }}
             placeholder="Murojaat matni bo'yicha..."
             icon={<FileText className="h-3.5 w-3.5" />}
@@ -1334,7 +1264,6 @@ export function ApplicationsPage() {
               selectedValues={selectedDistrictIds}
               onChange={(nextIds) => {
                 setDistrictFilter(nextIds.join(','));
-                setPage(1);
               }}
             />
           );
@@ -1349,7 +1278,6 @@ export function ApplicationsPage() {
               value={districtFilter}
               onChange={(v) => {
                 setDistrictFilter(v || '');
-                setPage(1);
               }}
               onlyRegionCode="QASHQADARYO"
               placeholder="Barcha tumanlar"
@@ -1401,7 +1329,6 @@ export function ApplicationsPage() {
             onChange={(nextIds) => {
               setCrimeFilterOverride(nextIds.join(','));
               setCrimeMethodFilter('');
-              setPage(1);
             }}
           />
         );
@@ -1418,7 +1345,6 @@ export function ApplicationsPage() {
               selectedValues={selectedMethodIds}
               onChange={(nextIds) => {
                 setCrimeMethodFilter(nextIds.join(','));
-                setPage(1);
               }}
             />
           );
@@ -1449,7 +1375,6 @@ export function ApplicationsPage() {
             value={crimeMethodFilter}
             onChange={(v) => {
               setCrimeMethodFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barcha jinoyat usullari</option>
@@ -1473,7 +1398,6 @@ export function ApplicationsPage() {
               selectedValues={selectedStatusIds}
               onChange={(nextIds) => {
                 setStatusFilter(nextIds.join(','));
-                setPage(1);
               }}
             />
           );
@@ -1485,7 +1409,6 @@ export function ApplicationsPage() {
             value={statusFilter}
             onChange={(v) => {
               setStatusFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barcha holatlar</option>
@@ -1527,7 +1450,6 @@ export function ApplicationsPage() {
             value={relationsFilter}
             onChange={(v) => {
               setRelationsFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -1545,7 +1467,6 @@ export function ApplicationsPage() {
             value={repeatTypeFilter}
             onChange={(v) => {
               setRepeatTypeFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -1567,7 +1488,6 @@ export function ApplicationsPage() {
               selectedValues={selectedAwIds}
               onChange={(nextIds) => {
                 setAwarenessStatusFilter(nextIds.join(','));
-                setPage(1);
               }}
             />
           );
@@ -1579,7 +1499,6 @@ export function ApplicationsPage() {
             value={awarenessStatusFilter}
             onChange={(v) => {
               setAwarenessStatusFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -1599,7 +1518,6 @@ export function ApplicationsPage() {
             value={informedFilter}
             onChange={(v) => {
               setInformedFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -1615,7 +1533,6 @@ export function ApplicationsPage() {
               value={externalSystemFilter}
               onChange={(v) => {
                 setExternalSystemFilter(v);
-                setPage(1);
               }}
             >
               <option value="">Barcha tizimlar</option>
@@ -1631,7 +1548,6 @@ export function ApplicationsPage() {
                 value={externalSystemStatusFilter}
                 onChange={(v) => {
                   setExternalSystemStatusFilter(v === 'entered' ? 'entered' : 'not_entered');
-                  setPage(1);
                 }}
               >
                 <option value="not_entered">Kiritilmagan</option>
@@ -1648,7 +1564,6 @@ export function ApplicationsPage() {
             value={rowColorFilter}
             onChange={(v) => {
               setRowColorFilter(v);
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -1671,7 +1586,6 @@ export function ApplicationsPage() {
               value={dateFromFilter}
               onChange={(v) => {
                 setDateFromFilter(v);
-                setPage(1);
               }}
               mono
             />
@@ -1681,7 +1595,6 @@ export function ApplicationsPage() {
               value={dateToFilter}
               onChange={(v) => {
                 setDateToFilter(v);
-                setPage(1);
               }}
               mono
             />
@@ -1695,11 +1608,6 @@ export function ApplicationsPage() {
             value={slaFilter}
             onChange={(v) => {
               setSlaFilter(v);
-              setPage(1);
-              const next = new URLSearchParams(searchParams);
-              if (v) next.set('sla_filter', v);
-              else next.delete('sla_filter');
-              setSearchParams(next, { replace: true });
             }}
           >
             <option value="">Barchasi</option>
@@ -1716,7 +1624,7 @@ export function ApplicationsPage() {
             key="quality_issue"
             label="Kamchiligi bor"
             value={qualityIssueFilter}
-            onChange={changeQualityIssue}
+            onChange={setQualityIssueFilter}
           >
             <option value="">Barchasi</option>
             {QUALITY_ISSUE_OPTIONS.map((o) => (
@@ -1735,7 +1643,6 @@ export function ApplicationsPage() {
               value={minAmountFilter}
               onChange={(v) => {
                 setMinAmountFilter(v);
-                setPage(1);
               }}
               placeholder="Masalan: 500000"
               mono
@@ -1746,7 +1653,6 @@ export function ApplicationsPage() {
               value={maxAmountFilter}
               onChange={(v) => {
                 setMaxAmountFilter(v);
-                setPage(1);
               }}
               placeholder="Masalan: 5000000"
               mono
@@ -3213,10 +3119,7 @@ export function ApplicationsPage() {
             hasNextPage={hasNextPage}
             hasPreviousPage={applicationsMeta.hasPreviousPage}
             onPageChange={(p) => setPage(p)}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
+            onLimitChange={setLimit}
             isLoading={isLoading}
             supportsInfiniteScroll
             loadedCount={applicationsItems.length}
@@ -3239,7 +3142,6 @@ export function ApplicationsPage() {
         activeDistrictId={districtFilter}
         onSelectDistrict={(dId) => {
           setDistrictFilter(dId);
-          setPage(1);
         }}
         activeStatusFilter={
           allApplicationStatuses.find((st) => st.id === statusFilter)?.code || statusFilter
@@ -3247,14 +3149,12 @@ export function ApplicationsPage() {
         onSelectStatus={(stCode) => {
           if (!stCode) {
             setStatusFilter('');
-            setPage(1);
             return;
           }
           const matchedStatus = allApplicationStatuses.find(
             (st) => st.code?.toUpperCase() === stCode.toUpperCase(),
           );
           setStatusFilter(matchedStatus?.id || stCode);
-          setPage(1);
         }}
       />
 

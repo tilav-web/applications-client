@@ -152,4 +152,33 @@ describe('useUrlText', () => {
     expect(result.current.text).toBe('');
     expect(router.state.location.search).toBe('');
   });
+
+  it('stores two texts set by one click as one entry', async () => {
+    vi.useFakeTimers({ now: Date.now() + 60_000 });
+    const { result, router, search } = setup(() => ({
+      min: useUrlText('min'),
+      max: useUrlText('max'),
+    }));
+    act(() => {
+      result.current.min.setText('1');
+      result.current.max.setText('5');
+    });
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(search()).toBe('?min=1&max=5');
+    await back(router);
+    expect(search()).toBe('');
+  });
+
+  it('does not overwrite the restored entry when typing right after back', async () => {
+    vi.useFakeTimers({ now: Date.now() + 120_000 });
+    const { result, router, search } = setup(() => useUrlText('q'), '/list?q=first');
+    act(() => result.current.setText('second'));
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    await back(router);
+    act(() => result.current.setText('third'));
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(search()).toBe('?q=third');
+    await back(router);
+    expect(search()).toBe('?q=first');
+  });
 });

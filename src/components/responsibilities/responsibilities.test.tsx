@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMineFilter } from '@/hooks/use-mine-filter';
+import { useUrlParam } from '@/hooks/use-url-param';
 import {
   crimeMethodsApi,
   crimesApi,
@@ -176,8 +177,8 @@ describe('MyResponsibilities', () => {
 
 describe('“Menga tegishli” filter', () => {
   function Page() {
-    const [page, setPage] = useState(4);
-    const { mine, setMine, mineParam } = useMineFilter(setPage);
+    const [page] = useUrlParam('page', 1);
+    const { mine, setMine, mineParam } = useMineFilter();
     const navigate = useNavigate();
     return (
       <>
@@ -189,7 +190,7 @@ describe('“Menga tegishli” filter', () => {
     );
   }
 
-  it('lives in the URL, keeps other params and returns to the first page', () => {
+  it('lives in the URL, keeps other params and returns to the first page', async () => {
     vi.spyOn(responsibilitiesApi, 'getMine').mockResolvedValue({ items: [] });
     render(
       <Providers url="/?district_id=d1">
@@ -198,12 +199,12 @@ describe('“Menga tegishli” filter', () => {
     );
     const toggle = screen.getByRole('button', { name: 'Menga tegishli' });
     fireEvent.click(toggle);
-    expect(screen.getByText('1|1|?district_id=d1&mine=1')).toBeInTheDocument();
+    expect(await screen.findByText('1|1|?district_id=d1&mine=1')).toBeInTheDocument();
     fireEvent.click(toggle);
-    expect(screen.getByText('1|-|?district_id=d1')).toBeInTheDocument();
+    expect(await screen.findByText('1|-|?district_id=d1')).toBeInTheDocument();
   });
 
-  it('reacts to a notification link while the page is already open', () => {
+  it('reacts to a notification link while the page is already open', async () => {
     vi.spyOn(responsibilitiesApi, 'getMine').mockResolvedValue({ items: [] });
     render(
       <Providers>
@@ -211,7 +212,7 @@ describe('“Menga tegishli” filter', () => {
       </Providers>,
     );
     fireEvent.click(screen.getByText('xabar havolasi'));
-    expect(screen.getByText('1|1|?district_id=d1&mine=1')).toBeInTheDocument();
+    expect(await screen.findByText('1|1|?district_id=d1&mine=1')).toBeInTheDocument();
   });
 
   it('explains an empty list only when this kind has no responsibility', async () => {

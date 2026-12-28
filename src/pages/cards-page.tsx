@@ -62,7 +62,13 @@ import {
   useTableSelection,
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
-import { useDebounce } from '@/hooks/use-debounce';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { cardsApi, citizensApi } from '@/lib/api';
@@ -91,19 +97,21 @@ export function CardsPage() {
   });
 
   // Alohida aniq filtrlar (AND mantiqida ishlaydi)
-  const [cardNumberFilter, setCardNumberFilter] = useState('');
-  const debouncedCardNumber = useDebounce(cardNumberFilter, 300);
-  const [ownerNameFilter, setOwnerNameFilter] = useState('');
-  const debouncedOwnerName = useDebounce(ownerNameFilter, 300);
-  const [phoneFilter, setPhoneFilter] = useState('');
-  const debouncedPhone = useDebounce(phoneFilter, 300);
-  const [expireFilter, setExpireFilter] = useState('');
-  const debouncedExpire = useDebounce(expireFilter, 300);
-  const [bankFilter, setBankFilter] = useState('');
-  const [ownerStateFilter, setOwnerStateFilter] = useState('');
+  const [cardNumberFilter, setCardNumberFilter, debouncedCardNumber, commitCardNumber] =
+    useUrlTextFilter('card_number');
+  const [ownerNameFilter, setOwnerNameFilter, debouncedOwnerName, commitOwnerName] =
+    useUrlTextFilter('owner_name');
+  const [phoneFilter, setPhoneFilter, debouncedPhone, commitPhone] =
+    useUrlTextFilter('phone_number');
+  const [expireFilter, setExpireFilter, debouncedExpire, commitExpire] =
+    useUrlTextFilter('expire_date');
+  const [bankFilter, setBankFilter] = useUrlFilter('bank_id');
+  const [ownerStateFilter, setOwnerStateFilter] = useUrlFilter('owner_state', {
+    parse: oneOf('attached', 'unattached'),
+  });
 
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
+  const [page, setPage] = useUrlPage();
+  const [limit, setLimit] = useUrlLimit();
   const [isExporting, setIsExporting] = useState(false);
   const [quickPreviewId, setQuickPreviewId] = useState<string | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -119,13 +127,12 @@ export function CardsPage() {
   ].filter(Boolean).length;
 
   const handleClearFilters = () => {
-    setCardNumberFilter('');
-    setOwnerNameFilter('');
-    setPhoneFilter('');
-    setExpireFilter('');
+    commitCardNumber('');
+    commitOwnerName('');
+    commitPhone('');
+    commitExpire('');
     setBankFilter('');
     setOwnerStateFilter('');
-    setPage(1);
   };
 
   const handleExportExcel = async () => {
@@ -221,26 +228,25 @@ export function CardsPage() {
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.card_number === 'string') {
-          setCardNumberFilter(filters.card_number);
+          commitCardNumber(filters.card_number);
           applied = true;
         } else if (typeof filters.search === 'string') {
           const digits = filters.search.replace(/\D/g, '');
           if (digits.length >= 4) {
-            setCardNumberFilter(filters.search);
+            commitCardNumber(filters.search);
           } else {
-            setOwnerNameFilter(filters.search);
+            commitOwnerName(filters.search);
           }
           applied = true;
         }
         if (typeof filters.owner_name === 'string') {
-          setOwnerNameFilter(filters.owner_name);
+          commitOwnerName(filters.owner_name);
           applied = true;
         }
         if (typeof filters.phone_number === 'string') {
-          setPhoneFilter(filters.phone_number);
+          commitPhone(filters.phone_number);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onExportExcel: () => {
@@ -562,7 +568,6 @@ export function CardsPage() {
           value={cardNumberFilter}
           onChange={(v) => {
             setCardNumberFilter(v);
-            setPage(1);
           }}
           placeholder="8600 / 9860 / oxirgi 4..."
           icon={<CreditCard className="h-3.5 w-3.5" />}
@@ -574,7 +579,6 @@ export function CardsPage() {
           value={ownerNameFilter}
           onChange={(v) => {
             setOwnerNameFilter(v);
-            setPage(1);
           }}
           placeholder="Familiya yoki ism..."
           icon={<User className="h-3.5 w-3.5" />}
@@ -585,7 +589,6 @@ export function CardsPage() {
           value={phoneFilter}
           onChange={(v) => {
             setPhoneFilter(v);
-            setPage(1);
           }}
           placeholder="90 123 45 67..."
           icon={<Phone className="h-3.5 w-3.5" />}
@@ -597,7 +600,6 @@ export function CardsPage() {
           value={bankFilter}
           onChange={(v) => {
             setBankFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barcha banklar</option>
@@ -613,7 +615,6 @@ export function CardsPage() {
           value={expireFilter}
           onChange={(v) => {
             setExpireFilter(v);
-            setPage(1);
           }}
           placeholder="Masalan: 08/28"
           icon={<Calendar className="h-3.5 w-3.5" />}
@@ -625,7 +626,6 @@ export function CardsPage() {
           value={ownerStateFilter}
           onChange={(v) => {
             setOwnerStateFilter(v);
-            setPage(1);
           }}
         >
           <option value="">Barchasi</option>
@@ -822,10 +822,7 @@ export function CardsPage() {
             hasNextPage={data.meta.hasNextPage}
             hasPreviousPage={data.meta.hasPreviousPage}
             onPageChange={(p) => setPage(p)}
-            onLimitChange={(newLimit) => {
-              setLimit(newLimit);
-              setPage(1);
-            }}
+            onLimitChange={setLimit}
             isLoading={isLoading}
           />
         )}
@@ -1025,7 +1022,6 @@ export function CardsPage() {
                     if (ownerStateFilter || bankFilter) {
                       setOwnerStateFilter('');
                       setBankFilter('');
-                      setPage(1);
                     }
                   }}
                   subtext="Yagona karta yozuvlari"
@@ -1039,7 +1035,6 @@ export function CardsPage() {
                   active={ownerStateFilter === 'attached'}
                   onClick={() => {
                     setOwnerStateFilter(ownerStateFilter === 'attached' ? '' : 'attached');
-                    setPage(1);
                   }}
                   pill={
                     stats && stats.total > 0 ? (
@@ -1060,7 +1055,6 @@ export function CardsPage() {
                   active={ownerStateFilter === 'unattached'}
                   onClick={() => {
                     setOwnerStateFilter(ownerStateFilter === 'unattached' ? '' : 'unattached');
-                    setPage(1);
                   }}
                   title="Egasi biriktirilmagan kartalarni filtrlash"
                   subtext="Egasi belgilanmagan"
@@ -1140,7 +1134,6 @@ export function CardsPage() {
                         active={isActive}
                         onClick={() => {
                           setBankFilter(isActive ? '' : b.id);
-                          setPage(1);
                         }}
                       />
                     );

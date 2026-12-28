@@ -77,8 +77,15 @@ import {
 } from '@/components/ui/table-selection-bar';
 import type { TableShortcutItem } from '@/components/ui/table-shortcuts.utils';
 import { useCaseSolved } from '@/hooks/use-case-solved';
-import { useDebounce } from '@/hooks/use-debounce';
 import { useInfiniteTableData } from '@/hooks/use-infinite-table';
+import {
+  oneOf,
+  useUrlFilter,
+  useUrlLimit,
+  useUrlPage,
+  useUrlSort,
+  useUrlTextFilter,
+} from '@/hooks/use-list-url';
 import { useMineFilter } from '@/hooks/use-mine-filter';
 import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
@@ -202,47 +209,45 @@ export function CriminalCasesPage() {
   const user = useAuthStore((s) => s.user);
   const canWrite = user?.role !== 'BOSS';
 
-  const initialParams =
-    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-
-  const [page, setPage] = useState(1);
-  const { mine, setMine, mineParam } = useMineFilter(setPage);
-  const [limit, setLimit] = useState(25);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search, 300);
-  const [districtId, setDistrictId] = useState(() => initialParams?.get('district_id') || '');
-  const [crimeId, setCrimeId] = useState(() => initialParams?.get('crime_id') || '');
-  const [crimePart, setCrimePart] = useState(() => initialParams?.get('crime_part') || '');
-  const [crimeBand, setCrimeBand] = useState(() => initialParams?.get('crime_band') || '');
-  const [crimeMethodId, setCrimeMethodId] = useState(
-    () => initialParams?.get('crime_method_id') || '',
+  const [page, setPage] = useUrlPage();
+  const { mine, setMine, mineParam } = useMineFilter();
+  const [limit, setLimit] = useUrlLimit();
+  const [search, setSearch, debouncedSearch, commitSearch] = useUrlTextFilter('search');
+  const [districtId, setDistrictId] = useUrlFilter('district_id');
+  const [crimeId, setCrimeId] = useUrlFilter('crime_id');
+  const [crimePart, setCrimePart] = useUrlFilter('crime_part');
+  const [crimeBand, setCrimeBand] = useUrlFilter('crime_band');
+  const [crimeMethodId, setCrimeMethodId] = useUrlFilter('crime_method_id');
+  const [proceduralStage, setProceduralStage] = useUrlFilter('procedural_stage');
+  const [platform, setPlatform] = useUrlFilter('platform');
+  const [dqWarning, setDqWarning] = useUrlFilter<'' | 'true' | 'false'>(
+    'has_data_quality_warning',
+    {
+      parse: oneOf('true', 'false'),
+    },
   );
-  const [proceduralStage, setProceduralStage] = useState(
-    () => initialParams?.get('procedural_stage') || '',
-  );
-  const [platform, setPlatform] = useState(() => initialParams?.get('platform') || '');
-  const [dqWarning, setDqWarning] = useState<'' | 'true' | 'false'>('');
-  const [linkState, setLinkState] = useState<'all' | 'linked' | 'unlinked'>(() => {
-    const ls = initialParams?.get('link_state');
-    return ls === 'linked' || ls === 'unlinked' ? ls : 'all';
+  const [linkState, setLinkState] = useUrlFilter<'all' | 'linked' | 'unlinked'>('link_state', {
+    defaultValue: 'all',
+    parse: oneOf('all', 'linked', 'unlinked'),
   });
-  const [isSolved, setIsSolved] = useState<'' | 'true' | 'false'>(() => {
-    const s = initialParams?.get('is_solved');
-    return s === 'true' || s === 'false' ? s : '';
+  const [isSolved, setIsSolved] = useUrlFilter<'' | 'true' | 'false'>('is_solved', {
+    parse: oneOf('true', 'false'),
   });
-  const [dateFrom, setDateFrom] = useState(() => initialParams?.get('date_from') || '');
-  const [dateTo, setDateTo] = useState(() => initialParams?.get('date_to') || '');
-  const [committedFrom, setCommittedFrom] = useState(
-    () => initialParams?.get('committed_from') || '',
+  const [dateFrom, setDateFrom] = useUrlFilter('date_from');
+  const [dateTo, setDateTo] = useUrlFilter('date_to');
+  const [committedFrom, setCommittedFrom] = useUrlFilter('committed_from');
+  const [committedTo, setCommittedTo] = useUrlFilter('committed_to');
+  const [minAmount, setMinAmount, debouncedMinAmount, commitMinAmount] = useUrlTextFilter(
+    'min_amount',
+    350,
   );
-  const [committedTo, setCommittedTo] = useState(() => initialParams?.get('committed_to') || '');
-  const [minAmount, setMinAmount] = useState(() => initialParams?.get('min_amount') || '');
-  const [maxAmount, setMaxAmount] = useState(() => initialParams?.get('max_amount') || '');
-  const debouncedMinAmount = useDebounce(minAmount, 350);
-  const debouncedMaxAmount = useDebounce(maxAmount, 350);
+  const [maxAmount, setMaxAmount, debouncedMaxAmount, commitMaxAmount] = useUrlTextFilter(
+    'max_amount',
+    350,
+  );
   const parsedMinAmount = parseFilterAmountInput(debouncedMinAmount);
   const parsedMaxAmount = parseFilterAmountInput(debouncedMaxAmount);
-  const [sortState, setSortState] = useState<ColumnSortState | null>(null);
+  const [sortState, setSortState] = useUrlSort(['damage', 'initiated_at']);
 
   const [linkTargetCase, setLinkTargetCase] = useState<CriminalCase | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -306,7 +311,6 @@ export function CriminalCasesPage() {
 
   const handleSortChange = (next: ColumnSortState | null) => {
     setSortState(next);
-    setPage(1);
   };
 
   const currentFilters = {
@@ -457,7 +461,7 @@ export function CriminalCasesPage() {
   };
 
   const handleClearAllFilters = () => {
-    setSearch('');
+    commitSearch('');
     setDistrictId('');
     setCrimeId('');
     setCrimePart('');
@@ -472,13 +476,10 @@ export function CriminalCasesPage() {
     setDateTo('');
     setCommittedFrom('');
     setCommittedTo('');
-    setMinAmount('');
-    setMaxAmount('');
+    commitMinAmount('');
+    commitMaxAmount('');
     setSortState(null);
-    setPage(1);
-    if (typeof window !== 'undefined' && window.location.search) {
-      navigate('/criminal-cases', { replace: true });
-    }
+    setMine(false);
   };
 
   useAgentPageController(
@@ -507,7 +508,7 @@ export function CriminalCasesPage() {
       onApplyFilters: (filters) => {
         let applied = false;
         if (typeof filters.search === 'string') {
-          setSearch(filters.search);
+          commitSearch(filters.search);
           applied = true;
         }
         if (typeof filters.district_id === 'string') {
@@ -518,7 +519,6 @@ export function CriminalCasesPage() {
           setCrimeId(filters.crime_id);
           applied = true;
         }
-        if (applied) setPage(1);
         return applied;
       },
       onToggleStats: () => {
@@ -542,7 +542,7 @@ export function CriminalCasesPage() {
 
   const handleToggleFilterField = (id: string) => {
     if (tableFilters.visibleSet.has(id)) {
-      if (id === 'search') setSearch('');
+      if (id === 'search') commitSearch('');
       else if (id === 'district') setDistrictId('');
       else if (id === 'crime') setCrimeId('');
       else if (id === 'crime_method') setCrimeMethodId('');
@@ -555,9 +555,8 @@ export function CriminalCasesPage() {
       else if (id === 'date_to') setDateTo('');
       else if (id === 'committed_from') setCommittedFrom('');
       else if (id === 'committed_to') setCommittedTo('');
-      else if (id === 'min_amount') setMinAmount('');
-      else if (id === 'max_amount') setMaxAmount('');
-      setPage(1);
+      else if (id === 'min_amount') commitMinAmount('');
+      else if (id === 'max_amount') commitMaxAmount('');
     }
     tableFilters.toggleFilter(id);
   };
@@ -572,7 +571,6 @@ export function CriminalCasesPage() {
             value={search}
             onChange={(val) => {
               setSearch(val);
-              setPage(1);
             }}
             placeholder="ЖИ raqami, eski ID, Kirill/Lotin..."
             icon={<Search className="h-3.5 w-3.5" />}
@@ -590,7 +588,6 @@ export function CriminalCasesPage() {
               selectedValues={selectedDistrictIds}
               onChange={(nextIds) => {
                 setDistrictId(nextIds.join(','));
-                setPage(1);
               }}
             />
           );
@@ -602,7 +599,6 @@ export function CriminalCasesPage() {
             value={districtId}
             onChange={(val) => {
               setDistrictId(val);
-              setPage(1);
             }}
           >
             <option value="">Barcha tumanlar</option>
@@ -670,7 +666,6 @@ export function CriminalCasesPage() {
             presets={crimePresets}
             onChange={(nextIds) => {
               setCrimeId(nextIds.join(','));
-              setPage(1);
             }}
           />
         );
@@ -687,7 +682,6 @@ export function CriminalCasesPage() {
               selectedValues={selectedStages}
               onChange={(next) => {
                 setProceduralStage(next.join(','));
-                setPage(1);
               }}
             />
           );
@@ -699,7 +693,6 @@ export function CriminalCasesPage() {
             value={proceduralStage}
             onChange={(val) => {
               setProceduralStage(val);
-              setPage(1);
             }}
           >
             <option value="">Barcha holatlar</option>
@@ -723,7 +716,6 @@ export function CriminalCasesPage() {
               selectedValues={selectedMethods}
               onChange={(next) => {
                 setCrimeMethodId(next.join(','));
-                setPage(1);
               }}
             />
           );
@@ -754,7 +746,6 @@ export function CriminalCasesPage() {
             value={crimeMethodId}
             onChange={(val) => {
               setCrimeMethodId(val);
-              setPage(1);
             }}
           >
             <option value="">Barcha usullar</option>
@@ -778,7 +769,6 @@ export function CriminalCasesPage() {
               selectedValues={selectedPlatforms}
               onChange={(next) => {
                 setPlatform(next.join(','));
-                setPage(1);
               }}
             />
           );
@@ -790,7 +780,6 @@ export function CriminalCasesPage() {
             value={platform}
             onChange={(val) => {
               setPlatform(val);
-              setPage(1);
             }}
           >
             <option value="">Barcha platformalar</option>
@@ -812,7 +801,6 @@ export function CriminalCasesPage() {
             value={dqWarning}
             onChange={(val) => {
               setDqWarning(val as '' | 'true' | 'false');
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -828,7 +816,6 @@ export function CriminalCasesPage() {
             value={linkState === 'all' ? '' : linkState}
             onChange={(val) => {
               setLinkState((val || 'all') as 'all' | 'linked' | 'unlinked');
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -844,7 +831,6 @@ export function CriminalCasesPage() {
             value={isSolved}
             onChange={(val) => {
               setIsSolved(val as '' | 'true' | 'false');
-              setPage(1);
             }}
           >
             <option value="">Barchasi</option>
@@ -862,7 +848,6 @@ export function CriminalCasesPage() {
             value={dateFrom}
             onChange={(val) => {
               setDateFrom(val);
-              setPage(1);
             }}
           />
         );
@@ -876,7 +861,6 @@ export function CriminalCasesPage() {
             value={dateTo}
             onChange={(val) => {
               setDateTo(val);
-              setPage(1);
             }}
           />
         );
@@ -890,7 +874,6 @@ export function CriminalCasesPage() {
             value={committedFrom}
             onChange={(val) => {
               setCommittedFrom(val);
-              setPage(1);
             }}
           />
         );
@@ -904,7 +887,6 @@ export function CriminalCasesPage() {
             value={committedTo}
             onChange={(val) => {
               setCommittedTo(val);
-              setPage(1);
             }}
           />
         );
@@ -919,7 +901,6 @@ export function CriminalCasesPage() {
             value={minAmount}
             onChange={(val) => {
               setMinAmount(val);
-              setPage(1);
             }}
           />
         );
@@ -934,7 +915,6 @@ export function CriminalCasesPage() {
             value={maxAmount}
             onChange={(val) => {
               setMaxAmount(val);
-              setPage(1);
             }}
           />
         );
@@ -1524,7 +1504,6 @@ export function CriminalCasesPage() {
                           mono: true,
                           onChange: (v) => {
                             setSearch(v);
-                            setPage(1);
                           },
                         },
                         {
@@ -1536,7 +1515,6 @@ export function CriminalCasesPage() {
                           allLabel: 'Barchasi',
                           onChange: (v) => {
                             setDqWarning(v as '' | 'true' | 'false');
-                            setPage(1);
                           },
                         },
                       ];
@@ -1554,7 +1532,6 @@ export function CriminalCasesPage() {
                           searchPlaceholder: 'Moddani qidirish...',
                           onChange: (vals) => {
                             setCrimeId(vals.join(','));
-                            setPage(1);
                           },
                         },
                         {
@@ -1566,7 +1543,6 @@ export function CriminalCasesPage() {
                           searchPlaceholder: 'Qismni qidirish...',
                           onChange: (vals) => {
                             setCrimePart(vals.join(','));
-                            setPage(1);
                           },
                         },
                         {
@@ -1578,7 +1554,6 @@ export function CriminalCasesPage() {
                           searchPlaceholder: 'Bandni qidirish...',
                           onChange: (vals) => {
                             setCrimeBand(vals.join(','));
-                            setPage(1);
                           },
                         },
                       ];
@@ -1594,14 +1569,8 @@ export function CriminalCasesPage() {
                           max: maxAmount,
                           unit: 'UZS',
                           presets: DAMAGE_AMOUNT_PRESETS,
-                          onMinChange: (v) => {
-                            setMinAmount(v);
-                            setPage(1);
-                          },
-                          onMaxChange: (v) => {
-                            setMaxAmount(v);
-                            setPage(1);
-                          },
+                          onMinChange: (v) => (v ? setMinAmount(v) : commitMinAmount(v)),
+                          onMaxChange: (v) => (v ? setMaxAmount(v) : commitMaxAmount(v)),
                         },
                       ];
                       return (
@@ -1628,7 +1597,6 @@ export function CriminalCasesPage() {
                           searchPlaceholder: 'Usulni qidirish...',
                           onChange: (vals) => {
                             setCrimeMethodId(vals.join(','));
-                            setPage(1);
                           },
                         },
                         {
@@ -1639,7 +1607,6 @@ export function CriminalCasesPage() {
                           options: PLATFORM_COLUMN_OPTIONS,
                           onChange: (vals) => {
                             setPlatform(vals.join(','));
-                            setPage(1);
                           },
                         },
                       ];
@@ -1657,7 +1624,6 @@ export function CriminalCasesPage() {
                           searchPlaceholder: 'Tumanni qidirish...',
                           onChange: (vals) => {
                             setDistrictId(vals.join(','));
-                            setPage(1);
                           },
                         },
                       ];
@@ -1673,11 +1639,9 @@ export function CriminalCasesPage() {
                           to: dateTo,
                           onFromChange: (v) => {
                             setDateFrom(v);
-                            setPage(1);
                           },
                           onToChange: (v) => {
                             setDateTo(v);
-                            setPage(1);
                           },
                         },
                         {
@@ -1688,11 +1652,9 @@ export function CriminalCasesPage() {
                           to: committedTo,
                           onFromChange: (v) => {
                             setCommittedFrom(v);
-                            setPage(1);
                           },
                           onToChange: (v) => {
                             setCommittedTo(v);
-                            setPage(1);
                           },
                         },
                       ];
@@ -1723,7 +1685,6 @@ export function CriminalCasesPage() {
                           mono: col.id === 'cards',
                           onChange: (v) => {
                             setSearch(v);
-                            setPage(1);
                           },
                         },
                       ];
@@ -1740,7 +1701,6 @@ export function CriminalCasesPage() {
                           allLabel: 'Barchasi',
                           onChange: (v) => {
                             setLinkState((v || 'all') as 'all' | 'linked' | 'unlinked');
-                            setPage(1);
                           },
                         },
                       ];
@@ -1758,7 +1718,6 @@ export function CriminalCasesPage() {
                           options: PROCEDURAL_STAGE_OPTIONS,
                           onChange: (vals) => {
                             setProceduralStage(vals.join(','));
-                            setPage(1);
                           },
                         },
                         {
@@ -1770,7 +1729,6 @@ export function CriminalCasesPage() {
                           allLabel: 'Barchasi',
                           onChange: (v) => {
                             setIsSolved(v as '' | 'true' | 'false');
-                            setPage(1);
                           },
                         },
                       ];
@@ -1857,10 +1815,7 @@ export function CriminalCasesPage() {
           hasNextPage={hasNextPage}
           hasPreviousPage={meta.hasPreviousPage ?? meta.page > 1}
           onPageChange={(p) => setPage(p)}
-          onLimitChange={(newLimit) => {
-            setLimit(newLimit);
-            setPage(1);
-          }}
+          onLimitChange={setLimit}
           isLoading={isLoading}
           supportsInfiniteScroll
           loadedCount={items.length}
@@ -1882,42 +1837,34 @@ export function CriminalCasesPage() {
         activeDistrictId={districtId}
         onSelectDistrict={(dId) => {
           setDistrictId(dId);
-          setPage(1);
         }}
         activeCrimeId={crimeId}
         onSelectCrime={(cId) => {
           setCrimeId(cId);
-          setPage(1);
         }}
         activeLinkState={linkState}
         onSelectLinkState={(st) => {
           setLinkState(st);
-          setPage(1);
         }}
         activeSolvedFilter={isSolved}
         onSelectSolved={(val) => {
           setIsSolved(val);
-          setPage(1);
         }}
         activeStageFilter={proceduralStage}
         onSelectStage={(st) => {
           setProceduralStage(st);
-          setPage(1);
         }}
         activeCrimeMethodId={crimeMethodId}
         onSelectCrimeMethod={(mId) => {
           setCrimeMethodId(mId);
-          setPage(1);
         }}
         activePlatform={platform}
         onSelectPlatform={(p) => {
           setPlatform(p);
-          setPage(1);
         }}
         activeDqWarning={dqWarning}
         onSelectDqWarning={(val) => {
           setDqWarning(val);
-          setPage(1);
         }}
       />
 

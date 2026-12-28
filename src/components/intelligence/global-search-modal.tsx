@@ -21,7 +21,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { WatchNoteRow } from '@/components/watch-notes/watch-note-row';
-import { useDebounce } from '@/hooks/use-debounce';
+import { useGlobalSearchUrl } from '@/hooks/use-global-search-url';
 import { intelligenceApi, watchNotesApi, type WatchNoteSummary } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -76,9 +76,8 @@ export function GlobalSearchModal() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string>('all');
+  const { open, setOpen, query, setQuery, committedQuery, category, setCategory } =
+    useGlobalSearchUrl();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
@@ -89,23 +88,20 @@ export function GlobalSearchModal() {
     }
   });
 
-  const debouncedQuery = useDebounce(query, 220);
+  const debouncedQuery = committedQuery;
 
   // Global Ctrl+K / Cmd+K klaviatura tinglovchisi va maxsus event
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen((prev) => !prev);
+        setOpen(!open);
       }
     };
 
     const onCustomOpen = (e: Event) => {
       const custom = e as CustomEvent<{ query?: string }>;
-      if (custom.detail?.query !== undefined) {
-        setQuery(custom.detail.query);
-      }
-      setOpen(true);
+      setOpen(true, custom.detail?.query);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -114,7 +110,7 @@ export function GlobalSearchModal() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('app:open-global-search', onCustomOpen);
     };
-  }, []);
+  }, [open, setOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -149,8 +145,8 @@ export function GlobalSearchModal() {
     category === 'all' && noteParams.search.length >= 3
       ? (notesQuery.data?.items ?? EMPTY_NOTES)
       : EMPTY_NOTES;
+  // Oyna yopilmaydi: yangi sahifa manzilida uning belgisi yo'q, "Ortga" esa natijalarni qaytaradi
   const goToNotes = (path: string, state?: { value: string }) => {
-    setOpen(false);
     navigate(path, { state });
   };
   // Yozilgan qiymat sahifadagi yangi eslatma formasiga tushadi. Manzil satriga yozilmaydi:
@@ -179,7 +175,6 @@ export function GlobalSearchModal() {
   const handleSelectItem = useCallback(
     (item: GlobalSearchResultItem) => {
       saveRecentSearch(query);
-      setOpen(false);
       navigate(item.targetRoute);
     },
     [navigate, query, saveRecentSearch],
