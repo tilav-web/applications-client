@@ -32,6 +32,7 @@ import {
   useState,
 } from 'react';
 
+import { CardNumberWarning } from '@/components/cards/card-number-warning';
 import {
   type CitizenEditorValue,
   citizenToEditorValue,
@@ -43,6 +44,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput } from '@/components/ui/phone-input';
 import { isMaskedCardInput, MASKED_CARD_HINT } from '@/lib/card-number';
 import { formatAmountInput, formatAmountWords, formatCardNumberDisplay } from '@/lib/formatters';
+import { getTransferDateWarning } from '@/lib/transfer-date-warning';
 import type {
   Bank,
   Card,
@@ -228,6 +230,7 @@ interface TransferBlockProps {
   allBanks: Bank[];
   allProviders: PaymentProvider[];
   excludeAppId?: string;
+  applicationDate: string;
   onToggle: (clientId: string) => void;
   onUpdateTransferEntry: (index: number, patch: Partial<FinancialTransferEntry>) => void;
   onAddTransitStep: (parentClientId: string) => void;
@@ -253,6 +256,7 @@ function TransferBlockBody({
   allBanks,
   allProviders,
   excludeAppId,
+  applicationDate,
   onUpdateTransferEntry,
   onAddTransitStep,
   onSyncTransitSenderFromParent,
@@ -272,6 +276,8 @@ function TransferBlockBody({
   const receiverDigits = cleanDigits(entry.receiverCardNumber);
   const isSameCardError =
     activeDestType === 'CARD' && senderDigits.length >= 8 && senderDigits === receiverDigits;
+
+  const dateWarning = getTransferDateWarning(entry, applicationDate);
 
   const patchSender = (idx: number, patch: Partial<FinancialTransferEntry>) =>
     onUpdateTransferEntry(idx, patch);
@@ -378,6 +384,7 @@ function TransferBlockBody({
                 onClick={() => setOwnerDialogState({ index, side: 'victim', mode: 'card-owner' })}
               />
             </div>
+            <CardNumberWarning value={entry.victimCardNumber} />
             {isMaskedCardInput(entry.victimCardNumber) && (
               <p className="text-[10.5px] font-medium text-warning">{MASKED_CARD_HINT}</p>
             )}
@@ -639,6 +646,9 @@ function TransferBlockBody({
                 }}
                 className="h-9 text-xs bg-background"
               />
+              {dateWarning && (
+                <p className="text-[10.5px] font-medium text-warning">{dateWarning}</p>
+              )}
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
@@ -819,6 +829,7 @@ function TransferBlockBody({
                     }
                   />
                 </div>
+                <CardNumberWarning value={entry.receiverCardNumber} />
                 {isMaskedCardInput(entry.receiverCardNumber) && (
                   <p className="text-[10.5px] font-medium text-warning">{MASKED_CARD_HINT}</p>
                 )}
@@ -1170,6 +1181,8 @@ interface FinancialTransfersSectionProps {
   setHasFinancialLoss: (val: boolean) => void;
   transferContainerRef: RefObject<HTMLDivElement | null>;
   financialTransfers: FinancialTransferEntry[];
+  /** Jinoyat ishi formasida yo'q: unda "sanadan keyin" tekshiruvi o'tkazilmaydi. */
+  applicationDate?: string;
   activeTransferPopover: ActiveTransferPopover;
   setActiveTransferPopover: (val: ActiveTransferPopover) => void;
   filteredVictimCards: Card[];
@@ -1196,6 +1209,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
   setHasFinancialLoss,
   transferContainerRef,
   financialTransfers,
+  applicationDate = '',
   activeTransferPopover,
   setActiveTransferPopover,
   filteredVictimCards,
@@ -1401,6 +1415,7 @@ export const FinancialTransfersSection = memo(function FinancialTransfersSection
                 allBanks={allBanks}
                 allProviders={allProviders}
                 excludeAppId={excludeAppId}
+                applicationDate={applicationDate}
                 onToggle={toggleRowCollapsed}
                 onUpdateTransferEntry={onUpdateTransferEntry}
                 onAddTransitStep={handleAddTransit}

@@ -24,6 +24,7 @@ import {
   isOwnerValueFilled,
   TransferPartyOwnerDialog,
 } from '@/components/applications/transfer-party-owner-dialog';
+import { CardNumberWarning } from '@/components/cards/card-number-warning';
 import {
   type CitizenEditorValue,
   citizenToEditorValue,
@@ -546,6 +547,7 @@ function EndpointPartyCard({
                 )}
               </button>
             </div>
+            <CardNumberWarning value={party.cardNumber} />
             {isOwnerValueFilled(party.cardOwner) && (
               <button
                 type="button"

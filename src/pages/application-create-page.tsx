@@ -19,6 +19,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { AppealClassificationCard } from '@/components/applications/appeal-classification-card';
+import { ApplicationDateQuickPick } from '@/components/applications/application-date-quick-pick';
 import {
   type ApplicationCreateDraft,
   clearApplicationDraft,
@@ -105,6 +106,7 @@ import {
   type UploadedFile,
 } from '@/lib/api';
 import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
+import { isFutureDate } from '@/lib/application-date';
 import {
   CARD_NUMBER_16_MESSAGE,
   cardNumberForPayload,
@@ -2236,6 +2238,14 @@ export function ApplicationCreatePage() {
   });
 
   const validateBeforeSave = (): boolean => {
+    const dateChanged = !isEditMode || date !== toLocalDateInputValue(initialApp?.date);
+    if (dateChanged && isFutureDate(date)) {
+      toast.error('Arizani saqlashda xatolik yuz berdi', {
+        description: 'Ariza sanasi kelajakda bo‘lishi mumkin emas. Sanani tekshiring.',
+      });
+      return false;
+    }
+
     // Bazadan tanlangan fuqaro (eski qiymatlar) qayta saqlashda rad etilmaydi; faqat yangi/o'zgargan qiymatlar
     const storedCitizen =
       initialApp?.citizen && initialApp.citizen.id === selectedCitizenId
@@ -2816,14 +2826,16 @@ export function ApplicationCreatePage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2 bg-background border border-input rounded-lg px-3 py-1.5 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2 bg-background border border-input rounded-lg px-3 py-1.5 shadow-sm">
               <span className="text-[11px] font-semibold text-muted-foreground">Sana:</span>
               <input
                 type="date"
                 value={date}
+                max={formatLocalDateISO()}
                 onChange={(e) => setDate(e.target.value)}
                 className="h-7 border-0 p-0 text-xs font-mono bg-transparent text-foreground focus:outline-none"
               />
+              {!isEditMode && <ApplicationDateQuickPick value={date} onSelect={setDate} />}
             </div>
 
             <select
@@ -3615,6 +3627,7 @@ export function ApplicationCreatePage() {
             setHasFinancialLoss={setHasFinancialLoss}
             transferContainerRef={transferContainerRef}
             financialTransfers={financialTransfers}
+            applicationDate={date}
             activeTransferPopover={activeTransferPopover}
             setActiveTransferPopover={setActiveTransferPopover}
             filteredVictimCards={filteredVictimCards}

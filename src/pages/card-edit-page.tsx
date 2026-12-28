@@ -13,6 +13,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { CardNumberWarning } from '@/components/cards/card-number-warning';
 import { CardPhonesSection } from '@/components/cards/card-phones-section';
 import {
   type CitizenEditorValue,
@@ -342,6 +343,7 @@ function CardEditForm({ card }: { card: Card }) {
                 placeholder="8600 1234 5678 9012"
                 className="h-9 text-xs font-mono font-semibold"
               />
+              <CardNumberWarning value={cardNumber} />
             </div>
 
             <div>

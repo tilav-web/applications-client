@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render } from '@testing-library/react';
+import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { apiClient } from '@/lib/axios';
 import { useAuthStore } from '@/store';
 
 import { useDashboardRealtime } from './use-dashboard-realtime';
@@ -156,8 +158,9 @@ describe('useDashboardRealtime', () => {
     ]);
   });
 
-  it('reopens the stream after the browser gives up (CLOSED) and resyncs on open', () => {
+  it('reopens the stream after the browser gives up (CLOSED) and resyncs on open', async () => {
     vi.useFakeTimers();
+    const probe = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: {} });
     try {
       const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
       renderHarness();
@@ -172,9 +175,10 @@ describe('useDashboardRealtime', () => {
       });
       expect(MockEventSource.instances).toHaveLength(1);
 
-      act(() => {
-        vi.advanceTimersByTime(2_000);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
       });
+      expect(probe).toHaveBeenCalledWith('/auth/me');
       expect(MockEventSource.instances).toHaveLength(2);
       expect(first.closed).toBe(true);
 
@@ -187,6 +191,91 @@ describe('useDashboardRealtime', () => {
       expect(keys).toContain('criminal-cases-map-stats');
       expect(keys).toContain('detected-crimes-map-stats');
     } finally {
+      probe.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  function closeStream() {
+    act(() => {
+      const es = MockEventSource.instances[0];
+      es.readyState = 2;
+      es.emit('error');
+    });
+  }
+
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  const httpError = (status?: number) =>
+    new AxiosError(
+      'xato',
+      undefined,
+      undefined,
+      undefined,
+      status ? ({ status } as AxiosResponse) : undefined,
+    );
+
+  it('stops reconnecting when the session probe returns 401', async () => {
+    vi.useFakeTimers();
+    const probe = vi.spyOn(apiClient, 'get').mockRejectedValue(httpError(401));
+    try {
+      renderHarness();
+      closeStream();
+      await advance(120_000);
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(MockEventSource.instances).toHaveLength(1);
+    } finally {
+      probe.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['network error', undefined],
+    ['5xx', 503],
+  ])('keeps backing off after a %s and then reopens', async (_name, status) => {
+    vi.useFakeTimers();
+    const probe = vi
+      .spyOn(apiClient, 'get')
+      .mockRejectedValueOnce(httpError(status))
+      .mockResolvedValue({ data: {} });
+    try {
+      renderHarness();
+      closeStream();
+      await advance(2_000);
+      expect(MockEventSource.instances).toHaveLength(1);
+      await advance(3_999);
+      expect(probe).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(probe).toHaveBeenCalledTimes(2);
+      expect(MockEventSource.instances).toHaveLength(2);
+    } finally {
+      probe.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a probe that resolves after unmount', async () => {
+    vi.useFakeTimers();
+    let resolve: (value: unknown) => void = () => {};
+    const probe = vi.spyOn(apiClient, 'get').mockReturnValue(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    try {
+      const { unmount } = renderHarness();
+      closeStream();
+      await advance(2_000);
+      unmount();
+      await act(async () => resolve({ data: {} }));
+      await advance(60_000);
+      expect(MockEventSource.instances).toHaveLength(1);
+    } finally {
+      probe.mockRestore();
       vi.useRealTimers();
     }
   });

@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { useEffect, useRef, useState } from 'react';
 
 import { applicationsApi } from '@/lib/api';
+import { apiClient } from '@/lib/axios';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store';
 
@@ -144,6 +146,31 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
     const es = new EventSource(url, { withCredentials: true });
 
     let reconnectTimer: number | null = null;
+    let probing = false;
+    let disposed = false;
+
+    // Qayta ochishdan oldin sessiya tekshiriladi (apiClient tokenni odatdagidek yangilaydi).
+    // 401 bo'lsa sessiya tugagan: urinishlar to'xtaydi. Tarmoq/5xx xatosida kutib qayta tekshiramiz.
+    const scheduleReconnect = () => {
+      if (disposed || probing || reconnectTimer !== null) return;
+      const delay = reconnectDelayRef.current;
+      reconnectDelayRef.current = Math.min(delay * 2, RECONNECT_MAX_MS);
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        probing = true;
+        apiClient.get('/auth/me').then(
+          () => {
+            probing = false;
+            if (!disposed) setConnectionAttempt((n) => n + 1);
+          },
+          (error: unknown) => {
+            probing = false;
+            if (isAxiosError(error) && error.response?.status === 401) return;
+            scheduleReconnect();
+          },
+        );
+      }, delay);
+    };
 
     const handleOpen = () => {
       connectedRef.current = true;
@@ -160,16 +187,8 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
       setConnected(false);
       hadDisconnectRef.current = true;
       // Brauzer CLOSED holatda o'zi qayta ulanmaydi — o'zimiz ortib boruvchi kechikish bilan ochamiz
-      if (
-        (es as { readyState?: number }).readyState === EVENT_SOURCE_CLOSED &&
-        reconnectTimer === null
-      ) {
-        const delay = reconnectDelayRef.current;
-        reconnectDelayRef.current = Math.min(delay * 2, RECONNECT_MAX_MS);
-        reconnectTimer = window.setTimeout(() => {
-          reconnectTimer = null;
-          setConnectionAttempt((n) => n + 1);
-        }, delay);
+      if ((es as { readyState?: number }).readyState === EVENT_SOURCE_CLOSED) {
+        scheduleReconnect();
       }
     };
 
@@ -200,6 +219,7 @@ export function useDashboardRealtime(options?: UseDashboardRealtimeOptions) {
     }
 
     return () => {
+      disposed = true;
       es.removeEventListener('open', handleOpen);
       es.removeEventListener('error', handleError);
       es.removeEventListener('stats_updated', handleStatsUpdated as EventListener);
