@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type NavigateFunction, useLocation, useNavigate } from 'react-router-dom';
+import { type Location, type NavigateFunction, useLocation, useNavigate } from 'react-router-dom';
 
 type UrlValue = string | number | boolean | string[] | null | undefined;
 
@@ -88,9 +88,9 @@ export function useUrlParam<T extends UrlValue>(
   const navigate = useNavigate();
   const raw = new URLSearchParams(location.search).get(key);
 
-  const latest = useRef({ search: location.search, navigate, defaultValue, options });
+  const latest = useRef({ location, navigate, defaultValue, options });
   useLayoutEffect(() => {
-    latest.current = { search: location.search, navigate, defaultValue, options };
+    latest.current = { location, navigate, defaultValue, options };
   });
 
   const defaultKey = serialize(defaultValue);
@@ -103,8 +103,8 @@ export function useUrlParam<T extends UrlValue>(
 
   const setValue = useCallback<SetUrlParam<T>>(
     (next, setOptions) => {
-      const { search, defaultValue: fallback, options: opts } = latest.current;
-      const pending = openPending(search, () => latest.current);
+      const { location: from, defaultValue: fallback, options: opts } = latest.current;
+      const pending = openPending(from.search, () => latest.current);
       const previous = readValue(pending.params.get(key), fallback, opts.parse);
       const resolved = typeof next === 'function' ? next(previous) : next;
 
@@ -133,7 +133,7 @@ function readValue<T extends UrlValue>(
 
 function openPending(
   search: string,
-  current: () => { search: string; navigate: NavigateFunction },
+  current: () => { location: Location; navigate: NavigateFunction },
 ): PendingNavigation {
   if (pendingNavigation) return pendingNavigation;
 
@@ -144,9 +144,16 @@ function openPending(
     pendingNavigation = null;
     const after = pending.params.toString();
     if (after === pending.before) return;
-    void current().navigate(
+    const { location, navigate } = current();
+    void navigate(
       { search: after ? `?${after}` : '' },
-      { replace: pending.replace, preventScrollReset: true, flushSync: true },
+      // `state` (dosye izi, eslatma qiymati) filtr o'zgarganda yo'qolmasin
+      {
+        replace: pending.replace,
+        state: location.state as unknown,
+        preventScrollReset: true,
+        flushSync: true,
+      },
     );
   });
   return pending;

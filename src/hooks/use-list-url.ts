@@ -1,22 +1,15 @@
 import { useCallback } from 'react';
 
 import type { ColumnSortState } from '@/components/ui/table-column-filter';
+import { oneOf, parsePage } from '@/lib/url-parsers';
 
 import { useUrlParam, useUrlText } from './use-url-param';
+
+export { oneOf };
 
 /** Ro'yxat sahifalari uchun `useUrlParam` ustidagi yordamchilar: filtr o'zgarsa sahifa 1 ga qaytadi. */
 
 const PAGE_RESET = ['page'] as const;
-
-/** Sanab o'tilgan qiymatlardan boshqasi URL'dan o'qilmaydi. */
-export function oneOf<T extends string>(...allowed: readonly T[]) {
-  return (raw: string): T | undefined => allowed.find((value) => value === raw);
-}
-
-function parsePage(raw: string): number | undefined {
-  const page = Number(raw);
-  return Number.isInteger(page) && page > 0 ? page : undefined;
-}
 
 /** -1 — cheksiz scroll rejimi. */
 function parseLimit(raw: string): number | undefined {

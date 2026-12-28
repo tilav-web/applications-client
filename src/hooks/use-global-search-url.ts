@@ -35,9 +35,9 @@ export function useGlobalSearchUrl() {
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const openedFrom = useRef<number | null>(null);
-  const latest = useRef({ search: location.search, draft });
+  const latest = useRef({ search: location.search, state: location.state as unknown, draft });
   useEffect(() => {
-    latest.current = { search: location.search, draft };
+    latest.current = { search: location.search, state: location.state as unknown, draft };
   });
   useEffect(() => () => clearTimeout(timer.current), [location.key]);
 
@@ -48,7 +48,7 @@ export function useGlobalSearchUrl() {
       const search = next.toString();
       void navigate(
         { search: search ? `?${search}` : '' },
-        { replace, preventScrollReset: true, flushSync: true },
+        { replace, state: latest.current.state, preventScrollReset: true, flushSync: true },
       );
     },
     [navigate],

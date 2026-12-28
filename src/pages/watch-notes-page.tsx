@@ -102,15 +102,18 @@ export function WatchNotePage() {
 }
 
 /** Saqlanmagan matn bexosdan yo'qolmasin: ichki havolalar va oynani yopish */
+const traceOf = (state: unknown) => (state as { value?: unknown } | null)?.value;
+
 function useLeaveGuard() {
   const dirtyRef = useRef(false);
   const confirmed = useRef(false);
-  // Ro'yxat filtrlari URL'ni o'zgartiradi (shu sahifa, state'siz) — bu chiqish emas
+  // Ro'yxat filtri va Ctrl+K shu sahifa URL'ini o'zgartiradi — bu chiqish emas, yangi iz esa chiqish
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirtyRef.current &&
       useAuthStore.getState().isAuthenticated &&
-      (currentLocation.pathname !== nextLocation.pathname || Boolean(nextLocation.state)),
+      (currentLocation.pathname !== nextLocation.pathname ||
+        traceOf(currentLocation.state) !== traceOf(nextLocation.state)),
   );
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -187,10 +190,10 @@ function NoteComposer({ value }: { value: string }) {
 /** Ro'yxat va yangi eslatma bitta sahifada. Boshlang'ich iz Ctrl+K dan state bilan keladi. */
 export function WatchNotesPage() {
   const location = useLocation();
-  const value = (location.state as { value?: unknown } | null)?.value;
+  const value = traceOf(location.state);
   // Yangi eslatma maydoni faqat yangi iz kelganda qayta ochiladi, filtr o'zgarganda emas
   const [seed, setSeed] = useState(() => ({ key: location.key, value }));
-  if (value !== undefined && location.key !== seed.key) setSeed({ key: location.key, value });
+  if (value !== undefined && value !== seed.value) setSeed({ key: location.key, value });
   return (
     <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-4 pb-10 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)] lg:pb-0">
       <div className="min-w-0 lg:sticky lg:top-0">
