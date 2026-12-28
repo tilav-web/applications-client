@@ -13,6 +13,7 @@ import {
   Palette,
   Phone,
   Plus,
+  RefreshCcw,
   Sparkles,
   Trash2,
   Upload,
@@ -104,6 +105,7 @@ import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
 import { formatDateDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatCardNumberDisplay, formatPhoneDisplay } from '@/lib/formatters';
+import { parseQualityIssue, QUALITY_ISSUE_OPTIONS } from '@/lib/quality-issue';
 import { queryKeys } from '@/lib/query-keys';
 import {
   applicationStatusesSelectQueryOptions,
@@ -123,6 +125,11 @@ import type {
 
 const EMPTY_CRIMES: Crime[] = [];
 
+const BulkStatusDialog = lazy(() =>
+  import('@/components/applications/bulk-status-dialog').then((m) => ({
+    default: m.BulkStatusDialog,
+  })),
+);
 const BulkTemplateGeneratorModal = lazy(() =>
   import('@/components/documents/bulk-template-generator-modal').then((m) => ({
     default: m.BulkTemplateGeneratorModal,
@@ -198,6 +205,7 @@ const APPLICATION_TABLE_FILTERS: readonly TableFilterDef[] = [
     defaultVisible: false,
   },
   { id: 'informed', label: 'Targ‘ibot holati', defaultVisible: false },
+  { id: 'quality_issue', label: 'Kamchiligi bor', defaultVisible: false },
 ] as const;
 
 const LOSS_AMOUNT_PRESETS: NumberRangePreset[] = [
@@ -276,6 +284,9 @@ export function ApplicationsPage() {
     null;
 
   const [slaFilter, setSlaFilter] = useState<string>(() => searchParams.get('sla_filter') || '');
+  const [qualityIssueFilter, setQualityIssueFilter] = useState<string>(() =>
+    parseQualityIssue(searchParams.get('quality_issue')),
+  );
 
   // Alohida aniq maydonlar bo'yicha filtrlar (AND mantiqida birgalikda ishlaydi)
   const [districtFilter, setDistrictFilter] = useState<string>(
@@ -364,6 +375,15 @@ export function ApplicationsPage() {
   );
   const debouncedMaxAmount = useDebounce(maxAmountFilter, 350);
   const [sortState, setSortState] = useState<ColumnSortState | null>(null);
+
+  const changeQualityIssue = (v: string) => {
+    setQualityIssueFilter(v);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (v) next.set('quality_issue', v);
+    else next.delete('quality_issue');
+    setSearchParams(next, { replace: true });
+  };
 
   const parseAmountParam = (val: string): number | undefined => {
     const clean = val.replace(/\D/g, '');
@@ -463,6 +483,9 @@ export function ApplicationsPage() {
         external_system_status: externalSystemFilter ? externalSystemStatusFilter : undefined,
         row_color: rowColorFilter || undefined,
         informed: informedFilter || undefined,
+        quality_issue: qualityIssueFilter || undefined,
+        sla_filter: slaFilter || undefined,
+        has_criminal_case: hasCriminalCaseFilter || undefined,
         mine: mineParam,
         date_from: dateFromFilter || undefined,
         date_to: dateToFilter || undefined,
@@ -495,6 +518,7 @@ export function ApplicationsPage() {
 
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [isBulkStatusOpen, setIsBulkStatusOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [colorMenu, setColorMenu] = useState<{
     app: Application;
@@ -794,6 +818,15 @@ export function ApplicationsPage() {
               setSearchParams(next, { replace: true });
             },
           },
+          {
+            kind: 'select',
+            id: 'quality_issue',
+            label: 'Kamchiligi bor',
+            value: qualityIssueFilter,
+            options: QUALITY_ISSUE_OPTIONS,
+            allLabel: 'Barchasi',
+            onChange: changeQualityIssue,
+          },
           ...(externalSystemColumnOptions.length > 0
             ? ([
                 {
@@ -1044,6 +1077,7 @@ export function ApplicationsPage() {
     Boolean(descFilter.trim()),
     Boolean(statusFilter),
     Boolean(slaFilter),
+    Boolean(qualityIssueFilter),
     Boolean(relationsFilter),
     Boolean(repeatTypeFilter),
     Boolean(awarenessStatusFilter),
@@ -1068,6 +1102,7 @@ export function ApplicationsPage() {
     setDescFilter('');
     setStatusFilter('');
     setSlaFilter('');
+    setQualityIssueFilter('');
     setRelationsFilter('');
     setRepeatTypeFilter('');
     setAwarenessStatusFilter('');
@@ -1084,6 +1119,7 @@ export function ApplicationsPage() {
     const urlKeysToClear = [
       'mine',
       'sla_filter',
+      'quality_issue',
       'crime_id',
       'crime_method_id',
       'has_criminal_case',
@@ -1162,6 +1198,9 @@ export function ApplicationsPage() {
           setSearchParams(next, { replace: true });
         }
         break;
+      case 'quality_issue':
+        changeQualityIssue('');
+        break;
       case 'amount_range':
         setMinAmountFilter('');
         setMaxAmountFilter('');
@@ -1196,6 +1235,9 @@ export function ApplicationsPage() {
     ...tableFilters.visibleFilters,
     ...(slaFilter && !tableFilters.visibleSet.has('sla')
       ? APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'sla')
+      : []),
+    ...(qualityIssueFilter && !tableFilters.visibleSet.has('quality_issue')
+      ? APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'quality_issue')
       : []),
     ...(informedFilter && !tableFilters.visibleSet.has('informed')
       ? APPLICATION_TABLE_FILTERS.filter((f) => f.id === 'informed')
@@ -1668,6 +1710,22 @@ export function ApplicationsPage() {
             <option value="extended">Uzaytirilgan (1 oy)</option>
           </FilterSelect>
         );
+      case 'quality_issue':
+        return (
+          <FilterSelect
+            key="quality_issue"
+            label="Kamchiligi bor"
+            value={qualityIssueFilter}
+            onChange={changeQualityIssue}
+          >
+            <option value="">Barchasi</option>
+            {QUALITY_ISSUE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </FilterSelect>
+        );
       case 'amount_range':
         return (
           <div key="amount_range" className="contents">
@@ -1716,6 +1774,7 @@ export function ApplicationsPage() {
     max_amount: parseAmountParam(debouncedMaxAmount),
     relations_filter: relationsFilter || undefined,
     sla_filter: slaFilter || undefined,
+    quality_issue: qualityIssueFilter || undefined,
     repeat_type: repeatTypeFilter || undefined,
     awareness_status_id: awarenessStatusFilter || undefined,
     external_system_id: externalSystemFilter || undefined,
@@ -1758,6 +1817,7 @@ export function ApplicationsPage() {
         max_amount: debouncedMaxAmount,
         relations_filter: relationsFilter,
         sla_filter: slaFilter,
+        quality_issue: qualityIssueFilter,
         repeat_type: repeatTypeFilter,
         awareness_status_id: awarenessStatusFilter,
         external_system_id: externalSystemFilter,
@@ -2390,6 +2450,14 @@ export function ApplicationsPage() {
 
                       <DropdownMenuSeparator />
 
+                      <DropdownMenuItem
+                        onClick={() => setIsBulkStatusOpen(true)}
+                        className="gap-2 cursor-pointer text-xs py-2"
+                      >
+                        <RefreshCcw className="h-3.5 w-3.5 text-primary" />
+                        <span>Holatini o‘zgartirish</span>
+                      </DropdownMenuItem>
+
                       <div className="px-2 py-1.5 space-y-1.5">
                         <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
@@ -2464,6 +2532,14 @@ export function ApplicationsPage() {
                   {canWrite && (
                     <>
                       <DropdownMenuSeparator />
+
+                      <DropdownMenuItem
+                        onClick={() => setIsBulkStatusOpen(true)}
+                        className="gap-2 cursor-pointer text-xs py-2"
+                      >
+                        <RefreshCcw className="h-3.5 w-3.5 text-primary" />
+                        <span>Holatini o‘zgartirish</span>
+                      </DropdownMenuItem>
 
                       <div className="px-2 py-1.5 space-y-1.5">
                         <div className="flex items-center justify-between gap-1.5 text-[11px] font-medium text-muted-foreground">
@@ -3199,6 +3275,21 @@ export function ApplicationsPage() {
         }
         onConfirm={handleBulkDelete}
       />
+
+      {isBulkStatusOpen && (
+        <Suspense fallback={null}>
+          <BulkStatusDialog
+            ids={selection.selectedIds}
+            count={selection.effectiveSelectedCount}
+            allByFilter={selection.selectionScope === 'all_filtered'}
+            onClose={() => setIsBulkStatusOpen(false)}
+            onSuccess={() => {
+              selection.clearSelection();
+              setIsBulkStatusOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* DELETE CONFIRMATION DIALOG (SHADCN ALERT DIALOG) */}
       <ConfirmDialog

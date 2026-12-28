@@ -681,6 +681,7 @@ export interface Transfer {
   amount: number | null;
   currency: string | null;
   status: TransferStatus | null;
+  transfer_at?: string | null;
   transfer_date?: string | null;
   transfer_time?: string | null;
   application_id: string | null;

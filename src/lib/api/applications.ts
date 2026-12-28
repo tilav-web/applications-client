@@ -43,6 +43,7 @@ export const applicationsApi = {
     max_amount?: number;
     relations_filter?: string;
     sla_filter?: string;
+    quality_issue?: string;
     repeat_type?: string;
     /** '1' — faqat joriy hodim mas'uliyatiga mos yozuvlar */
     mine?: string;
@@ -165,6 +166,13 @@ export const applicationsApi = {
         row_color_updated_at: string | null;
       }>;
     }>('/applications/bulk/row-color', body);
+    return res.data;
+  },
+  bulkUpdateStatus: async (body: { ids: string[]; status_id: string; note?: string }) => {
+    const res = await apiClient.patch<{ updated: number; skipped: number }>(
+      '/applications/bulk/status',
+      body,
+    );
     return res.data;
   },
   bulkDelete: async (

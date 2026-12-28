@@ -37,6 +37,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { ApplicationChainCard } from '@/components/applications/application-chain-card';
 import { ApplicationPrintDocument } from '@/components/applications/application-print-document';
+import { MissingDataStrip } from '@/components/applications/missing-data-strip';
 import { SlaProgressCard, StatusTimelineCard } from '@/components/applications/sla-components';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
 import { EntityHistorySection } from '@/components/audit/entity-history-section';
@@ -746,6 +747,7 @@ export function ApplicationDetailPage() {
       {/* ===================================================================== */}
       {/* 2. IXCHAM SARLAVHA VA ASOSIY HOLAT PANELI (TAKRORLARSIZ) */}
       {/* ===================================================================== */}
+      <MissingDataStrip app={app} canEdit={canWrite} />
       <Card className="py-0 gap-0 border-border/80 bg-card shadow-2xs overflow-hidden">
         <CardContent className="p-4 sm:p-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

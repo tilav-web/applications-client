@@ -86,6 +86,7 @@ import { Input } from '@/components/ui/input';
 import { QuickLocationDialog } from '@/components/ui/quick-location-dialog';
 import { toast } from '@/components/ui/sonner';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useFocusSection } from '@/hooks/use-focus-section';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
   matchBestReferenceItem,
@@ -644,6 +645,7 @@ export function ApplicationCreatePage() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  useFocusSection(Boolean(initialApp));
 
   const isExplicitEditRoute = location.pathname.includes('/applications/edit/');
   const isEditMode =
@@ -2975,7 +2977,7 @@ export function ApplicationCreatePage() {
         {/* ================================================================= */}
         {/* 0.5-QISM: MUROJAAT TASNIFI VA TAKRORIY / DUBLIKAT ZANJIRI (O'RQ-445) */}
         {/* ================================================================= */}
-        <div className="px-5 sm:px-6 pt-5 bg-card">
+        <div data-agent-section="appeal" className="px-5 sm:px-6 pt-5 bg-card">
           <AppealClassificationCard
             currentApplicationId={id}
             selectedCitizenId={selectedCitizenId}
