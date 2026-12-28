@@ -1,5 +1,10 @@
 import type { UploadedFile } from '@/lib/api';
-import type { ApplicationRepeatType, ApplicationStatus, Workplace } from '@/types/models';
+import type {
+  ApplicationRepeatType,
+  ApplicationStatus,
+  DamageStatus,
+  Workplace,
+} from '@/types/models';
 
 import type {
   AppCustomFieldState,
@@ -60,6 +65,7 @@ export interface ApplicationCreateDraft {
   financialTransfers: FinancialTransferEntry[];
   hasNonCardDamage?: boolean;
   nonCardDamages?: NonCardDamageEntry[];
+  damageStatus?: DamageStatus | null;
   evidenceFiles: UploadedFile[];
   customFields: AppCustomFieldState[];
 }

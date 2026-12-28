@@ -32,6 +32,8 @@ const emptyCheckInput: MissingFieldsCheckInput = {
   selectedCrimeId: null,
   crimeArticle: '',
   selectedCrimeMethodId: null,
+  hasDamageAmount: false,
+  damageStatus: null,
 };
 
 const fullCheckInput: MissingFieldsCheckInput = {
@@ -49,10 +51,12 @@ const fullCheckInput: MissingFieldsCheckInput = {
   selectedCrimeId: 'crime-168',
   crimeArticle: 'Firibgarlik',
   selectedCrimeMethodId: 'method-apk',
+  hasDamageAmount: true,
+  damageStatus: null,
 };
 
 describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isRecommendedFieldFilled', () => {
-  it('identifies the exact 5 frontend-required fields (excluding applicationNumber) and 12 total recommended fields', () => {
+  it('identifies the exact 6 frontend-required fields (excluding applicationNumber) and 13 total recommended fields', () => {
     expect(getMissingRecommendedFields(emptyCheckInput)).toEqual([
       'source',
       'applicationNumber',
@@ -66,6 +70,7 @@ describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isReco
       'targetDistrict',
       'crime',
       'crimeMethod',
+      'damage',
     ]);
 
     expect(getMissingRequiredFrontendFields(emptyCheckInput)).toEqual([
@@ -74,8 +79,10 @@ describe('getMissingRecommendedFields, getMissingRequiredFrontendFields & isReco
       'citizenDistrict',
       'citizenMahalla',
       'targetDistrict',
+      'damage',
     ]);
 
+    expect(isRequiredFrontendField('damage')).toBe(true);
     expect(isRequiredFrontendField('source')).toBe(true);
     expect(isRequiredFrontendField('applicationNumber')).toBe(false);
     expect(isRequiredFrontendField('gender')).toBe(true);
@@ -172,7 +179,7 @@ describe('MissingFieldsWarningDialog component', () => {
     ],
   };
 
-  it('marks unfilled required fields with "Majburiy *" and blocks submit until all 5 required fields are filled', () => {
+  it('marks unfilled required fields with "Majburiy *" and blocks submit until all 6 required fields are filled', () => {
     const onConfirmSubmit = vi.fn();
 
     container = document.createElement('div');
@@ -191,7 +198,12 @@ describe('MissingFieldsWarningDialog component', () => {
             'citizenDistrict',
             'citizenMahalla',
             'targetDistrict',
+            'damage',
           ]}
+          hasDamageAmount={false}
+          damageStatus={null}
+          onDamageStatusChange={vi.fn()}
+          onEnterDamage={vi.fn()}
           isSubmitting={false}
           onConfirmSubmit={onConfirmSubmit}
           sourceId={null}
@@ -245,7 +257,7 @@ describe('MissingFieldsWarningDialog component', () => {
     expect(dialogEl).not.toBeNull();
 
     const bodyText = document.body.textContent || '';
-    expect(bodyText).toContain('Majburiy qoldi: 5 ta');
+    expect(bodyText).toContain('Majburiy qoldi: 6 ta');
     expect(bodyText).toContain('Majburiy *');
 
     const sourceWrapper = document.body.querySelector(
@@ -262,7 +274,7 @@ describe('MissingFieldsWarningDialog component', () => {
 
     // Clicking submit while 5 required fields are empty MUST NOT call onConfirmSubmit
     const submitBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      (b.textContent || '').includes('Majburiy maydonlarni to‘ldiring (5)'),
+      (b.textContent || '').includes('Majburiy maydonlarni to‘ldiring (6)'),
     );
     expect(submitBtn).toBeDefined();
     act(() => {
@@ -271,7 +283,7 @@ describe('MissingFieldsWarningDialog component', () => {
     expect(onConfirmSubmit).not.toHaveBeenCalled();
   });
 
-  it('allows immediate "To‘ldirmasdan yaratish" when all 5 required fields are already filled and ONLY optional fields are missing', () => {
+  it('allows immediate "To‘ldirmasdan yaratish" when all 6 required fields are already filled and ONLY optional fields are missing', () => {
     const onConfirmSubmit = vi.fn();
 
     container = document.createElement('div');
@@ -284,6 +296,10 @@ describe('MissingFieldsWarningDialog component', () => {
           open={true}
           onOpenChange={vi.fn()}
           missingFields={['passport', 'phone']}
+          hasDamageAmount={true}
+          damageStatus={null}
+          onDamageStatusChange={vi.fn()}
+          onEnterDamage={vi.fn()}
           isSubmitting={false}
           onConfirmSubmit={onConfirmSubmit}
           sourceId="src-102"
@@ -370,7 +386,9 @@ describe('MissingFieldsWarningDialog component', () => {
         'gender',
         'passport',
         'crimeMethod',
+        'damage',
       ]);
+      const [damageStatus, setDamageStatus] = useState<'NONE' | 'UNKNOWN' | null>(null);
       const [sourceId, setSourceId] = useState<string | null>(null);
       const [appNum, setAppNum] = useState('');
       const [selectedCitizenId, setSelectedCitizenId] = useState<string | null>(null);
@@ -393,6 +411,10 @@ describe('MissingFieldsWarningDialog component', () => {
           open={true}
           onOpenChange={vi.fn()}
           missingFields={missingFields}
+          hasDamageAmount={false}
+          damageStatus={damageStatus}
+          onDamageStatusChange={setDamageStatus}
+          onEnterDamage={vi.fn()}
           isSubmitting={false}
           onConfirmSubmit={onConfirmSubmit}
           sourceId={sourceId}
@@ -453,8 +475,8 @@ describe('MissingFieldsWarningDialog component', () => {
       root!.render(<StatefulHarness />);
     });
 
-    // Initially 2 required fields missing: source, gender (applicationNumber is optional!)
-    expect(document.body.textContent).toContain('Majburiy qoldi: 2 ta');
+    // Initially 3 required fields missing: source, gender, damage (applicationNumber is optional!)
+    expect(document.body.textContent).toContain('Majburiy qoldi: 3 ta');
 
     // Select matched citizen -> fills gender (+ passport)
     const matchBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
@@ -463,7 +485,7 @@ describe('MissingFieldsWarningDialog component', () => {
     act(() => {
       matchBtn!.click();
     });
-    expect(document.body.textContent).toContain('Majburiy qoldi: 1 ta');
+    expect(document.body.textContent).toContain('Majburiy qoldi: 2 ta');
 
     // Fill source ONLY (leaving optional applicationNumber and crimeMethod empty!)
     const sourceSelect = document.body.querySelector('#warning-source-select') as HTMLSelectElement;
@@ -473,7 +495,15 @@ describe('MissingFieldsWarningDialog component', () => {
       sourceSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    // All 5 required fields are now filled even with applicationNumber empty!
+    expect(document.body.textContent).toContain('Majburiy qoldi: 1 ta');
+    const unknownBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Summasi noma’lum',
+    );
+    act(() => {
+      unknownBtn!.click();
+    });
+
+    // All 6 required fields are now filled even with applicationNumber empty!
     expect(document.body.textContent).not.toContain('Majburiy qoldi');
     expect(sourceSelect.className).not.toContain('border-danger');
 

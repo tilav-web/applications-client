@@ -15,6 +15,11 @@ import type {
 
 import { API_BASE_URL, apiClient } from '../axios';
 
+export interface ExtractedDamage {
+  amount: number | null;
+  currency: 'UZS' | 'USD' | 'EUR' | 'RUB';
+}
+
 // 1. Applications API
 export const applicationsApi = {
   getAll: async (params?: {
@@ -107,6 +112,10 @@ export const applicationsApi = {
       `/applications/by-neighborhood/${neighborhoodId}`,
       { params },
     );
+    return res.data;
+  },
+  extractDamage: async (text: string) => {
+    const res = await apiClient.post<ExtractedDamage>('/applications/extract-damage', { text });
     return res.data;
   },
   create: async (data: Record<string, unknown>) => {

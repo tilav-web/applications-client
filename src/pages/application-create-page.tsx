@@ -44,6 +44,13 @@ import {
   CitizenProfileSection,
   type QuickLocationOpenPayload,
 } from '@/components/applications/citizen-profile-section';
+import {
+  hasDamageAmount,
+  hasTransferContent,
+  normalizeDamageStatus,
+} from '@/components/applications/damage.utils';
+import { DamageChoiceBlock } from '@/components/applications/damage-choice-block';
+import { DamageSuggestionLine } from '@/components/applications/damage-suggestion-line';
 import { EmploymentSectionCard } from '@/components/applications/employment-section-card';
 import { EvidenceAndCitizensSection } from '@/components/applications/evidence-and-citizens-section';
 import { FinancialTransfersSection } from '@/components/applications/financial-transfers-section';
@@ -58,6 +65,7 @@ import {
   sanitizeSuspectTree,
 } from '@/components/applications/suspect-tree.utils';
 import { SuspectTreeBuilder } from '@/components/applications/suspect-tree-builder';
+import { useDamageSuggestion } from '@/components/applications/use-damage-suggestion';
 import { useTransferListHandlers } from '@/components/applications/use-transfer-list-handlers';
 import type { CitizenEditorValue } from '@/components/cards/citizen-inline-editor';
 import { Badge } from '@/components/ui/badge';
@@ -445,6 +453,57 @@ export function ApplicationCreatePage() {
   const handleRemoveDamageEntry = useCallback((index: number) => {
     setNonCardDamages((prev) => prev.filter((_, idx) => idx !== index));
   }, []);
+
+  // Summa bo'lmasa sababi: zarar yo'q yoki summasi noma'lum
+  const [damageStatus, setDamageStatus] = useState(() =>
+    normalizeDamageStatus(restoredDraft?.damageStatus),
+  );
+  const damageSections = useMemo(
+    () => ({ hasFinancialLoss, financialTransfers, hasNonCardDamage, nonCardDamages }),
+    [hasFinancialLoss, financialTransfers, hasNonCardDamage, nonCardDamages],
+  );
+  const damageHasAmount = useMemo(() => hasDamageAmount(damageSections), [damageSections]);
+  const isDamageAnswered = damageHasAmount || damageStatus !== null;
+  const { suggestion: damageSuggestion, checkDamageText, closeSuggestion } = useDamageSuggestion();
+
+  const handleDescriptionBlur = useCallback(
+    () => checkDamageText(descriptionRef.current, isDamageAnswered),
+    [checkDamageText, isDamageAnswered],
+  );
+
+  // Taklif qilingan summa "Boshqa moddiy zarar" bandiga yoziladi — karta yoki tashkilot o'ylab topilmaydi
+  const handleAcceptDamageSuggestion = () => {
+    if (!damageSuggestion) return;
+    const blankIdx = nonCardDamages.findIndex(
+      (d) =>
+        !d.amount.trim() &&
+        !d.organizationName.trim() &&
+        !d.contractNumber.trim() &&
+        !d.damageDate &&
+        !d.description.trim() &&
+        !d.recipientInfo?.trim(),
+    );
+    if (blankIdx < 0) handleAddDamageEntry();
+    handleUpdateDamageEntry(blankIdx < 0 ? nonCardDamages.length : blankIdx, {
+      damageType: 'OTHER',
+      amount: formatAmountInput(damageSuggestion.amount),
+      currency: damageSuggestion.currency,
+    });
+    setHasNonCardDamage(true);
+    closeSuggestion();
+  };
+
+  const handleEnterDamage = () => {
+    setIsMissingFieldsModalOpen(false);
+    if (!hasNonCardDamage) setHasFinancialLoss(true);
+    // Dialog yopilib, sahifa qayta aylanadigan bo'lgach suramiz
+    window.setTimeout(() => {
+      document.querySelector('[data-damage-choice]')?.scrollIntoView?.({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 200);
+  };
 
   const handleAddSuspectClueFromDamage = useCallback((rawValue: string, note: string) => {
     const trimmed = rawValue.trim();
@@ -1221,7 +1280,21 @@ export function ApplicationCreatePage() {
       setHasNonCardDamage(false);
       setNonCardDamages([createDefaultNonCardDamageEntry()]);
     }
-  }, [initialApp]);
+
+    const loadedDamageStatus = normalizeDamageStatus(initialApp.damage_status);
+    setDamageStatus(loadedDamageStatus);
+    checkDamageText(
+      loadedDesc,
+      loadedDamageStatus !== null ||
+        hasDamageAmount({
+          hasFinancialLoss: true,
+          financialTransfers: loadedTransfers,
+          hasNonCardDamage: false,
+          nonCardDamages: [],
+        }) ||
+        Boolean(initialApp.damages?.some((d) => Number(d.amount) > 0)),
+    );
+  }, [initialApp, checkDamageText]);
 
   const hasUnsavedData = Boolean(
     applicationNumber.trim() ||
@@ -1238,6 +1311,7 @@ export function ApplicationCreatePage() {
     selectedCrimeMethodId ||
     hasFinancialLoss ||
     hasNonCardDamage ||
+    Boolean(damageStatus) ||
     evidenceFiles.length > 0 ||
     customFields.length > 0 ||
     repeatType !== 'PRIMARY' ||
@@ -1311,6 +1385,7 @@ export function ApplicationCreatePage() {
       financialTransfers,
       hasNonCardDamage,
       nonCardDamages,
+      damageStatus,
       evidenceFiles,
       customFields,
     };
@@ -1365,6 +1440,7 @@ export function ApplicationCreatePage() {
     financialTransfers,
     hasNonCardDamage,
     nonCardDamages,
+    damageStatus,
     evidenceFiles,
     customFields,
   ]);
@@ -2102,6 +2178,9 @@ export function ApplicationCreatePage() {
         payload.damages = [];
       }
 
+      // Summa kiritilgan bo'lsa sabab belgisi yuborilmaydi
+      payload.damage_status = damageHasAmount ? null : damageStatus;
+
       // 5. Universal Custom Fields & MinIO Dalillar
       if (evidenceFiles.length > 0) {
         const evidenceField: AppCustomFieldState = {
@@ -2353,6 +2432,8 @@ export function ApplicationCreatePage() {
         selectedCrimeId,
         crimeArticle: crimeForm.article,
         selectedCrimeMethodId,
+        hasDamageAmount: damageHasAmount,
+        damageStatus,
       });
 
       if (missing.length > 0) {
@@ -3585,9 +3666,17 @@ export function ApplicationCreatePage() {
               value={description}
               valueRef={descriptionRef}
               onCommit={setDescription}
+              onBlur={handleDescriptionBlur}
               placeholder="Hodisa qanday sodir bo‘lgani, jabrlanuvchining murojaati va holat tafsilotlari..."
               className="w-full rounded-lg border border-input bg-background p-3 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-primary leading-relaxed"
             />
+            {damageSuggestion && !isDamageAnswered && (
+              <DamageSuggestionLine
+                suggestion={damageSuggestion}
+                onAccept={handleAcceptDamageSuggestion}
+                onDismiss={closeSuggestion}
+              />
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -3620,6 +3709,15 @@ export function ApplicationCreatePage() {
             />
           </div>
         </div>
+
+        <DamageChoiceBlock
+          hasAmount={damageHasAmount}
+          hasTransfer={hasTransferContent(damageSections)}
+          isEditMode={isEditMode}
+          showError={showRequiredRed}
+          value={damageStatus}
+          onChange={setDamageStatus}
+        />
 
         <div data-agent-section="transfers">
           <FinancialTransfersSection
@@ -3863,6 +3961,10 @@ export function ApplicationCreatePage() {
 
       {/* YANGI ARIZADA TO'LDIRILMAGAN KERAKLI MA'LUMOTLAR OGOHLANTIRISH DIALOGI */}
       <MissingFieldsWarningDialog
+        hasDamageAmount={damageHasAmount}
+        damageStatus={damageStatus}
+        onDamageStatusChange={setDamageStatus}
+        onEnterDamage={handleEnterDamage}
         open={isMissingFieldsModalOpen}
         onOpenChange={setIsMissingFieldsModalOpen}
         missingFields={dialogMissingFields}

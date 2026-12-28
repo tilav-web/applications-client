@@ -1,6 +1,7 @@
 import {
   AlertOctagon,
   AlertTriangle,
+  Banknote,
   BookmarkCheck,
   Building2,
   CheckCircle2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useMemo } from 'react';
 
+import { DamageStatusButtons } from '@/components/applications/damage-choice-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +42,7 @@ import type {
   Crime,
   CrimeMethod,
   CrimeMethodField,
+  DamageStatus,
   District,
   Neighborhood,
 } from '@/types/models';
@@ -56,10 +59,11 @@ export type MissingRecommendedFieldKey =
   | 'citizenAddress'
   | 'targetDistrict'
   | 'crime'
-  | 'crimeMethod';
+  | 'crimeMethod'
+  | 'damage';
 
 /**
- * Faqat frontend darajasida majburiy (required) bo'lgan 5 ta maydon.
+ * Faqat frontend darajasida majburiy (required) bo'lgan 6 ta maydon.
  * Ushbu maydonlar to'ldirilmaguncha yangi ariza saqlanmaydi va qizil rangda ko'rsatiladi.
  * Ariza raqami ixtiyoriy (tavsiya etiladigan) maydon sifatida qoldirilgan.
  */
@@ -69,6 +73,7 @@ export const REQUIRED_FRONTEND_FIELD_KEYS: ReadonlySet<MissingRecommendedFieldKe
   'citizenDistrict',
   'citizenMahalla',
   'targetDistrict',
+  'damage',
 ]);
 
 export const MISSING_FIELD_LABELS: Record<MissingRecommendedFieldKey, string> = {
@@ -84,6 +89,7 @@ export const MISSING_FIELD_LABELS: Record<MissingRecommendedFieldKey, string> = 
   targetDistrict: 'Ariza yo‘naltirilgan tuman',
   crime: 'Jinoyat turi',
   crimeMethod: 'Jinoyat sodir etish usuli',
+  damage: 'Zarar',
 };
 
 export function isRequiredFrontendField(key: MissingRecommendedFieldKey): boolean {
@@ -105,6 +111,8 @@ export interface MissingFieldsCheckInput {
   selectedCrimeId: string | null;
   crimeArticle?: string;
   selectedCrimeMethodId: string | null;
+  hasDamageAmount: boolean;
+  damageStatus: DamageStatus | null;
 }
 
 export function isRecommendedFieldFilled(
@@ -136,6 +144,8 @@ export function isRecommendedFieldFilled(
       return Boolean(input.selectedCrimeId || (input.crimeArticle || '').trim());
     case 'crimeMethod':
       return Boolean(input.selectedCrimeMethodId);
+    case 'damage':
+      return input.hasDamageAmount || input.damageStatus !== null;
   }
 }
 
@@ -155,6 +165,7 @@ export function getMissingRecommendedFields(
     'targetDistrict',
     'crime',
     'crimeMethod',
+    'damage',
   ];
 
   return orderedKeys.filter((key) => !isRecommendedFieldFilled(key, input));
@@ -229,6 +240,13 @@ export interface MissingFieldsWarningDialogProps {
   activeMethodFields: CrimeMethodField[];
   methodFieldValues: Record<string, string>;
   onMethodFieldValueChange: (fieldKey: string, value: string) => void;
+
+  // 4. Zarar
+  hasDamageAmount: boolean;
+  damageStatus: DamageStatus | null;
+  onDamageStatusChange: (status: DamageStatus | null) => void;
+  /** Dialogni yopib, zarar bo'limini ochadi */
+  onEnterDamage: () => void;
 }
 
 function FieldStatusPill({ filled, required = false }: { filled: boolean; required?: boolean }) {
@@ -302,6 +320,10 @@ export function MissingFieldsWarningDialog({
   activeMethodFields,
   methodFieldValues,
   onMethodFieldValueChange,
+  hasDamageAmount,
+  damageStatus,
+  onDamageStatusChange,
+  onEnterDamage,
 }: MissingFieldsWarningDialogProps) {
   const missingSet = useMemo(() => new Set(missingFields), [missingFields]);
 
@@ -320,6 +342,8 @@ export function MissingFieldsWarningDialog({
     selectedCrimeId,
     crimeArticle,
     selectedCrimeMethodId,
+    hasDamageAmount,
+    damageStatus,
   };
 
   const unfilledRequiredKeys = getMissingRequiredFrontendFields(checkInput);
@@ -1089,6 +1113,37 @@ export function MissingFieldsWarningDialog({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+          {/* 4-GURUH: ZARAR */}
+          {missingSet.has('damage') && (
+            <div
+              data-missing-field="damage"
+              className={`rounded-xl border p-4 space-y-3 ${
+                isRecommendedFieldFilled('damage', checkInput)
+                  ? 'border-border/80 bg-muted/20'
+                  : 'border-danger/40 bg-danger/5'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
+                  <Banknote className="h-4 w-4 text-primary shrink-0" />
+                  Zarar
+                </h3>
+                <FieldStatusPill filled={isRecommendedFieldFilled('damage', checkInput)} required />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onEnterDamage}
+                  className="h-8 text-xs cursor-pointer"
+                >
+                  Zararni kiritish
+                </Button>
+                <DamageStatusButtons value={damageStatus} onChange={onDamageStatusChange} />
+              </div>
             </div>
           )}
         </div>

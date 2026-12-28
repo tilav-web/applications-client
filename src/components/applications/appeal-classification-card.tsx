@@ -72,6 +72,8 @@ interface AppealClassificationCardProps {
   onCopyFromParent?: (parentId: string) => void;
 }
 
+const EMPTY_PREV_APPS: CitizenPreviousApplication[] = [];
+
 const formatShortDate = (dateStr?: string | null) => {
   if (!dateStr) return '—';
   try {
@@ -123,12 +125,18 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
   }, [dropdownOpen]);
 
   // 1. Tanlangan fuqaroning avvalgi arizalari (avtomatik takroriy ogohlantirish uchun)
-  const { data: citizenPrevApps = [] } = useQuery({
+  const { data: rawPrevApps = EMPTY_PREV_APPS } = useQuery({
     queryKey: ['citizen-previous-apps', selectedCitizenId, currentApplicationId || ''],
     queryFn: () => applicationsApi.getByCitizen(selectedCitizenId!, currentApplicationId),
     enabled: Boolean(selectedCitizenId),
     staleTime: 30 * 1000,
   });
+
+  // Eng oxirgi ariza birinchi turadi — takroriy bog'lashda odatda shu kerak
+  const citizenPrevApps = useMemo(
+    () => [...rawPrevApps].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+    [rawPrevApps],
+  );
 
   // 2. Barcha arizalar ichidan qidiruv (ota ariza tanlash dropdowni uchun)
   const { data: searchedAppsData } = useQuery({
@@ -208,7 +216,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
           </div>
 
           <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-            {citizenPrevApps.slice(0, 4).map((prev) => (
+            {citizenPrevApps.slice(0, 4).map((prev, idx) => (
               <div
                 key={prev.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/25 bg-background/85 px-2.5 py-1.5 text-[11px]"
@@ -219,6 +227,9 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                   </span>
                   <span className="text-muted-foreground mx-1.5">•</span>
                   <span className="text-muted-foreground">{formatShortDate(prev.date)}</span>
+                  {idx === 0 && citizenPrevApps.length > 1 && (
+                    <span className="ml-1.5 font-semibold text-warning">Oxirgi</span>
+                  )}
                   {prev.crime_name && (
                     <>
                       <span className="text-muted-foreground mx-1.5">•</span>
@@ -314,7 +325,7 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                 tanlang:
               </div>
               <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-                {citizenPrevApps.map((prev) => (
+                {citizenPrevApps.map((prev, idx) => (
                   <button
                     key={prev.id}
                     type="button"
@@ -330,6 +341,9 @@ export const AppealClassificationCard = memo(function AppealClassificationCard({
                       </span>
                       <span className="text-muted-foreground mx-1.5">•</span>
                       <span>{formatShortDate(prev.date)}</span>
+                      {idx === 0 && citizenPrevApps.length > 1 && (
+                        <span className="ml-1.5 font-semibold text-primary">Oxirgi</span>
+                      )}
                       {prev.crime_name && (
                         <span className="text-muted-foreground ml-1.5">({prev.crime_name})</span>
                       )}

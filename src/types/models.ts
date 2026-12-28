@@ -811,9 +811,13 @@ export interface ApplicationRowColorItem {
   updated_at?: string;
 }
 
+/** Zarar summasi yo'qligining sababi; o'tkazma yoki zarar bo'lsa server null qiladi */
+export type DamageStatus = 'NONE' | 'UNKNOWN';
+
 export interface Application {
   id: string;
   application_number: string | null;
+  damage_status?: DamageStatus | null;
   description: string | null;
   officer_notes?: string | null;
   status: ApplicationStatus | null;
