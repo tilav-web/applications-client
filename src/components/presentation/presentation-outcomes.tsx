@@ -2,26 +2,24 @@ import { memo } from 'react';
 
 import { fmtInt } from '@/components/comparison/comparison-utils';
 
-import type { OutcomeGroup, SceneTone } from './presentation-scenes';
+import type { OutcomeGroup } from './presentation-scenes';
 import { STAGE } from './presentation-stage';
-
-const TONE_COLOR: Record<SceneTone, string> = {
-  good: STAGE.good,
-  bad: STAGE.bad,
-  same: STAGE.accentSoft,
-};
 
 /** Ro'yxatga ajratilgan balandlik (sarlavha, izoh va pastki panel ayirilgan) */
 const LIST_VH = 57;
 /** Yarim enli kartochkada bir qatorga sig'adigan belgilar (zaxira bilan) */
-const HALF_CARD_CHARS = 40;
+const HALF_CARD_CHARS = 36;
+
+/** Ekranda faqat JPK moddasi; moddasi ajratilmagan natija o'z matni bilan qoladi */
+const resultText = (r: OutcomeGroup['results'][number]) =>
+  r.isEmpty ? r.label : `— ${r.article ?? r.label}`;
 
 /** Kartochkaning taxminiy balandligi, `em` da: pastdagi o'lchamlar bilan birga o'zgartiriladi */
 const heightEm = (g: OutcomeGroup, wide: boolean) => {
-  const lines = g.results.reduce((sum, r) => {
-    const fits = wide || r.label.length + (r.article?.length ?? 0) * 0.85 <= HALF_CARD_CHARS;
-    return sum + (fits ? 1 : Math.ceil(r.label.length / HALF_CARD_CHARS) + (r.article ? 1 : 0));
-  }, 0);
+  const lines = g.results.reduce(
+    (sum, r) => sum + (wide ? 1 : Math.ceil(resultText(r).length / HALF_CARD_CHARS)),
+    0,
+  );
   return 5.1 + (lines > 0 ? 0.5 + lines * 1.35 : 0);
 };
 
@@ -65,7 +63,7 @@ export const PresentationOutcomes = memo(function PresentationOutcomes({
           <span className="mt-[0.45em] block h-[0.35em] overflow-hidden rounded-full bg-white/10">
             <span
               className="block h-full rounded-full"
-              style={{ width: `${Math.max(1, g.share)}%`, background: TONE_COLOR[g.tone] }}
+              style={{ width: `${Math.max(1, g.share)}%`, background: STAGE.accentSoft }}
             />
           </span>
           {g.results.length > 0 && (
@@ -78,10 +76,7 @@ export const PresentationOutcomes = memo(function PresentationOutcomes({
                   <span
                     className={`min-w-0 flex-1 ${r.isEmpty ? 'text-white/70' : 'text-white/90'}`}
                   >
-                    {r.label}{' '}
-                    {r.article && (
-                      <span className="inline-block text-[0.85em] text-white/60">{r.article}</span>
-                    )}
+                    {resultText(r)}
                   </span>
                   {/* Yagona natijaning soni status soni bilan bir xil: takrorlanmaydi */}
                   {g.results.length > 1 && (

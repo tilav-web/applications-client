@@ -161,7 +161,6 @@ export interface OutcomeGroup {
   count: number;
   /** Jami ishlar ichidagi ulush, % */
   share: number;
-  tone: SceneTone;
   /** `article` — JPK moddasi, `label` — natijaning mazmuni */
   results: Array<{ label: string; article: string | null; count: number; isEmpty: boolean }>;
 }
@@ -411,9 +410,6 @@ export function parseCaseResult(raw: string | null): { label: string; article: s
   return { label: reason.charAt(0).toUpperCase() + reason.slice(1), article: article || null };
 }
 
-const outcomeTone = (status: string | null): SceneTone =>
-  /sudga/i.test(status ?? '') ? 'good' : /xtat/i.test(status ?? '') ? 'bad' : 'same';
-
 /** Bazadagi to'g'ri apostrof ekranda ‘ bilan ko'rsatiladi */
 const prettyText = (text: string): string => text.replace(/([oOgG])'/g, '$1‘').replace(/'/g, '’');
 
@@ -444,7 +440,6 @@ function outcomeGroups(list: readonly OutcomeStat[]): OutcomeGroup[] {
       label: g.status ? prettyText(g.status) : 'Status kiritilmagan',
       count: g.count,
       share: shareOf(g.count, total),
-      tone: outcomeTone(g.status),
       // Statussiz ishda natija ham bo'lmasa, ostidagi qator takror bo'lardi
       results: [...g.results.values()]
         .filter((r) => g.status || r.raw)
