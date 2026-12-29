@@ -91,7 +91,8 @@ import { useAgentPageController } from '@/lib/agent/page-registry';
 import { criminalCasesApi } from '@/lib/api';
 import { formatCrimeArticle } from '@/lib/crime-article';
 import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
-import { formatDateDMY } from '@/lib/date';
+import { formatDateDMY, formatLocalDateISO } from '@/lib/date';
+import { getErrorMessage } from '@/lib/error';
 import {
   crimeMethodsActiveQueryOptions,
   criminalCodeCrimesSelectQueryOptions,
@@ -334,6 +335,15 @@ export function CriminalCasesPage() {
     max_amount: parsedMaxAmount !== undefined ? String(parsedMaxAmount) : undefined,
   };
 
+  // Jadval va Excel bir xil filtr va tartibda
+  const listParams = {
+    ...currentFilters,
+    min_amount: parsedMinAmount,
+    max_amount: parsedMaxAmount,
+    sort_by: sortState?.by || undefined,
+    sort_order: sortState?.order || undefined,
+  };
+
   const {
     items,
     meta,
@@ -374,26 +384,7 @@ export function CriminalCasesPage() {
       const res = await criminalCasesApi.getAll({
         page: p,
         limit: l,
-        search: debouncedSearch || undefined,
-        district_id: districtId || undefined,
-        crime_id: crimeId || undefined,
-        crime_part: crimePart || undefined,
-        crime_band: crimeBand || undefined,
-        crime_method_id: crimeMethodId || undefined,
-        procedural_stage: proceduralStage || undefined,
-        platform: platform || undefined,
-        has_data_quality_warning: dqWarning,
-        link_state: linkState,
-        is_solved: isSolved,
-        mine: mineParam,
-        date_from: dateFrom || undefined,
-        date_to: dateTo || undefined,
-        committed_from: committedFrom || undefined,
-        committed_to: committedTo || undefined,
-        min_amount: parsedMinAmount,
-        max_amount: parsedMaxAmount,
-        sort_by: sortState?.by || undefined,
-        sort_order: sortState?.order || undefined,
+        ...listParams,
       });
       return { data: res.items || [], meta: res.meta };
     },
@@ -455,6 +446,22 @@ export function CriminalCasesPage() {
     setSolvedRequest(null);
   });
 
+  const exportMutation = useMutation({
+    mutationFn: () => criminalCasesApi.exportExcel(listParams),
+    onMutate: () => toast.info('Excel fayl tayyorlanmoqda, iltimos kuting...'),
+    onSuccess: (blob) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Qozgatilgan_Jinoyatlar_${formatLocalDateISO(new Date())}.xlsx`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel fayl yuklab olindi');
+    },
+    onError: (err: unknown) =>
+      toast.error('Excel faylni yuklab bo‘lmadi', { description: getErrorMessage(err) }),
+  });
+
   const handleRefresh = () => {
     void refetch();
     queryClient.invalidateQueries({ queryKey: ['criminal-cases-side-statistics'] });
@@ -491,6 +498,7 @@ export function CriminalCasesPage() {
         'clear_filters',
         'filter_table',
         'toggle_stats',
+        'export_excel',
         'open_create',
         'open_edit',
         'select_row',
@@ -523,6 +531,10 @@ export function CriminalCasesPage() {
       },
       onToggleStats: () => {
         statsSheet.toggle();
+        return true;
+      },
+      onExportExcel: () => {
+        if (!exportMutation.isPending) exportMutation.mutate();
         return true;
       },
       onOpenCreate: () => {
@@ -1185,6 +1197,9 @@ export function CriminalCasesPage() {
         onClearAll={handleClearAllFilters}
         onRefresh={handleRefresh}
         isRefreshing={isFetching}
+        onExportExcel={() => exportMutation.mutate()}
+        isExporting={exportMutation.isPending}
+        exportLabel="Excel"
         gridClassName="grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
         rightExtraSlot={
           <div className="flex items-center gap-1.5">

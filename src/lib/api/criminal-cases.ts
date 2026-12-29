@@ -209,18 +209,27 @@ export interface CriminalCaseVictimItem {
   damage_currency: string | null;
 }
 
+function cleanListParams(params?: CriminalCaseListParams) {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).filter(
+      ([, v]) => v !== undefined && v !== null && v !== '' && v !== 'all',
+    ),
+  );
+}
+
 export const criminalCasesApi = {
   getAll: async (params?: CriminalCaseListParams) => {
-    const cleanParams: Record<string, string | number> = {};
-    if (params) {
-      for (const [k, v] of Object.entries(params)) {
-        if (v !== undefined && v !== null && v !== '' && v !== 'all') {
-          cleanParams[k] = v;
-        }
-      }
-    }
     const res = await apiClient.get<PaginatedResponse<CriminalCase>>('/criminal-cases', {
-      params: cleanParams,
+      params: cleanListParams(params),
+    });
+    return res.data;
+  },
+
+  /** Ro'yxat filtriga mos hamma ishlar (faqat ochiq sahifa emas) */
+  exportExcel: async (params?: Omit<CriminalCaseListParams, 'page' | 'limit'>) => {
+    const res = await apiClient.get<Blob>('/criminal-cases/export/excel', {
+      params: cleanListParams(params),
+      responseType: 'blob',
     });
     return res.data;
   },
