@@ -328,6 +328,17 @@ describe('outcomes scene', () => {
     ]);
   });
 
+  it('keeps the total as the big number and lists results by article', () => {
+    const scene = buildScenes(over).find((x) => x.key === 'outcomes')!;
+    expect(scene.value?.n).toBe(10);
+    expect(scene.list.map((x) => [x.label, x.value])).toEqual([
+      ['JPK 364-modda 1-qism 1-band', '6'],
+      ['JPK 388-modda', '2'],
+      ['JPK 364-modda 1-qism 2-band', '1'],
+      ['Natija kiritilmagan', '1'],
+    ]);
+  });
+
   it('follows the selected district and survives missing data', () => {
     expect(view({ ...over, district: 'Qarshi sh.' }).map((g) => g.slice(0, 2))).toEqual([
       ['To‘xtatilgan', 2],

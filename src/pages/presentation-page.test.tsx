@@ -122,10 +122,11 @@ describe('PresentationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ishlar holati/ }));
     expect(await screen.findByText('To‘xtatilgan')).toBeInTheDocument();
     expect(screen.queryByText(/Ayblanuvchi noma’lum/)).not.toBeInTheDocument();
-    expect(screen.getByText('— JPK 364-modda 1-qism 1-band')).toBeInTheDocument();
+    expect(screen.getByText('— JPK 364\u2011modda 1\u2011qism 1\u2011band')).toBeInTheDocument();
     expect(screen.getAllByText('50%')).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Yangi' })).toBeInTheDocument();
-    expect(screen.getByText('Natija hali kiritilmagan')).toBeInTheDocument();
+    expect(screen.getAllByText('Natija kiritilmagan')).toHaveLength(2);
+    expect(screen.getByTestId('presentation-value')).toHaveTextContent('5');
   });
 
   it('switches the period but always opens on today', async () => {

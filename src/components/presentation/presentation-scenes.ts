@@ -395,7 +395,7 @@ function victimSummary(
  * mazmuni "Ayblanuvchi noma’lum", moddasi "JPK 364-modda 1-qism 1-band".
  */
 export function parseCaseResult(raw: string | null): { label: string; article: string | null } {
-  if (!raw) return { label: 'Natija hali kiritilmagan', article: null };
+  if (!raw) return { label: 'Natija kiritilmagan', article: null };
   const match = /^(.*?)\s*\(([^()]{4,})\)\s*$/.exec(raw);
   // "381 (12 prim) -moddasi": qavsdagi raqam izoh emas, u moddaning qismi
   if (!match || /^\d/.test(match[2])) return { label: raw, article: null };
@@ -450,6 +450,17 @@ function outcomeGroups(list: readonly OutcomeStat[]): OutcomeGroup[] {
           isEmpty: !r.raw,
         })),
     }));
+}
+
+/** Tergov natijalari status'dan qat'i nazar: "JPK 364-modda 1-qism 1-band" -> soni */
+function outcomeResults(list: readonly OutcomeStat[]): Array<{ name: string; value: number }> {
+  const counts = new Map<string, number>();
+  for (const o of list) {
+    const result = parseCaseResult(o.result && prettyText(o.result));
+    const name = result.article ?? result.label;
+    counts.set(name, (counts.get(name) ?? 0) + o.count);
+  }
+  return [...counts].map(([name, value]) => ({ name, value }));
 }
 
 function awarenessSummary(list: readonly AwarenessStat[]): AwarenessSummary {
@@ -635,11 +646,10 @@ export function buildScenes(input: SceneInput): Scene[] {
   {
     const total = totalsFor(a.criminal_cases, 'all', sel).count;
     const ccDistrictId = sel ? findDistrict(a.criminal_cases?.byDistrict, sel)?.id : undefined;
-    const groups = outcomeGroups(
-      (input.outcomesA ?? []).filter(
-        (o) => !sel || (ccDistrictId !== undefined && o.district_id === ccDistrictId),
-      ),
+    const stats = (input.outcomesA ?? []).filter(
+      (o) => !sel || (ccDistrictId !== undefined && o.district_id === ccDistrictId),
     );
+    const groups = outcomeGroups(stats);
     scenes.push({
       key: 'outcomes',
       tab: 'Ishlar holati',
@@ -647,10 +657,13 @@ export function buildScenes(input: SceneInput): Scene[] {
       note:
         total === 0
           ? 'Bu davrda jinoyat ishi qo‘zg‘atilmadi.'
-          : `${when} qo‘zg‘atilgan ${fmtInt(total)} ta ish`,
+          : `${when} qo‘zg‘atilgan ishlar.${
+              groups[0] ? ` Eng ko‘p: ${groups[0].label} (${groups[0].share}%).` : ''
+            }`,
       tone: 'same',
-      listTitle: '',
-      list: [],
+      value: { n: total, format: 'count' },
+      listTitle: 'Tergov natijasi bo‘yicha',
+      list: topList(outcomeResults(stats), 'count').map((x) => ({ ...x, hot: false })),
       outcomes: groups,
       map: mapFrom(
         (a.criminal_cases?.byDistrict ?? []).map((d) => ({
