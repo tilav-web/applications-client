@@ -125,7 +125,7 @@ describe('PresentationPage', () => {
     expect(screen.getByText('— JPK 364\u2011modda 1\u2011qism 1\u2011band')).toBeInTheDocument();
     expect(screen.getAllByText('50%')).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Yangi' })).toBeInTheDocument();
-    expect(screen.getAllByText('Natija kiritilmagan')).toHaveLength(2);
+    expect(screen.getByText('Natija kiritilmagan')).toBeInTheDocument();
     expect(screen.getByTestId('presentation-value')).toHaveTextContent('5');
   });
 

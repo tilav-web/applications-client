@@ -452,17 +452,6 @@ function outcomeGroups(list: readonly OutcomeStat[]): OutcomeGroup[] {
     }));
 }
 
-/** Tergov natijalari status'dan qat'i nazar: "JPK 364-modda 1-qism 1-band" -> soni */
-function outcomeResults(list: readonly OutcomeStat[]): Array<{ name: string; value: number }> {
-  const counts = new Map<string, number>();
-  for (const o of list) {
-    const result = parseCaseResult(o.result && prettyText(o.result));
-    const name = result.article ?? result.label;
-    counts.set(name, (counts.get(name) ?? 0) + o.count);
-  }
-  return [...counts].map(([name, value]) => ({ name, value }));
-}
-
 function awarenessSummary(list: readonly AwarenessStat[]): AwarenessSummary {
   let informed = 0;
   let notInformed = 0;
@@ -662,8 +651,8 @@ export function buildScenes(input: SceneInput): Scene[] {
             }`,
       tone: 'same',
       value: { n: total, format: 'count' },
-      listTitle: 'Tergov natijasi bo‘yicha',
-      list: topList(outcomeResults(stats), 'count').map((x) => ({ ...x, hot: false })),
+      listTitle: '',
+      list: [],
       outcomes: groups,
       map: mapFrom(
         (a.criminal_cases?.byDistrict ?? []).map((d) => ({

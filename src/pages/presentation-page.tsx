@@ -546,7 +546,7 @@ export function PresentationPage() {
               ) : null}
               <p
                 className={cn(
-                  'max-w-[40ch] shrink-0 font-semibold leading-snug',
+                  'max-w-[40ch] shrink-0 text-balance font-semibold leading-snug',
                   scene.scroll || scene.victims
                     ? 'mt-[1.8vh] text-[clamp(14px,min(1.45vw,2.6vh),26px)]'
                     : 'mt-[2.5vh] text-[clamp(16px,min(1.75vw,3.2vh),32px)]',
@@ -695,12 +695,6 @@ export function PresentationPage() {
               />
             )}
           </div>
-          {scene?.outcomes && scene.outcomes.length > 0 && (
-            <PresentationOutcomes
-              key={`${scene.key}-${preset}-${selected ?? ''}`}
-              groups={scene.outcomes}
-            />
-          )}
           {scene?.tiles && scene.tiles.length > 0 && (
             <PresentationTiles
               key={`${scene.key}-${preset}-${selected ?? ''}`}
@@ -711,6 +705,13 @@ export function PresentationPage() {
           )}
         </section>
       </main>
+
+      {scene?.outcomes && scene.outcomes.length > 0 && (
+        <PresentationOutcomes
+          key={`${scene.key}-${preset}-${selected ?? ''}`}
+          groups={scene.outcomes}
+        />
+      )}
 
       {/* Pastki boshqaruv */}
       <footer
