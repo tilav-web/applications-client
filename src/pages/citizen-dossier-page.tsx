@@ -188,7 +188,6 @@ export function CitizenDossierPage() {
     () => ({
       label: fullName,
       to: `/citizens/${id}`,
-      kind: 'citizen' as const,
     }),
     [fullName, id],
   );
@@ -197,7 +196,6 @@ export function CitizenDossierPage() {
     () => ({
       label: 'Fuqarolar bazasi',
       to: '/citizens',
-      kind: 'citizens' as const,
     }),
     [],
   );
@@ -1080,11 +1078,7 @@ export function CitizenDossierPage() {
       </Tabs>
 
       {/* Tezkor Yon Oyna */}
-      <DossierQuickDrawer
-        target={drawerTarget}
-        onClose={() => setDrawerTarget(null)}
-        trail={breadcrumbs}
-      />
+      <DossierQuickDrawer target={drawerTarget} onClose={() => setDrawerTarget(null)} />
 
       {/* DIALOG 1: TELEFON QO'SHISH */}
       <Dialog open={addPhoneOpen} onOpenChange={setAddPhoneOpen}>

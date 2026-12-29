@@ -125,7 +125,7 @@ import { getCitizenIdentifierError } from '@/lib/citizen-identifiers';
 import { changedDateFieldPayload, formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/formatters';
-import { listReturnPath } from '@/lib/list-return';
+import { listReturnPath, usePageBack } from '@/lib/page-trail';
 import {
   applicationStatusesSelectQueryOptions,
   banksSelectQueryOptions,
@@ -168,6 +168,7 @@ const TemplateGeneratorModal = lazy(() =>
 export function ApplicationCreatePage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { goBack } = usePageBack('/applications');
   const location = useLocation();
   const queryClient = useQueryClient();
   const { canWrite } = usePermissions();
@@ -3829,7 +3830,7 @@ export function ApplicationCreatePage() {
                     draftClearedRef.current = true;
                     clearApplicationDraft(currentUserId);
                     setCanLeave(true);
-                    navigate(listReturnPath('/applications'));
+                    goBack();
                     return;
                   }
                   setIsCancelModalOpen(true);
@@ -3910,12 +3911,12 @@ export function ApplicationCreatePage() {
                 setIsCancelModalOpen(false);
                 if (isEditMode && id) {
                   toast.info('Tahrirlash bekor qilindi (ariza o‘chirilmay saqlanib qoldi)');
-                  navigate(`/applications/${id}`);
+                  goBack();
                 } else {
                   draftClearedRef.current = true;
                   clearApplicationDraft(currentUserId);
                   toast.info('Ariza qoralamasi tozalandi');
-                  navigate(listReturnPath('/applications'));
+                  goBack();
                 }
               }}
               className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer gap-2"

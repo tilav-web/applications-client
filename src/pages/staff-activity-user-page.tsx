@@ -17,6 +17,7 @@ import { useUrlParam } from '@/hooks/use-url-param';
 import { staffActivityApi, type StaffTimelineFilter } from '@/lib/api';
 import { formatDateTimeDMY } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
+import { usePageBack } from '@/lib/page-trail';
 import { queryKeys } from '@/lib/query-keys';
 import {
   formatMinutes,
@@ -39,6 +40,7 @@ const StaffActivityCharts = lazy(() =>
 export function StaffActivityUserPage() {
   const { userId = '' } = useParams();
   const [searchParams] = useSearchParams();
+  const back = usePageBack('/staff-activity');
   const period = useMemo(() => periodFromSearch(searchParams), [searchParams]);
   const [filter, setFilter] = useUrlParam<StaffTimelineFilter | 'all'>('kind', 'all', {
     parse: oneOf(...TIMELINE_FILTERS.map((f) => f.value)),
@@ -60,6 +62,10 @@ export function StaffActivityUserPage() {
   const shownMode = mode || (data && data.days.length <= 1 ? 'hours' : 'days');
   const notes = data ? trackingNotes(data) : [];
   const setPeriod = useStaffPeriodSetter();
+  // Ro'yxatga shu yerda tanlangan davr bilan qaytiladi
+  const backTo = back.to.startsWith('/staff-activity')
+    ? `/staff-activity${periodSearch(period)}`
+    : back.to;
   const maxSection = data?.sections[0]?.minutes ?? 0;
 
   return (
@@ -67,7 +73,7 @@ export function StaffActivityUserPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <Button asChild variant="outline" size="icon" className="h-9 w-9 shrink-0">
-            <Link to={`/staff-activity${periodSearch(period)}`} aria-label="Hodimlar ro‘yxatiga">
+            <Link to={backTo} aria-label={`Orqaga: ${back.label}`}>
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>

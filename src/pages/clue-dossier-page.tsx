@@ -103,7 +103,6 @@ export function ClueDossierPage() {
     () => ({
       label: 'Arizalar roʻyxati',
       to: '/applications',
-      kind: 'applications' as const,
     }),
     [],
   );
@@ -408,11 +407,7 @@ export function ClueDossierPage() {
         </TabsContent>
       </Tabs>
 
-      <DossierQuickDrawer
-        target={drawerTarget}
-        onClose={() => setDrawerTarget(null)}
-        trail={breadcrumbs}
-      />
+      <DossierQuickDrawer target={drawerTarget} onClose={() => setDrawerTarget(null)} />
 
       <BindToCitizenDialog
         open={bindOpen}

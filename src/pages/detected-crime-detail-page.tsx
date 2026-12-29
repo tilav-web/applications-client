@@ -40,7 +40,7 @@ import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
-import { listReturnPath } from '@/lib/list-return';
+import { usePageBack } from '@/lib/page-trail';
 
 const LazyDocumentEditorModal = lazy(() =>
   import('@/components/documents/document-editor-modal').then((m) => ({
@@ -138,6 +138,10 @@ export function DetectedCrimeDetailPage() {
     refetchOnMount: 'always',
   });
 
+  const back = usePageBack(
+    '/detected-crimes',
+    item?.case_number ? `Aniqlangan jinoyat № ${item.case_number}` : undefined,
+  );
   const printDoc = usePrintDocument(`Bildirgi ${item?.case_number || ''}`.trim());
 
   const { data: crimeDocuments = [], refetch: refetchDocuments } = useQuery({
@@ -303,12 +307,12 @@ export function DetectedCrimeDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          data-nav-to={listReturnPath('/detected-crimes')}
-          onClick={() => navigate(listReturnPath('/detected-crimes'))}
+          data-nav-to={back.to}
+          onClick={back.goBack}
           className="gap-2 text-xs cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Aniqlangan jinoyatlar ro‘yxatiga qaytish
+          Orqaga: {back.label}
         </Button>
       </div>
     );
@@ -365,12 +369,12 @@ export function DetectedCrimeDetailPage() {
           type="button"
           variant="ghost"
           size="sm"
-          data-nav-to={listReturnPath('/detected-crimes')}
-          onClick={() => navigate(listReturnPath('/detected-crimes'))}
+          data-nav-to={back.to}
+          onClick={back.goBack}
           className="gap-2 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 self-start"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Aniqlangan jinoyatlar ro‘yxatiga qaytish</span>
+          <span>Orqaga: {back.label}</span>
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">

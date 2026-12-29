@@ -13,6 +13,7 @@ import { WatchNoteList } from '@/components/watch-notes/watch-note-list';
 import { WatchNoteView } from '@/components/watch-notes/watch-note-view';
 import { type SaveWatchNotePayload, type WatchNoteDetail, watchNotesApi } from '@/lib/api';
 import { getErrorMessage } from '@/lib/error';
+import { listReturnPath, usePageBack } from '@/lib/page-trail';
 import { queryKeys } from '@/lib/query-keys';
 import { useAuthStore } from '@/store/use-auth-store';
 
@@ -46,6 +47,7 @@ export function WatchNotePage() {
   const queryClient = useQueryClient();
   const labels = useTraceLabels();
   const [confirm, setConfirm] = useState(false);
+  const back = usePageBack('/watch-notes');
   const { data, isError, error } = useQuery({
     queryKey: queryKeys.watchNotes.detail(id),
     queryFn: () => watchNotesApi.getOne(id),
@@ -55,7 +57,7 @@ export function WatchNotePage() {
     mutationFn: () => watchNotesApi.remove(id),
     onSuccess: async () => {
       toast.success('Eslatma o‘chirildi');
-      navigate('/watch-notes', { replace: true });
+      navigate(listReturnPath('/watch-notes'), { replace: true });
       await invalidateLookups(queryClient);
     },
     onError: (e) => toast.error('O‘chirilmadi', { description: getErrorMessage(e) }),
@@ -66,7 +68,7 @@ export function WatchNotePage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackLink to="/watch-notes">Barcha eslatmalar</BackLink>
+        <BackLink to={back.to}>Orqaga: {back.label}</BackLink>
         {data.can_edit && (
           <div className="flex gap-2">
             <Button

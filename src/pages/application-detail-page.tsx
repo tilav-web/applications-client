@@ -66,7 +66,7 @@ import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
 import { formatDateDMY } from '@/lib/date';
 import { useDossierTrail } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
-import { listReturnPath } from '@/lib/list-return';
+import { listReturnPath } from '@/lib/page-trail';
 import { applicationStatusesSelectQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import {
@@ -225,7 +225,6 @@ export function ApplicationDetailPage() {
     () => ({
       label: `Ariza № ${app?.application_number || '...'}`,
       to: `/applications/${id}`,
-      kind: 'application' as const,
     }),
     [app?.application_number, id],
   );
@@ -234,7 +233,6 @@ export function ApplicationDetailPage() {
     () => ({
       label: 'Arizalar ro‘yxati',
       to: '/applications',
-      kind: 'applications' as const,
     }),
     [],
   );
@@ -605,12 +603,12 @@ export function ApplicationDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          data-nav-to={listReturnPath('/applications')}
-          onClick={() => navigate(listReturnPath('/applications'))}
+          data-nav-to={previousItem.to}
+          onClick={goBack}
           className="gap-2 text-xs cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Arizalar ro‘yxatiga qaytish
+          Orqaga: {previousItem.label}
         </Button>
       </div>
     );

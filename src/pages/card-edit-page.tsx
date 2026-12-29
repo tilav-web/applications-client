@@ -32,14 +32,14 @@ import { banksApi, cardsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { formatDossierCard } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
-import { listReturnPath } from '@/lib/list-return';
+import { usePageBack } from '@/lib/page-trail';
 import { queryKeys } from '@/lib/query-keys';
 import { banksSelectQueryOptions, districtsSelectQueryOptions } from '@/lib/reference-queries';
 import type { Card, CardStatus, CardType } from '@/types/models';
 
 export function CardEditPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const { goBack } = usePageBack('/cards');
 
   const {
     data: card,
@@ -70,8 +70,8 @@ export function CardEditPage() {
           {getErrorMessage(error) || 'Karta topilmadi'}
         </p>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate(listReturnPath('/cards'))}>
-            Kartalar ro‘yxatiga qaytish
+          <Button variant="outline" size="sm" onClick={goBack}>
+            Orqaga qaytish
           </Button>
           <Button size="sm" onClick={() => refetch()}>
             Qayta urinish
@@ -86,6 +86,7 @@ export function CardEditPage() {
 
 function CardEditForm({ card }: { card: Card }) {
   const navigate = useNavigate();
+  const { goBack } = usePageBack('/cards');
   const queryClient = useQueryClient();
   const id = card.id;
 
@@ -198,7 +199,7 @@ function CardEditForm({ card }: { card: Card }) {
         return true;
       },
       onCancel: () => {
-        navigate(listReturnPath('/cards'));
+        goBack();
         return true;
       },
       onFillFields: (prefill) => {
@@ -232,11 +233,11 @@ function CardEditForm({ card }: { card: Card }) {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => navigate(listReturnPath('/cards'))}
+            onClick={goBack}
             className="h-8 px-2.5 gap-1.5 text-xs shrink-0 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Kartalar</span>
+            <span>Orqaga</span>
           </Button>
 
           <div className="min-w-0">

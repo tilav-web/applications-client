@@ -1,29 +1,13 @@
 import { useCallback, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { formatDateDMY } from '@/lib/date';
-import { listReturnPath } from '@/lib/list-return';
+import { usePageBack } from '@/lib/page-trail';
 import type { DossierApplicationItem, DossierMicroStats, SuspectTreeNode } from '@/types/models';
-
-export type TrailKind =
-  | 'applications'
-  | 'citizens'
-  | 'cards'
-  | 'application'
-  | 'relations'
-  | 'citizen'
-  | 'card'
-  | 'phone'
-  | 'identifier';
 
 export interface DossierTrailItem {
   label: string;
   to: string;
-  kind: TrailKind;
-}
-
-export interface DossierLocationState {
-  trail?: DossierTrailItem[];
 }
 
 export const formatDossierMoney = (val?: number | null, cur = 'UZS') => {
@@ -430,96 +414,33 @@ export function extractSuspectCluesFromTree(
   return results;
 }
 
-function sanitizeTrail(raw: unknown): DossierTrailItem[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (item): item is DossierTrailItem =>
-      Boolean(item) &&
-      typeof item === 'object' &&
-      typeof (item as DossierTrailItem).label === 'string' &&
-      typeof (item as DossierTrailItem).to === 'string',
-  );
-}
-
 /**
- * Sahifalararo Breadcrumb (iz yo'li) va aqlli "Orqaga" navigatsiyasi.
- * Qaysi arizadan yoki dosye sahifasidan kelgan bo'lsa, o'sha izni saqlaydi.
+ * Dosye sahifalarining iz yo'li (Breadcrumb) va "Orqaga" navigatsiyasi. Yo'l manbai — `page-trail`.
  */
-export function useDossierTrail(root: DossierTrailItem, current: DossierTrailItem) {
-  // Ro'yxatga qaytganda undagi filtr va sahifa raqami saqlanadi
-  const fallbackRoot = useMemo(() => ({ ...root, to: listReturnPath(root.to) }), [root]);
-  const location = useLocation();
+export function useDossierTrail(fallbackRoot: DossierTrailItem, current: DossierTrailItem) {
   const navigate = useNavigate();
+  const { previous, goBack } = usePageBack(fallbackRoot.to, current.label);
 
-  const incomingTrail = useMemo(() => {
-    const state = location.state as DossierLocationState | null;
-    return sanitizeTrail(state?.trail);
-  }, [location.state]);
-
-  // Joriy sahifagacha bo'lgan toza Breadcrumb ro'yxati (takrorlanmasdan)
-  const breadcrumbs = useMemo(() => {
-    const base = incomingTrail.length > 0 ? incomingTrail : [fallbackRoot];
-    const existingIdx = base.findIndex((item) => item.to === current.to);
-    if (existingIdx >= 0) {
-      return [...base.slice(0, existingIdx), current];
-    }
-    // Juda uzun bo'lib ketmasligi uchun oxirgi 6 ta qadamni saqlaymiz
-    const combined = [...base, current];
-    if (combined.length > 6) {
-      return [combined[0], ...combined.slice(combined.length - 5)];
-    }
-    return combined;
-  }, [incomingTrail, fallbackRoot, current]);
-
-  const previousItem = useMemo(() => {
-    if (breadcrumbs.length >= 2) {
-      return breadcrumbs[breadcrumbs.length - 2];
-    }
-    return fallbackRoot;
-  }, [breadcrumbs, fallbackRoot]);
+  const breadcrumbs = useMemo<DossierTrailItem[]>(() => {
+    const before = previous.length > 0 ? previous : [fallbackRoot];
+    return [...before, current];
+  }, [previous, fallbackRoot, current]);
+  const previousItem = breadcrumbs[breadcrumbs.length - 2];
 
   const navigateWithTrail = useCallback(
     (to: string) => {
-      if (to === current.to) return;
-      navigate(to, {
-        state: { trail: breadcrumbs } satisfies DossierLocationState,
-      });
+      if (to !== current.to) void navigate(to);
     },
-    [navigate, breadcrumbs, current.to],
+    [navigate, current.to],
   );
-
-  const goBack = useCallback(() => {
-    const targetIdx = breadcrumbs.length - 2;
-    if (targetIdx >= 0) {
-      const target = breadcrumbs[targetIdx];
-      const nextTrail = breadcrumbs.slice(0, targetIdx);
-      navigate(target.to, {
-        state:
-          nextTrail.length > 0 ? ({ trail: nextTrail } satisfies DossierLocationState) : undefined,
-      });
-      return;
-    }
-    navigate(fallbackRoot.to);
-  }, [breadcrumbs, navigate, fallbackRoot.to]);
 
   const goToBreadcrumb = useCallback(
     (index: number) => {
       const target = breadcrumbs[index];
-      if (!target || index === breadcrumbs.length - 1) return;
-      const nextTrail = breadcrumbs.slice(0, index);
-      navigate(target.to, {
-        state:
-          nextTrail.length > 0 ? ({ trail: nextTrail } satisfies DossierLocationState) : undefined,
-      });
+      if (target && index < breadcrumbs.length - 1) void navigate(target.to);
     },
     [breadcrumbs, navigate],
   );
 
-  return {
-    breadcrumbs,
-    previousItem,
-    navigateWithTrail,
-    goBack,
-    goToBreadcrumb,
-  };
+  return { breadcrumbs, previousItem, navigateWithTrail, goBack, goToBreadcrumb };
 }

@@ -21,7 +21,7 @@ import { TelegramConnectBanner } from '@/components/layout/telegram-connect-bann
 import { DashboardSkeleton, PageSkeleton } from '@/components/ui/page-skeletons';
 import { SectionErrorBoundary } from '@/components/ui/section-error-boundary';
 import { extensionsApi, type MyExtensionItem } from '@/lib/api/extensions';
-import { ListReturnTracker } from '@/lib/list-return';
+import { PageTrailTracker } from '@/lib/page-trail';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 import { syncThemeClass, useAppStore, useAuthStore, useExtensionsStore } from '@/store';
@@ -220,7 +220,7 @@ export function AppLayout() {
       <WatchNotesGate />
       <ExtensionsBootstrap />
       <ActivityHeartbeat />
-      <ListReturnTracker />
+      <PageTrailTracker />
 
       {/* 2. RIGHT CONTAINER (Header + Main) */}
       <div className="relative flex-1 flex flex-col h-full overflow-hidden min-w-0 print:block print:h-auto print:overflow-visible">

@@ -114,7 +114,6 @@ export function CardDossierPage() {
     () => ({
       label: `Karta ${displayNum}`,
       to: `/cards/${id}`,
-      kind: 'card' as const,
     }),
     [displayNum, id],
   );
@@ -123,7 +122,6 @@ export function CardDossierPage() {
     () => ({
       label: 'Plastik kartalar',
       to: '/cards',
-      kind: 'cards' as const,
     }),
     [],
   );
@@ -964,11 +962,7 @@ export function CardDossierPage() {
         </TabsContent>
       </Tabs>
 
-      <DossierQuickDrawer
-        target={drawerTarget}
-        onClose={() => setDrawerTarget(null)}
-        trail={breadcrumbs}
-      />
+      <DossierQuickDrawer target={drawerTarget} onClose={() => setDrawerTarget(null)} />
 
       <BindToCitizenDialog
         open={bindOpen}

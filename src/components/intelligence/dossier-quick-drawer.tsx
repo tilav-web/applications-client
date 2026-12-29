@@ -28,8 +28,6 @@ import {
   buildCardVerdict,
   buildCitizenVerdict,
   buildClueVerdict,
-  type DossierLocationState,
-  type DossierTrailItem,
   extractSuspectCluesFromTree,
   formatDossierCard,
   formatDossierDate,
@@ -47,17 +45,11 @@ export type QuickDrawerTarget = {
 interface DossierQuickDrawerProps {
   target: QuickDrawerTarget | null;
   onClose: () => void;
-  trail?: DossierTrailItem[];
   /** Joriy sahifada boshqa arizalar bilan kesishgan (takrorlangan) tokenlar — masalan Telegram username, telefon */
   repeatedTokens?: Set<string>;
 }
 
-export function DossierQuickDrawer({
-  target,
-  onClose,
-  trail,
-  repeatedTokens,
-}: DossierQuickDrawerProps) {
+export function DossierQuickDrawer({ target, onClose, repeatedTokens }: DossierQuickDrawerProps) {
   const navigate = useNavigate();
   const rootKey = target ? `${target.type}:${target.id}` : '';
   const [extraState, setExtraState] = useState<{ rootKey: string; items: QuickDrawerTarget[] }>({
@@ -145,9 +137,7 @@ export function DossierQuickDrawer({
 
   const openFullPage = (route: string) => {
     onClose();
-    navigate(route, {
-      state: trail && trail.length > 0 ? ({ trail } satisfies DossierLocationState) : undefined,
-    });
+    navigate(route);
   };
 
   const fullRoute =

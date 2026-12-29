@@ -52,7 +52,7 @@ import { criminalCasesApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
-import { listReturnPath } from '@/lib/list-return';
+import { usePageBack } from '@/lib/page-trail';
 import { useAuthStore } from '@/store';
 
 function formatDate(iso?: string | null, withTime = false): string {
@@ -101,6 +101,11 @@ export function CriminalCaseDetailPage() {
     queryFn: () => criminalCasesApi.getById(id!),
     enabled: Boolean(id),
   });
+
+  const back = usePageBack(
+    '/criminal-cases',
+    cc?.case_number ? `Jinoyat ishi № ${cc.case_number}` : undefined,
+  );
 
   const unlinkMutation = useMutation({
     mutationFn: (applicationId: string) => criminalCasesApi.unlinkApplication(id!, applicationId),
@@ -151,13 +156,9 @@ export function CriminalCaseDetailPage() {
       <div className="flex flex-col items-center justify-center py-20 space-y-3 text-center">
         <ShieldAlert className="h-10 w-10 text-danger/70" />
         <p className="text-base font-bold">Qo‘zg‘atilgan jinoyat ishi topilmadi</p>
-        <Button
-          variant="outline"
-          onClick={() => navigate(listReturnPath('/criminal-cases'))}
-          className="gap-2"
-        >
+        <Button variant="outline" onClick={back.goBack} className="gap-2">
           <ArrowLeft className="h-4 w-4" />
-          Ro‘yxatga qaytish
+          Orqaga: {back.label}
         </Button>
       </div>
     );
@@ -196,12 +197,12 @@ export function CriminalCaseDetailPage() {
           type="button"
           variant="outline"
           size="sm"
-          data-nav-to={listReturnPath('/criminal-cases')}
-          onClick={() => navigate(listReturnPath('/criminal-cases'))}
+          data-nav-to={back.to}
+          onClick={back.goBack}
           className="h-9 gap-1.5"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Ro‘yxatga qaytish</span>
+          <span>Orqaga: {back.label}</span>
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">

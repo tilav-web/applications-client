@@ -200,7 +200,6 @@ export function ApplicationRelationsPage() {
     () => ({
       label: `Bogʻliqliklar · № ${app?.application_number || '...'}`,
       to: `/applications/${id}/relations`,
-      kind: 'relations' as const,
     }),
     [app?.application_number, id],
   );
@@ -209,7 +208,6 @@ export function ApplicationRelationsPage() {
     () => ({
       label: 'Arizalar roʻyxati',
       to: '/applications',
-      kind: 'applications' as const,
     }),
     [],
   );
@@ -1801,7 +1799,6 @@ export function ApplicationRelationsPage() {
       <DossierQuickDrawer
         target={drawerTarget}
         onClose={() => setDrawerTarget(null)}
-        trail={breadcrumbs}
         repeatedTokens={repeatedTokens}
       />
     </div>

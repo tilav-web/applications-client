@@ -22,7 +22,7 @@ import {
 } from '@/lib/api';
 import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
 import { changedDateFieldPayload, toTashkentDateInput } from '@/lib/date';
-import { listReturnPath } from '@/lib/list-return';
+import { usePageBack } from '@/lib/page-trail';
 import {
   criminalCodeCrimesSelectQueryOptions,
   districtsSelectQueryOptions,
@@ -87,6 +87,7 @@ function buildInitialState(cc?: CriminalCase | null): FormState {
 
 function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | null }) {
   const navigate = useNavigate();
+  const { goBack } = usePageBack('/criminal-cases');
   const queryClient = useQueryClient();
   const isEdit = Boolean(initialData?.id);
 
@@ -218,7 +219,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
     {
       onSave: () => submitCriminalCase(),
       onCancel: () => {
-        navigate(isEdit ? `/criminal-cases/${initialData!.id}` : listReturnPath('/criminal-cases'));
+        goBack();
         return true;
       },
       onFillFields: (prefill) => {
@@ -246,17 +247,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
   return (
     <form onSubmit={handleSubmit} className="space-y-6 pb-8">
       <div className="flex items-center justify-between gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            navigate(
-              isEdit ? `/criminal-cases/${initialData!.id}` : listReturnPath('/criminal-cases'),
-            )
-          }
-          className="gap-1.5"
-        >
+        <Button type="button" variant="outline" size="sm" onClick={goBack} className="gap-1.5">
           <ArrowLeft className="h-4 w-4" />
           <span>Orqaga</span>
         </Button>
@@ -677,11 +668,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                navigate(
-                  isEdit ? `/criminal-cases/${initialData!.id}` : listReturnPath('/criminal-cases'),
-                )
-              }
+              onClick={goBack}
               disabled={saveMutation.isPending}
               className="h-10 text-xs font-semibold px-4 gap-2 cursor-pointer"
             >

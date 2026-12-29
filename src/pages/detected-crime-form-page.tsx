@@ -40,7 +40,7 @@ import { citizensApi, detectedCrimesApi, detectionSourcesApi, filesApi } from '@
 import { changedDateFieldPayload, toTashkentDateInput } from '@/lib/date';
 import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
-import { listReturnPath } from '@/lib/list-return';
+import { usePageBack } from '@/lib/page-trail';
 import { detectedCrimeStatusesActiveQueryOptions } from '@/lib/reference-queries';
 import { isCrossScriptMatch } from '@/lib/transliterate';
 import type {
@@ -112,7 +112,7 @@ const MEASURE_PRESETS: Array<{ type: DetectedCrimeMeasureType; label: string }> 
  */
 export function DetectedCrimeFormPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const { goBack } = usePageBack('/detected-crimes');
   const {
     data: item,
     isError,
@@ -132,12 +132,8 @@ export function DetectedCrimeFormPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-3 text-center">
         <p className="text-sm font-bold text-foreground">Ma’lumot topilmadi</p>
         <p className="text-xs text-muted-foreground">{getErrorMessage(error)}</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => navigate(listReturnPath('/detected-crimes'))}
-        >
-          Ro‘yxatga qaytish
+        <Button variant="outline" size="sm" onClick={goBack}>
+          Orqaga qaytish
         </Button>
       </div>
     );
@@ -159,6 +155,7 @@ export function DetectedCrimeFormPage() {
 function DetectedCrimeEditForm({ item }: { item: DetectedCrime }) {
   const id = item.id;
   const navigate = useNavigate();
+  const { goBack } = usePageBack('/detected-crimes');
   const queryClient = useQueryClient();
 
   const [reportNumber, setReportNumber] = useState(item.report_number || '');
@@ -346,7 +343,7 @@ function DetectedCrimeEditForm({ item }: { item: DetectedCrime }) {
         return true;
       },
       onCancel: () => {
-        navigate(`/detected-crimes/${id}`);
+        goBack();
         return true;
       },
     },
@@ -1107,7 +1104,7 @@ function DetectedCrimeEditForm({ item }: { item: DetectedCrime }) {
             <Button
               onClick={() => {
                 setIsCancelModalOpen(false);
-                navigate(`/detected-crimes/${id}`);
+                goBack();
               }}
               className="text-xs h-10 px-5 font-semibold cursor-pointer gap-2"
             >
