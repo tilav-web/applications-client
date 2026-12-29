@@ -163,7 +163,7 @@ export interface OutcomeGroup {
   share: number;
   tone: SceneTone;
   /** `article` — JPK moddasi, `label` — natijaning mazmuni */
-  results: Array<{ label: string; article: string | null; count: number }>;
+  results: Array<{ label: string; article: string | null; count: number; isEmpty: boolean }>;
 }
 
 /** Fuqaroning kasb toifasi kiritilmagan murojaatlar guruhi (server shu nom bilan qaytaradi) */
@@ -449,7 +449,11 @@ function outcomeGroups(list: readonly OutcomeStat[]): OutcomeGroup[] {
       results: [...g.results.values()]
         .filter((r) => g.status || r.raw)
         .sort((x, y) => y.n - x.n)
-        .map((r) => ({ ...parseCaseResult(r.raw && prettyText(r.raw)), count: r.n })),
+        .map((r) => ({
+          ...parseCaseResult(r.raw && prettyText(r.raw)),
+          count: r.n,
+          isEmpty: !r.raw,
+        })),
     }));
 }
 

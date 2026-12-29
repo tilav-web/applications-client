@@ -115,6 +115,7 @@ describe('PresentationPage', () => {
           district_id: 'd1',
           count: 5,
         },
+        { status: 'Yangi', result: null, district_id: 'd1', count: 5 },
       ],
     });
     await screen.findByText('Bugun tushgan murojaatlar');
@@ -122,7 +123,11 @@ describe('PresentationPage', () => {
     expect(await screen.findByText('To‘xtatilgan')).toBeInTheDocument();
     expect(screen.getByText('Ayblanuvchi noma’lum')).toBeInTheDocument();
     expect(screen.getByText('JPK 364-modda 1-qism 1-band')).toBeInTheDocument();
-    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.getAllByText('50%')).toHaveLength(2);
+    // Natijasi yo'q status bitta qatorda, soni takrorlanmaydi
+    expect(screen.getByRole('heading', { name: /^Yangi/ })).toHaveTextContent(
+      'Natija hali kiritilmagan',
+    );
   });
 
   it('switches the period but always opens on today', async () => {
