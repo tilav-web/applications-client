@@ -74,6 +74,14 @@ export interface ArticleStat {
   count: number;
 }
 
+/** null — status yoki natija kiritilmagan */
+export interface OutcomeStat {
+  status: string | null;
+  result: string | null;
+  district_id: string | null;
+  count: number;
+}
+
 export interface CriminalCaseMapStatsResponse {
   total: number;
   totalDamage: number;
@@ -81,6 +89,8 @@ export interface CriminalCaseMapStatsResponse {
   unassignedCount?: number;
   /** Modda × tuman */
   byArticle?: ArticleStat[];
+  /** Kartochka statusi × tergov natijasi × tuman */
+  byOutcome?: OutcomeStat[];
   byDistrict: Array<{
     id: string;
     name: string;

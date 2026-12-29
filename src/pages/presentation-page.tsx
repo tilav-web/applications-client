@@ -33,6 +33,7 @@ import {
   PresentationMap3D,
   type PresentationMap3DHandle,
 } from '@/components/presentation/presentation-map-3d';
+import { PresentationOutcomes } from '@/components/presentation/presentation-outcomes';
 import {
   buildScenes,
   formatValue,
@@ -230,6 +231,7 @@ export function PresentationPage() {
             awarenessA: A.awareness,
             articlesA: A.articles,
             articlesB: B.articles,
+            outcomesA: A.outcomes,
           })
         : [],
     [
@@ -249,6 +251,7 @@ export function PresentationPage() {
       A.awareness,
       A.articles,
       B.articles,
+      A.outcomes,
     ],
   );
   const count = scenes.length;
@@ -503,7 +506,7 @@ export function PresentationPage() {
         <section
           className={cn(
             'flex min-h-0 min-w-0 flex-col justify-center overflow-hidden',
-            scene?.victims ? 'py-[1vh]' : 'py-[3vh]',
+            scene?.victims || scene?.outcomes ? 'py-[1vh]' : 'py-[3vh]',
           )}
           aria-live="polite"
         >
@@ -544,7 +547,7 @@ export function PresentationPage() {
               <p
                 className={cn(
                   'max-w-[40ch] shrink-0 font-semibold leading-snug',
-                  scene.scroll || scene.victims
+                  scene.scroll || scene.victims || scene.outcomes
                     ? 'mt-[1.8vh] text-[clamp(14px,min(1.45vw,2.6vh),26px)]'
                     : 'mt-[2.5vh] text-[clamp(16px,min(1.75vw,3.2vh),32px)]',
                 )}
@@ -554,6 +557,7 @@ export function PresentationPage() {
               </p>
 
               {scene.victims && <PresentationVictims data={scene.victims} />}
+              {scene.outcomes && <PresentationOutcomes groups={scene.outcomes} />}
 
               {scene.list.length > 0 && (
                 <div

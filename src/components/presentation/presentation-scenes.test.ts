@@ -4,6 +4,7 @@ import type { DistrictReportResponse } from '@/lib/api/applications';
 
 import {
   buildScenes,
+  parseCaseResult,
   periodWords,
   SCENE_KEYS,
   type SceneInput,
@@ -274,6 +275,76 @@ describe('criminal cases scene', () => {
       ['169-modda', '2', '+2'],
       ['168-modda', '0', '−3'],
     ]);
+  });
+});
+
+describe('outcomes scene', () => {
+  const o = (status: string | null, result: string | null, district_id: string, count: number) => ({
+    status,
+    result,
+    district_id,
+    count,
+  });
+  const base = input();
+  const over: SceneInput = {
+    ...base,
+    a: {
+      ...base.a,
+      criminal_cases: {
+        byDistrict: [
+          { id: 'd1', name: 'Nishon t.', count: 7, totalLoss: 0 },
+          { id: 'd2', name: 'Qarshi sh.', count: 3, totalLoss: 0 },
+        ],
+        unassignedCount: 0,
+      },
+    },
+    outcomesA: [
+      o('Sudga yuborildi', 'JPKning 388-moddasi (ayblov xulosasi bilan)', 'd1', 2),
+      o("To'xtatilgan", 'JPKning 364-moddasi 1-qismi 2-bandi (qidiruv)', 'd1', 1),
+      o("To'xtatilgan", 'JPKning 364-moddasi 1-qismi 1-bandi (ayblanuvchi nomalum)', 'd1', 4),
+      o("To'xtatilgan", 'JPKning 364-moddasi 1-qismi 1-bandi (ayblanuvchi nomalum)', 'd2', 2),
+      o(null, null, 'd2', 1),
+    ],
+  };
+  const view = (i: SceneInput) =>
+    buildScenes(i)
+      .find((x) => x.key === 'outcomes')!
+      .outcomes!.map((g) => [g.label, g.count, g.share, g.results.map((r) => [r.label, r.count])]);
+
+  it('groups cases by status, then by result, right after the crimes scene', () => {
+    expect(SCENE_KEYS.indexOf('outcomes')).toBe(SCENE_KEYS.indexOf('cases') + 1);
+    expect(view(over)).toEqual([
+      [
+        'To‘xtatilgan',
+        7,
+        70,
+        [
+          ['Ayblanuvchi noma’lum', 6],
+          ['Qidiruv', 1],
+        ],
+      ],
+      ['Sudga yuborildi', 2, 20, [['Ayblov xulosasi bilan', 2]]],
+      ['Status kiritilmagan', 1, 10, []],
+    ]);
+  });
+
+  it('follows the selected district and survives missing data', () => {
+    expect(view({ ...over, district: 'Qarshi sh.' }).map((g) => g.slice(0, 2))).toEqual([
+      ['To‘xtatilgan', 2],
+      ['Status kiritilmagan', 1],
+    ]);
+    expect(view({ ...over, outcomesA: undefined })).toEqual([]);
+  });
+
+  it('splits the result into its meaning and the article', () => {
+    expect(
+      parseCaseResult('JPKning 364-moddasi 1-qismi 1-bandi (ayblanuvchi nomalum)').article,
+    ).toBe('JPK 364-modda 1-qism 1-band');
+    expect(parseCaseResult('JPKning 381 (12 prim) -moddasi (ayblov dalolatnomasi bilan)')).toEqual({
+      label: 'Ayblov dalolatnomasi bilan',
+      article: 'JPK 381-12-modda',
+    });
+    expect(parseCaseResult('Boshqa natija')).toEqual({ label: 'Boshqa natija', article: null });
   });
 });
 

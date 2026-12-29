@@ -88,6 +88,8 @@ export function usePeriodStats(range: DateRange | null, options?: { refetchInter
     awareness: app.data?.byAwareness,
     /** Qo'zg'atilgan ishlarning modda kesimi (tuman bo'yicha) */
     articles: cc.data?.byArticle ?? EMPTY_ARTICLES,
+    /** Qo'zg'atilgan ishlarning holati va tergov natijasi; server qaytarmasa — undefined */
+    outcomes: cc.data?.byOutcome,
     scoped: app.data?.scopedDistrictNames ?? null,
     isFetching: app.isFetching || cc.isFetching || dc.isFetching || report.isFetching,
     isLoading: app.isLoading || report.isLoading,

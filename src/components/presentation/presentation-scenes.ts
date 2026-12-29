@@ -20,7 +20,7 @@ import {
   totalsFor,
 } from '@/components/comparison/comparison-utils';
 import type { DistrictReportResponse } from '@/lib/api/applications';
-import type { ArticleStat } from '@/lib/api/criminal-cases';
+import type { ArticleStat, OutcomeStat } from '@/lib/api/criminal-cases';
 import {
   buildDistrictComparison,
   computeDelta,
@@ -33,6 +33,7 @@ export const SCENE_KEYS = [
   'apps',
   'repeat',
   'cases',
+  'outcomes',
   'districts',
   'loss',
   'methods',
@@ -154,6 +155,17 @@ export interface VictimSummary {
   awareness?: AwarenessSummary;
 }
 
+/** Jinoyat ishlari statusi va uning ichidagi tergov natijalari (ko'pi birinchi) */
+export interface OutcomeGroup {
+  label: string;
+  count: number;
+  /** Jami ishlar ichidagi ulush, % */
+  share: number;
+  tone: SceneTone;
+  /** `article` — JPK moddasi, `label` — natijaning mazmuni */
+  results: Array<{ label: string; article: string | null; count: number }>;
+}
+
 /** Fuqaroning kasb toifasi kiritilmagan murojaatlar guruhi (server shu nom bilan qaytaradi) */
 export const UNSPECIFIED_OCCUPATION = 'Ko‘rsatilmagan';
 
@@ -190,6 +202,8 @@ export interface Scene {
   tiles?: SceneTile[];
   /** Jins va yosh bloklari (faqat "Jabrlanuvchilar" sahnasi) */
   victims?: VictimSummary;
+  /** Status va tergov natijasi bloklari (faqat "Ishlar holati" sahnasi) */
+  outcomes?: OutcomeGroup[];
   map: ReadonlyMap<string, MapValue>;
   /** Xaritada ajratib ko'rsatiladigan tuman */
   highlight?: string | null;
@@ -233,6 +247,8 @@ export interface SceneInput {
   /** Qo'zg'atilgan jinoyat ishlarining modda kesimi */
   articlesA?: readonly ArticleStat[];
   articlesB?: readonly ArticleStat[];
+  /** Qo'zg'atilgan ishlarning statusi va tergov natijasi */
+  outcomesA?: readonly OutcomeStat[];
 }
 
 const MONTHS = [
@@ -373,6 +389,68 @@ function victimSummary(
     }),
     ageUnknown: sum(a, (v) => v.age === null),
   };
+}
+
+/**
+ * "JPKning 364-moddasi 1-qismi 1-bandi (ayblanuvchi nomalum)" ->
+ * mazmuni "Ayblanuvchi noma’lum", moddasi "JPK 364-modda 1-qism 1-band".
+ */
+export function parseCaseResult(raw: string | null): { label: string; article: string | null } {
+  if (!raw) return { label: 'Natija hali kiritilmagan', article: null };
+  const match = /^(.*?)\s*\(([^()]{4,})\)\s*$/.exec(raw);
+  // "381 (12 prim) -moddasi": qavsdagi raqam izoh emas, u moddaning qismi
+  if (!match || /^\d/.test(match[2])) return { label: raw, article: null };
+  const reason = match[2].replace(/noma['’]?lum/gi, 'noma’lum').trim();
+  const article = match[1]
+    .replace(/JPKning/i, 'JPK')
+    .replace(/\(12 prim\)\s*/i, '-12 ')
+    .replace(/\s+-/g, '-')
+    .replace(/-12 -?/, '-12-')
+    .replace(/(modda|qism|band)[a-z]*/gi, (_, w: string) => w.toLowerCase())
+    .trim();
+  return { label: reason.charAt(0).toUpperCase() + reason.slice(1), article: article || null };
+}
+
+const outcomeTone = (status: string | null): SceneTone =>
+  /sudga/i.test(status ?? '') ? 'good' : /xtat/i.test(status ?? '') ? 'bad' : 'same';
+
+/** Bazadagi to'g'ri apostrof ekranda ‘ bilan ko'rsatiladi */
+const prettyText = (text: string): string => text.replace(/([oOgG])'/g, '$1‘').replace(/'/g, '’');
+
+function outcomeGroups(list: readonly OutcomeStat[]): OutcomeGroup[] {
+  const groups = new Map<
+    string,
+    {
+      status: string | null;
+      count: number;
+      results: Map<string, { raw: string | null; n: number }>;
+    }
+  >();
+  let total = 0;
+  for (const o of list) {
+    total += o.count;
+    const key = (o.status ?? '').toLowerCase();
+    const group = groups.get(key) ?? { status: o.status, count: 0, results: new Map() };
+    group.count += o.count;
+    const resultKey = (o.result ?? '').toLowerCase();
+    const result = group.results.get(resultKey) ?? { raw: o.result, n: 0 };
+    result.n += o.count;
+    group.results.set(resultKey, result);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .sort((x, y) => y.count - x.count)
+    .map((g) => ({
+      label: g.status ? prettyText(g.status) : 'Status kiritilmagan',
+      count: g.count,
+      share: shareOf(g.count, total),
+      tone: outcomeTone(g.status),
+      // Statussiz ishda natija ham bo'lmasa, ostidagi qator takror bo'lardi
+      results: [...g.results.values()]
+        .filter((r) => g.status || r.raw)
+        .sort((x, y) => y.n - x.n)
+        .map((r) => ({ ...parseCaseResult(r.raw && prettyText(r.raw)), count: r.n })),
+    }));
 }
 
 function awarenessSummary(list: readonly AwarenessStat[]): AwarenessSummary {
@@ -554,7 +632,39 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 4. Tumanlar — barcha tumanlar ro'yxati (tuman tanlansa — uning mahallalari)
+  // 4. Jinoyat ishlari holati — kartochka statusi va tergov natijasi
+  {
+    const total = totalsFor(a.criminal_cases, 'all', sel).count;
+    const ccDistrictId = sel ? findDistrict(a.criminal_cases?.byDistrict, sel)?.id : undefined;
+    const groups = outcomeGroups(
+      (input.outcomesA ?? []).filter(
+        (o) => !sel || (ccDistrictId !== undefined && o.district_id === ccDistrictId),
+      ),
+    );
+    scenes.push({
+      key: 'outcomes',
+      tab: 'Ishlar holati',
+      title: 'Jinoyat ishlari holati',
+      note:
+        total === 0
+          ? 'Bu davrda jinoyat ishi qo‘zg‘atilmadi.'
+          : `${when} qo‘zg‘atilgan ${fmtInt(total)} ta ish`,
+      tone: 'same',
+      listTitle: '',
+      list: [],
+      outcomes: groups,
+      map: mapFrom(
+        (a.criminal_cases?.byDistrict ?? []).map((d) => ({
+          name: d.name,
+          value: Number(d.count) || 0,
+        })),
+        'count',
+      ),
+      link: listLink('/criminal-cases', primary, selId ? { district_id: selId } : undefined),
+    });
+  }
+
+  // 5. Tumanlar — barcha tumanlar ro'yxati (tuman tanlansa — uning mahallalari)
   if (sel) {
     const place = rankOf(a.applications, 'all', sel);
     const key = normName(sel);
@@ -615,7 +725,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 5. Zarar
+  // 6. Zarar
   {
     const c = changeNote(preset, totA.loss, totB.loss, true);
     const rows = appsA.map((d) => ({ name: d.name, value: Number(d.totalLoss) || 0 }));
@@ -633,7 +743,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 6. Usullar — eng ko'p ishlatilgan
+  // 7. Usullar — eng ko'p ishlatilgan
   {
     const top = [...methods].sort((x, y) => y.a - x.a)[0];
     const rows = top
@@ -661,7 +771,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 7. Natija — hal qilingan murojaatlar ulushi
+  // 8. Natija — hal qilingan murojaatlar ulushi
   {
     const rA = rowA?.resolutionRate ?? 0;
     const rB = rowB?.resolutionRate ?? 0;
@@ -696,7 +806,7 @@ export function buildScenes(input: SceneInput): Scene[] {
     });
   }
 
-  // 8. Jabrlanuvchilar — jinsi, yoshi va kasb toifasi (tuman tanlansa — shu tuman bo'yicha)
+  // 9. Jabrlanuvchilar — jinsi, yoshi va kasb toifasi (tuman tanlansa — shu tuman bo'yicha)
   {
     const inScope = (o: { district_id: string | null }) =>
       !sel || (selId ? o.district_id === selId : false);

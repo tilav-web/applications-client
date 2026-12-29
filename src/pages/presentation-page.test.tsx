@@ -41,7 +41,7 @@ vi.mock('react-router-dom', async (orig) => {
   };
 });
 
-function setup() {
+function setup(cases: object = { byDistrict: [], unassignedCount: 0 }) {
   const today = formatLocalDateISO();
   api.appMap.mockImplementation(async (p?: { startDate?: string; endDate?: string }) =>
     p?.endDate === today
@@ -62,7 +62,7 @@ function setup() {
           scopedDistrictNames: null,
         },
   );
-  api.ccMap.mockResolvedValue({ byDistrict: [], unassignedCount: 0 });
+  api.ccMap.mockResolvedValue(cases);
   api.dcMap.mockResolvedValue({ byDistrict: [], unassignedCount: 0 });
   api.report.mockResolvedValue({
     summary: { totalCount: 0, resolutionRate: 0, slaOverdueCount: 0, methodCounts: {} },
@@ -102,6 +102,27 @@ describe('PresentationPage', () => {
     expect(await screen.findByText('Tumanlar bo‘yicha murojaatlar')).toBeInTheDocument();
     expect(screen.getByText('Barcha tumanlar')).toBeInTheDocument();
     expect(screen.getByTestId('presentation-map')).toHaveTextContent('Nishon t.');
+  });
+
+  it('shows case statuses with their results after the crimes scene', async () => {
+    setup({
+      byDistrict: [{ id: 'd1', name: 'Nishon t.', count: 5, totalLoss: 0 }],
+      unassignedCount: 0,
+      byOutcome: [
+        {
+          status: "To'xtatilgan",
+          result: 'JPKning 364-moddasi 1-qismi 1-bandi (ayblanuvchi nomalum)',
+          district_id: 'd1',
+          count: 5,
+        },
+      ],
+    });
+    await screen.findByText('Bugun tushgan murojaatlar');
+    fireEvent.click(screen.getByRole('button', { name: /Ishlar holati/ }));
+    expect(await screen.findByText('To‘xtatilgan')).toBeInTheDocument();
+    expect(screen.getByText('Ayblanuvchi noma’lum')).toBeInTheDocument();
+    expect(screen.getByText('JPK 364-modda 1-qism 1-band')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
   });
 
   it('switches the period but always opens on today', async () => {
