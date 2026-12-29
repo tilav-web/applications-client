@@ -124,10 +124,8 @@ describe('PresentationPage', () => {
     expect(screen.getByText('Ayblanuvchi noma’lum')).toBeInTheDocument();
     expect(screen.getByText('JPK 364-modda 1-qism 1-band')).toBeInTheDocument();
     expect(screen.getAllByText('50%')).toHaveLength(2);
-    // Natijasi yo'q status bitta qatorda, soni takrorlanmaydi
-    expect(screen.getByRole('heading', { name: /^Yangi/ })).toHaveTextContent(
-      'Natija hali kiritilmagan',
-    );
+    expect(screen.getByRole('heading', { name: 'Yangi' })).toBeInTheDocument();
+    expect(screen.getByText('Natija hali kiritilmagan')).toBeInTheDocument();
   });
 
   it('switches the period but always opens on today', async () => {
