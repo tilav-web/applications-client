@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { CitizenAddressFields } from '@/components/citizens/citizen-address-fields';
 import { DossierQuickDrawer } from '@/components/intelligence/dossier-quick-drawer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -414,7 +415,11 @@ export function CitizensPage() {
 
   const openEditModal = (citizen: Citizen) => {
     setTargetCitizen(citizen);
-    setFormData({ ...citizen });
+    setFormData({
+      ...citizen,
+      district_id: citizen.district_id ?? citizen.district?.id,
+      neighborhood_id: citizen.neighborhood_id ?? citizen.neighborhood?.id,
+    });
     setModalType('edit');
   };
 
@@ -995,11 +1000,9 @@ export function CitizensPage() {
               <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                 4. Doimiy Yashash Manzili
               </span>
-              <Input
-                placeholder="Toshkent sh., Yunusobod t., 4-mavze 12-uy..."
-                value={formData.address || ''}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="h-10 text-xs sm:text-sm"
+              <CitizenAddressFields
+                value={formData}
+                onChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
               />
             </div>
           </div>

@@ -476,7 +476,7 @@ export function QuickLocationDialog({
           </DialogTitle>
           <DialogDescription className="text-xs">
             Mavjud viloyat yoki tumanni tanlab yangi yozuv qo‘shing yoki uchalasini bir vaqtda
-            yarating. Saqlangach ariza formasida avtomatik tanlanadi.
+            yarating. Saqlangach formada avtomatik tanlanadi.
           </DialogDescription>
         </DialogHeader>
 
