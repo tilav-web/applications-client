@@ -40,6 +40,7 @@ import { CreateWordDialog } from '@/components/documents/create-word-dialog';
 import { WatchMatchStrip } from '@/components/watch-notes/watch-match-strip';
 import { useF2EditShortcut } from '@/hooks/use-f2-edit-shortcut';
 import { useAgentPageController } from '@/lib/agent/page-registry';
+import { listReturnPath } from '@/lib/list-return';
 
 const LazyDocumentEditorModal = lazy(() =>
   import('@/components/documents/document-editor-modal').then((m) => ({
@@ -302,8 +303,8 @@ export function DetectedCrimeDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          data-nav-to="/detected-crimes"
-          onClick={() => navigate('/detected-crimes')}
+          data-nav-to={listReturnPath('/detected-crimes')}
+          onClick={() => navigate(listReturnPath('/detected-crimes'))}
           className="gap-2 text-xs cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -364,8 +365,8 @@ export function DetectedCrimeDetailPage() {
           type="button"
           variant="ghost"
           size="sm"
-          data-nav-to="/detected-crimes"
-          onClick={() => navigate('/detected-crimes')}
+          data-nav-to={listReturnPath('/detected-crimes')}
+          onClick={() => navigate(listReturnPath('/detected-crimes'))}
           className="gap-2 text-muted-foreground hover:text-foreground cursor-pointer -ml-2 self-start"
         >
           <ArrowLeft className="h-4 w-4" />

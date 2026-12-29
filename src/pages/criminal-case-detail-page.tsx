@@ -52,6 +52,7 @@ import { criminalCasesApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
 import { formatDateDMY, formatDateTimeDMY } from '@/lib/date';
+import { listReturnPath } from '@/lib/list-return';
 import { useAuthStore } from '@/store';
 
 function formatDate(iso?: string | null, withTime = false): string {
@@ -150,7 +151,11 @@ export function CriminalCaseDetailPage() {
       <div className="flex flex-col items-center justify-center py-20 space-y-3 text-center">
         <ShieldAlert className="h-10 w-10 text-danger/70" />
         <p className="text-base font-bold">Qo‘zg‘atilgan jinoyat ishi topilmadi</p>
-        <Button variant="outline" onClick={() => navigate('/criminal-cases')} className="gap-2">
+        <Button
+          variant="outline"
+          onClick={() => navigate(listReturnPath('/criminal-cases'))}
+          className="gap-2"
+        >
           <ArrowLeft className="h-4 w-4" />
           Ro‘yxatga qaytish
         </Button>
@@ -191,8 +196,8 @@ export function CriminalCaseDetailPage() {
           type="button"
           variant="outline"
           size="sm"
-          data-nav-to="/criminal-cases"
-          onClick={() => navigate('/criminal-cases')}
+          data-nav-to={listReturnPath('/criminal-cases')}
+          onClick={() => navigate(listReturnPath('/criminal-cases'))}
           className="h-9 gap-1.5"
         >
           <ArrowLeft className="h-4 w-4" />

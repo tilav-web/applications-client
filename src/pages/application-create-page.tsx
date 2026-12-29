@@ -125,6 +125,7 @@ import { getCitizenIdentifierError } from '@/lib/citizen-identifiers';
 import { changedDateFieldPayload, formatLocalDateISO, toLocalDateInputValue } from '@/lib/date';
 import { getErrorMessage } from '@/lib/error';
 import { formatAmountInput, formatTitleCase, formatUzbekName } from '@/lib/formatters';
+import { listReturnPath } from '@/lib/list-return';
 import {
   applicationStatusesSelectQueryOptions,
   banksSelectQueryOptions,
@@ -2279,6 +2280,7 @@ export function ApplicationCreatePage() {
       if (isEditMode && id) {
         navigate(`/applications/${id}`);
       } else {
+        // Filtrsiz: yangi ariza ro'yxatda ko'rinsin
         navigate('/applications');
       }
     },
@@ -2309,7 +2311,7 @@ export function ApplicationCreatePage() {
         queryClient.invalidateQueries({ queryKey: ['application-draft', id], refetchType: 'all' }),
       ]);
       toast.success('Ariza loyihasi butunlay o‘chirildi');
-      navigate('/applications');
+      navigate(listReturnPath('/applications'));
     },
     onError: (err: unknown) => {
       toast.error('Arizani o‘chirishda xatolik yuz berdi', {
@@ -3827,7 +3829,7 @@ export function ApplicationCreatePage() {
                     draftClearedRef.current = true;
                     clearApplicationDraft(currentUserId);
                     setCanLeave(true);
-                    navigate('/applications');
+                    navigate(listReturnPath('/applications'));
                     return;
                   }
                   setIsCancelModalOpen(true);
@@ -3913,7 +3915,7 @@ export function ApplicationCreatePage() {
                   draftClearedRef.current = true;
                   clearApplicationDraft(currentUserId);
                   toast.info('Ariza qoralamasi tozalandi');
-                  navigate('/applications');
+                  navigate(listReturnPath('/applications'));
                 }
               }}
               className="text-xs sm:text-sm h-10 px-5 font-semibold cursor-pointer gap-2"

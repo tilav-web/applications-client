@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { formatDateDMY } from '@/lib/date';
+import { listReturnPath } from '@/lib/list-return';
 import type { DossierApplicationItem, DossierMicroStats, SuspectTreeNode } from '@/types/models';
 
 export type TrailKind =
@@ -444,7 +445,9 @@ function sanitizeTrail(raw: unknown): DossierTrailItem[] {
  * Sahifalararo Breadcrumb (iz yo'li) va aqlli "Orqaga" navigatsiyasi.
  * Qaysi arizadan yoki dosye sahifasidan kelgan bo'lsa, o'sha izni saqlaydi.
  */
-export function useDossierTrail(fallbackRoot: DossierTrailItem, current: DossierTrailItem) {
+export function useDossierTrail(root: DossierTrailItem, current: DossierTrailItem) {
+  // Ro'yxatga qaytganda undagi filtr va sahifa raqami saqlanadi
+  const fallbackRoot = useMemo(() => ({ ...root, to: listReturnPath(root.to) }), [root]);
   const location = useLocation();
   const navigate = useNavigate();
 

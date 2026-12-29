@@ -40,6 +40,7 @@ import { citizensApi, detectedCrimesApi, detectionSourcesApi, filesApi } from '@
 import { changedDateFieldPayload, toTashkentDateInput } from '@/lib/date';
 import { invalidateDetectedCrimeQueries } from '@/lib/detected-crime-cache';
 import { getErrorMessage } from '@/lib/error';
+import { listReturnPath } from '@/lib/list-return';
 import { detectedCrimeStatusesActiveQueryOptions } from '@/lib/reference-queries';
 import { isCrossScriptMatch } from '@/lib/transliterate';
 import type {
@@ -131,7 +132,11 @@ export function DetectedCrimeFormPage() {
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-3 text-center">
         <p className="text-sm font-bold text-foreground">Ma’lumot topilmadi</p>
         <p className="text-xs text-muted-foreground">{getErrorMessage(error)}</p>
-        <Button variant="outline" size="sm" onClick={() => navigate('/detected-crimes')}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate(listReturnPath('/detected-crimes'))}
+        >
           Ro‘yxatga qaytish
         </Button>
       </div>

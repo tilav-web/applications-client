@@ -66,6 +66,7 @@ import { invalidateApplicationAggregateQueries } from '@/lib/application-cache';
 import { formatDateDMY } from '@/lib/date';
 import { useDossierTrail } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
+import { listReturnPath } from '@/lib/list-return';
 import { applicationStatusesSelectQueryOptions } from '@/lib/reference-queries';
 import { cn } from '@/lib/utils';
 import {
@@ -256,7 +257,7 @@ export function ApplicationDetailPage() {
         ...invalidateApplicationAggregateQueries(queryClient),
       ]);
       toast.success('Ariza muvaffaqiyatli o‘chirildi');
-      navigate('/applications');
+      navigate(listReturnPath('/applications'));
     },
     onError: (err: unknown) => {
       toast.error('Arizani o‘chirishda xatolik yuz berdi', {
@@ -604,8 +605,8 @@ export function ApplicationDetailPage() {
         <Button
           variant="outline"
           size="sm"
-          data-nav-to="/applications"
-          onClick={() => navigate('/applications')}
+          data-nav-to={listReturnPath('/applications')}
+          onClick={() => navigate(listReturnPath('/applications'))}
           className="gap-2 text-xs cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />

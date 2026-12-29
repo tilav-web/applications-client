@@ -32,6 +32,7 @@ import { banksApi, cardsApi } from '@/lib/api';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { formatDossierCard } from '@/lib/dossier-navigation';
 import { getErrorMessage } from '@/lib/error';
+import { listReturnPath } from '@/lib/list-return';
 import { queryKeys } from '@/lib/query-keys';
 import { banksSelectQueryOptions, districtsSelectQueryOptions } from '@/lib/reference-queries';
 import type { Card, CardStatus, CardType } from '@/types/models';
@@ -69,7 +70,7 @@ export function CardEditPage() {
           {getErrorMessage(error) || 'Karta topilmadi'}
         </p>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate('/cards')}>
+          <Button variant="outline" size="sm" onClick={() => navigate(listReturnPath('/cards'))}>
             Kartalar ro‘yxatiga qaytish
           </Button>
           <Button size="sm" onClick={() => refetch()}>
@@ -197,7 +198,7 @@ function CardEditForm({ card }: { card: Card }) {
         return true;
       },
       onCancel: () => {
-        navigate('/cards');
+        navigate(listReturnPath('/cards'));
         return true;
       },
       onFillFields: (prefill) => {
@@ -231,7 +232,7 @@ function CardEditForm({ card }: { card: Card }) {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => navigate('/cards')}
+            onClick={() => navigate(listReturnPath('/cards'))}
             className="h-8 px-2.5 gap-1.5 text-xs shrink-0 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

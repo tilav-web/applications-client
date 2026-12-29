@@ -22,6 +22,7 @@ import {
 } from '@/lib/api';
 import { invalidateCriminalCaseQueries } from '@/lib/criminal-case-cache';
 import { changedDateFieldPayload, toTashkentDateInput } from '@/lib/date';
+import { listReturnPath } from '@/lib/list-return';
 import {
   criminalCodeCrimesSelectQueryOptions,
   districtsSelectQueryOptions,
@@ -217,7 +218,7 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
     {
       onSave: () => submitCriminalCase(),
       onCancel: () => {
-        navigate(isEdit ? `/criminal-cases/${initialData!.id}` : '/criminal-cases');
+        navigate(isEdit ? `/criminal-cases/${initialData!.id}` : listReturnPath('/criminal-cases'));
         return true;
       },
       onFillFields: (prefill) => {
@@ -250,7 +251,9 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
           variant="outline"
           size="sm"
           onClick={() =>
-            navigate(isEdit ? `/criminal-cases/${initialData!.id}` : '/criminal-cases')
+            navigate(
+              isEdit ? `/criminal-cases/${initialData!.id}` : listReturnPath('/criminal-cases'),
+            )
           }
           className="gap-1.5"
         >
@@ -675,7 +678,9 @@ function CriminalCaseFormInner({ initialData }: { initialData?: CriminalCase | n
               type="button"
               variant="outline"
               onClick={() =>
-                navigate(isEdit ? `/criminal-cases/${initialData!.id}` : '/criminal-cases')
+                navigate(
+                  isEdit ? `/criminal-cases/${initialData!.id}` : listReturnPath('/criminal-cases'),
+                )
               }
               disabled={saveMutation.isPending}
               className="h-10 text-xs font-semibold px-4 gap-2 cursor-pointer"
